@@ -39,7 +39,15 @@ function bashunit::runner::parse_result_parallel() {
 
   bashunit::runner::parse_result_sync "$fn_name" "$execution_result"
 
-  echo "$execution_result" >"$unique_test_result_file"
+  # Reports retain the output separately. The parent only sums the counters and retries.
+  local result_line=$_BASHUNIT_RUNNER_COUNTS_LINE_OUT
+  case "$result_line" in
+  *'##ASSERTIONS_FAILED='*'##TEST_HOOK_FAILURE='*'##TEST_RETRIES='*)
+    local fields=${result_line##*##ASSERTIONS_FAILED=}
+    result_line="##ASSERTIONS_FAILED=${fields%%##TEST_HOOK_FAILURE=*}##TEST_RETRIES=${fields##*##TEST_RETRIES=}"
+    ;;
+  esac
+  printf '%s\n' "$result_line" >"$unique_test_result_file"
 }
 
 ##

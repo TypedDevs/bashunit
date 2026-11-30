@@ -48,9 +48,10 @@ function bashunit::state::aggregate_parallel_results() {
 
     local result_file=""
     for result_file in "${result_files[@]+"${result_files[@]}"}"; do
-      local result_line
-      result_line=$(<"$result_file")
-      result_line="${result_line##*$'\n'}"
+      local result_line="" line=""
+      while IFS= builtin read -r line || [ -n "$line" ]; do
+        [ -z "$line" ] || result_line=$line
+      done <"$result_file"
 
       local failed="${result_line##*##ASSERTIONS_FAILED=}"
       failed="${failed%%##*}"

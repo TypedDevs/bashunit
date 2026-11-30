@@ -272,6 +272,21 @@ function _create_result_file() {
   echo "$content" >"$dir/$filename"
 }
 
+function test_aggregate_reads_the_last_nonempty_line_with_or_without_a_final_newline() {
+  local dir="$TEMP_DIR_PARALLEL_TEST_SUITE/file"
+  local payload='##ASSERTIONS_FAILED=0##ASSERTIONS_PASSED=3##TEST_EXIT_CODE=0##'
+  mkdir -p "$dir"
+  printf '%s\n%s\n\n' 'diagnostic' "$payload" >"$dir/1.result"
+  printf '%s\n%s' 'diagnostic' "$payload" >"$dir/2.result"
+
+  local passed
+  passed=$(
+    bashunit::state::aggregate_parallel_results "$TEMP_DIR_PARALLEL_TEST_SUITE"
+    echo "$_BASHUNIT_ASSERTIONS_PASSED"
+  )
+  assert_same 6 "$passed"
+}
+
 function test_aggregate_handles_no_result_files() {
   mkdir -p "$TEMP_DIR_PARALLEL_TEST_SUITE/script1"
 
