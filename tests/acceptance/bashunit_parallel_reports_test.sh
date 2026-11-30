@@ -68,3 +68,33 @@ function test_the_html_failure_section_is_not_empty_in_parallel() {
 
   assert_not_same "0 0" "$detail"
 }
+
+function test_parallel_summary_records_exclude_output_and_titles() {
+  if ! BASHUNIT_PARALLEL_RUN=true bashunit::parallel::_compute_enabled; then
+    bashunit::skip "parallel workers are unavailable on this platform"
+    return
+  fi
+  local dir
+  dir="$(bashunit::temp_dir)"
+  cat >"$dir/worker_test.sh" <<'FIXTURE'
+function test_quiet_worker() { assert_same 1 1; }
+function test_talkative_worker() {
+  bashunit::set_test_title "talkative worker"
+  printf '%s' 'hello from the worker'
+  assert_same 1 1
+}
+function tear_down_after_script() {
+  cp "$TEMP_DIR_PARALLEL_TEST_SUITE"/*/*.result "$WORKER_RECORDS/"
+}
+FIXTURE
+
+  local output status=0
+  output=$(WORKER_RECORDS="$dir" ./bashunit --skip-env-file --no-color --parallel --report-junit "$dir/report.xml" \
+    "$dir/worker_test.sh") || status=$?
+
+  assert_same 0 "$status"
+  assert_contains '2 passed, 2 total' "$output"
+  assert_files_equals "$dir/1.result" "$dir/2.result"
+  assert_file_contains "$dir/report.xml" 'talkative worker'
+  assert_file_contains "$dir/report.xml" '<system-out>hello from the worker</system-out>'
+}

@@ -10,6 +10,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ### Changed
 
+- Parallel runs store smaller result files and collect their totals faster on Bash 3.
 - The globals guide shows how to load files and run tests relative to the test file's own directory (#1468)
 - `assert_true` and `assert_false` suggest the `eval ` prefix when a quoted argument with spaces is not a command (#1469)
 - Mock text that escaped `\"`, `\$` or `\\` to get around #1470 now prints the backslashes; remove them. Text that relied on expanding `$1` or variables when the mock is called needs the `bashunit::mock <command> <implementation>` form (#1470)

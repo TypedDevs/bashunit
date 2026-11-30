@@ -16,6 +16,7 @@ _BASHUNIT_RUNNER_TOTAL_OUT=""
 _BASHUNIT_RUNNER_TYPE_OUT=""
 _BASHUNIT_RUNNER_OUTPUT_OUT=""
 _BASHUNIT_RUNNER_INTERP_OUT=""
+_BASHUNIT_RUNNER_COUNTS_LINE_OUT=""
 _BASHUNIT_RUNNER_COUNTS_FAILED_OUT=0
 _BASHUNIT_RUNNER_COUNTS_PASSED_OUT=0
 _BASHUNIT_RUNNER_COUNTS_SKIPPED_OUT=0
@@ -191,10 +192,12 @@ function bashunit::runner::extract_assertion_runtime_output() {
 # judge an attempt's outcome without committing it.
 ##
 function bashunit::runner::extract_result_counts() {
-  local execution_result=$1
-
-  local result_line
-  result_line="${execution_result##*$'\n'}"
+  local result_line=$1
+  # Stripping a missing newline is slow on Bash 3 when a test prints one long line.
+  case "$result_line" in
+  *$'\n'*) result_line=${result_line##*$'\n'} ;;
+  esac
+  _BASHUNIT_RUNNER_COUNTS_LINE_OUT=$result_line
 
   local assertions_failed=0
   local assertions_passed=0
