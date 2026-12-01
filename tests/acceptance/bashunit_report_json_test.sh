@@ -135,9 +135,11 @@ function test_json_ids_preserve_paths_provider_rows_and_hook_boundaries() {
   listing="$(./bashunit --env "$TEST_ENV_FILE" --list --list-format json "$first" "$second")"
   ./bashunit "$mode" --env "$TEST_ENV_FILE" --report-json "$report" "$first" "$second" >/dev/null || true
   assert_same "$first::test_identity_provider" "$(printf '%s' "$listing" | jq -r '.tests[0].id')"
-  local ids
-  ids=$(jq -r '.tests[] | select(.id) | .id' "$report" | LC_ALL=C sort)
-  assert_same "$(printf '%s\n' "$first::test_identity_provider" "$first::test_identity_provider" \
-    "$second::test_identity_provider" "$second::test_identity_provider")" "$ids"
+  assert_same "$second::test_identity_provider" "$(jq -r '.tests[1].id' <<<"$listing")"
+  local matches
+  matches=$(jq -s '
+    ([.[0].tests[] | select(has("id")) | .id] | sort) == ([.[1].tests[].id | ., .] | sort)
+  ' "$report" - <<<"$listing")
+  assert_same true "$matches"
   assert_same "2" "$(jq '[.tests[] | select(.status == "failed" and (has("id") | not))] | length' "$report")"
 }
