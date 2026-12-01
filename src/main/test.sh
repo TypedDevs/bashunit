@@ -104,6 +104,7 @@ function bashunit::main::cmd_test() {
   local _BASHUNIT_RERUN_FULL_RUN=false
   local filter=""
   local exact_id=""
+  local cli_output_format="" cli_list_format=""
   local _BASHUNIT_EXACT_FUNCTION=""
   export -n _BASHUNIT_EXACT_FUNCTION
   local tag_filter=""
@@ -224,6 +225,7 @@ function bashunit::main::cmd_test() {
       export -n BASHUNIT_SIMPLE_OUTPUT
       ;;
     --output)
+      cli_output_format="$2"
       BASHUNIT_OUTPUT_FORMAT="$2"
       export -n BASHUNIT_OUTPUT_FORMAT
       shift
@@ -331,6 +333,7 @@ function bashunit::main::cmd_test() {
       export -n BASHUNIT_LIST_TESTS
       ;;
     --list-format)
+      cli_list_format="$2"
       BASHUNIT_LIST_FORMAT="$2"
       export -n BASHUNIT_LIST_FORMAT
       shift
@@ -606,6 +609,19 @@ function bashunit::main::cmd_test() {
   if [ "$_BASHUNIT_MAIN_SEED_GIVEN" = true ] && [ "$_BASHUNIT_MAIN_ORDER_GIVEN" = false ]; then
     BASHUNIT_RANDOM_ORDER=true
     export -n BASHUNIT_RANDOM_ORDER
+  fi
+
+  if bashunit::env::is_list_enabled && [ -n "$cli_output_format" ]; then
+    if [ -n "$cli_list_format" ] && [ "$cli_list_format" != "$cli_output_format" ]; then
+      printf '%s\n' 'Error: --output and --list-format must agree when listing tests.' >&2
+      exit 1
+    fi
+    case "$cli_output_format" in
+    text | json)
+      BASHUNIT_LIST_FORMAT="$cli_output_format"
+      export -n BASHUNIT_LIST_FORMAT
+      ;;
+    esac
   fi
 
   bashunit::main::validate_config_or_exit

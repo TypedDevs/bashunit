@@ -275,3 +275,34 @@ function test_test_id_encoding_keeps_paths_literal_and_escapes_percent_first() {
   bashunit::helper::test_id_to_slot "a%3A.sh" "test_literal%3A"
   assert_same "a%3A.sh::test_literal%253A" "$_BASHUNIT_HELPER_TEST_ID_OUT"
 }
+
+function test_list_output_json_uses_the_discovery_document() {
+  local expected output errors
+  errors=$(bashunit::temp_file)
+  expected=$(./bashunit --list --list-format json "$ALPHA")
+  output=$(BASHUNIT_LIST_FORMAT=text ./bashunit --list --output json "$ALPHA" 2>"$errors")
+  assert_same "$expected" "$output"
+  assert_empty "$(cat "$errors")"
+  output=$(./bashunit --output json --dry-run --filter no_such_test "$ALPHA" 2>"$errors")
+  assert_same '{"count":0,"tests":[]}' "$output"
+  output=$(./bashunit --output json --list-format json --list "$ALPHA")
+  assert_same "$expected" "$output"
+  output=$(BASHUNIT_OUTPUT_FORMAT=json ./bashunit --list --list-format text "$ALPHA" 2>/dev/null)
+  assert_same "$ALPHA_LIST" "$output"
+  output=$(BASHUNIT_LIST_FORMAT=json ./bashunit --list --output text "$ALPHA" 2>/dev/null)
+  assert_same "$ALPHA_LIST" "$output"
+}
+
+function test_list_output_rejects_conflicting_explicit_formats_in_either_order() {
+  local errors output code=0
+  errors=$(bashunit::temp_file)
+  output=$(./bashunit --list --output json --list-format text "$ALPHA" 2>"$errors") || code=$?
+  assert_same 1 "$code"
+  assert_empty "$output"
+  assert_contains '--list-format' "$(cat "$errors")"
+  code=0
+  output=$(./bashunit --dry-run --list-format json --output text "$ALPHA" 2>"$errors") || code=$?
+  assert_same 1 "$code"
+  assert_empty "$output"
+  assert_contains '--output' "$(cat "$errors")"
+}

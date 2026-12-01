@@ -6,6 +6,8 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ### Added
 
+- Use `--list --output json` or `--dry-run --output json` to get test discovery as JSON (#1490)
+
 - Rerun one exact test function with `--id path::function`. Failure summaries print a copyable command, and JSON discovery and results include the same ID. Use `bashunit watch --id` to rerun it after edits, including after a failure (#1489)
 - A `bashunit` hook for the pre-commit framework blocks commits when a test fails (#1467)
 
