@@ -36,6 +36,18 @@ Run test files. This is the default command - you can omit `test` for convenienc
 
 ::: code-group
 ```bash [Examples]
+# Run the test at a line
+bashunit test tests/login_test.sh:12
+
+# Preview a selection
+bashunit test --list --filter login tests/
+
+# Replay failures from the previous run
+bashunit test --rerun-failed
+
+# Print execution results as JSON
+bashunit test --output json tests/
+
 # Run all tests in directory
 bashunit test tests/
 

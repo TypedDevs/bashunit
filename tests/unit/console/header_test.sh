@@ -109,3 +109,37 @@ function test_print_version_shows_version_string() {
 
   assert_contains "$BASHUNIT_VERSION" "$output"
 }
+
+function test_test_help_leads_with_copyable_workflow_examples() {
+  local output examples command
+  output=$(bashunit::console_header::print_test_help)
+  assert_contains 'Options:' "$output"
+  examples=${output%%Options:*}
+  for command in \
+    'bashunit test tests/login_test.sh:12' \
+    'bashunit test --list --filter login tests/' \
+    'bashunit test --rerun-failed' \
+    'bashunit test --output json tests/'; do
+    assert_contains "$command" "$examples"
+  done
+  assert_contains 'Run the test at a line' "$examples"
+  assert_contains 'Preview a selection' "$examples"
+  assert_contains 'Replay failures' "$examples"
+  assert_contains 'Print execution results as JSON' "$examples"
+  assert_not_contains 'bashunit test -a' "$examples"
+}
+
+function test_test_help_groups_the_complete_option_reference() {
+  local output reference
+  output=$(bashunit::console_header::print_test_help)
+  reference=${output#*Options:}
+  assert_contains 'Selection:' "$reference"
+  assert_contains 'Execution:' "$reference"
+  assert_contains 'Output and reports:' "$reference"
+  assert_contains 'Snapshots:' "$reference"
+  assert_contains 'Coverage:' "$reference"
+  assert_contains 'Environment and help:' "$reference"
+  assert_contains 'Deprecated:' "$reference"
+  assert_contains '-a, --assert' "$reference"
+  assert_contains "deprecated: use 'bashunit assert'" "$reference"
+}
