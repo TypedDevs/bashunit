@@ -1034,7 +1034,9 @@ A test using a `@data_provider` is listed **once**, by function. Pass its ID to 
 
 #### JSON output
 
-> `bashunit test --list --list-format json`
+> `bashunit test --list --output json`
+
+Use `--output json` with `--list` or `--dry-run` to print the discovery document. The existing `--list-format json` spelling produces the same result. When both options are given, their formats must agree.
 
 ```bash
 ./bashunit --list --list-format json tests/ | jq '.tests[] | select(.tags[]? == "slow")'
