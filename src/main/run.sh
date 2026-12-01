@@ -216,16 +216,15 @@ function bashunit::main::exec_tests() {
     bashunit::console_results::print_profile_and_reset
   fi
 
-  # Report only: it never touches exit_code, captured above. With no discovered
-  # file the helper falls back to the working directory.
+  local snapshot_output_fd=1
+  if bashunit::env::is_json_output_enabled; then snapshot_output_fd=2; fi
   if bashunit::env::is_snapshot_report_unused_enabled; then
-    bashunit::snapshot::report_unused ${test_files[@]+"${test_files[@]}"}
+    bashunit::snapshot::report_unused ${test_files[@]+"${test_files[@]}"} >&"$snapshot_output_fd"
   fi
 
-  # In the parent, after the parallel results were aggregated: each worker
-  # resolves its own snapshots, so the used-set only exists here (#1004).
+  # Parallel workers record the snapshots they resolved. Prune after aggregation.
   if bashunit::env::is_snapshot_prune_enabled; then
-    bashunit::snapshot::prune_unused ${test_files[@]+"${test_files[@]}"}
+    bashunit::snapshot::prune_unused ${test_files[@]+"${test_files[@]}"} >&"$snapshot_output_fd"
   fi
 
   # To stdout, not to a file: GitHub reads workflow commands from the job log.

@@ -52,6 +52,18 @@ function test_json_outcome_keeps_verbose_output_and_replay_notices_off_stdout() 
   assert_contains 'No previously failing tests recorded' "$(cat "$errors")"
 }
 
+function test_json_snapshot_notices_leave_stdout_for_the_report() {
+  local dir errors output flag
+  dir=$(bashunit::temp_dir)
+  errors=$(bashunit::temp_file)
+  cp "$PASSING" "$dir/passing_test.sh"
+  for flag in --snapshot-report-unused --snapshot-prune; do
+    output=$(./bashunit --env "$TEST_ENV_FILE" --output json "$flag" "$dir/passing_test.sh" 2>"$errors")
+    assert_same '{' "${output%%$'\n'*}"
+    assert_contains 'No unused snapshots.' "$(cat "$errors")"
+  done
+}
+
 function test_json_run_without_a_path_emits_a_usage_diagnostic() {
   local errors output code=0
   errors=$(bashunit::temp_file)
