@@ -99,6 +99,8 @@ EOF
 }
 
 function bashunit::main::cmd_test() {
+  local _BASHUNIT_WATCH_CALLER="${_BASHUNIT_WATCH_PARENT_PID:-}"
+  unset _BASHUNIT_WATCH_PARENT_PID
   local _BASHUNIT_RERUN_FULL_RUN=false
   local filter=""
   local exact_id=""

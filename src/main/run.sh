@@ -318,6 +318,10 @@ function bashunit::main::exec_tests() {
   trap - EXIT
 
   bashunit::internal_log "Finished tests" "exit_code:$exit_code"
+  if [ "${_BASHUNIT_WATCH_CALLER:-}" = "$PPID" ]; then
+    # A completed run returns control to its watcher, including when tests failed.
+    exit 0
+  fi
   exit $exit_code
 }
 

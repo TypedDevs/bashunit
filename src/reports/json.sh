@@ -5,15 +5,34 @@
 _BASHUNIT_REPORTS_JSON_ESCAPE_OUT=""
 function bashunit::reports::__json_escape_to_slot() {
   local text="$1"
-  case "$text" in
-  *[[:cntrl:]]*) text=$(bashunit::reports::__strip_ansi "$text" | tr -d '\000-\010\013\014\016-\037') ;;
-  esac
+  local preserve_controls="${2:-false}"
+  if [ "$preserve_controls" = false ]; then
+    case "$text" in
+    *[[:cntrl:]]*) text=$(bashunit::reports::__strip_ansi "$text" | tr -d '\000-\010\013\014\016-\037') ;;
+    esac
+  fi
   # Backslash first so escapes added below are not doubled.
   text="${text//\\/\\\\}"
   text="${text//\"/\\\"}"
   text="${text//$'\t'/\\t}"
   text="${text//$'\r'/\\r}"
   text="${text//$'\n'/\\n}"
+  if [ "$preserve_controls" = true ]; then
+    case "$text" in
+    *[[:cntrl:]]*)
+      local escaped="" character
+      while [ -n "$text" ]; do
+        character="${text%"${text#?}"}"
+        text="${text#?}"
+        case "$character" in
+        [[:cntrl:]]) character=$(printf '\\u%04x' "'$character") ;;
+        esac
+        escaped="$escaped$character"
+      done
+      text="$escaped"
+      ;;
+    esac
+  fi
   _BASHUNIT_REPORTS_JSON_ESCAPE_OUT="$text"
 }
 
@@ -68,7 +87,7 @@ function bashunit::reports::print_report_json() {
       local file name status duration message sep test_function id
       test_function="${_BASHUNIT_REPORTS_TEST_FUNCTIONS[$i]:-}"
       bashunit::helper::test_id_to_slot "${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}" "$test_function"
-      bashunit::reports::__json_escape_to_slot "$_BASHUNIT_HELPER_TEST_ID_OUT"
+      bashunit::reports::__json_escape_to_slot "$_BASHUNIT_HELPER_TEST_ID_OUT" true
       id="$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
       bashunit::reports::__json_escape_to_slot "${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}"
       file="$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"

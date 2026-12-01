@@ -65,6 +65,8 @@ function test_wait_for_change_calls_inotifywait_on_linux() {
   bashunit::watch::wait_for_change "inotifywait" "tests/" 2>/dev/null || true
 
   assert_have_been_called inotifywait
+  assert_have_been_called_with_args inotifywait --quiet --recursive --event modify,create,delete,move \
+    --include '.*\.sh$' tests/
 }
 
 function test_wait_for_change_calls_fswatch_on_macos() {
@@ -73,6 +75,7 @@ function test_wait_for_change_calls_fswatch_on_macos() {
   bashunit::watch::wait_for_change "fswatch" "tests/" 2>/dev/null || true
 
   assert_have_been_called fswatch
+  assert_have_been_called_with_args fswatch --recursive --include='.*\.sh$' --exclude='.*' --one-event tests/
 }
 
 function test_wait_for_change_does_nothing_for_unknown_tool() {
@@ -169,4 +172,89 @@ function test_watch_runs_the_exact_id_without_the_watch_directory() {
   printf '%s\n' 'test_id_watch_target() { assert_same ok ok; }' >"$fixture"
   output=$(bashunit::watch::run_tests src/ --no-parallel --id "$fixture::test_id_watch_target")
   assert_contains '1 passed' "$output"
+}
+
+function test_watch_keeps_running_after_failed_exact_test_iterations() {
+  local fixture output code=0
+  fixture=$(bashunit::temp_file)
+  printf 'function %s() { assert_same x y; }\n' test_watch_iteration_failure >"$fixture"
+  output=$(bash -e -c '
+    source "$1/src/cli/watch.sh"
+    source "$1/src/main/validate.sh"
+    BASHUNIT_ROOT_DIR="$1"
+    _BASHUNIT_COLOR_PASSED="" _BASHUNIT_COLOR_DEFAULT="" _BASHUNIT_COLOR_SKIPPED=""
+    function bashunit::watch::is_available() { echo fswatch; }
+    count=0
+    function bashunit::watch::wait_for_change() {
+      count=$((count + 1))
+      echo "watch iteration $count completed"
+      if [ "$count" -eq 2 ]; then exit 0; fi
+    }
+    bashunit::watch::run "$2" --skip-env-file --no-parallel --id "$2::test_watch_iteration_failure"
+  ' _ "$PWD" "$fixture" 2>&1) || code=$?
+  assert_same 0 "$code"
+  assert_contains 'watch iteration 2 completed' "$output"
+}
+
+function test_watch_rejects_an_invalid_exact_id_before_waiting() {
+  local output code=0
+  output=$(bash -e -c '
+    source "$1/src/cli/watch.sh"
+    source "$1/src/main/validate.sh"
+    BASHUNIT_ROOT_DIR="$1"
+    _BASHUNIT_COLOR_PASSED="" _BASHUNIT_COLOR_DEFAULT="" _BASHUNIT_COLOR_SKIPPED=""
+    function bashunit::watch::is_available() { echo fswatch; }
+    function bashunit::watch::wait_for_change() { echo unexpected_wait; exit 0; }
+    bashunit::watch::run . --skip-env-file --id malformed
+  ' _ "$PWD" 2>&1) || code=$?
+  assert_same 1 "$code"
+  assert_contains 'Error: --id' "$output"
+  assert_not_contains unexpected_wait "$output"
+}
+
+function test_watch_iteration_keeps_nested_command_failure_status() {
+  local fixture output
+  fixture=$(bashunit::temp_file)
+  printf '%s\n' 'test_watch_nested_status() {' \
+    '  local code=0' \
+    '  local file="$BASHUNIT_ROOT_DIR/tests/acceptance/fixtures/test_bashunit_report_json.sh"' \
+    '  "$BASHUNIT_ROOT_DIR/bashunit" --no-parallel --id "$file::test_json_fail_with_quote" >/dev/null || code=$?' \
+    '  assert_same 1 "$code"' '}' >"$fixture"
+  output=$(bashunit::watch::run_tests "$fixture" --skip-env-file --no-parallel \
+    --id "$fixture::test_watch_nested_status")
+  assert_contains '1 passed' "$output"
+}
+
+function test_watch_polling_detects_an_explicit_file_with_another_extension() {
+  local dir sentinel fixture output
+  dir=$(bashunit::temp_dir)
+  sentinel="$dir/sentinel"
+  fixture="$dir/fixture.bash"
+  touch -t 200001010000 "$sentinel"
+  touch "$fixture"
+  output=$(bashunit::watch::_poll_changes "$sentinel" "$fixture")
+  assert_same "$fixture" "$output"
+  output=$(bashunit::watch::_poll_changes "$sentinel" "$dir")
+  assert_empty "$output"
+}
+
+function test_watch_native_backends_keep_an_explicit_file_with_another_extension() {
+  local dir fixture
+  dir=$(bashunit::temp_dir)
+  fixture="$dir/fixture.bash"
+  touch "$fixture"
+  bashunit::spy inotifywait
+  bashunit::spy fswatch
+  bashunit::watch::wait_for_change inotifywait "$fixture"
+  bashunit::watch::wait_for_change fswatch "$fixture"
+  assert_have_been_called_with_args inotifywait --quiet --recursive --event modify,create,delete,move "$fixture"
+  assert_have_been_called_with_args fswatch --recursive --one-event "$fixture"
+}
+
+function test_watch_preserves_an_early_test_file_exit_status() {
+  local fixture status=0
+  fixture=$(bashunit::temp_file)
+  printf '%s\n' 'exit 200' >"$fixture"
+  bashunit::watch::run_tests "$fixture" --skip-env-file >/dev/null 2>&1 || status=$?
+  assert_same 200 "$status"
 }

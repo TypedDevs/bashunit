@@ -191,6 +191,12 @@ function test_id_limits_cached_failures_to_the_selected_file() {
   printf '%s\n' 'tests/one_test.sh:test_id_cached' 'tests/two_test.sh:test_id_cached' >"$dir/.bashunit/last-failed"
   output=$(cd "$dir" && "$binary" --list --rerun-failed --id 'tests/one_test.sh::test_id_cached' 2>/dev/null)
   assert_same 'tests/one_test.sh::test_id_cached' "$output"
+  local path absolute
+  absolute=$(cd "$dir" && pwd)
+  for path in './tests/one_test.sh' "$absolute/tests/one_test.sh"; do
+    output=$(cd "$dir" && "$binary" --list --rerun-failed --id "$path::test_id_cached" 2>/dev/null)
+    assert_same "$path::test_id_cached" "$output"
+  done
   (cd "$dir" && "$binary" --id 'tests/one_test.sh::test_id_cached' >/dev/null)
   assert_same 'tests/two_test.sh:test_id_cached' "$(cat "$dir/.bashunit/last-failed")"
 }

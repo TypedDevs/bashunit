@@ -277,3 +277,24 @@ function run_indexed_metadata_fixture() {
   assert_same '2' "$(wc -l <"$dir/beta" | tr -d ' ')"
   assert_file_not_exists "$dir/unexpected"
 }
+
+function test_annotation_abort_on_a_helper_has_no_rerun_id() {
+  local file output status=0
+  file="$(bashunit::temp_file)"
+  printf '%s\n' '# @retry abc' 'invalid_retry_helper() { :; }' \
+    'test_after_invalid_helper() { assert_same ok ok; }' >"$file"
+  output=$(./bashunit --parallel --output json "$file" 2>/dev/null) || status=$?
+  assert_same 1 "$status"
+  assert_contains 'invalid_retry_helper' "$output"
+  assert_not_contains '"id":' "$output"
+}
+
+function test_annotation_abort_keeps_the_id_in_a_file_with_multiple_tests() {
+  local file output status=0
+  file="$(bashunit::temp_file)"
+  printf '%s\n' '# @retry abc' 'test_bad_retry_id() { :; }' \
+    'test_after_bad_retry_id() { assert_same ok ok; }' >"$file"
+  output=$(./bashunit --parallel --output json "$file" 2>/dev/null) || status=$?
+  assert_same 1 "$status"
+  assert_contains "\"id\": \"$file::test_bad_retry_id\"" "$output"
+}

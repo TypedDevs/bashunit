@@ -84,7 +84,7 @@ function bashunit::runner::list_functions() {
       tags_json="$tags_json\"$(bashunit::reports::__json_escape "$tag")\""
     done
 
-    bashunit::reports::__json_escape_to_slot "$test_id"
+    bashunit::reports::__json_escape_to_slot "$test_id" true
     local escaped_id=$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT
     local item
     item="{\"file\":\"$(bashunit::reports::__json_escape "$script")\""

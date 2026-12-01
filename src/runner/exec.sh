@@ -149,7 +149,7 @@ function bashunit::runner::call_test_functions() {
   if ! bashunit::helper::annotations_validate "$script"; then
     # Recorded here rather than by the caller, which only has the exit status:
     # this frame still holds the offending function and the reason (#1335).
-    bashunit::runner::report_annotation_abort "$script"
+    bashunit::runner::report_annotation_abort "$script" "${functions_to_run[*]}"
     return 1
   fi
 

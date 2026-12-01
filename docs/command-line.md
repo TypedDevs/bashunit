@@ -1529,7 +1529,13 @@ bashunit bench --filter "parse"
 Dedicated watch subcommand that uses **OS file-event notifications** (no
 polling) to re-run tests as soon as a `.sh` file changes. Any option accepted
 by `bashunit test` is also accepted here, in any position: the path is whichever
-argument is not an option or an option's value.
+argument is not an option or an option's value. With `--id`, the selected test
+file is watched by default. An explicit file is watched regardless of its
+extension. An explicit directory watches its `.sh` files while rerunning the
+selected ID.
+
+Failed tests keep the watch loop running so the next edit can rerun them.
+Invalid test options end the command with an error.
 
 When neither `inotifywait` nor `fswatch` is installed, it no longer fails:
 it falls back to a **pure-shell polling loop** and prints a short notice.
@@ -1551,6 +1557,12 @@ bashunit watch tests/ --filter user
 
 # Watch with simple output
 bashunit watch tests/ --simple
+
+# Rerun one exact test when its file changes
+bashunit watch --id 'tests/login_test.sh::test_login'
+
+# Watch source files while rerunning one exact test
+bashunit watch src/ --id 'tests/login_test.sh::test_login'
 ```
 :::
 

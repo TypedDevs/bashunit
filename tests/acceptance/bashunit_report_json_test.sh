@@ -143,3 +143,30 @@ function test_json_ids_preserve_paths_provider_rows_and_hook_boundaries() {
   assert_same true "$matches"
   assert_same "2" "$(jq '[.tests[] | select(.status == "failed" and (has("id") | not))] | length' "$report")"
 }
+
+# @data_provider provide_json_id_modes
+function test_json_ids_round_trip_control_characters_in_paths() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Windows filenames cannot contain control characters"
+    return
+  fi
+  if [ "$JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
+  local mode="$1" dir fixture report listing id output replay code=0
+  dir="$(bashunit::temp_dir json_control_identity)"
+  fixture="$dir/"$'\007\033[31m'"control_test.sh"
+  report="$dir/results.json"
+  printf 'function %s() { assert_same x y; }\n' test_json_control_identity >"$fixture"
+
+  listing=$(./bashunit --env "$TEST_ENV_FILE" --list --list-format json --id "$fixture::test_json_control_identity")
+  id=$(jq -r '.tests[0].id' <<<"$listing")
+  assert_same "$fixture::test_json_control_identity" "$id"
+
+  output=$(./bashunit "$mode" --env "$TEST_ENV_FILE" --output json --report-json "$report" \
+    --id "$fixture::test_json_control_identity") || true
+  assert_same "$id" "$(jq -r '.tests[0].id' <<<"$output")"
+  assert_same "$id" "$(jq -r '.tests[0].id' "$report")"
+  replay=$(./bashunit "$mode" --env "$TEST_ENV_FILE" --output json --id "$id" 2>&1) || code=$?
+  assert_same 1 "$code"
+  assert_same 1 "$(jq '.summary.failed' <<<"$replay")"
+  assert_same "$id" "$(jq -r '.tests[0].id' <<<"$replay")"
+}

@@ -194,10 +194,12 @@ function test_failure_summary_quotes_the_rerun_command() {
   dir="$(bashunit::temp_dir)"
   file="$dir/owner's login.sh"
   _write_location_fixture "$file" \
-    'test_quoted_rerun() { assert_same yes no; }' \
+    'test_quoted_rerun() { assert_same "C:\code" "D:\work"; }' \
     'test_quoted_rerun_longer() { assert_same ok ok; }'
   output="$(./bashunit --skip-env-file --no-parallel --no-color "$file" || true)"
   command="$(printf '%q test --id %q' ./bashunit "$file::test_quoted_rerun")"
+  assert_contains "|    Expected 'C:\code'" "$output"
+  assert_contains 'assert_same "C:\code" "D:\work"' "$output"
   assert_contains "Rerun: $command" "$output"
   command="${output#*Rerun: }"
   command="${command%%$'\n'*}"
