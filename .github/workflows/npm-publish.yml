@@ -6,8 +6,12 @@ on:
   workflow_dispatch:
 
 jobs:
+  verify:
+    uses: ./.github/workflows/build.yml
+
   publish:
     name: Publish bashunit to npm
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -33,32 +37,18 @@ jobs:
           npm install -g npm@latest
           echo "npm version after upgrade: $(npm -v)"
 
-      - name: Set up Go
-        uses: actions/setup-go@v7
+      - name: Download verified binary
+        uses: actions/download-artifact@v4
         with:
-          go-version: '1.25'
-          cache: false
-
-      - name: Install standalone build optimizer
-        shell: bash
-        run: |
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-          go install mvdan.cc/sh/v3/cmd/shfmt@v3.13.1
-
-      - name: Build bashunit single-file binary
-        shell: bash
-        run: ./build.sh bin
-
-      - name: Verify build artifact exists
-        shell: bash
-        run: |
-          test -x bin/bashunit || { echo "bin/bashunit missing or not executable"; exit 1; }
+          name: bashunit
+          path: bin
 
       # No token: npm authenticates via GitHub OIDC (Trusted Publishing).
       # Configure the trusted publisher once at npmjs.com -> bashunit -> Settings.
       # Provenance is generated automatically.
       - name: Publish to npm
         run: |
+          chmod +x bin/bashunit
           echo "publishing with npm $(npm -v)"
           echo "OIDC request url present: ${ACTIONS_ID_TOKEN_REQUEST_URL:+yes}${ACTIONS_ID_TOKEN_REQUEST_URL:-NO}"
           npm publish --access public --loglevel verbose

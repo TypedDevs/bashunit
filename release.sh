@@ -524,8 +524,6 @@ function release::sandbox::run() {
   # Create and setup sandbox
   release::sandbox::create
   release::sandbox::setup_git
-  release::sandbox::mock_gh
-  release::sandbox::mock_git_push
 
   release::log_info "Starting sandbox release simulation..."
   release::blank_line
@@ -543,6 +541,8 @@ function release::sandbox::run() {
   release::blank_line
   release::update_checksum
 
+  release::sandbox::mock_gh
+  release::sandbox::mock_git_push
   release::blank_line
   # Commit changes (confirmations skipped in sandbox)
   release::log_info "Creating release commit..."
@@ -758,13 +758,15 @@ function release::update_changelog() {
 
 function release::build_project() {
   if [[ "$DRY_RUN" == true ]]; then
-    release::log_dry_run "Would run: ./build.sh bin"
+    release::log_dry_run "Would run: ./build.sh --verify bin"
     return
   fi
 
-  release::log_info "Building project..."
-  ./build.sh bin
-  release::log_success "Build completed"
+  release::log_info "Building and verifying project..."
+  # The release suite compares color snapshots even in a non-interactive shell.
+  NO_COLOR='' BASHUNIT_NO_COLOR=false BASHUNIT_PARALLEL_JOBS="${BASHUNIT_PARALLEL_JOBS:-4}" \
+    ./build.sh --verify bin || return $?
+  release::log_success "Build verified"
 }
 
 function release::get_checksum() {

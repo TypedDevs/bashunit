@@ -381,7 +381,37 @@ function test_build_project_dry_run_does_not_execute() {
   DRY_RUN=false
 
   assert_contains "DRY-RUN" "$result"
-  assert_contains "Would run" "$result"
+  assert_contains "Would run: ./build.sh --verify bin" "$result"
+}
+
+# @data_provider provider_release_build_exit_codes
+function test_build_project_verifies_artifact_and_preserves_exit_code() {
+  local expected_code=$1
+  local temp_dir actual_code
+  temp_dir=$(bashunit::temp_dir)
+  cat >"$temp_dir/build.sh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >build-args
+exit "${RELEASE_TEST_BUILD_EXIT_CODE:-0}"
+EOF
+  chmod +x "$temp_dir/build.sh"
+
+  if (
+    cd "$temp_dir" || return 1
+    export RELEASE_TEST_BUILD_EXIT_CODE="$expected_code"
+    release::build_project >/dev/null 2>&1
+  ); then
+    actual_code=0
+  else
+    actual_code=$?
+  fi
+
+  assert_same "$expected_code" "$actual_code"
+  assert_same $'--verify\nbin' "$(cat "$temp_dir/build-args")"
+}
+
+function provider_release_build_exit_codes() {
+  printf '%s\n' 0 1 7
 }
 
 ##########################

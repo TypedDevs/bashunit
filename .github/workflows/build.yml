@@ -1,15 +1,11 @@
 name: Build Verification
 
 on:
-  pull_request:
-  push:
-    branches:
-      - main
+  workflow_call:
+  workflow_dispatch:
 
-concurrency:
-  # A retry of an older commit gets its own group.
-  group: build-${{ github.run_attempt == '1' && github.ref || github.run_id }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 
 jobs:
   build-verify:
@@ -44,3 +40,12 @@ jobs:
         shell: bash
         run: |
           ./build.sh --verify
+
+      - name: Save verified binary
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bashunit
+          path: bin/bashunit
+          if-no-files-found: error
+          overwrite: true

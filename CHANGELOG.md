@@ -17,6 +17,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - Parallel runs store smaller result files and collect totals faster on Bash 3 (#1488)
 - `assert_true` and `assert_false` suggest the `eval ` prefix when a quoted argument with spaces is not a command (#1469)
 - The globals guide shows how to load files and run tests relative to the test file's own directory (#1468)
+- The release script tests the standalone executable before tagging. npm publishes the verified Linux build after the macOS check passes
 
 ### Fixed
 
