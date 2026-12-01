@@ -205,8 +205,9 @@ function test_json_failure_locations_follow_the_first_assertion_in_the_test_body
   for document in "$output" "$(cat "$report")"; do
     assert_same '2,6,10,15' "$(jq -r '[.tests[] | select(.status == "failed" and .failure_location != null) |
       .failure_location.line] | sort | join(",")' <<<"$document")"
-    assert_same true "$(jq --arg file "$fixture" '[.tests[] | select(.failure_location != null) |
-      (.failure_location.file == $file and (.failure_location.line | type) == "number")] | all' <<<"$document")"
+    assert_same "$fixture" "$(jq -r '[.tests[].failure_location | values | .file] | unique[]' <<<"$document")"
+    assert_same true "$(jq '[.tests[].failure_location | values | (.line | type) == "number"] |
+      all' <<<"$document")"
     assert_same true "$(jq '[.tests[] | select(.id | endswith("::test_json_location_runtime") or
       endswith("::test_json_location_passes")) |
       (has("failure_location") and .failure_location == null)] | all' <<<"$document")"
