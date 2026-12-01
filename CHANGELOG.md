@@ -8,12 +8,12 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 - JSON execution reports include the run outcome and failing assertion location. Invalid arguments include a diagnostic (#1491)
 - Use `--list --output json` or `--dry-run --output json` to get test discovery as JSON (#1490)
-
 - Rerun one exact test function with `--id path::function`. Failure summaries print a copyable command, and JSON discovery and results include the same ID. Use `bashunit watch --id` to rerun it after edits, including after a failure (#1489)
 - A `bashunit` hook for the pre-commit framework blocks commits when a test fails (#1467)
 
 ### Changed
 
+- Test help starts with copyable commands for common workflows and groups options by task (#1492)
 - Parallel runs store smaller result files and collect totals faster on Bash 3 (#1488)
 - `assert_true` and `assert_false` suggest the `eval ` prefix when a quoted argument with spaces is not a command (#1469)
 - The globals guide shows how to load files and run tests relative to the test file's own directory (#1468)

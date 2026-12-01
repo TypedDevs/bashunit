@@ -106,98 +106,122 @@ EOF
 function bashunit::console_header::print_test_help() {
   cat <<EOF
 Usage: bashunit test [path] [options]
-  bashunit [path] [options]
+       bashunit [path] [options]
 
-Run test files. If no path is provided, searches for tests in BASHUNIT_DEFAULT_PATH.
+Run test files. Without a path, search BASHUNIT_DEFAULT_PATH.
+
+Examples:
+  Run the test at a line
+    bashunit test tests/login_test.sh:12
+  Preview a selection
+    bashunit test --list --filter login tests/
+  Replay failures from the previous run
+    bashunit test --rerun-failed
+  Print execution results as JSON
+    bashunit test --output json tests/
 
 Arguments:
   path                        File or directory containing tests
-    - Directories: runs all '*test.sh' files
-    - Wildcards: supported to match multiple files
+                              Directories run all '*test.sh' files.
+                              Wildcards can match multiple files.
 
 Options:
-  -a, --assert <fn> <args>    Run a standalone assert function (deprecated: use 'bashunit assert')
-  -e, --env, --boot <file>    Load a custom env/bootstrap file  (supports args)
-  --id <path::function>       Run one exact test function, including all its provider rows
-  -f, --filter <name>         Only run tests matching the name
-  --exclude-filter <name>     Skip tests whose name matches (repeatable)
-  --suite <name>              Run a [suite:<name>] from .bashunitrc (repeatable)
-  --list-suites               Print the suites defined in .bashunitrc and exit
-  --tag <expr>                Only run tests with matching @tag (repeatable, OR logic).
+
+Selection:
+  --id <path::function>        Run one exact function and all its provider rows
+  -f, --filter <name>          Only run matching test functions
+  --exclude-filter <name>      Skip matching functions (repeatable)
+  --suite <name>               Use [suite:<name>] from .bashunitrc (repeatable)
+  --list-suites                Print the suites in .bashunitrc and exit
+  --tag <expr>                 Match @tag expressions (repeatable, OR logic)
                               Supports 'a&&b' (AND) and '!a' (NOT)
-  --exclude-tag <name>        Skip tests with matching @tag (repeatable, exclude wins)
-  --sandbox                   Fail a test that runs an external command it did not mock
-  --sandbox-allow <cmd,...>   Commands the sandbox still allows (repeatable)
-  --log-junit, --report-junit <file>  Write JUnit XML report
-  --log-gha <file>            Write GitHub Actions annotations to a file
-  --gha-annotations <mode>    Annotations on stdout: auto (in GitHub Actions), always or never
-  -j, --jobs <N|auto>         Run tests in parallel with max N concurrent jobs ("auto" = CPU cores)
-  -p, --parallel              Run tests in parallel (unlimited concurrency)
-  --no-parallel               Run tests sequentially
-  -r, --report-html <file>    Write HTML report
-  --report-tap <file>         Write TAP version 13 report
-  --report-json <file>        Write machine-readable JSON report
-  --report-md <file>          Write a Markdown summary (auto-appended to \$GITHUB_STEP_SUMMARY)
-  -s, --simple                Simple output (dots)
-  --detailed                  Detailed output (default)
-  --output <format>           Report on stdout: text (default), tap, json or junit
-  -R, --run-all               Run all assertions (don't stop on first failure)
-  -S, --stop-on-failure       Stop on first failure
-      --pass-with-no-tests    Exit 0 when the run selects no tests
-  --test-timeout <seconds>    Fail a test if it runs longer than N seconds (0 = off)
-  --retry <n>                 Re-run a failed test up to N extra times (0 = off)
-  --repeat <n>                Run each selected test N times; it fails if any iteration fails
-  --random-order              Randomize test execution order
-  --order-by <mode>           Execution order: defined (default), defects (last run's failures first) or random
-  --seed <n>                  Seed for --random-order (reproducible shuffle)
-  --shard <i>/<n>             Run shard i of n (split the suite across runners)
-  --rerun-failed              Replay only the tests that failed on the last run (.bashunit/last-failed)
-  --changed [<ref>]           Run only the test files changed since <ref> (default: origin/HEAD, then HEAD)
-  --list, --dry-run           Print the tests that would run, then exit without running them
-  --list-format <fmt>         Rendering for --list: text (default) or json (also --output json)
-  --list-tags                 Print the tags of the selected files, one per line, then exit
-  -u, --snapshot-update       Rewrite existing snapshots from the actual value (combine with --filter)
-  --no-snapshot-create        Fail on a missing snapshot instead of recording it (for CI)
-  --snapshot-report-unused    List snapshot files no test resolved (full runs only, deletes nothing)
-  --snapshot-prune            Delete the snapshot files no test resolved (full runs only)
-  -vvv, --verbose             Show execution details
-  --debug [file]              Enable shell debug mode
-  --no-output                 Suppress all output
-  --failures-only             Only show failures (suppress passed/skipped/incomplete)
-  --show-skipped              Show the skipped tests summary at the end
-  --show-incomplete           Show the incomplete tests summary at the end
-  --fail-on-risky             Treat risky tests (no assertions) as failures
-  --fail-on-flaky             Treat flaky tests (passed only after a retry) as failures
-  --profile                   Report the slowest tests (count: BASHUNIT_PROFILE_COUNT, default 10)
-  --no-progress               Suppress real-time progress, show only final results
-  --show-output               Show test output on failure (default: enabled)
-  --no-output-on-failure      Hide test output on failure
-  --strict                    Enable strict shell mode (set -euo pipefail)
-  --skip-env-file             Skip .env loading, use shell environment only
-  -l, --login                 Run tests in login shell context
-  -w, --watch                 Watch for changes and re-run tests
-  --no-color                  Disable colored output (honors NO_COLOR env var)
-  -h, --help                  Show this help message
+  --exclude-tag <name>         Skip matching @tag values (repeatable)
+                              Exclusions win over inclusions.
+  --rerun-failed               Replay failures saved in .bashunit/last-failed
+  --changed [<ref>]            Select test files changed since <ref>
+                              Default: origin/HEAD, then HEAD
+  --list, --dry-run            Print selected tests without running them
+  --list-format <fmt>          List as text (default) or json
+                              Also accepts --list --output json
+  --list-tags                  Print selected tags, one per line, then exit
+  --shard <i>/<n>              Run shard i of n (split the suite across runners)
+
+Execution:
+  -p, --parallel               Run tests in parallel (unlimited concurrency)
+  -j, --jobs <N|auto>          Run up to N parallel jobs (auto = CPU cores)
+  --no-parallel                Run tests sequentially
+  -R, --run-all                Run all assertions after a failure
+  -S, --stop-on-failure        Stop on the first failure
+  --pass-with-no-tests         Exit 0 when the run selects no tests
+  --test-timeout <seconds>     Fail tests taking longer than N seconds (0 = off)
+  --retry <n>                  Retry failed tests up to N times (0 = off)
+  --repeat <n>                 Run each test N times, failing if any run fails
+  --order-by <mode>            Order by defined (default), defects or random
+                              Defects puts the previous run's failures first.
+  --random-order               Randomize test execution order
+  --seed <n>                   Set a reproducible random-order seed
+  --strict                     Enable strict shell mode (set -euo pipefail)
+  --sandbox                    Fail unmocked external commands
+  --sandbox-allow <cmd,...>    Allow commands in the sandbox (repeatable)
+  --fail-on-risky              Fail tests that have no assertions
+  --fail-on-flaky              Fail tests that pass only after a retry
+  -w, --watch                  Watch for changes and re-run tests
+
+Output and reports:
+  --output <format>            Stdout format: text (default), tap, json or junit
+  -s, --simple                 Show dots
+  --detailed                   Show detailed output (default)
+  --failures-only              Only show failures
+  --show-skipped               Show the skipped tests summary
+  --show-incomplete            Show the incomplete tests summary
+  --show-output                Show test output on failure (default: enabled)
+  --no-output-on-failure       Hide test output on failure
+  --no-progress                Hide real-time progress, show final results
+  --no-output                  Suppress all output
+  --no-color                   Disable colors (honors NO_COLOR)
+  -vvv, --verbose              Show execution details
+  --debug [file]               Enable shell debug mode
+  --profile                    Show the slowest tests
+                              Count: BASHUNIT_PROFILE_COUNT (default: 10)
+  --log-junit, --report-junit <file>
+                              Write a JUnit XML report
+  --log-gha <file>             Write GitHub Actions annotations to a file
+  --gha-annotations <mode>     Annotate stdout: auto, always or never
+                              Auto enables annotations in GitHub Actions.
+  -r, --report-html <file>     Write an HTML report
+  --report-tap <file>          Write a TAP version 13 report
+  --report-json <file>         Write a JSON report
+  --report-md <file>           Write a Markdown summary
+                              Auto-appends to \$GITHUB_STEP_SUMMARY.
+
+Snapshots:
+  -u, --snapshot-update        Rewrite snapshots (combine with --filter)
+  --no-snapshot-create         Fail on missing snapshots (for CI)
+  --snapshot-report-unused     List unused snapshots (requires a full run)
+  --snapshot-prune             Delete unused snapshots (requires a full run)
 
 Coverage:
   --coverage                   Enable code coverage tracking
   --coverage-paths <paths>     Source paths to track (default: auto-discover)
   --coverage-exclude <pats>    Patterns to exclude (comma-separated)
-  --coverage-report [file]     Output file (default: coverage/lcov.info)
-  --coverage-report-html [dir] HTML report (default: coverage/html)
-  --coverage-report-cobertura [file] Cobertura XML for GitLab/Azure/Jenkins (default: coverage/cobertura.xml)
-  --coverage-min <pct>         Fail if coverage below percentage
-  --coverage-diff <ref>        Report coverage only for lines changed since ref
-  --no-coverage-report         Disable file output, console only
+  --coverage-report [file]     Write LCOV (default: coverage/lcov.info)
+  --coverage-report-html [dir] Write HTML (default: coverage/html)
+  --coverage-report-cobertura [file]
+                              Write Cobertura XML for GitLab/Azure/Jenkins
+                              Default: coverage/cobertura.xml
+  --coverage-min <pct>         Fail if coverage is below this percentage
+  --coverage-diff <ref>        Report coverage of lines changed since ref
+  --no-coverage-report         Disable file output, report to the console
 
-Examples:
-  bashunit test tests/
-  bashunit test tests/unit/ --parallel
-  bashunit test --filter "user" tests/
-  bashunit test -a equals "foo" "foo"
-  bashunit test tests/ --coverage
-  bashunit test tests/ --coverage --coverage-min 80
-  bashunit test tests/ --coverage-report-html
+Environment and help:
+  -e, --env, --boot <file>     Load an env/bootstrap file (supports arguments)
+  --skip-env-file              Skip .env loading, use the shell environment
+  -l, --login                  Run tests in a login shell
+  -h, --help                   Show this help message
+
+Deprecated:
+  -a, --assert <fn> <args>     Run a standalone assertion
+                              deprecated: use 'bashunit assert'
 EOF
 }
 
