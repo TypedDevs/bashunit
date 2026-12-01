@@ -34,9 +34,8 @@ _BASHUNIT_SUITE_ARGS_OUT=""
 # Arguments: $1 - file, $2 - what is wrong, $3 - the offending line
 ##
 function bashunit::suites::_abort() {
-  printf "%sError: %s in %s: '%s'.%s\n" \
-    "${_BASHUNIT_COLOR_FAILED:-}" "$2" "$1" "$3" "${_BASHUNIT_COLOR_DEFAULT:-}" >&2
-  exit 1
+  bashunit::main::abort_argument_error "%sError: %s in %s: '%s'.%s\n" \
+    "${_BASHUNIT_COLOR_FAILED:-}" "$2" "$1" "$3" "${_BASHUNIT_COLOR_DEFAULT:-}"
 }
 
 ##
@@ -206,7 +205,6 @@ function bashunit::suites::resolve() {
   if [ -z "$defined" ]; then
     defined="none defined in .bashunitrc"
   fi
-  printf "%sError: unknown suite '%s'. Defined: %s.%s\n" \
-    "${_BASHUNIT_COLOR_FAILED:-}" "$wanted" "$defined" "${_BASHUNIT_COLOR_DEFAULT:-}" >&2
-  exit 1
+  bashunit::main::abort_argument_error "%sError: unknown suite '%s'. Defined: %s.%s\n" \
+    "${_BASHUNIT_COLOR_FAILED:-}" "$wanted" "$defined" "${_BASHUNIT_COLOR_DEFAULT:-}"
 }

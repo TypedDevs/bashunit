@@ -36,7 +36,11 @@ function bashunit::main::exec_tests() {
   # suite and exited 0, reporting a pass for tests the caller never asked for
   # and never saw named (#1263).
   if [ "$test_files_count" -eq 0 ] && [ "${_BASHUNIT_MAIN_PATHS_GIVEN:-false}" != true ]; then
-    printf "%sError: At least one file path is required.%s\n" "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}"
+    local message="Error: At least one file path is required."
+    if bashunit::env::is_json_output_enabled && ! bashunit::env::is_list_enabled; then
+      _BASHUNIT_TEST_ARGUMENT_ERRORS=true bashunit::main::abort_argument_error '%s\n' "$message"
+    fi
+    printf '%s%s%s\n' "$_BASHUNIT_COLOR_FAILED" "$message" "$_BASHUNIT_COLOR_DEFAULT"
     bashunit::console_header::print_help
     exit 1
   fi
@@ -247,19 +251,6 @@ function bashunit::main::exec_tests() {
     bashunit::reports::generate_report_tap "$BASHUNIT_REPORT_TAP"
   fi
 
-  if [ -n "$BASHUNIT_REPORT_JSON" ]; then
-    bashunit::reports::generate_report_json "$BASHUNIT_REPORT_JSON"
-  fi
-
-  # The same writers, aimed at stdout instead of a file, so a pipeline needs no
-  # temp file. Independent of the --report-* flags: both can be asked for in
-  # one run. Only one format can be active, hence the elif.
-  if bashunit::env::is_json_output_enabled; then
-    bashunit::reports::print_report_json
-  elif bashunit::env::is_junit_output_enabled; then
-    bashunit::reports::print_junit_xml
-  fi
-
   # Render the coverage reports; the data behind them was computed above.
   if bashunit::env::is_coverage_enabled; then
     if bashunit::coverage::is_diff_enabled; then
@@ -304,6 +295,19 @@ function bashunit::main::exec_tests() {
     fi
 
     bashunit::coverage::cleanup
+  fi
+
+  if [ -n "$BASHUNIT_REPORT_JSON" ]; then
+    bashunit::reports::generate_report_json "$BASHUNIT_REPORT_JSON" "$exit_code"
+  fi
+
+  # The same writers, aimed at stdout instead of a file, so a pipeline needs no
+  # temp file. Independent of the --report-* flags: both can be asked for in
+  # one run. Only one format can be active, hence the elif.
+  if bashunit::env::is_json_output_enabled; then
+    bashunit::reports::print_report_json "$exit_code"
+  elif bashunit::env::is_junit_output_enabled; then
+    bashunit::reports::print_junit_xml
   fi
 
   if bashunit::parallel::is_enabled; then

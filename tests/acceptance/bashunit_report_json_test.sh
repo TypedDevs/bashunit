@@ -164,9 +164,62 @@ function test_json_ids_round_trip_control_characters_in_paths() {
   output=$(./bashunit "$mode" --env "$TEST_ENV_FILE" --output json --report-json "$report" \
     --id "$fixture::test_json_control_identity") || true
   assert_same "$id" "$(jq -r '.tests[0].id' <<<"$output")"
+  assert_same "$fixture" "$(jq -r '.tests[0].failure_location.file' <<<"$output")"
+  assert_same 1 "$(jq '.tests[0].failure_location.line' <<<"$output")"
   assert_same "$id" "$(jq -r '.tests[0].id' "$report")"
   replay=$(./bashunit "$mode" --env "$TEST_ENV_FILE" --output json --id "$id" 2>&1) || code=$?
   assert_same 1 "$code"
   assert_same 1 "$(jq '.summary.failed' <<<"$replay")"
   assert_same "$id" "$(jq -r '.tests[0].id' <<<"$replay")"
+}
+
+# @data_provider provide_json_id_modes
+function test_json_failure_locations_follow_the_first_assertion_in_the_test_body() {
+  if [ "$JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
+  local mode="$1" dir fixture report output
+  dir="$(bashunit::temp_dir json_failure_location)"
+  fixture="$dir/failure location.sh"
+  report="$dir/results.json"
+  printf '%s\n' \
+    'test_json_location_direct() {' \
+    '  assert_same yes no' \
+    '}' \
+    'location_helper() { assert_same x y; }' \
+    'test_json_location_helper() {' \
+    '  location_helper' \
+    '}' \
+    'test_json_location_capture() {' \
+    '  assert_assertion_fails assert_same captured ignored' \
+    '  assert_same first actual' \
+    '  assert_same later actual' \
+    '}' \
+    'location_once_helper() { bashunit::assert_once; assert_same one two; }' \
+    'test_json_location_once() {' \
+    '  location_once_helper' \
+    '  assert_same ok ok' \
+    '}' \
+    'test_json_location_passes() { assert_same ok ok; }' \
+    'test_json_location_runtime() { return 1; }' >"$fixture"
+  output=$(./bashunit "$mode" --run-all --env "$TEST_ENV_FILE" --output json --report-json "$report" "$fixture") || true
+  local document
+  for document in "$output" "$(cat "$report")"; do
+    assert_same '2,6,10,15' "$(jq -r '[.tests[] | select(.status == "failed" and .failure_location != null) |
+      .failure_location.line] | sort | join(",")' <<<"$document")"
+    assert_same true "$(jq --arg file "$fixture" '[.tests[] | select(.failure_location != null) |
+      (.failure_location.file == $file and (.failure_location.line | type) == "number")] | all' <<<"$document")"
+    assert_same true "$(jq '[.tests[] | select(.id | endswith("::test_json_location_runtime") or
+      endswith("::test_json_location_passes")) |
+      (has("failure_location") and .failure_location == null)] | all' <<<"$document")"
+  done
+}
+
+function test_json_failure_location_points_to_the_mismatched_snapshot_assertion() {
+  local dir fixture output code=0
+  dir=$(bashunit::temp_dir json_snapshot_line)
+  fixture="$dir/location_test.sh"
+  printf '%s\n' 'test_json_snapshot_line() {' '  assert_match_snapshot "$SNAPSHOT_VALUE"' '}' >"$fixture"
+  SNAPSHOT_VALUE=before ./bashunit --env "$TEST_ENV_FILE" "$fixture" >/dev/null
+  output=$(SNAPSHOT_VALUE=after ./bashunit --env "$TEST_ENV_FILE" --output json "$fixture") || code=$?
+  assert_same 1 "$code"
+  assert_contains "\"file\": \"$fixture\", \"line\": 2" "$output"
 }

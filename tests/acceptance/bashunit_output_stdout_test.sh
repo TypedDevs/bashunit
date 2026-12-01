@@ -16,6 +16,63 @@ function set_up_before_script() {
   JUNIT_STDOUT=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --output junit "$FIXTURE" 2>/dev/null || true)
 }
 
+function test_completed_json_runs_report_the_outcome_in_both_channels() {
+  local report output code=0
+  report=$(bashunit::temp_file)
+  output=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --output json --report-json "$report" "$PASSING")
+  assert_contains '"outcome": "passed"' "$output"
+  assert_same "$output" "$(cat "$report")"
+  output=$(./bashunit --parallel --env "$TEST_ENV_FILE" --output json --report-json "$report" "$FIXTURE") || code=$?
+  assert_same 1 "$code"
+  assert_contains '"outcome": "tests_failed"' "$output"
+  assert_same "$output" "$(cat "$report")"
+}
+
+function test_json_outcome_includes_the_coverage_threshold_in_both_channels() {
+  local report output code=0
+  local fixtures=tests/acceptance/fixtures
+  report=$(bashunit::temp_file)
+  output=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --output json --report-json "$report" \
+    --coverage --no-coverage-report --coverage-min 100 --coverage-paths "$fixtures/coverage_engine_source.sh" \
+    "$fixtures/test_coverage_engine.sh" 2>/dev/null) || code=$?
+  assert_same 1 "$code"
+  assert_contains '"failed": 0' "$output"
+  assert_contains '"outcome": "tests_failed"' "$output"
+  assert_same "$output" "$(cat "$report")"
+}
+
+function test_json_outcome_keeps_verbose_output_and_replay_notices_off_stdout() {
+  local output errors cache
+  errors=$(bashunit::temp_file)
+  cache=$(bashunit::temp_dir)
+  output=$(BASHUNIT_RERUN_CACHE_DIR="$cache" ./bashunit --env "$TEST_ENV_FILE" \
+    --verbose --rerun-failed --output json "$PASSING" 2>"$errors")
+  assert_same '{' "${output%%$'\n'*}"
+  assert_not_contains 'Total files:' "$output"
+  assert_contains 'No previously failing tests recorded' "$(cat "$errors")"
+}
+
+function test_json_run_without_a_path_emits_a_usage_diagnostic() {
+  local errors output code=0
+  errors=$(bashunit::temp_file)
+  output=$(./bashunit --env "$TEST_ENV_FILE" --output json 2>"$errors") || code=$?
+  assert_same 1 "$code"
+  assert_contains 'invalid_arguments' "$output"
+  assert_not_contains 'Usage: bashunit' "$output"
+  assert_contains 'At least one file path is required' "$(cat "$errors")"
+}
+
+function test_empty_json_runs_report_the_selection_with_either_exit_policy() {
+  local output code=0
+  output=$(./bashunit --env "$TEST_ENV_FILE" --output json --filter absent "$PASSING") || code=$?
+  assert_same 1 "$code"
+  assert_contains '"outcome": "no_tests_selected"' "$output"
+  code=0
+  output=$(./bashunit --env "$TEST_ENV_FILE" --output json --pass-with-no-tests --filter absent "$PASSING") || code=$?
+  assert_same 0 "$code"
+  assert_contains '"outcome": "no_tests_selected"' "$output"
+}
+
 function test_output_json_emits_a_valid_json_document_on_stdout() {
   if [ "$JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
   local stdout="$JSON_STDOUT"
@@ -236,4 +293,66 @@ function test_the_duplicate_function_abort_is_reported_on_stderr() {
   stderr=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" "$dir/dup2_test.sh" 2>&1 >/dev/null || true)
 
   assert_contains "Duplicate test functions found" "$stderr"
+}
+
+function test_output_json_reports_unknown_options_in_either_flag_order() {
+  if [ "$JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
+  local stderr_file stdout code=0
+  stderr_file=$(bashunit::temp_file)
+  stdout=$(./bashunit --no-color --joobs 2 --output json 2>"$stderr_file") || code=$?
+  assert_same 1 "$code"
+  assert_same invalid_arguments "$(jq -r '.outcome' <<<"$stdout")"
+  assert_same "$(cat "$stderr_file")" "$(jq -r '.diagnostic' <<<"$stdout")"
+  code=0
+  stdout=$(./bashunit --no-color --output json --joobs 2 2>"$stderr_file") || code=$?
+  assert_same 1 "$code"
+  assert_same invalid_arguments "$(jq -r '.outcome' <<<"$stdout")"
+  assert_contains '--joobs' "$(jq -r '.diagnostic' <<<"$stdout")"
+}
+
+function test_output_json_reports_invalid_values_and_missing_values() {
+  if [ "$JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
+  local stderr_file stdout code=0
+  stderr_file=$(bashunit::temp_file)
+  stdout=$(./bashunit --output json --jobs invalid 2>"$stderr_file") || code=$?
+  assert_same 1 "$code"
+  assert_same invalid_arguments "$(jq -r '.outcome' <<<"$stdout")"
+  assert_contains '--jobs' "$(jq -r '.diagnostic' <<<"$stdout")"
+  code=0
+  stdout=$(./bashunit --output json --filter 2>"$stderr_file") || code=$?
+  assert_same 1 "$code"
+  assert_same invalid_arguments "$(jq -r '.outcome' <<<"$stdout")"
+  assert_contains '--filter' "$(jq -r '.diagnostic' <<<"$stdout")"
+  assert_not_contains 'unbound variable' "$(cat "$stderr_file")"
+}
+
+function test_argument_errors_respect_final_format_and_option_values() {
+  local stdout stderr_file
+  stderr_file=$(bashunit::temp_file)
+  stdout=$(./bashunit --joobs --output json --output text 2>"$stderr_file") || true
+  assert_empty "$stdout"
+  stdout=$(./bashunit --filter --output --joobs json 2>"$stderr_file") || true
+  assert_empty "$stdout"
+  stdout=$(./bashunit --output json --list --joobs 2>"$stderr_file") || true
+  assert_empty "$stdout"
+  stdout=$(./bashunit bench --output json --joobs 2>"$stderr_file") || true
+  assert_empty "$stdout"
+  stdout=$(BASHUNIT_OUTPUT_FORMAT=json ./bashunit --no-color --joobs 2>"$stderr_file") || true
+  assert_contains 'invalid_arguments' "$stdout"
+}
+
+# @data_provider provide_invalid_json_arguments
+function test_output_json_reports_selection_and_configuration_errors() {
+  if [ "$JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
+  local stderr_file stdout code=0
+  stderr_file=$(bashunit::temp_file)
+  stdout=$(./bashunit --no-color --output json "$1" "$2" 2>"$stderr_file") || code=$?
+  assert_same 1 "$code"
+  assert_same invalid_arguments "$(jq -r '.outcome' <<<"$stdout")"
+  assert_same "$(cat "$stderr_file")" "$(jq -r '.diagnostic' <<<"$stdout")"
+}
+
+function provide_invalid_json_arguments() {
+  printf '%s\n' '--id malformed' '--shard bad' '--suite __missing_json_suite__' \
+    '--env __missing_json_bootstrap__' '--jobs invalid'
 }

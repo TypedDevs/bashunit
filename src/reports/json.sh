@@ -46,7 +46,7 @@ function bashunit::reports::__json_escape() {
 # Arguments: $1 - output file
 ##
 function bashunit::reports::generate_report_json() {
-  bashunit::reports::print_report_json >"$1"
+  bashunit::reports::print_report_json "${2:-0}" >"$1"
 }
 
 ##
@@ -75,8 +75,16 @@ function bashunit::reports::print_report_json() {
     esac
   done
 
+  local outcome=passed
+  if [ "$total" -eq 0 ]; then
+    outcome=no_tests_selected
+  elif [ "$failed" -gt 0 ] || [ "${1:-0}" -ne 0 ]; then
+    outcome=tests_failed
+  fi
+
   {
     printf '{\n'
+    printf '  "outcome": "%s",\n' "$outcome"
     printf '  "summary": { "total": %d, "passed": %d, "failed": %d,' \
       "$total" "$passed" "$failed"
     printf ' "skipped": %d, "incomplete": %d, "flaky": %d, "duration_ms": %d },\n' \
@@ -103,6 +111,14 @@ function bashunit::reports::print_report_json() {
         "$file" "$name" "$status" "$duration"
       if [ -n "$test_function" ]; then
         printf ' "id": "%s",' "$id"
+      fi
+      local failure_line="${_BASHUNIT_REPORTS_TEST_FAILURE_LINES[$i]:-}"
+      if [ "$status" = failed ] && [ -n "$failure_line" ]; then
+        bashunit::reports::__json_escape_to_slot "${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}" true
+        printf ' "failure_location": { "file": "%s", "line": %d },' \
+          "$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT" "$failure_line"
+      else
+        printf ' "failure_location": null,'
       fi
       printf ' "retries": %d, "message": "%s" }%s\n' \
         "${_BASHUNIT_REPORTS_TEST_RETRIES[$i]:-0}" "$message" "$sep"

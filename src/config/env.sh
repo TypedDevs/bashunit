@@ -593,7 +593,7 @@ function bashunit::internal_log() {
 }
 
 function bashunit::env::is_verbose_enabled() {
-  [ "$BASHUNIT_VERBOSE" = "true" ]
+  [ "$BASHUNIT_VERBOSE" = "true" ] && ! bashunit::env::is_json_output_enabled
 }
 
 function bashunit::env::is_bench_mode_enabled() {

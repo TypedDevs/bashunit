@@ -60,6 +60,9 @@ function bashunit::state::export_subshell_context() {
 ##TEST_HOOK_MESSAGE=$encoded_test_hook_message\
 ##TEST_TITLE=$encoded_test_title\
 ##TEST_OUTPUT=$encoded_test_output##"
+  if [ -n "${_BASHUNIT_TEST_FAILURE_LINE:-}" ]; then
+    payload="$payload##TEST_FAILURE_LINE=$_BASHUNIT_TEST_FAILURE_LINE##"
+  fi
   printf '%s\n' "$payload"
 }
 
