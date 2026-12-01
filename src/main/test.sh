@@ -40,9 +40,8 @@ function bashunit::main::apply_suites() {
     case "$1" in
     --suite)
       if [ -z "${2:-}" ]; then
-        printf "%sError: --suite requires a name.%s\n" \
-          "${_BASHUNIT_COLOR_FAILED:-}" "${_BASHUNIT_COLOR_DEFAULT:-}" >&2
-        exit 1
+        bashunit::main::abort_argument_error "%sError: --suite requires a name.%s\n" \
+          "${_BASHUNIT_COLOR_FAILED:-}" "${_BASHUNIT_COLOR_DEFAULT:-}"
       fi
       has_suite=true
       suite_names[${#suite_names[@]}]="$2"
@@ -99,6 +98,11 @@ EOF
 }
 
 function bashunit::main::cmd_test() {
+  unset _BASHUNIT_TEST_ARGUMENT_ERRORS
+  local _BASHUNIT_TEST_ARGUMENT_ERRORS=true
+  # Suite expansion updates this local copy, which also retains argv when expansion fails.
+  local _BASHUNIT_MAIN_SUITE_ARGV
+  _BASHUNIT_MAIN_SUITE_ARGV=("$@")
   local _BASHUNIT_WATCH_CALLER="${_BASHUNIT_WATCH_PARENT_PID:-}"
   unset _BASHUNIT_WATCH_PARENT_PID
   local _BASHUNIT_RERUN_FULL_RUN=false
@@ -138,6 +142,9 @@ function bashunit::main::cmd_test() {
   # Pair any newly exported-by-necessity flag with a comment naming the exec'd
   # consumer, and extend tests/acceptance/fixtures/flag_env_leak/leak_probe.sh.
   while [ $# -gt 0 ]; do
+    if [ $# -lt 2 ] && bashunit::main::option_takes_value "$1"; then
+      bashunit::main::abort_argument_error 'Error: %s requires a value.\n' "$1"
+    fi
     case "$1" in
     -a | --assert)
       # Superseded by the `bashunit assert` subcommand. The help text has said
@@ -163,8 +170,8 @@ function bashunit::main::cmd_test() {
       ;;
     --id)
       if [ -z "${2:-}" ] || [ -n "$exact_id" ]; then
-        printf '%s\n' 'Error: --id requires one path::function value and cannot be repeated.' >&2
-        exit 1
+        bashunit::main::abort_argument_error \
+          '%s\n' 'Error: --id requires one path::function value and cannot be repeated.'
       fi
       exact_id="$2"
       shift
@@ -613,8 +620,7 @@ function bashunit::main::cmd_test() {
 
   if bashunit::env::is_list_enabled && [ -n "$cli_output_format" ]; then
     if [ -n "$cli_list_format" ] && [ "$cli_list_format" != "$cli_output_format" ]; then
-      printf '%s\n' 'Error: --output and --list-format must agree when listing tests.' >&2
-      exit 1
+      bashunit::main::abort_argument_error '%s\n' 'Error: --output and --list-format must agree when listing tests.'
     fi
     case "$cli_output_format" in
     text | json)
@@ -639,13 +645,12 @@ function bashunit::main::cmd_test() {
     _BASHUNIT_EXACT_FUNCTION=${_BASHUNIT_EXACT_FUNCTION//[%]25/%}
     if [ "$id_path" = "$exact_id" ] || [ -z "$id_path" ] ||
       [ -z "$_BASHUNIT_EXACT_FUNCTION" ] || [ "$raw_args_count" -gt 0 ] || [ -n "$assert_fn" ]; then
-      printf '%s\n' 'Error: --id expects one path::function and cannot be used with another path or assert mode.' >&2
-      exit 1
+      bashunit::main::abort_argument_error \
+        '%s\n' 'Error: --id expects one path::function and cannot be used with another path or assert mode.'
     fi
     bashunit::main::require_existing_path_or_exit "$id_path"
     if [ ! -f "$id_path" ]; then
-      printf '%s\n' 'Error: --id requires a regular test file.' >&2
-      exit 1
+      bashunit::main::abort_argument_error '%s\n' 'Error: --id requires a regular test file.'
     fi
     args[0]="$id_path"
     args_count=1
@@ -706,9 +711,8 @@ function bashunit::main::cmd_test() {
 
         inline_filter=$(bashunit::helper::find_function_at_line "$resolved_file" "$line_number")
         if [ -z "$inline_filter" ]; then
-          printf "%sError: No test function found at line %s in %s%s\n" \
+          bashunit::main::abort_argument_error "%sError: No test function found at line %s in %s%s\n" \
             "${_BASHUNIT_COLOR_FAILED}" "$line_number" "$resolved_file" "${_BASHUNIT_COLOR_DEFAULT}"
-          exit 1
         fi
         ;;
       esac
@@ -746,10 +750,9 @@ function bashunit::main::cmd_test() {
     bashunit::rerun::is_enabled && _partial_flag="--rerun-failed"
     bashunit::env::is_changed_enabled && _partial_flag="--changed"
     if [ -n "$_partial_flag" ]; then
-      printf "%sError: %s needs a full run; %s only runs a subset.%s\n" \
+      bashunit::main::abort_argument_error "%sError: %s needs a full run; %s only runs a subset.%s\n" \
         "${_BASHUNIT_COLOR_FAILED}" "$_snapshot_flag" "$_partial_flag" \
-        "${_BASHUNIT_COLOR_DEFAULT}" >&2
-      exit 1
+        "${_BASHUNIT_COLOR_DEFAULT}"
     fi
   fi
 
@@ -772,10 +775,14 @@ function bashunit::main::cmd_test() {
         args_count=${#args[@]}
       fi
     elif [ -z "$exact_id" ]; then
+      local notice_fd=1
+      if bashunit::env::is_json_output_enabled; then notice_fd=2; fi
       printf "%sNo previously failing tests recorded; running the full suite.%s\n" \
-        "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
+        "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}" >&"$notice_fd"
     fi
   fi
+
+  _BASHUNIT_TEST_ARGUMENT_ERRORS=false
 
   # Optional bootstrap. Absent is fine -- BASHUNIT_BOOTSTRAP defaults to
   # tests/bootstrap.sh, which most projects do not have. Present but broken is

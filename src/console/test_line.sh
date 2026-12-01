@@ -42,6 +42,7 @@ function bashunit::console_results::print_successful_test() {
 
 
 _BASHUNIT_CONSOLE_LOCATION_OUT=""
+_BASHUNIT_TEST_FAILURE_LINE=""
 # Set by the bashunit::assert_once flush to the footer of the failure it
 # reports, which happened earlier than the flush.
 _BASHUNIT_CONSOLE_LOCATION_PINNED=""
@@ -89,6 +90,9 @@ function bashunit::console_results::test_location_to_slot() {
 
   local test_source=${BASH_SOURCE[$test_frame]}
   local test_file=${_BASHUNIT_TEST_LOCATION_FILE:-$test_source}
+  if [ -z "${_BASHUNIT_TEST_FAILURE_LINE:-}" ]; then
+    _BASHUNIT_TEST_FAILURE_LINE=${BASH_LINENO[$((test_frame - 1))]}
+  fi
   _BASHUNIT_CONSOLE_LOCATION_OUT=$'\n'"    ${faint}at ${test_file}:${BASH_LINENO[$((test_frame - 1))]}${default}"
 
   if [ "$helper_frame" -eq 0 ]; then
@@ -232,6 +236,7 @@ $(bashunit::console_results::snapshot_line_diff \
       "$(cat "$snapshot_file")" "$actual_content")"
   fi
 
+  bashunit::console_results::test_location_to_slot
   bashunit::console_results::print_line "failed_snapshot" "$line"
 }
 

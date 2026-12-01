@@ -2,14 +2,51 @@
 
 # Input validation shared by every subcommand parser: unknown options, integer and path checks, shard parsing.
 
+function bashunit::main::abort_argument_error() {
+  local diagnostic
+  # Each caller supplies a literal format and passes user input as separate arguments.
+  # shellcheck disable=SC2059
+  diagnostic=$(printf "$@")
+  printf '%s\n' "$diagnostic" >&2
+  if [ "${_BASHUNIT_TEST_ARGUMENT_ERRORS:-false}" = true ] &&
+    bashunit::main::wants_argument_json "${_BASHUNIT_MAIN_SUITE_ARGV[@]+"${_BASHUNIT_MAIN_SUITE_ARGV[@]}"}"; then
+    bashunit::reports::__json_escape_to_slot "$diagnostic"
+    printf '{"outcome":"invalid_arguments","diagnostic":"%s"}\n' "$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
+  fi
+  exit 1
+}
+
+function bashunit::main::wants_argument_json() {
+  local format="${BASHUNIT_OUTPUT_FORMAT:-}"
+  local query="${BASHUNIT_LIST_TESTS:-false}"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    --output)
+      format="${2:-}"
+      if [ $# -gt 1 ]; then shift; fi
+      ;;
+    --list | --dry-run | --list-tags | --list-suites | -h | --help | -a | --assert)
+      query=true
+      if bashunit::main::option_takes_value "$1" && [ $# -gt 1 ]; then shift; fi
+      ;;
+    *)
+      if bashunit::main::option_takes_value "$1" && [ $# -gt 1 ]; then shift; fi
+      ;;
+    esac
+    shift
+  done
+  [ "$format" = json ] && [ "$query" = false ]
+}
+
+
 ##
 # Prints an "unknown option" error and exits non-zero.
 # Arguments: $1 - the offending argument, $2 - subcommand to name in the hint
 ##
 function bashunit::main::abort_unknown_option() {
-  printf "%sError: unknown option '%s'. Run 'bashunit %s --help' to list the available options.%s\n" \
-    "${_BASHUNIT_COLOR_FAILED}" "$1" "$2" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-  exit 1
+  bashunit::main::abort_argument_error \
+    "%sError: unknown option '%s'. Run 'bashunit %s --help' to list the available options.%s\n" \
+    "${_BASHUNIT_COLOR_FAILED}" "$1" "$2" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
 ##
@@ -19,9 +56,8 @@ function bashunit::main::abort_unknown_option() {
 function bashunit::main::require_non_negative_int_or_exit() {
   case "$1" in
   '' | *[!0-9]*)
-    printf "%sError: %s must be a non-negative integer, got '%s'.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "$2" "$1" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-    exit 1
+    bashunit::main::abort_argument_error "%sError: %s must be a non-negative integer, got '%s'.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$2" "$1" "${_BASHUNIT_COLOR_DEFAULT}"
     ;;
   esac
 }
@@ -40,9 +76,8 @@ function bashunit::main::require_non_negative_int_or_exit() {
 # Arguments: $1 - path, $2 - setting name
 ##
 function bashunit::main::report_path_is_a_directory() {
-  printf "%sError: %s is a directory, not a file: '%s'.%s\n" \
-    "$_BASHUNIT_COLOR_FAILED" "${2:-path}" "$1" "$_BASHUNIT_COLOR_DEFAULT" >&2
-  exit 1
+  bashunit::main::abort_argument_error "%sError: %s is a directory, not a file: '%s'.%s\n" \
+    "$_BASHUNIT_COLOR_FAILED" "${2:-path}" "$1" "$_BASHUNIT_COLOR_DEFAULT"
 }
 
 
@@ -66,30 +101,32 @@ function bashunit::main::report_unreadable_bootstrap() {
   # not -r -- and for a missing path "cannot read" understates "is not there".
   # Pointing --env at a directory or mistyping a filename are ordinary mistakes,
   # and one message sent the reader to permissions for both (#1262).
-  if [ ! -e "$boot_file" ]; then
-    printf "%sError: the bootstrap file does not exist: '%s'.%s\n" \
-      "$_BASHUNIT_COLOR_FAILED" "$boot_file" "$_BASHUNIT_COLOR_DEFAULT" >&2
-  elif [ -d "$boot_file" ]; then
-    printf "%sError: the bootstrap path is a directory, not a file: '%s'.%s\n" \
-      "$_BASHUNIT_COLOR_FAILED" "$boot_file" "$_BASHUNIT_COLOR_DEFAULT" >&2
-  elif [ ! -f "$boot_file" ]; then
-    # Readable, but not a regular file -- /dev/null and friends. The caller
-    # rejects on -f, so say that rather than blame permissions.
-    printf "%sError: the bootstrap path is not a regular file: '%s'.%s\n" \
-      "$_BASHUNIT_COLOR_FAILED" "$boot_file" "$_BASHUNIT_COLOR_DEFAULT" >&2
-  else
-    printf "%sError: cannot read the bootstrap file: '%s'.%s\n" \
-      "$_BASHUNIT_COLOR_FAILED" "$boot_file" "$_BASHUNIT_COLOR_DEFAULT" >&2
-  fi
+  local diagnostic
+  diagnostic=$(
+    if [ ! -e "$boot_file" ]; then
+      printf "%sError: the bootstrap file does not exist: '%s'.%s\n" \
+        "$_BASHUNIT_COLOR_FAILED" "$boot_file" "$_BASHUNIT_COLOR_DEFAULT"
+    elif [ -d "$boot_file" ]; then
+      printf "%sError: the bootstrap path is a directory, not a file: '%s'.%s\n" \
+        "$_BASHUNIT_COLOR_FAILED" "$boot_file" "$_BASHUNIT_COLOR_DEFAULT"
+    elif [ ! -f "$boot_file" ]; then
+      # Readable, but not a regular file -- /dev/null and friends. The caller
+      # rejects on -f, so say that rather than blame permissions.
+      printf "%sError: the bootstrap path is not a regular file: '%s'.%s\n" \
+        "$_BASHUNIT_COLOR_FAILED" "$boot_file" "$_BASHUNIT_COLOR_DEFAULT"
+    else
+      printf "%sError: cannot read the bootstrap file: '%s'.%s\n" \
+        "$_BASHUNIT_COLOR_FAILED" "$boot_file" "$_BASHUNIT_COLOR_DEFAULT"
+    fi
 
-  if [ "$raw" != "$boot_file" ] && [ -r "$raw" ]; then
-    printf "%s--env splits its value on the first space to pass bootstrap arguments,%s\n" \
-      "$_BASHUNIT_COLOR_FAINT" "$_BASHUNIT_COLOR_DEFAULT" >&2
-    printf "%sso a path containing one cannot be used. Set BASHUNIT_BOOTSTRAP='%s' instead.%s\n" \
-      "$_BASHUNIT_COLOR_FAINT" "$raw" "$_BASHUNIT_COLOR_DEFAULT" >&2
-  fi
-
-  exit 1
+    if [ "$raw" != "$boot_file" ] && [ -r "$raw" ]; then
+      printf "%s--env splits its value on the first space to pass bootstrap arguments,%s\n" \
+        "$_BASHUNIT_COLOR_FAINT" "$_BASHUNIT_COLOR_DEFAULT"
+      printf "%sso a path containing one cannot be used. Set BASHUNIT_BOOTSTRAP='%s' instead.%s\n" \
+        "$_BASHUNIT_COLOR_FAINT" "$raw" "$_BASHUNIT_COLOR_DEFAULT"
+    fi
+  )
+  bashunit::main::abort_argument_error '%s\n' "$diagnostic"
 }
 
 
@@ -126,9 +163,8 @@ function bashunit::main::require_existing_path_or_exit() {
   # -e, not -f: a directory is a valid argument, and a broken symlink is not.
   [ -e "$path" ] && return 0
 
-  printf "%sError: no such path: '%s'.%s\n" \
-    "${_BASHUNIT_COLOR_FAILED}" "$path" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-  exit 1
+  bashunit::main::abort_argument_error "%sError: no such path: '%s'.%s\n" \
+    "${_BASHUNIT_COLOR_FAILED}" "$path" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
 
@@ -183,9 +219,8 @@ function bashunit::main::refuse_shell_script_or_exit() {
   case "$script" in
   *.sh | *.bash)
     if [ -f "$script" ]; then
-      printf "%sError: %s needs a report file, got the shell script '%s'.%s\n" \
-        "$_BASHUNIT_COLOR_FAILED" "${2:-path}" "$1" "$_BASHUNIT_COLOR_DEFAULT" >&2
-      exit 1
+      bashunit::main::abort_argument_error "%sError: %s needs a report file, got the shell script '%s'.%s\n" \
+        "$_BASHUNIT_COLOR_FAILED" "${2:-path}" "$1" "$_BASHUNIT_COLOR_DEFAULT"
     fi
     ;;
   esac
@@ -211,9 +246,8 @@ function bashunit::main::require_writable_path_or_exit() {
     return 0
   fi
 
-  printf "%sError: %s cannot be written: '%s'.%s\n" \
-    "${_BASHUNIT_COLOR_FAILED}" "$2" "$path" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-  exit 1
+  bashunit::main::abort_argument_error "%sError: %s cannot be written: '%s'.%s\n" \
+    "${_BASHUNIT_COLOR_FAILED}" "$2" "$path" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
 # Writers may create missing ancestors, but cannot create a directory through a regular file.
@@ -241,9 +275,8 @@ function bashunit::main::require_creatable_path_or_exit() {
     return 0
   fi
 
-  printf "%sError: %s cannot be written: '%s'.%s\n" \
-    "${_BASHUNIT_COLOR_FAILED}" "$2" "$path" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-  exit 1
+  bashunit::main::abort_argument_error "%sError: %s cannot be written: '%s'.%s\n" \
+    "${_BASHUNIT_COLOR_FAILED}" "$2" "$path" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
 ##
@@ -267,9 +300,8 @@ function bashunit::main::validate_config_or_exit() {
   # 0 passes the non-negative check but means "run nothing", which would be a
   # silent no-op rather than the usage error it is.
   if [ "${BASHUNIT_REPEAT:-1}" -lt 1 ]; then
-    printf "%sError: BASHUNIT_REPEAT (--repeat) must be at least 1, got '%s'.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_REPEAT}" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-    exit 1
+    bashunit::main::abort_argument_error "%sError: BASHUNIT_REPEAT (--repeat) must be at least 1, got '%s'.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_REPEAT}" "${_BASHUNIT_COLOR_DEFAULT}"
   fi
   # Empty is the documented "no minimum" default, so only a set value is checked.
   if [ -n "${BASHUNIT_COVERAGE_MIN:-}" ]; then
@@ -305,9 +337,9 @@ function bashunit::main::validate_config_or_exit() {
       "${BASHUNIT_SHARD_TOTAL}" "BASHUNIT_SHARD_TOTAL"
     if [ "$BASHUNIT_SHARD_TOTAL" -lt 1 ] || [ "$BASHUNIT_SHARD_INDEX" -lt 1 ] ||
       [ "$BASHUNIT_SHARD_INDEX" -gt "$BASHUNIT_SHARD_TOTAL" ]; then
-      printf "%sError: BASHUNIT_SHARD_INDEX/BASHUNIT_SHARD_TOTAL must satisfy 1 <= index <= total.%s\n" \
-        "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-      exit 1
+      bashunit::main::abort_argument_error \
+        "%sError: BASHUNIT_SHARD_INDEX/BASHUNIT_SHARD_TOTAL must satisfy 1 <= index <= total.%s\n" \
+        "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}"
     fi
   fi
 
@@ -316,16 +348,14 @@ function bashunit::main::validate_config_or_exit() {
   # Left unchecked that is a green run of zero tests, the #871 failure shape.
   if bashunit::env::is_changed_enabled; then
     if ! bashunit::helper::git_is_repo; then
-      printf "%sError: --changed needs a git work tree; '%s' is not inside one.%s\n" \
-        "${_BASHUNIT_COLOR_FAILED}" "$PWD" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-      exit 1
+      bashunit::main::abort_argument_error "%sError: --changed needs a git work tree; '%s' is not inside one.%s\n" \
+        "${_BASHUNIT_COLOR_FAILED}" "$PWD" "${_BASHUNIT_COLOR_DEFAULT}"
     fi
     local _changed_ref
     _changed_ref="$(bashunit::helper::git_changed_ref)"
     if ! bashunit::helper::git_ref_exists "$_changed_ref"; then
-      printf "%sError: --changed cannot resolve the git ref '%s'.%s\n" \
-        "${_BASHUNIT_COLOR_FAILED}" "$_changed_ref" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-      exit 1
+      bashunit::main::abort_argument_error "%sError: --changed cannot resolve the git ref '%s'.%s\n" \
+        "${_BASHUNIT_COLOR_FAILED}" "$_changed_ref" "${_BASHUNIT_COLOR_DEFAULT}"
     fi
   fi
 
@@ -363,9 +393,9 @@ function bashunit::main::validate_config_or_exit() {
   case "${BASHUNIT_OUTPUT_FORMAT:-}" in
   '' | text | tap | json | junit) ;;
   *)
-    printf "%sError: unsupported output format '%s' for --output. Supported: text, tap, json, junit.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_OUTPUT_FORMAT}" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-    exit 1
+    bashunit::main::abort_argument_error \
+      "%sError: unsupported output format '%s' for --output. Supported: text, tap, json, junit.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_OUTPUT_FORMAT}" "${_BASHUNIT_COLOR_DEFAULT}"
     ;;
   esac
 
@@ -374,9 +404,9 @@ function bashunit::main::validate_config_or_exit() {
   case "${BASHUNIT_SANDBOX_ALLOW:-}" in
   '') ;;
   *[!A-Za-z0-9_.+,-]*)
-    printf "%sError: invalid --sandbox-allow value '%s'. Expected a comma-separated list of commands.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_SANDBOX_ALLOW}" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-    exit 1
+    bashunit::main::abort_argument_error \
+      "%sError: invalid --sandbox-allow value '%s'. Expected a comma-separated list of commands.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_SANDBOX_ALLOW}" "${_BASHUNIT_COLOR_DEFAULT}"
     ;;
   esac
 
@@ -385,9 +415,9 @@ function bashunit::main::validate_config_or_exit() {
   case "${BASHUNIT_GHA_ANNOTATIONS:-auto}" in
   auto | always | never) ;;
   *)
-    printf "%sError: unsupported mode '%s' for --gha-annotations. Supported: auto, always, never.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_GHA_ANNOTATIONS}" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-    exit 1
+    bashunit::main::abort_argument_error \
+      "%sError: unsupported mode '%s' for --gha-annotations. Supported: auto, always, never.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_GHA_ANNOTATIONS}" "${_BASHUNIT_COLOR_DEFAULT}"
     ;;
   esac
 
@@ -396,9 +426,9 @@ function bashunit::main::validate_config_or_exit() {
   case "${BASHUNIT_ORDER_BY:-defined}" in
   defined | defects | random) ;;
   *)
-    printf "%sError: unsupported order '%s' for --order-by. Supported: defined, defects, random.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_ORDER_BY}" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-    exit 1
+    bashunit::main::abort_argument_error \
+      "%sError: unsupported order '%s' for --order-by. Supported: defined, defects, random.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_ORDER_BY}" "${_BASHUNIT_COLOR_DEFAULT}"
     ;;
   esac
 
@@ -408,21 +438,19 @@ function bashunit::main::validate_config_or_exit() {
   # nothing — a silent false pass, not a missing feature.
   if [ -n "${BASHUNIT_COVERAGE_DIFF:-}" ]; then
     if ! bashunit::dependencies::has_git; then
-      printf "%sError: --coverage-diff needs git, which was not found.%s\n" \
-        "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-      exit 1
+      bashunit::main::abort_argument_error "%sError: --coverage-diff needs git, which was not found.%s\n" \
+        "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}"
     fi
     if ! bashunit::helper::git_is_repo; then
-      printf "%sError: --coverage-diff needs a git repository; '%s' is not inside one.%s\n" \
-        "${_BASHUNIT_COLOR_FAILED}" "$(pwd)" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-      exit 1
+      bashunit::main::abort_argument_error \
+        "%sError: --coverage-diff needs a git repository; '%s' is not inside one.%s\n" \
+        "${_BASHUNIT_COLOR_FAILED}" "$(pwd)" "${_BASHUNIT_COLOR_DEFAULT}"
     fi
     if ! bashunit::helper::git_ref_exists "${BASHUNIT_COVERAGE_DIFF}"; then
-      printf "%sError: --coverage-diff base '%s' does not resolve to a commit. \
+      bashunit::main::abort_argument_error "%sError: --coverage-diff base '%s' does not resolve to a commit. \
 On a shallow clone, fetch it first (git fetch --depth=... origin %s).%s\n" \
         "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_COVERAGE_DIFF}" \
-        "${BASHUNIT_COVERAGE_DIFF}" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-      exit 1
+        "${BASHUNIT_COVERAGE_DIFF}" "${_BASHUNIT_COLOR_DEFAULT}"
     fi
   fi
 
@@ -431,9 +459,9 @@ On a shallow clone, fetch it first (git fetch --depth=... origin %s).%s\n" \
   case "${BASHUNIT_LIST_FORMAT:-}" in
   text | json) ;;
   *)
-    printf "%sError: unsupported list format '%s' for --list-format. Supported: text, json.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_LIST_FORMAT}" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-    exit 1
+    bashunit::main::abort_argument_error \
+      "%sError: unsupported list format '%s' for --list-format. Supported: text, json.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_LIST_FORMAT}" "${_BASHUNIT_COLOR_DEFAULT}"
     ;;
   esac
 }
@@ -478,10 +506,9 @@ function bashunit::main::require_valid_tag_expression_or_exit() {
         ;;
       esac
       if [ -z "$term" ]; then
-        printf "%sError: invalid tag expression '%s' for --tag. \
+        bashunit::main::abort_argument_error "%sError: invalid tag expression '%s' for --tag. \
 Use 'a', 'a&&b', '!a' or 'a&&!b'.%s\n" \
-          "${_BASHUNIT_COLOR_FAILED}" "$expression" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-        exit 1
+          "${_BASHUNIT_COLOR_FAILED}" "$expression" "${_BASHUNIT_COLOR_DEFAULT}"
       fi
     done
   done
@@ -509,9 +536,9 @@ function bashunit::main::set_shard_or_exit() {
 
   if [ -z "$index" ] || [ -z "$total" ] ||
     [ "$total" -lt 1 ] || [ "$index" -lt 1 ] || [ "$index" -gt "$total" ]; then
-    printf "%sError: --shard must be <index>/<total> with 1 <= index <= total (e.g. 1/4).%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-    exit 1
+    bashunit::main::abort_argument_error \
+      "%sError: --shard must be <index>/<total> with 1 <= index <= total (e.g. 1/4).%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}"
   fi
 
   BASHUNIT_SHARD_INDEX="$index"

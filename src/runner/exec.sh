@@ -314,6 +314,7 @@ _BASHUNIT_RUNNER_TIMEOUT_SECS=0
 # Arguments: $1 test file, $2 function name, $@ test args
 ##
 function bashunit::runner::execute_test_body() {
+  _BASHUNIT_TEST_FAILURE_LINE=""
   local test_file=$1
   shift
   local fn_name=$1
@@ -864,6 +865,8 @@ function bashunit::runner::run_test() {
   # Retain the test's captured output for the report writers (JUnit
   # <system-out>): add_test consumes it in whichever status branch fires below.
   local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$fn_name"
+  bashunit::runner::extract_encoded_field "$test_execution_result" TEST_FAILURE_LINE
+  local _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=$_BASHUNIT_RUNNER_FIELD_OUT
   bashunit::reports::set_current_test_output "$runtime_output"
 
   # parse_result accumulates _BASHUNIT_TEST_EXIT_CODE; reset it so each test's

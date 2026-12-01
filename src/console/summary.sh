@@ -112,6 +112,9 @@ function bashunit::console_results::render_result() {
       _BASHUNIT_TESTS_INCOMPLETE + _BASHUNIT_TESTS_SNAPSHOT +
       _BASHUNIT_TESTS_FAILED + _BASHUNIT_TESTS_RISKY))
     if [ "$machine_total" -eq 0 ]; then
+      if bashunit::env::is_json_output_enabled && bashunit::env::is_pass_with_no_tests_enabled; then
+        return 0
+      fi
       return 1
     fi
     return 0

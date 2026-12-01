@@ -10,6 +10,7 @@ function bashunit::reports::__strip_ansi() {
   printf '%s' "$1" | sed -e 's/\x1b\[[0-9;]*[a-zA-Z]//g'
 }
 
+_BASHUNIT_REPORTS_TEST_FAILURE_LINES=()
 _BASHUNIT_REPORTS_TEST_FUNCTIONS=()
 _BASHUNIT_REPORTS_TEST_FILES=()
 _BASHUNIT_REPORTS_TEST_NAMES=()
@@ -95,6 +96,10 @@ function bashunit::reports::add_test() {
   local status="$5"
   local failure_message="${6:-}"
   local retries="${7:-0}"
+  local failure_line="${_BASHUNIT_REPORTS_CURRENT_FAILURE_LINE:-}"
+  case "$failure_line" in
+  '' | *[!0-9]*) failure_line="" ;;
+  esac
   local test_output="$_BASHUNIT_REPORTS_CURRENT_OUTPUT"
   _BASHUNIT_REPORTS_CURRENT_OUTPUT=""
 
@@ -142,7 +147,7 @@ function bashunit::reports::add_test() {
     fi
     if [ "$write_failed" = false ]; then
       printf '%s\0' "$file" "$test_name" "$status" "$duration" "$assertions" "$line" "$retries" \
-        "$has_failure" "$has_output" "${_BASHUNIT_REPORTS_CURRENT_FUNCTION:-}" \
+        "$has_failure" "$has_output" "${_BASHUNIT_REPORTS_CURRENT_FUNCTION:-}" "$failure_line" \
         >"$record" 2>/dev/null || write_failed=true
     fi
     if [ "$write_failed" = false ]; then
@@ -154,6 +159,7 @@ function bashunit::reports::add_test() {
     fi
   fi
 
+  _BASHUNIT_REPORTS_TEST_FAILURE_LINES[${#_BASHUNIT_REPORTS_TEST_FILES[@]}]="$failure_line"
   _BASHUNIT_REPORTS_TEST_FUNCTIONS[${#_BASHUNIT_REPORTS_TEST_FILES[@]}]="${_BASHUNIT_REPORTS_CURRENT_FUNCTION:-}"
   _BASHUNIT_REPORTS_TEST_FILES[${#_BASHUNIT_REPORTS_TEST_FILES[@]}]="$file"
   _BASHUNIT_REPORTS_TEST_NAMES[${#_BASHUNIT_REPORTS_TEST_NAMES[@]}]="$test_name"
@@ -186,6 +192,7 @@ function bashunit::reports::load_spooled() {
   # therefore in both places, and replaying it appended a second copy: a failing
   # set_up_before_script was reported as two failed tests where the console
   # summary of the same run said one.
+  _BASHUNIT_REPORTS_TEST_FAILURE_LINES=()
   _BASHUNIT_REPORTS_TEST_FUNCTIONS=()
   _BASHUNIT_REPORTS_TEST_FILES=()
   _BASHUNIT_REPORTS_TEST_NAMES=()
@@ -198,7 +205,7 @@ function bashunit::reports::load_spooled() {
   _BASHUNIT_REPORTS_TEST_OUTPUTS=()
 
   local record_token record file test_name status duration assertions failure_message line retries test_output
-  local has_failure has_output test_function
+  local has_failure has_output test_function failure_line
   while IFS= read -r record_token; do
     case "$record_token" in
       *[!0-9]* | "")
@@ -225,7 +232,8 @@ function bashunit::reports::load_spooled() {
         IFS= read -r -d '' retries &&
         IFS= read -r -d '' has_failure &&
         IFS= read -r -d '' has_output &&
-        IFS= read -r -d '' test_function
+        IFS= read -r -d '' test_function &&
+        { IFS= read -r -d '' failure_line || failure_line=""; }
     } <"$record"; then
       :
     else
@@ -255,6 +263,7 @@ function bashunit::reports::load_spooled() {
       continue
     fi
     local n=${#_BASHUNIT_REPORTS_TEST_FILES[@]}
+    _BASHUNIT_REPORTS_TEST_FAILURE_LINES[n]=$failure_line
     _BASHUNIT_REPORTS_TEST_FUNCTIONS[n]=$test_function
     _BASHUNIT_REPORTS_TEST_FILES[n]=$file
     _BASHUNIT_REPORTS_TEST_NAMES[n]=$test_name

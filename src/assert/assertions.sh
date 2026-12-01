@@ -33,6 +33,7 @@ _BASHUNIT_ASSERT_INNER_OUTPUT_OUT=""
 # Arguments: $1.. - the assertion and its arguments
 ##
 function bashunit::assert::_capture() {
+  local _BASHUNIT_TEST_FAILURE_LINE=""
   local before_passed=$_BASHUNIT_ASSERTIONS_PASSED
   local before_failed=$_BASHUNIT_ASSERTIONS_FAILED
   local before_guard=$_BASHUNIT_ASSERTION_FAILED_IN_TEST
