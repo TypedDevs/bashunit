@@ -101,6 +101,9 @@ EOF
 function bashunit::main::cmd_test() {
   local _BASHUNIT_RERUN_FULL_RUN=false
   local filter=""
+  local exact_id=""
+  local _BASHUNIT_EXACT_FUNCTION=""
+  export -n _BASHUNIT_EXACT_FUNCTION
   local tag_filter=""
   local exclude_tag_filter=""
   local -a _BASHUNIT_CLI_EXCLUDE_FILTERS=()
@@ -153,6 +156,14 @@ function bashunit::main::cmd_test() {
       bashunit::env::warn_deprecated \
         "\`$deprecated_assert_form\`" "\`bashunit assert\`"
       assert_fn="$2"
+      shift
+      ;;
+    --id)
+      if [ -z "${2:-}" ] || [ -n "$exact_id" ]; then
+        printf '%s\n' 'Error: --id requires one path::function value and cannot be repeated.' >&2
+        exit 1
+      fi
+      exact_id="$2"
       shift
       ;;
     -f | --filter)
@@ -603,6 +614,26 @@ function bashunit::main::cmd_test() {
     BASHUNIT_COVERAGE=true
   fi
 
+  if [ -n "$exact_id" ]; then
+    local id_path="${exact_id%::*}"
+    _BASHUNIT_EXACT_FUNCTION=${exact_id##*::}
+    _BASHUNIT_EXACT_FUNCTION=${_BASHUNIT_EXACT_FUNCTION//[%]3A/:}
+    _BASHUNIT_EXACT_FUNCTION=${_BASHUNIT_EXACT_FUNCTION//[%]25/%}
+    if [ "$id_path" = "$exact_id" ] || [ -z "$id_path" ] ||
+      [ -z "$_BASHUNIT_EXACT_FUNCTION" ] || [ "$raw_args_count" -gt 0 ] || [ -n "$assert_fn" ]; then
+      printf '%s\n' 'Error: --id expects one path::function and cannot be used with another path or assert mode.' >&2
+      exit 1
+    fi
+    bashunit::main::require_existing_path_or_exit "$id_path"
+    if [ ! -f "$id_path" ]; then
+      printf '%s\n' 'Error: --id requires a regular test file.' >&2
+      exit 1
+    fi
+    args[0]="$id_path"
+    args_count=1
+    _BASHUNIT_MAIN_PATHS_GIVEN=true
+  fi
+
   # Expand positional arguments and extract inline filters
   # Skip filter parsing for assert mode - args are not file paths
   local inline_filter=""
@@ -690,6 +721,7 @@ function bashunit::main::cmd_test() {
     fi
     local _partial_flag=""
     [ -n "$filter" ] && _partial_flag="--filter"
+    [ -n "$exact_id" ] && _partial_flag="--id"
     [ -n "$tag_filter" ] && _partial_flag="--tag"
     [ -n "$exclude_tag_filter" ] && _partial_flag="--exclude-tag"
     [ -n "${BASHUNIT_SHARD_INDEX:-}" ] && _partial_flag="--shard"
@@ -708,7 +740,7 @@ function bashunit::main::cmd_test() {
   # apply on top. With no recorded failures, fall back to the full suite.
   if [ -z "$assert_fn" ] && bashunit::rerun::is_enabled; then
     bashunit::rerun::load
-    if bashunit::rerun::has_entries; then
+    if [ -z "$exact_id" ] && bashunit::rerun::has_entries; then
       local -a _rerun_files=()
       local _rerun_file
       while IFS= read -r _rerun_file; do
@@ -721,7 +753,7 @@ function bashunit::main::cmd_test() {
         args=("${_rerun_files[@]}")
         args_count=${#args[@]}
       fi
-    else
+    elif [ -z "$exact_id" ]; then
       printf "%sNo previously failing tests recorded; running the full suite.%s\n" \
         "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
     fi
@@ -753,7 +785,7 @@ function bashunit::main::cmd_test() {
   elif [ "$raw_args_count" -eq 1 ]; then
     _rerun_scope="$_rerun_explicit_scope"
   fi
-  if [ -z "$assert_fn" ] && [ -z "$filter" ] && [ -z "$tag_filter" ] &&
+  if [ -z "$assert_fn" ] && [ -z "$exact_id" ] && [ -z "$filter" ] && [ -z "$tag_filter" ] &&
     [ -z "$exclude_tag_filter" ] && [ -z "${BASHUNIT_EXCLUDE_FILTER:-}" ] &&
     [ "$_bashunit_cli_exclude_filter_count" -eq 0 ] &&
     ! bashunit::env::is_shard_enabled && ! bashunit::env::is_changed_enabled &&

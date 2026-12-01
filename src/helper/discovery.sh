@@ -135,6 +135,9 @@ function bashunit::helper::get_functions_to_run() {
   for fn in $function_names; do
     local _fn_match=false
     case "$fn" in ${prefix}_*${filter}*) _fn_match=true ;; esac
+    if [ -n "${_BASHUNIT_EXACT_FUNCTION:-}" ] && [ "$fn" != "$_BASHUNIT_EXACT_FUNCTION" ]; then
+      _fn_match=false
+    fi
     # --exclude-filter wins over the include filter, mirroring how
     # --exclude-tag beats --tag.
     if [ "$_fn_match" = true ] && bashunit::helper::name_matches_exclude_filter "$prefix" "$fn"; then

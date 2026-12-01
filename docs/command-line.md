@@ -88,6 +88,7 @@ A missing literal path still fails with an error naming the path.
 | `-a, --assert <fn> <args>`     | Run a standalone assert function (deprecated: use [`bashunit assert`](#assert)) |
 | `-e, --env, --boot <file>`     | Load custom env/bootstrap file (supports args)   |
 | `-f, --filter <name>`          | Only run tests matching name                     |
+| `--id <path::function>`       | Select one test function by its exact ID          |
 | `--exclude-filter <name>`      | Skip tests whose name matches (repeatable)       |
 | `--suite <name>`               | Run a `[suite:<name>]` from `.bashunitrc` (repeatable) |
 | `--sandbox`                    | Fail a test that runs an external command it did not mock |
@@ -474,6 +475,16 @@ BASHUNIT_BOOTSTRAP_ARGS="staging verbose" bashunit test tests/
 
 See [Configuration: Bootstrap](/configuration#bootstrap) for more details.
 
+### Exact test ID
+
+Copy the rerun command from a failure summary, or pass a test's JSON `id` as one argument to `--id`. Run it from the same directory as the original command.
+
+```bash
+bashunit test --id 'tests/login_test.sh::test_login'
+```
+
+This runs only `test_login` in that file, including all its data-provider rows. Add `--list` to preview the selection. A missing function follows the usual empty-selection policy. The ID supplies the test file path. In the function part of an ID, `%25` represents `%` and `%3A` represents `:`, so namespaced functions can be replayed even when a filename contains `::`.
+
 ### Inline Filter Syntax
 
 You can also specify a filter directly in the file path using `::` or `:line` syntax:
@@ -482,7 +493,7 @@ You can also specify a filter directly in the file path using `::` or `:line` sy
 > `bashunit test path::function_name`
 
 ::: code-group
-```bash [Exact match]
+```bash [Function name filter]
 bashunit test tests/unit/example_test.sh::test_user_login
 ```
 ```bash [Partial match]
@@ -702,8 +713,8 @@ The `--report-json` flag writes machine-readable results for scripts, dashboards
 {
   "summary": { "total": 3, "passed": 2, "failed": 1, "skipped": 0, "incomplete": 0, "flaky": 0, "duration_ms": 42 },
   "tests": [
-    { "file": "tests/math_test.sh", "name": "it adds", "status": "passed", "duration_ms": 5, "retries": 0, "message": "" },
-    { "file": "tests/math_test.sh", "name": "it divides", "status": "failed", "duration_ms": 3, "retries": 0, "message": "Expected 2 but got 3" }
+    { "id": "tests/math_test.sh::test_it_adds", "file": "tests/math_test.sh", "name": "it adds", "status": "passed", "duration_ms": 5, "retries": 0, "message": "" },
+    { "id": "tests/math_test.sh::test_it_divides", "file": "tests/math_test.sh", "name": "it divides", "status": "failed", "duration_ms": 3, "retries": 0, "message": "Expected 2 but got 3" }
   ]
 }
 ```
@@ -1019,9 +1030,7 @@ error a real run reports.
 Test files are still *sourced* (that is how their functions are discovered), but
 no test body and no lifecycle hook runs, and no report file is written.
 
-A test using a `@data_provider` is listed **once**, by function: the id is the
-thing you can pass back to `--filter`, while the number of executions it expands
-to is a property of the run.
+A test using a `@data_provider` is listed **once**, by function. Pass its ID to `--id` to run all its rows.
 
 #### JSON output
 
@@ -1035,7 +1044,8 @@ to is a property of the run.
 {
   "count": 2,
   "tests": [
-    { "file": "tests/unit/example_test.sh", "function": "test_slow_path",
+    { "id": "tests/unit/example_test.sh::test_slow_path",
+      "file": "tests/unit/example_test.sh", "function": "test_slow_path",
       "name": "Slow path", "line": 12, "tags": ["slow"] }
   ]
 }

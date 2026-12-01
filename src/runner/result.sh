@@ -113,6 +113,7 @@ function bashunit::runner::publish_file_hook_failure() {
 ##
 function bashunit::runner::report_annotation_abort() {
   local test_file=$1
+  local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$_BASHUNIT_ANNOT_REJECT_FN_OUT"
 
   local normalized_fn
   normalized_fn="$(bashunit::helper::normalize_test_function_name \
@@ -151,6 +152,7 @@ function bashunit::runner::write_failure_result_output() {
   local fn_name=$2
   local error_msg=$3
   local raw_output="${4:-}"
+  local rerun_function=${5-$fn_name}
 
   local line_number
   line_number=$(bashunit::helper::get_function_line_number "$fn_name")
@@ -171,8 +173,13 @@ function bashunit::runner::write_failure_result_output() {
       "$test_file" "$line_number")
   fi
 
-  echo -e "$test_nr) $test_file:$line_number\n$error_msg$output_section$source_context" \
-    >>"$FAILURES_OUTPUT_PATH"
+  local failure_block="$test_nr) $test_file:$line_number\n$error_msg$output_section$source_context"
+  if [ -n "$rerun_function" ]; then
+    bashunit::helper::test_id_to_slot "$test_file" "$rerun_function"
+    printf '%b\n    Rerun: %q test --id %q\n' "$failure_block" "$0" "$_BASHUNIT_HELPER_TEST_ID_OUT"
+  else
+    printf '%b\n' "$failure_block"
+  fi >>"$FAILURES_OUTPUT_PATH"
 }
 
 function bashunit::runner::get_failure_source_context() {

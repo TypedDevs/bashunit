@@ -259,3 +259,19 @@ function test_a_data_provider_test_is_listed_once() {
 
   assert_same "$FIXTURES_PATH/provider.sh::test_provided" "$output"
 }
+
+function test_json_discovery_exposes_runnable_function_ids() {
+  if ! command -v jq >/dev/null 2>&1; then bashunit::skip "jq required"; return; fi
+  local output
+  output="$(./bashunit --list --list-format json "$ALPHA")"
+  assert_same "$ALPHA::test_alpha_one" "$(printf '%s' "$output" | jq -r '.tests[0].id')"
+}
+
+function test_test_id_encoding_keeps_paths_literal_and_escapes_percent_first() {
+  bashunit::helper::test_id_to_slot "a.sh::test_prefix" "test_login"
+  assert_same "a.sh::test_prefix::test_login" "$_BASHUNIT_HELPER_TEST_ID_OUT"
+  bashunit::helper::test_id_to_slot "a.sh" "test_prefix::test_login"
+  assert_same "a.sh::test_prefix%3A%3Atest_login" "$_BASHUNIT_HELPER_TEST_ID_OUT"
+  bashunit::helper::test_id_to_slot "a%3A.sh" "test_literal%3A"
+  assert_same "a%3A.sh::test_literal%253A" "$_BASHUNIT_HELPER_TEST_ID_OUT"
+}

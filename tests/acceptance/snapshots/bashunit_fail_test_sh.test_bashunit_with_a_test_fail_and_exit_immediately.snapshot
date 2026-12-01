@@ -7,6 +7,7 @@
 
 |1) ./tests/acceptance/fixtures/test_bashunit_when_exit_immediately_after_execution_error.sh:3
 |command not found (exit code 127)
+|    Rerun: ./bashunit test --id ./tests/acceptance/fixtures/test_bashunit_when_exit_immediately_after_execution_error.sh::test_error
 
 [90mTests:     [0m [31m1 failed[0m, 1 total
 [90mAssertions:[0m [31m0 failed[0m, 0 total

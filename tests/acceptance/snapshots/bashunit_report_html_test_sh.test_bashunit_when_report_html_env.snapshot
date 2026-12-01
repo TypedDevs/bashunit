@@ -16,6 +16,7 @@
 |    [90mat ./tests/acceptance/fixtures/test_bashunit_when_report_html.sh:8[0m
 |    [90mSource:[0m
 |    [90m8:[0m assert_empty "non empty"
+|    Rerun: ./bashunit test --id ./tests/acceptance/fixtures/test_bashunit_when_report_html.sh::test_fail
 
 [90mTests:     [0m [32m1 passed[0m, [33m1 skipped[0m, [36m1 incomplete[0m, [31m1 failed[0m, 4 total
 [90mAssertions:[0m [32m1 passed[0m, [33m1 skipped[0m, [36m1 incomplete[0m, [31m1 failed[0m, 4 total

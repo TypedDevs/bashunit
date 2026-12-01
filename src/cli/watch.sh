@@ -50,8 +50,20 @@ function bashunit::watch::run() {
 function bashunit::watch::run_tests() {
   local path="$1"
   shift
+  local extra_args
+  extra_args=("$@")
+  while [ $# -gt 0 ]; do
+    if [ "$1" = '--id' ]; then
+      "$BASHUNIT_ROOT_DIR/bashunit" test "${extra_args[@]+"${extra_args[@]}"}"
+      return $?
+    fi
+    if bashunit::main::option_takes_value "$1" && [ $# -gt 1 ]; then
+      shift
+    fi
+    shift
+  done
   # Re-invoke bashunit test in a subshell so state resets cleanly each run
-  "$BASHUNIT_ROOT_DIR/bashunit" test "$path" "$@"
+  "$BASHUNIT_ROOT_DIR/bashunit" test "$path" "${extra_args[@]+"${extra_args[@]}"}"
   return $?
 }
 

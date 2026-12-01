@@ -6,6 +6,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ### Added
 
+- Rerun one exact test function with `--id path::function`. Failure summaries print a copyable command, and JSON discovery and results include the same ID (#1489)
 - A `bashunit` hook for the pre-commit framework blocks commits when a test fails (#1467)
 
 ### Changed

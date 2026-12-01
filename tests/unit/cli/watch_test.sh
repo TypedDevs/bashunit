@@ -148,3 +148,25 @@ function test_cmd_watch_keeps_a_valueless_flag_from_eating_the_path() {
 
   assert_same "tests/ --parallel" "$output"
 }
+
+function test_cmd_watch_defaults_to_the_exact_id_file() {
+  bashunit::mock bashunit::watch::run echo
+  local output
+  output=$(bashunit::main::cmd_watch --id 'my dir/login::special_test.sh::test_login')
+  assert_same 'my dir/login::special_test.sh --id my dir/login::special_test.sh::test_login' "$output"
+}
+
+function test_cmd_watch_keeps_an_explicit_watch_directory_with_exact_id() {
+  bashunit::mock bashunit::watch::run echo
+  local output
+  output=$(bashunit::main::cmd_watch src/ --id 'tests/login_test.sh::test_login')
+  assert_same 'src/ --id tests/login_test.sh::test_login' "$output"
+}
+
+function test_watch_runs_the_exact_id_without_the_watch_directory() {
+  local fixture output
+  fixture=$(bashunit::temp_file)
+  printf '%s\n' 'test_id_watch_target() { assert_same ok ok; }' >"$fixture"
+  output=$(bashunit::watch::run_tests src/ --no-parallel --id "$fixture::test_id_watch_target")
+  assert_contains '1 passed' "$output"
+}

@@ -6,6 +6,8 @@
 [1mThere was 1 failure:[0m
 
 |1) tests/acceptance/fixtures/test_bashunit_when_a_test_returns_non_zero.sh:3
+|
+|    Rerun: ./bashunit test --id tests/acceptance/fixtures/test_bashunit_when_a_test_returns_non_zero.sh::test_returns_non_zero
 
 [90mTests:     [0m [31m1 failed[0m, 1 total
 [90mAssertions:[0m [31m0 failed[0m, 0 total

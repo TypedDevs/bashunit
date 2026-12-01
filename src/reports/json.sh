@@ -65,7 +65,11 @@ function bashunit::reports::print_report_json() {
     printf '  "tests": [\n'
     local seq=0
     for i in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
-      local file name status duration message sep
+      local file name status duration message sep test_function id
+      test_function="${_BASHUNIT_REPORTS_TEST_FUNCTIONS[$i]:-}"
+      bashunit::helper::test_id_to_slot "${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}" "$test_function"
+      bashunit::reports::__json_escape_to_slot "$_BASHUNIT_HELPER_TEST_ID_OUT"
+      id="$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
       bashunit::reports::__json_escape_to_slot "${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}"
       file="$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
       bashunit::reports::__json_escape_to_slot "${_BASHUNIT_REPORTS_TEST_NAMES[$i]:-}"
@@ -78,6 +82,9 @@ function bashunit::reports::print_report_json() {
       [ "$seq" -eq "$((total - 1))" ] && sep=""
       printf '    { "file": "%s", "name": "%s", "status": "%s", "duration_ms": %d,' \
         "$file" "$name" "$status" "$duration"
+      if [ -n "$test_function" ]; then
+        printf ' "id": "%s",' "$id"
+      fi
       printf ' "retries": %d, "message": "%s" }%s\n' \
         "${_BASHUNIT_REPORTS_TEST_RETRIES[$i]:-0}" "$message" "$sep"
       seq=$((seq + 1))

@@ -188,3 +188,32 @@ function test_failure_location_of_assert_once_survives_an_assertion_capture() {
   assert_contains "    in check_location_capture at $file:3" "$output"
   assert_not_contains "at $file:8" "$output"
 }
+
+function test_failure_summary_quotes_the_rerun_command() {
+  local dir file output command replay status=0
+  dir="$(bashunit::temp_dir)"
+  file="$dir/owner's login.sh"
+  _write_location_fixture "$file" \
+    'test_quoted_rerun() { assert_same yes no; }' \
+    'test_quoted_rerun_longer() { assert_same ok ok; }'
+  output="$(./bashunit --skip-env-file --no-parallel --no-color "$file" || true)"
+  command="$(printf '%q test --id %q' ./bashunit "$file::test_quoted_rerun")"
+  assert_contains "Rerun: $command" "$output"
+  command="${output#*Rerun: }"
+  command="${command%%$'\n'*}"
+  replay="$(BASHUNIT_NO_COLOR=true bash -c "$command")" || status=$?
+  assert_same 1 "$status"
+  assert_contains '1 failed, 1 total' "$replay"
+}
+
+function test_file_hook_failure_has_no_rerun_command() {
+  local dir file output
+  dir="$(bashunit::temp_dir)"
+  file="$dir/setup.sh"
+  _write_location_fixture "$file" \
+    'set_up_before_script() { return 1; }' \
+    'test_after_failed_setup() { assert_same ok ok; }'
+  output="$(./bashunit --skip-env-file --no-parallel --no-color "$file" 2>&1 || true)"
+  assert_contains 'set_up_before_script' "$output"
+  assert_not_contains 'Rerun:' "$output"
+}
