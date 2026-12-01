@@ -16,8 +16,9 @@ env:
   BASHUNIT_NO_NETWORK: 'true'
 
 concurrency:
-  group: tests-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # A retry of an older commit gets its own group.
+  group: tests-${{ github.workflow }}-${{ github.run_attempt == '1' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   ubuntu:
@@ -117,25 +118,9 @@ jobs:
         run: make test
 
   macos:
-    name: "macOS - ${{ matrix.name }}"
+    name: macOS tests
     runs-on: macos-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: "functional"
-            test_path: "tests/functional/*_test.sh"
-          - name: "unit 1/5"
-            test_path: "--shard 1/5 tests/unit"
-          - name: "unit 2/5"
-            test_path: "--shard 2/5 tests/unit"
-          - name: "unit 3/5"
-            test_path: "--shard 3/5 tests/unit"
-          - name: "unit 4/5"
-            test_path: "--shard 4/5 tests/unit"
-          - name: "unit 5/5"
-            test_path: "--shard 5/5 tests/unit"
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -146,34 +131,24 @@ jobs:
         run: cp .env.example .env
 
       - name: Run Tests
-        run: ./bashunit --parallel --jobs 4 ${{ matrix.test_path }}
+        shell: bash
+        run: |
+          failed=0
+          run_shards() {
+            local path=$1 count=$2 shard
+            for ((shard = 1; shard <= count; shard++)); do
+              echo "::group::$path shard $shard/$count"
+              ./bashunit --parallel --jobs 4 --shard "$shard/$count" "$path" || failed=1
+              echo "::endgroup::"
+            done
+          }
 
-  macos-acceptance:
-    name: "macOS - acceptance"
-    if: github.event_name == 'push'
-    runs-on: macos-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: "1/3"
-            test_path: "--shard 1/3 tests/acceptance"
-          - name: "2/3"
-            test_path: "--shard 2/3 tests/acceptance"
-          - name: "3/3"
-            test_path: "--shard 3/3 tests/acceptance"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Setup Config
-        run: cp .env.example .env
-
-      - name: "Run acceptance shard ${{ matrix.name }}"
-        run: ./bashunit --parallel --jobs 4 ${{ matrix.test_path }}
+          ./bashunit --parallel --jobs 4 tests/functional/*_test.sh || failed=1
+          run_shards tests/unit 5
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            run_shards tests/acceptance 3
+          fi
+          exit "$failed"
 
   windows:
     name: "Windows - ${{ matrix.name }}"

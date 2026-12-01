@@ -6,6 +6,11 @@ on:
     branches:
       - main
 
+concurrency:
+  # A retry of an older commit gets its own group.
+  group: build-${{ github.run_attempt == '1' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build-verify:
     name: "Build & Verify on ${{ matrix.os }}"
