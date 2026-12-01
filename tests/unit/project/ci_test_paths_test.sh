@@ -45,10 +45,8 @@ function ci_test_paths() {
 # in this file green, and this file exists because CI path rot has shipped
 # twice already (#960, and the coverage.yml case documented below).
 #
-# The floors sit under the current counts -- 18 `test_path:` keys, and 3
-# distinct `tests/` references once the workflows are deduplicated (fewer than
-# it looks, because most jobs share the same paths). They catch an extractor
-# returning nothing, which is what rot looks like.
+# The Windows matrix has nine test_path entries. The other extractor also
+# reads paths from shell steps, including the macOS shards.
 function test_the_extractors_still_find_the_paths_they_parse() {
   assert_greater_than 8 "$(cd "$ROOT_DIR" && ci_test_paths | wc -l)"
   assert_greater_than 1 "$(cd "$ROOT_DIR" && ci_referenced_test_paths | wc -l)"
