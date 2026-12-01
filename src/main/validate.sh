@@ -149,7 +149,7 @@ function bashunit::main::require_existing_path_or_exit() {
 ##
 function bashunit::main::option_takes_value() {
   case "$1" in
-  -a | --assert | -e | --env | --boot | -f | --filter | --exclude-filter | \
+  -a | --assert | -e | --env | --boot | -f | --filter | --id | --exclude-filter | \
     --tag | --exclude-tag | --sandbox-allow | --output | --list-format | \
     -j | --jobs | -r | --retry | --repeat | --test-timeout | --order-by | \
     --seed | --shard | --suite | --coverage-min | --coverage-paths | \

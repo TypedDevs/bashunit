@@ -109,10 +109,14 @@ function bashunit::runner::publish_file_hook_failure() {
 # No console line, unlike report_unusable_provider: the validator already printed
 # the reason to stderr, and the parent replays a worker's stderr for the file, so
 # printing here would report the same problem twice in two shapes.
-# Arguments: $1 - the test file
+# Arguments: $1 - the test file, $2 - its selected test functions
 ##
 function bashunit::runner::report_annotation_abort() {
   local test_file=$1
+  local _BASHUNIT_REPORTS_CURRENT_FUNCTION=""
+  case " $2 " in
+  *" $_BASHUNIT_ANNOT_REJECT_FN_OUT "*) _BASHUNIT_REPORTS_CURRENT_FUNCTION=$_BASHUNIT_ANNOT_REJECT_FN_OUT ;;
+  esac
 
   local normalized_fn
   normalized_fn="$(bashunit::helper::normalize_test_function_name \
@@ -151,6 +155,7 @@ function bashunit::runner::write_failure_result_output() {
   local fn_name=$2
   local error_msg=$3
   local raw_output="${4:-}"
+  local rerun_function=${5-$fn_name}
 
   local line_number
   line_number=$(bashunit::helper::get_function_line_number "$fn_name")
@@ -162,7 +167,7 @@ function bashunit::runner::write_failure_result_output() {
 
   local output_section=""
   if [ -n "$raw_output" ] && bashunit::env::is_show_output_on_failure_enabled; then
-    output_section="\n    Output:\n$raw_output"
+    output_section=$'\n    Output:\n'"$raw_output"
   fi
 
   local source_context=""
@@ -171,8 +176,13 @@ function bashunit::runner::write_failure_result_output() {
       "$test_file" "$line_number")
   fi
 
-  echo -e "$test_nr) $test_file:$line_number\n$error_msg$output_section$source_context" \
-    >>"$FAILURES_OUTPUT_PATH"
+  local failure_block="$test_nr) $test_file:$line_number"$'\n'"$error_msg$output_section$source_context"
+  if [ -n "$rerun_function" ]; then
+    bashunit::helper::test_id_to_slot "$test_file" "$rerun_function"
+    printf '%s\n    Rerun: %q test --id %q\n' "$failure_block" "$0" "$_BASHUNIT_HELPER_TEST_ID_OUT"
+  else
+    printf '%s\n' "$failure_block"
+  fi >>"$FAILURES_OUTPUT_PATH"
 }
 
 function bashunit::runner::get_failure_source_context() {
@@ -208,7 +218,7 @@ function bashunit::runner::get_failure_source_context() {
           trimmed="${trimmed%;}"
           trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
           trimmed="${trimmed#"${trimmed%%[![:space:]]*}"}"
-          assert_lines="\n    ${_BASHUNIT_COLOR_FAINT}${line_num}:${_BASHUNIT_COLOR_DEFAULT} ${trimmed}"
+          assert_lines=$'\n'"    ${_BASHUNIT_COLOR_FAINT}${line_num}:${_BASHUNIT_COLOR_DEFAULT} ${trimmed}"
           ;;
         esac
         break
@@ -228,13 +238,13 @@ function bashunit::runner::get_failure_source_context() {
     case "$line_text" in
     *assert_* | *assert\ *)
       trimmed="${line_text#"${line_text%%[![:space:]]*}"}"
-      assert_lines="${assert_lines}\n    ${_BASHUNIT_COLOR_FAINT}${line_num}:${_BASHUNIT_COLOR_DEFAULT} ${trimmed}"
+      assert_lines="$assert_lines"$'\n'"    ${_BASHUNIT_COLOR_FAINT}${line_num}:${_BASHUNIT_COLOR_DEFAULT} ${trimmed}"
       ;;
     esac
   done <"$file"
 
   if [ -n "$assert_lines" ]; then
-    echo -e "\n    ${_BASHUNIT_COLOR_FAINT}Source:${_BASHUNIT_COLOR_DEFAULT}${assert_lines}"
+    printf '\n    %sSource:%s%s\n' "$_BASHUNIT_COLOR_FAINT" "$_BASHUNIT_COLOR_DEFAULT" "$assert_lines"
   fi
 }
 

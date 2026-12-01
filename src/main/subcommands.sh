@@ -106,6 +106,7 @@ function bashunit::main::cmd_init() {
 #############################
 function bashunit::main::cmd_watch() {
   local path=""
+  local id_path=""
   local -a extra_args=()
 
   while [ $# -gt 0 ]; do
@@ -119,6 +120,10 @@ function bashunit::main::cmd_watch() {
       # value falls to the positional branch below and becomes the watched path.
       extra_args[${#extra_args[@]}]="$1"
       if bashunit::main::option_takes_value "$1"; then
+        if [ "$1" = --id ]; then
+          id_path=${2:-}
+          id_path=${id_path%::*}
+        fi
         shift || true
         if [ $# -gt 0 ]; then
           extra_args[${#extra_args[@]}]="$1"
@@ -136,7 +141,7 @@ function bashunit::main::cmd_watch() {
     shift || true
   done
 
-  [ -z "$path" ] && path="."
+  [ -z "$path" ] && path="${id_path:-.}"
 
   bashunit::watch::run "$path" "${extra_args[@]+"${extra_args[@]}"}"
 }

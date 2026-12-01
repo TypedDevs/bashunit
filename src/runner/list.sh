@@ -52,8 +52,10 @@ function bashunit::runner::list_functions() {
     [ -z "$fn" ] && continue
     _BASHUNIT_LIST_COUNT=$((_BASHUNIT_LIST_COUNT + 1))
 
+    bashunit::helper::test_id_to_slot "$script" "$fn"
+    local test_id=$_BASHUNIT_HELPER_TEST_ID_OUT
     if [ "$wants_json" = false ]; then
-      printf '%s::%s\n' "$script" "$fn"
+      printf '%s\n' "$test_id"
       continue
     fi
 
@@ -82,10 +84,13 @@ function bashunit::runner::list_functions() {
       tags_json="$tags_json\"$(bashunit::reports::__json_escape "$tag")\""
     done
 
+    bashunit::reports::__json_escape_to_slot "$test_id" true
+    local escaped_id=$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT
     local item
     item="{\"file\":\"$(bashunit::reports::__json_escape "$script")\""
     item="$item,\"function\":\"$(bashunit::reports::__json_escape "$fn")\""
     item="$item,\"name\":\"$(bashunit::reports::__json_escape "$name")\""
+    item="$item,\"id\":\"$escaped_id\""
     item="$item,\"line\":${line:-0}"
     item="$item,\"tags\":[$tags_json]}"
 

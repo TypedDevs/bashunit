@@ -68,6 +68,7 @@ _bashunit() {
     '(-e --env --boot)'{-e,--env,--boot}'[Load a custom env/bootstrap file]:file:_files' \
     '(-f --filter)'{-f,--filter}'[Only run tests matching the name]:name:' \
     '--tag[Only run tests with matching @tag; supports a&&b and !a]:tag:' \
+    '--id[Run one exact test function]:test ID:' \
     '--exclude-filter[Skip tests whose name matches]:name:' \
     '--suite[Run a named suite from .bashunitrc]:suite:' \
     '--list-suites[Print the suites defined in .bashunitrc and exit]' \

@@ -13,6 +13,7 @@
 |    [90m7:[0m assert_same 1 1
 |    [90m8:[0m assert_same 1 2 # error
 |    [90m9:[0m assert_same 2 2
+|    Rerun: ./bashunit test --id ./tests/acceptance/fixtures/test_bashunit_when_stop_on_failure.sh::test_b_error
 
 
 

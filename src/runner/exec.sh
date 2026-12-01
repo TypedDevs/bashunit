@@ -73,6 +73,7 @@ function bashunit::runner::report_provider_error() {
   local test_file="$1"
   local fn_name="$2"
   local reason="$3"
+  local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$fn_name"
 
   bashunit::state::add_tests_failed
   bashunit::console_results::print_error_test "$fn_name" "$reason"
@@ -148,7 +149,7 @@ function bashunit::runner::call_test_functions() {
   if ! bashunit::helper::annotations_validate "$script"; then
     # Recorded here rather than by the caller, which only has the exit status:
     # this frame still holds the offending function and the reason (#1335).
-    bashunit::runner::report_annotation_abort "$script"
+    bashunit::runner::report_annotation_abort "$script" "${functions_to_run[*]}"
     return 1
   fi
 
@@ -862,6 +863,7 @@ function bashunit::runner::run_test() {
 
   # Retain the test's captured output for the report writers (JUnit
   # <system-out>): add_test consumes it in whichever status branch fires below.
+  local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$fn_name"
   bashunit::reports::set_current_test_output "$runtime_output"
 
   # parse_result accumulates _BASHUNIT_TEST_EXIT_CODE; reset it so each test's
@@ -949,7 +951,8 @@ function bashunit::runner::run_test() {
     error_message="$error_message$repeat_note"
     bashunit::console_results::print_error_test "$failure_function" "$error_message" "$runtime_output"
     bashunit::reports::add_test_failed "$test_file" "$failure_label" "$duration" "$total_assertions" "$error_message"
-    bashunit::runner::write_failure_result_output "$test_file" "$failure_function" "$error_message" "$runtime_output"
+    bashunit::runner::write_failure_result_output \
+      "$test_file" "$failure_function" "$error_message" "$runtime_output" "$fn_name"
     bashunit::internal_log "Test error" "$failure_label" "$error_message"
 
     bashunit::runner::halt_if_stop_on_failure

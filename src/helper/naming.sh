@@ -213,3 +213,11 @@ _BASHUNIT_PROVIDER_MAP_NO_PARALLEL=false
 _BASHUNIT_PROVIDER_MAP_TEST_FNS=""
 _BASHUNIT_PROVIDER_MAP_DYNAMIC=false
 
+
+_BASHUNIT_HELPER_TEST_ID_OUT=""
+function bashunit::helper::test_id_to_slot() {
+  local id_function="$2"
+  id_function="${id_function//[%]/%25}"
+  id_function="${id_function//:/%3A}"
+  _BASHUNIT_HELPER_TEST_ID_OUT="$1::$id_function"
+}
