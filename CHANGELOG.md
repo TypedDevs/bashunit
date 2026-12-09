@@ -6,36 +6,36 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ### Added
 
-- JSON execution reports include the run outcome and failing assertion location. Invalid arguments include a diagnostic (#1491)
-- Use `--list --output json` or `--dry-run --output json` to get test discovery as JSON (#1490)
-- Rerun one exact test function with `--id path::function`. Failure summaries print a copyable command, and JSON discovery and results include the same ID. Use `bashunit watch --id` to rerun it after edits, including after a failure (#1489)
+- `--id path::function` reruns one test function. Failure summaries print a copyable rerun command, and JSON discovery and results include the ID. `bashunit watch --id` reruns it after each edit, even after a failure (#1489)
+- `--list --output json` and `--dry-run --output json` print test discovery as JSON (#1490)
+- JSON reports include the run outcome and the failing assertion's location. Invalid arguments include a diagnostic (#1491)
 - A `bashunit` hook for the pre-commit framework blocks commits when a test fails (#1467)
 
 ### Changed
 
-- Test help starts with copyable commands for common workflows and groups options by task (#1492)
-- Parallel runs store smaller result files and collect totals faster on Bash 3 (#1488)
+- Test help opens with copyable commands for common workflows and groups options by task (#1492)
+- Parallel runs write smaller result files and collect totals faster on Bash 3 (#1488)
 - `assert_true` and `assert_false` suggest the `eval ` prefix when a quoted argument with spaces is not a command (#1469)
-- The globals guide shows how to load files and run tests relative to the test file's own directory (#1468)
-- The release script tests the standalone executable before tagging. npm publishes the verified Linux build after the macOS check passes
+- The globals guide shows how to load files and run tests relative to the test file's directory (#1468)
+- The release script tests the standalone executable before tagging. npm publishes the verified Linux build only after the macOS check passes (#1498)
 
 ### Fixed
 
 #### Assertions and mocks
 
 - `assert_matches` and `assert_not_matches` treat an empty value as one empty line, so `^$` and `.*` match it (#1474)
-- `assert_less_than`, `assert_greater_than` and their `_or_equal_` forms compare decimals. Non-numeric values produce one usage error. `assert_array_length` and `assert_line_count` also reject non-numeric expected values with one usage error (#1473)
-- `bashunit::mock` with a here-string or here-document returns text literally, including `$`, backticks and quotes. Remove the extra backslashes if you used `\"`, `\$` or `\\` as workarounds. Use `bashunit::mock <command> <implementation>` if the mock needs to expand `$1` or variables when called (#1470)
+- `assert_less_than`, `assert_greater_than` and their `_or_equal_` forms compare decimals and reject non-numeric values with one usage error. `assert_array_length` and `assert_line_count` do the same for non-numeric expected values (#1473)
+- `bashunit::mock` with a here-string or here-document returns the text literally, including `$`, backticks and quotes. Drop any `\"`, `\$` or `\\` workarounds. To expand `$1` or variables at call time, use `bashunit::mock <command> <implementation>` (#1470)
 
 #### Failure output and report paths
 
-- `at <file>:<line>` in failure output identifies the failing line in the test body. For assertions inside helpers, the output also shows `in <helper> at <file>:<line>` (#1466)
-- Report and coverage flags reject an existing shell script as their destination, protecting test files when a flag's value is left out (#1475)
+- `at <file>:<line>` in failure output points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
+- Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 
 ### Security
 
-- Without `TMPDIR`, each user gets a private `/tmp/bashunit-<uid>` in place of the shared `/tmp/bashunit`, so multiple users can run bashunit safely. Bashunit rejects scratch directories that are symlinks, owned by another user or writable by another user, including under a shared `TMPDIR` (#1471)
-- `upgrade` verifies the release checksum before replacing the installed binary, following the `BASHUNIT_VERIFY_CHECKSUM` rules of `install.sh` (#1472)
+- Without `TMPDIR`, each user gets a private `/tmp/bashunit-<uid>` instead of the shared `/tmp/bashunit`. Scratch directories that are symlinks, or owned or writable by another user, are rejected, including under a shared `TMPDIR` (#1471)
+- `upgrade` verifies the release checksum before replacing the binary, with the same `BASHUNIT_VERIFY_CHECKSUM` rules as `install.sh` (#1472)
 
 ## [0.53.0](https://github.com/TypedDevs/bashunit/compare/0.52.0...0.53.0) - 2026-11-08
 
