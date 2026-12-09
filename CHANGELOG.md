@@ -18,6 +18,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - `assert_true` and `assert_false` suggest the `eval ` prefix when a quoted argument with spaces is not a command (#1469)
 - The globals guide shows how to load files and run tests relative to the test file's directory (#1468)
 - The release script tests the standalone executable before tagging. npm publishes the verified Linux build only after the macOS check passes (#1498)
+- `bashunit learn` no longer prints a removal notice. It was removed in 0.50.0 and is now treated as a test path like any other unknown argument
 
 ### Fixed
 
