@@ -11,6 +11,15 @@
     <a href="https://www.npmjs.com/package/bashunit">
         <img src="https://img.shields.io/npm/v/bashunit.svg" alt="npm version">
     </a>
+    <a href="https://github.com/TypedDevs/bashunit/releases">
+        <img src="https://img.shields.io/github/downloads/TypedDevs/bashunit/total?label=GitHub%20downloads" alt="GitHub release downloads">
+    </a>
+    <a href="https://www.npmjs.com/package/bashunit">
+        <img src="https://img.shields.io/npm/dy/bashunit?label=npm%20downloads" alt="npm downloads per year">
+    </a>
+    <a href="https://formulae.brew.sh/formula/bashunit">
+        <img src="https://img.shields.io/homebrew/installs/dy/bashunit?label=brew%20installs" alt="Homebrew installs per year">
+    </a>
     <a href="https://github.com/TypedDevs/bashunit/blob/main/LICENSE">
         <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT Software License">
     </a>
