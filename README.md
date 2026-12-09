@@ -11,6 +11,7 @@
     <a href="https://www.npmjs.com/package/bashunit">
         <img src="https://img.shields.io/npm/v/bashunit.svg" alt="npm version">
     </a>
+    <br>
     <a href="https://github.com/TypedDevs/bashunit/releases">
         <img src="https://img.shields.io/github/downloads/TypedDevs/bashunit/total?label=GitHub%20downloads" alt="GitHub release downloads">
     </a>
