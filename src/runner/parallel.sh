@@ -17,7 +17,7 @@ _BASHUNIT_RUNNER_RUNNING_JOBS_OUT=0
 
 # Counts running background jobs into _BASHUNIT_RUNNER_RUNNING_JOBS_OUT. `jobs -pr`
 # still needs one command substitution, but the line count is pure-bash, so this
-# drops the extra `wc` fork per poll iteration on the parallel hot path (#761).
+# drops the extra `wc` fork per poll iteration on the parallel hot path.
 function bashunit::runner::_count_running_jobs() {
   local running
   running=$(jobs -pr)

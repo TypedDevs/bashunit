@@ -21,7 +21,7 @@ function bashunit::runner::cleanup_on_exit() {
   # tear_down runs its own assertions and before the counters are exported.
   bashunit::assert::once_flush
 
-  # Detect unexpected subshell exit during set_up (Issue #611).
+  # Detect unexpected subshell exit during set_up.
   # When 'source' of a non-existent file fails under set -eE, the ERR trap
   # does not fire. On macOS Bash 3.2, $? is 0 in the EXIT trap; on Linux
   # Bash 5.x, $? is 1. In both cases the hook failure is not recorded.
@@ -124,11 +124,9 @@ function bashunit::runner::execute_file_hook() {
   if bashunit::env::is_strict_mode_enabled; then
     set -uo pipefail
   fi
-  # The trap returns from the function where the failure occurred (early-exit
-  # semantics for intermediate failing commands) — but only when that frame is
-  # NOT this executor: on Bash >= 4 the trap also fires HERE when the hook call
-  # itself returns non-zero, and an unconditional return skipped
-  # record_file_hook_failure entirely (silent failures, off-by-one counts, #836).
+  # Return from the failing hook frame, but not this executor. Bash 4+ also
+  # invokes ERR here after a non-zero hook return, and this frame must still
+  # record the file hook failure.
   trap '_BASHUNIT_HOOK_ERR_STATUS=$?
     if [ "${FUNCNAME[0]:-}" != "bashunit::runner::execute_file_hook" ]; then
       set +Eu +o pipefail
@@ -139,11 +137,8 @@ function bashunit::runner::execute_file_hook() {
   {
     "$hook_name"
   } >"$hook_output_file" 2>&1
-  # Real exit status of the hook, read from $? (this function runs without -e,
-  # so a failing compound does not exit). The ERR-trap global alone is not
-  # enough: a hook ending in a failing `cmd && var=x` guard returns non-zero
-  # without ever firing the trap (&& lists are ERR-exempt), which silently
-  # swallowed the failure (#836).
+  # Read $? as well as trap state. A failing cmd && var=x returns non-zero
+  # without firing ERR, since && lists are exempt.
   status=$?
   if [ "$status" -eq 0 ]; then
     status=$_BASHUNIT_HOOK_ERR_STATUS
@@ -248,7 +243,7 @@ function bashunit::runner::execute_test_hook() {
   fi
   # See the twin comment in execute_file_hook: conditional return keeps the
   # early-exit semantics for intermediate failures without silently returning
-  # from THIS executor when the trap re-fires here on Bash >= 4 (#836).
+  # from THIS executor when the trap re-fires here on Bash >= 4.
   trap '_BASHUNIT_HOOK_ERR_STATUS=$?
     if [ "${FUNCNAME[0]:-}" != "bashunit::runner::execute_test_hook" ]; then
       set +Eu +o pipefail
@@ -260,7 +255,7 @@ function bashunit::runner::execute_test_hook() {
     "$hook_name"
   } >"$hook_output_file" 2>&1
   # Real hook status from $?; the trap global alone misses failing
-  # `cmd && var=x` guards (&& lists are ERR-exempt) (#836).
+  # `cmd && var=x` guards (&& lists are ERR-exempt).
   status=$?
   if [ "$status" -eq 0 ]; then
     status=$_BASHUNIT_HOOK_ERR_STATUS
@@ -376,18 +371,8 @@ function bashunit::runner::run_tear_down_after_script() {
 
   # Check if hook exists first
   if ! declare -F "tear_down_after_script" >/dev/null 2>&1; then
-    # Add blank line after tests if no tear_down hook.
-    #
-    # Console decoration, so it must not reach json or junit: those write one
-    # document at the end of the run, and this landed in front of it.
-    # `bashunit --output junit` -- sequential being the default -- produced XML
-    # that no parser accepts, and the json document gained a leading blank line
-    # that went unnoticed only because JSON tolerates leading whitespace
-    # (#1243).
-    #
-    # Named per format rather than via is_machine_output_enabled, which also
-    # covers tap: TAP streams line by line, so a blank line between files is
-    # valid there and is what its snapshots record.
+    # JSON and JUnit write one final document, so console blank lines must not
+    # precede them. TAP streams per line and retains its snapshot spacing.
     if ! bashunit::env::is_simple_output_enabled &&
       ! bashunit::env::is_failures_only_enabled &&
       ! bashunit::env::is_no_progress_enabled &&
@@ -449,16 +434,9 @@ function bashunit::runner::run_tear_down_after_script() {
   return $status
 }
 
-##
-# Unset a file's test functions once the file has been processed.
-#
-# Test files are sourced into the main shell, and their functions used to stay
-# defined for the whole run: every test's $() subshell then forked an
-# ever-growing shell, making multi-file runs quadratic in file count (#829).
-# In parallel mode the file's workers have already forked (with their own copy
-# of the functions) by the time this runs, so unsetting here is race-free.
-# Arguments: $1 - whitespace-separated test function names
-##
+# Unset processed test functions so subsequent test captures do not fork an
+# ever-growing shell. Parallel workers already hold their own copies, making
+# this safe after dispatch. Argument is the selected function-name list.
 function bashunit::runner::clean_script_test_functions() {
   local IFS=$' \t\n'
   local fn

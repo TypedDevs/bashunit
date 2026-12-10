@@ -102,10 +102,8 @@ function bashunit::str::strip_ansi_to_slot() {
     fi
     ;;
   esac
-  # `printf '%s'`, never `echo -e`: this normalizes ANSI and control bytes for
-  # the comparison, and interpreting backslash escapes on the way made
-  # assert_equals read `C:\` and `C:\\` as the same value, and a literal
-  # `\t` as a real tab (#1108). Normalizing must not rewrite what it compares.
+  # Preserve literal backslashes with printf %s while normalizing control bytes.
+  # Interpreting escapes would make distinct strings compare equal.
   _BASHUNIT_STR_STRIPPED_OUT=$(printf '%s' "$input" | sed -E 's/\x1B\[[0-9;]*[mK]//g; s/[[:cntrl:]]//g')
 }
 
@@ -122,14 +120,8 @@ function bashunit::str::strip_ansi() {
 _BASHUNIT_STR_SPACES="        "
 _BASHUNIT_STR_RPAD_OUT=""
 
-##
-# Return-slot variant of rpad: writes the padded line into
-# _BASHUNIT_STR_RPAD_OUT, without the trailing newline `$( )` used to strip.
-#
-# This runs once per passing test wherever per-test timing is on, and the
-# function was already fork-free inside -- the capture subshell around it was
-# the entire cost (#1348).
-##
+# Write padding to _BASHUNIT_STR_RPAD_OUT without a newline. Timed passing
+# tests use this slot to avoid a capture subshell per result line.
 function bashunit::str::rpad_to_slot() {
   local left_text="$1"
   local right_word="$2"
@@ -220,7 +212,7 @@ function bashunit::str::rpad() {
 #
 # awk, not ${var//&/&amp;}: a bare `&` in a bash replacement means "the matched
 # text" from 5.2 on while staying literal on 3.2, and no spelling is right
-# across the supported range (#1096). The same rule applies to gsub, hence the
+# across the supported range. The same rule applies to gsub, hence the
 # escaped \\& below.
 # Arguments: $1 - the text to escape
 ##

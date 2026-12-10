@@ -5,16 +5,13 @@
 function bashunit::helper::check_duplicate_functions() {
   local script="$1"
 
-  # Handle directory changes in set_up_before_script (issue #529)
+  # Handle directory changes in set_up_before_script
   if [ ! -f "$script" ] && [ -n "${BASHUNIT_WORKING_DIR:-}" ]; then
     script="$BASHUNIT_WORKING_DIR/$script"
   fi
 
-  # One awk pass over the file finds each test-function definition (the opening
-  # brace may sit on the next line) and emits only the names seen more than
-  # once, folding the former grep + awk + sort + uniq chain into a single awk
-  # (#761). The END block insertion-sorts the (tiny, usually empty) duplicate
-  # list itself, so no `sort` fork is needed to keep the output deterministic.
+  # Find duplicate definitions in one awk pass, including next-line braces.
+  # Sort the usually small duplicate list inside awk for deterministic output.
   local duplicates
   duplicates=$(awk '
     /^[[:space:]]*function[[:space:]]+test[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*(\(\)|\{|#|\(|$)/ ||
@@ -86,7 +83,7 @@ EOF
 # Both are inherited by the header-count subshell, keeping it aligned with the
 # runner without threading another argument through every call site.
 #
-# Locals are `__bu_`-prefixed (bash-style.md, PR #672). The only caller is
+# Locals are `__bu_`-prefixed (bash-style.md,). The only caller is
 # get_functions_to_run, and this runs inside its `for fn in ...` loop, so plain
 # `fn`/`prefix` locals here would shadow the caller's by dynamic scoping.
 #
@@ -145,10 +142,7 @@ function bashunit::helper::get_functions_to_run() {
     fi
     if [ "$_fn_match" = true ]; then
       local _dup=false
-      # Both delimiters, or a name is "already present" whenever an earlier one
-      # merely starts with it: `test_a` reads as a duplicate of `test_ab`. That
-      # stayed hidden while the only caller fed this `compgen` output, which is
-      # sorted, so a prefix always arrived first (#1347).
+      # Match both delimiters so test_a cannot match an earlier test_ab.
       case "$filtered_functions " in *" $fn "*) _dup=true ;; esac
       if [ "$_dup" = true ]; then
         return 1
@@ -207,18 +201,9 @@ function bashunit::helper::find_files_recursive() {
 
 _BASHUNIT_HELPER_FILE_COUNT_OUT=0
 
-##
-# True when the provider map just built for a file is enough to count its
-# tests without sourcing it.
-#
-# Sourcing every file a second time, only to run `compgen -A function` in a
-# subshell, cost 671ms over this repo's 240 files before a single test ran, and
-# re-ran every data provider on the way (#1347). Two shapes still need it: a
-# provider's row count is only knowable by running it, and a file that could
-# define a test out of the scan's sight (eval, a nested source, a conditional
-# definition) would otherwise be undercounted -- a header that disagrees with
-# the run is worse than a slow one.
-##
+# Static metadata can count ordinary functions without sourcing twice.
+# Providers need execution to count rows. eval, nested source and conditional
+# definitions also require discovery so the header matches the actual run.
 function bashunit::helper::_can_count_statically() {
   if [ "$_BASHUNIT_PROVIDER_MAP_DYNAMIC" = true ]; then
     return 1
@@ -313,18 +298,9 @@ function bashunit::helper::find_total_tests() {
   echo "$total_count"
 }
 
-##
-# Counts a file's tests into _BASHUNIT_HELPER_FILE_COUNT_OUT by sourcing it in
-# a subshell and asking `compgen`, then running each data provider to learn how
-# many rows it yields.
-#
-# The only way to count a provider, and the only way to see a function this
-# file defines through eval, a nested source or a condition. Everything else
-# takes the static path, because this one costs a double subshell, a re-source
-# and a second run of every provider in the suite (#1347).
-#
-# Arguments: $1 - the test file, $2 - the --filter value
-##
+# Count dynamic definitions and provider rows by sourcing in a subshell.
+# Ordinary files use static metadata to avoid re-sourcing and extra provider
+# execution. Write _BASHUNIT_HELPER_FILE_COUNT_OUT for the file and filter.
 function bashunit::helper::_count_tests_by_sourcing() {
   local file=$1
   local filter=$2
@@ -345,7 +321,7 @@ function bashunit::helper::_count_tests_by_sourcing() {
         functions_to_run=($filtered_functions)
         local provider_data_count=0
         local fn_name line
-        # Scan once; functions without a provider count as 1 with no fork (#763).
+        # Scan once; functions without a provider count as 1 with no fork.
         bashunit::helper::build_provider_map "$file"
         for fn_name in "${functions_to_run[@]+"${functions_to_run[@]}"}"; do
           bashunit::helper::provider_for_function "$fn_name"

@@ -22,12 +22,8 @@ _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=""
 ##
 function bashunit::runner::_scan_diagnostic_lines() {
   local runtime_output=$1
-  # A phrase alone is not enough. The capture also carries bashunit's own
-  # rendering of the failure, and a test whose subject is error handling will
-  # legitimately quote one of these strings as data -- both used to be misread
-  # as runtime errors and reported twice, as Failed and as Error, for one cause.
-  # Requiring the prefix on the same line separates what the shell said from what
-  # we said about it; bashunit's own output never carries it.
+  # Require the shell source-and-line prefix on the same line as the diagnostic.
+  # Assertion output and test data can contain the same phrases without errors.
   local line
   while IFS= read -r line; do
     case "$line" in
@@ -74,7 +70,7 @@ function bashunit::runner::halt_if_stop_on_failure() {
 # Writes the detected runtime-error message (empty when none) into
 # _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT and display-safe output into
 # _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT. Return-slot form avoids a per-test fork
-# on the hot path (#764).
+# on the hot path.
 # Arguments: $1 runtime_output
 function bashunit::runner::detect_runtime_error() {
   local runtime_output=$1
