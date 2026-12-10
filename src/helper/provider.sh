@@ -18,13 +18,13 @@ function bashunit::helper::_read_short_provider_script() {
 }
 
 #
-# Resolves a script path, applying the issue #529 working-dir fallback.
+# Resolves a script path, applying the working-dir fallback.
 # Writes the resolved path into _BASHUNIT_PROVIDER_RESOLVED_OUT (empty if unreadable).
 #
 _BASHUNIT_PROVIDER_RESOLVED_OUT=""
 function bashunit::helper::_resolve_provider_script() {
   local script=$1
-  # Handle directory changes in set_up_before_script (issue #529)
+  # Handle directory changes in set_up_before_script
   if [ ! -f "$script" ] && [ -n "${BASHUNIT_WORKING_DIR:-}" ]; then
     script="$BASHUNIT_WORKING_DIR/$script"
   fi
@@ -38,18 +38,18 @@ function bashunit::helper::_resolve_provider_script() {
 
 # Provider map for the most recently scanned script. Scanning a file once and
 # caching the test-function -> provider-function pairs replaces a per-test
-# grep+sed fork with a pure-bash lookup on the hot path (issue #763).
+# grep+sed fork with a pure-bash lookup on the hot path.
 _BASHUNIT_PROVIDER_MAP_SCRIPT=""
 _BASHUNIT_PROVIDER_MAP_FNS=()
 _BASHUNIT_PROVIDER_MAP_PROVIDERS=()
 _BASHUNIT_PROVIDER_FN_OUT=""
 # Set true when the scanned file carries the "# bashunit: no-parallel-tests"
-# opt-out; detected in the same awk pass to avoid a per-file grep fork (#774).
+# opt-out; detected in the same awk pass to avoid a per-file grep fork.
 _BASHUNIT_PROVIDER_MAP_NO_PARALLEL=false
 # Every function the scanned file defines at column 0, space-separated, and
 # whether the file could also define one out of the scan's sight. The header
 # counts a file's tests from these instead of sourcing it a second time and
-# re-running its providers (#1347).
+# re-running its providers.
 _BASHUNIT_PROVIDER_MAP_TEST_FNS=""
 _BASHUNIT_PROVIDER_MAP_DYNAMIC=false
 

@@ -68,21 +68,14 @@ function bashunit::temp_dir() {
 function bashunit::cleanup_testcase_temp_files() {
   bashunit::internal_log "cleanup_testcase_temp_files"
   if [ -n "${BASHUNIT_CURRENT_TEST_ID:-}" ]; then
-    # Stat one known path before globbing. Expanding the glob makes bash read
-    # the whole of BASHUNIT_TEMP_DIR, which is shared and persists between runs
-    # -- every file an interrupted run left behind is then re-examined by every
-    # test of every later run. It can never match one: the id carries this
-    # run's $$, so the scan is pure overhead. Measured on a 100-test file, a
-    # directory holding 5000 leftovers took the run from 498ms to 978ms (#1269).
-    #
-    # The marker is written by temp_file/temp_dir, so its absence means this
-    # test created nothing and there is nothing to remove. It is named with the
-    # same "<id>_" prefix, so the rm below takes it along with the rest.
+    # The per-test marker avoids scanning leftovers in the shared temp directory.
+    # Only this run's $$ can match, and temp_file/temp_dir write the marker with
+    # the same <id>_ prefix so cleanup removes it too.
     if [ ! -e "$BASHUNIT_TEMP_DIR/${BASHUNIT_CURRENT_TEST_ID}_.mark" ]; then
       return 0
     fi
     # Probe the glob in pure bash first: most tests create no temp file, so
-    # skipping the rm avoids a fork per test (#764). A non-matching glob either
+    # skipping the rm avoids a fork per test. A non-matching glob either
     # stays literal (nullglob off) or yields an empty array (nullglob on);
     # ${matches[0]:-} handles both under set -u, and [ -e ] is false in each
     # case. temp_file runs in a $(...) subshell, so a global flag could not
@@ -91,8 +84,7 @@ function bashunit::cleanup_testcase_temp_files() {
     # assignment attached to `local`, it stores the literal "(glob)" instead.
     local matches
     matches=("$BASHUNIT_TEMP_DIR/${BASHUNIT_CURRENT_TEST_ID}"_*)
-    # if-form, not `[ ] && rm`: as the function's last statement the skip path
-    # would return 1, which is a death sentence for callers under set -e (#836)
+    # The skip path must return success under set -e.
     if [ -e "${matches[0]:-}" ]; then
       rm -rf "${matches[@]}"
     fi
@@ -102,10 +94,8 @@ function bashunit::cleanup_testcase_temp_files() {
 function bashunit::cleanup_script_temp_files() {
   bashunit::internal_log "cleanup_script_temp_files"
   if [ -n "${BASHUNIT_CURRENT_SCRIPT_ID:-}" ]; then
-    # The testcase twin's reasoning, applied per file (#1269): the marker is
-    # written by temp_file/temp_dir, so its absence means this file's
-    # script-level hooks created nothing and the rm has nothing to remove. Most
-    # files never call either, and the fork was paid unconditionally.
+    # The marker means script-level hooks created temporary files. Its absence
+    # lets files without temporary output skip the rm fork.
     if [ ! -e "$BASHUNIT_TEMP_DIR/${BASHUNIT_CURRENT_SCRIPT_ID}_.mark" ]; then
       return 0
     fi

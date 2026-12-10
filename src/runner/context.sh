@@ -2,7 +2,7 @@
 
 ##
 # Returns to the directory bashunit was started from, undoing any `cd` a test
-# file performed in `set_up_before_script` (#532).
+# file performed in `set_up_before_script`.
 #
 # A failure here is not recoverable: every later test file is discovered and
 # sourced through a path relative to this directory, so silently staying put
@@ -64,15 +64,9 @@ function bashunit::runner::export_test_identity() {
   local file_ordinal=${_BASHUNIT_REPORTS_FILE_ORDINAL:-0}
   local test_ordinal=${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}
   export BASHUNIT_CURRENT_TEST_ID="${_BASHUNIT_HELPER_ID_OUT}_${file_ordinal}_${test_ordinal}"
-  # Carry the inputs; do not resolve. Reading the definition line costs a
-  # subshell, and only a failure message and a report row ever ask for it
-  # (#1346). Cleared per test so a previous test's line cannot answer for this
-  # one.
-  #
-  # The inputs are deliberately NOT exported. Every consumer runs in a fork of
-  # this shell, which inherits them anyway, while an exec'd process gets a name
-  # its own shell never defined. That is how a standalone `bashunit -a` used to
-  # report the location of whichever test had launched it.
+  # Keep location inputs unresolved until a failure or report needs the lookup
+  # subshell. Clear them per test and do not export them, since exec'd child
+  # bashunit runs cannot resolve functions defined only in this shell.
   _BASHUNIT_TEST_LOCATION=""
   _BASHUNIT_TEST_LOCATION_FILE=$test_file
   _BASHUNIT_TEST_LOCATION_FN=$fn_name
@@ -83,18 +77,9 @@ function bashunit::runner::export_test_identity() {
   fi
 }
 
-##
-# Resolves the running test's location, once, if anything asks for it.
-#
-# The lookup below forks a subshell, which measured 1.08ms per call on macOS
-# arm64 (bash 3.2.57) -- about 2.7s across this suite when every test paid it
-# up front. A passing test never reads the result, and reports are opt-in, so
-# the cost now falls only where the line is actually rendered (#1346).
-#
-# A caller inside `$( )` loses the assignment with its subshell, which only
-# means the next one resolves again: correct either way, and the failure path
-# is not hot.
-##
+# Resolve the test location lazily because definition lookup forks.
+# A caller in a capture subshell loses the cache, so a later lookup repeats
+# correctly without adding work to passing tests.
 function bashunit::runner::ensure_test_location() {
   if [ -n "${_BASHUNIT_TEST_LOCATION:-}" ]; then
     return 0
@@ -119,18 +104,9 @@ function bashunit::runner::resolve_test_location() {
   local test_file=$1
   local fn_name=$2
 
-  # Enable extdebug only inside the command-substitution subshell so it never
-  # leaks into the parent shell. Turning it back off is not symmetric, and the
-  # asymmetry moved inside the supported range (#808, #1354):
-  #
-  #   3.00.22, 3.2.57, 4.0, 4.1, 4.2, 4.3   `shopt -u extdebug` leaves
-  #                                          errtrace/functrace as they were
-  #   4.4, 5.2.37, 5.3.15                    it clears both, even if they were
-  #                                          on beforehand
-  #
-  # So from 4.4 on, disabling extdebug in this shell silently clears `set -E`
-  # and `set -T` -- which is exactly what --strict error tracing runs on. A
-  # rewrite that drops this subshell has to save and restore both.
+  # Toggle extdebug only in this subshell. Bash 3.0 through 4.3 preserve tracing
+  # when disabling it, but Bash 4.4+ clears errtrace and functrace. Removing the
+  # subshell would require preserving both options for strict error tracing.
   local def line=""
   def="$(shopt -s extdebug; declare -F "$fn_name" 2>/dev/null)" || true
 
@@ -177,7 +153,7 @@ function bashunit::runner::apply_interpolated_title() {
 
 # Per-test duration is consumed by --profile, --verbose, report files, and the
 # execution-time display. When none are active we can skip the clock reads,
-# which matters when the clock forks an interpreter (#765).
+# which matters when the clock forks an interpreter.
 function bashunit::runner::needs_test_duration() {
   bashunit::env::is_profile_enabled && return 0
   bashunit::env::is_verbose_enabled && return 0
