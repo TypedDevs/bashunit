@@ -54,6 +54,16 @@ function bashunit::main::apply_suites() {
       ;;
     -*)
       rest[${#rest[@]}]="$1"
+      # The value belongs to the option, not to the path list.
+      if bashunit::main::option_takes_value "$1" && [ $# -gt 1 ]; then
+        # --id names the test file, so it still replaces the suite paths.
+        # -a/--assert keeps its old behaviour: suite paths are not appended.
+        if [ "$1" = "--id" ] || [ "$1" = "-a" ] || [ "$1" = "--assert" ]; then
+          cli_paths[${#cli_paths[@]}]="$2"
+        fi
+        shift
+        rest[${#rest[@]}]="$1"
+      fi
       ;;
     *)
       cli_paths[${#cli_paths[@]}]="$1"

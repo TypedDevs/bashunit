@@ -34,6 +34,10 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - `at <file>:<line>` in failure output points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 
+#### Suites
+
+- `--suite` keeps its configured paths when another option is given its required value, so `--suite unit --filter probe` no longer runs tests outside the suite (#1540)
+
 ### Security
 
 - Without `TMPDIR`, each user gets a private `/tmp/bashunit-<uid>` instead of the shared `/tmp/bashunit`. Scratch directories that are symlinks, or owned or writable by another user, are rejected, including under a shared `TMPDIR` (#1471)

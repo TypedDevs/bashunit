@@ -146,3 +146,26 @@ RC
 
   assert_file_exists "$WORKDIR/a report with spaces.md"
 }
+
+function test_an_option_value_is_not_an_explicit_path_for_a_suite() {
+  mkdir -p "$WORKDIR/tests/outside"
+  cat >"$WORKDIR/tests/unit/probe_test.sh" <<'TEST'
+function test_probe_unit() { assert_same a a; }
+TEST
+  cat >"$WORKDIR/tests/outside/outside_test.sh" <<'TEST'
+function test_probe_outside() { assert_same a a; }
+TEST
+
+  local output
+  output=$(run_in_project --no-parallel --suite unit -f probe)
+  assert_contains "Probe unit" "$output"
+  assert_not_contains "Probe outside" "$output"
+
+  output=$(run_in_project --no-parallel --filter probe --suite unit)
+  assert_contains "Probe unit" "$output"
+  assert_not_contains "Probe outside" "$output"
+
+  output=$(run_in_project --no-parallel --suite unit --filter probe tests/outside)
+  assert_contains "Probe outside" "$output"
+  assert_not_contains "Probe unit" "$output"
+}
