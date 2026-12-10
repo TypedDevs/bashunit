@@ -10,40 +10,22 @@ function set_up_before_script() {
 }
 
 # One "<name> <lines> <file>" line per shell function under $1/src.
-#
-# A function starts at a column-0 `function <name>() {` and ends at the next
-# line that is only a column-0 `}`, both lines counted. Anything else is not a
-# shell function: src/coverage/rules_awk.sh holds awk functions, which take
-# parameters. Heredoc bodies are skipped, or a function template printed from
-# one would end the function that prints it.
 function _function_lengths() { # $1 = dir holding src/
-  find "$1/src" -name '*.sh' -type f -print0 | xargs -0 awk '
-    FNR == 1 { name = ""; heredoc = "" }
-    heredoc != "" {
-      line = $0
-      if (strip_tabs) sub(/^\t+/, "", line)
-      if (line == heredoc) heredoc = ""
-      next
-    }
-    /^function [^ ]+\(\) *\{/ {
-      name = $2
-      sub(/\(\).*$/, "", name)
-      start = FNR
-      next
-    }
-    /^}[[:space:]]*$/ && name != "" {
-      file = FILENAME
+  find "$1/src" -name '*.sh' -type f -print0 | xargs -0 awk "$_BASHUNIT_COVERAGE_AWK_FUNCTIONS"'
+    function emit_file(file, lastline,   i) {
+      bu_fn_finish(lastline)
       sub(/^.*\/src\//, "src/", file)
-      print name, FNR - start + 1, file
-      name = ""
-      next
+      for (i = 1; i <= fn_count; i++) {
+        print fnn[i], fne[i] - fns[i] + 1, file
+      }
     }
-    /^[[:space:]]*#/ { next }
-    match($0, /<<-?[ ]*["\047]?[A-Za-z_][A-Za-z_0-9]*/) && substr($0, RSTART - 1, 1) != "<" {
-      heredoc = substr($0, RSTART, RLENGTH)
-      strip_tabs = (heredoc ~ /^<<-/)
-      sub(/^<<-?[ ]*["\047]?/, "", heredoc)
+    FNR == 1 {
+      if (previous_file != "") emit_file(previous_file, previous_line)
+      bu_fn_reset()
+      previous_file = FILENAME
     }
+    { bu_fn_line($0, FNR); previous_line = FNR }
+    END { if (previous_file != "") emit_file(previous_file, previous_line) }
   '
 }
 
@@ -111,6 +93,39 @@ function test_the_scan_counts_the_declaration_and_closing_brace_lines() {
   assert_same "bashunit::probe::run 5 src/probe/probe.sh" "$(_function_lengths "$dir")"
 }
 
+function test_the_scan_counts_indented_functions_without_the_function_keyword() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  mkdir -p "$dir/src"
+  printf '%s\n' '  probe() {' '    :' '  }' >"$dir/src/probe.sh"
+
+  assert_same "probe 3 src/probe.sh" "$(_function_lengths "$dir")"
+}
+
+function test_the_scan_ignores_shell_declarations_inside_multiline_strings() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  mkdir -p "$dir/src"
+  {
+    printf '%s\n' "PROGRAM='"
+    printf '%s\n' 'function bashunit::probe::embedded() {'
+    printf '%s\n' '}'
+    printf '%s\n' "'"
+  } >"$dir/src/probe.sh"
+
+  assert_empty "$(_function_lengths "$dir")"
+}
+
+function test_the_scan_resets_quote_state_between_files() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  mkdir -p "$dir/src"
+  printf '%s\n' 'function first() {' "  value='" '}' >"$dir/src/first.sh"
+  printf '%s\n' 'function second() {' "  value='" '}' >"$dir/src/second.sh"
+
+  assert_same $'first 3 src/first.sh\nsecond 3 src/second.sh' "$(_function_lengths "$dir" | LC_ALL=C sort)"
+}
+
 function test_the_scan_ignores_awk_functions_inside_a_shell_file() {
   local dir
   dir="$(bashunit::temp_dir)"
@@ -171,6 +186,17 @@ function test_a_new_function_over_the_limit_is_reported() {
   dir="$(_tree_with_function "bashunit::probe::run" 101)"
 
   assert_same "bashunit::probe::run (src/probe/probe.sh) is 101 lines, over the 100-line limit" \
+    "$(_function_length_violations "$dir" /dev/null)"
+}
+
+function test_a_quoted_heredoc_operator_does_not_hide_an_overlong_function() {
+  local dir
+  dir="$(_tree_with_function "bashunit::probe::quoted" 101)"
+  local file="$dir/src/probe/probe.sh"
+  awk 'NR == 2 { print "  echo \"example <<EOF\""; next } { print }' "$file" >"$dir/quoted.sh"
+  mv "$dir/quoted.sh" "$file"
+
+  assert_same "bashunit::probe::quoted (src/probe/probe.sh) is 101 lines, over the 100-line limit" \
     "$(_function_length_violations "$dir" /dev/null)"
 }
 
