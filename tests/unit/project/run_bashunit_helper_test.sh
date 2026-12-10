@@ -26,13 +26,13 @@ function test_run_bashunit_passes_a_path_with_spaces_through() {
 }
 
 function test_run_bashunit_reads_the_env_file_named_by_test_env_file() {
-  local TEST_ENV_FILE="$WORK_DIR/simple.env"
-  printf 'BASHUNIT_SIMPLE_OUTPUT=true\n' >"$TEST_ENV_FILE"
+  local marker="$WORK_DIR/env-file-was-read"
+  local TEST_ENV_FILE="$WORK_DIR/marker.env"
+  printf ': >"%s"\n' "$marker" >"$TEST_ENV_FILE"
 
-  local output
-  output="$(run_bashunit --no-parallel tests/acceptance/fixtures/test_bashunit_when_a_test_passes.sh 2>&1)"
+  run_bashunit --no-parallel --simple tests/acceptance/fixtures/test_bashunit_when_a_test_passes.sh >/dev/null 2>&1
 
-  assert_not_contains "Passed" "$output"
+  assert_file_exists "$marker"
 }
 
 function test_run_bashunit_keeps_a_flag_that_overrides_the_env_file() {
