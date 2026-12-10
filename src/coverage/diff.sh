@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
 
-# Diff coverage: restrict the report to lines changed against a base ref.
-#
-# A whole-file percentage cannot answer the question a pull request actually
-# asks — "are the lines I touched covered?" — and it moves for reasons unrelated
-# to the change under review: adding a well-covered file raises the total while
-# saying nothing about the new code (#1032).
-#
-# Only the text report is restricted. LCOV and HTML stay whole-file, because
-# their consumers (genhtml, Codecov) do their own diffing and expect complete
-# records.
+# Restrict text coverage to changed lines. LCOV and HTML remain whole-file
+# because consumers such as genhtml and Codecov expect complete records.
 
 ##
 # Whether --coverage-diff was requested.
@@ -62,7 +54,7 @@ function bashunit::coverage::changed_line_stats() {
 
   # One pass over the source into an indexed array: the alternative is a read
   # per changed line, and the report path is already the expensive half of a
-  # coverage run (#1005).
+  # coverage run.
   local -a src=()
   local _i=0 _l
   while IFS= read -r _l || [ -n "$_l" ]; do
@@ -84,32 +76,19 @@ function bashunit::coverage::changed_line_stats() {
   echo "${total}:${hit}"
 }
 
-##
-# The files diff coverage reports on: everything changed since $1 that coverage
-# would track.
-#
-# It used to iterate the tracked files, which only holds what executed at least
-# once -- so a brand new file no test touched was skipped, the changed-line
-# total stayed 0, and the empty-set-is-100% rule (right for a docs-only commit)
-# passed a fully untested file through a 90% gate (#1054). "Nothing changed"
-# and "the changed file never ran" were the same input.
-#
-# should_track is the filter, so a changed file outside the coverage paths or
-# matched by an exclude pattern is still not counted, and a deleted file is
-# skipped by git_changed_files' --diff-filter=d plus the -f test in the caller.
-# Arguments: $1 - base ref
-##
+# Include changed files that coverage would track, even when no test ran them.
+# Otherwise the empty-set-is-100% rule could pass wholly untested new code.
+# should_track still applies roots and exclusions. Deleted files are excluded
+# by git_changed_files --diff-filter=d and the caller's -f check.
+# Argument is the base ref.
 function bashunit::coverage::diff_files() {
   local base=$1
   local changed
   changed="$(bashunit::helper::git_changed_files "$base")"
   [ -n "$changed" ] || return 0
 
-  # Everything coverage seeds is *.sh, and a changed README under the coverage
-  # path is not code -- counting its lines as uncovered would fail the gate for
-  # a docs-only commit, which is the case #1032 wrote the empty-set rule for.
-  # A file without the extension still counts once it has executed, which is
-  # how an extensionless script reaches the report at all.
+  # Seed only *.sh so docs-only changes do not lower coverage. Extensionless
+  # files still count once executed.
   local tracked
   tracked="$(bashunit::coverage::get_tracked_files)"
 

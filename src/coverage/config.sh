@@ -165,13 +165,8 @@ function bashunit::coverage::engine_in_use() {
   bashunit::coverage::resolve_engine
 }
 
-##
-# Whether an explicit engine request could not be honoured.
-# Only an explicit `xtrace` counts: `auto` resolving to trap is the documented
-# fallback, not an ignored request. macOS ships Bash 3.2, so this is the common
-# case there and used to be entirely silent (#1005).
-# Returns: 0 when downgraded, 1 otherwise
-##
+# Report an explicit xtrace downgrade. auto falling back to trap is expected,
+# including on macOS Bash 3.2. Return 0 when downgraded, 1 otherwise.
 function bashunit::coverage::engine_was_downgraded() {
   if [ "${BASHUNIT_COVERAGE_ENGINE:-auto}" != "xtrace" ]; then
     return 1

@@ -2,15 +2,9 @@
 
 # HTML coverage report: the per-file page.
 
-# The code table of one page, in one awk pass.
-#
-# The Bash loop that did this classified, looked up and echoed per source line:
-# 8116ms for 128 pages over 22,405 lines, with no forks left in it -- Bash is
-# simply the wrong tool for emitting 7MB of markup (#1098). Every input it
-# needs is already a file: the aggregated hits, the per-line test list and the
-# source itself.
-#
-# Composed with the classifier rules, which are included ahead of it.
+# Emit each page's code table in one awk pass over hits, tests and source.
+# Per-line Bash classification and emission dominate large HTML reports.
+# Classifier rules are included ahead of this emitter.
 # shellcheck disable=SC2016
 _BASHUNIT_COVERAGE_AWK_HTML_ROWS='
 FILENAME == hitsfile {
@@ -84,15 +78,9 @@ END {
 }
 '
 
-# Function spans with their line counts, in one awk pass.
-#
-# The page used to call extract_functions and then, for every function, walk
-# fn_start..fn_end in Bash calling the classifier per line -- a second full
-# classification pass over every file, about 22,000 calls for this repo and
-# ~1.5s of a 4.5s report (#1099). The scanner already runs here, so the counts
-# come out of the same walk.
-#
-# Output: "<name>|<start>|<end>|<executable>|<hit>".
+# Derive function spans and counts during the existing awk source scan,
+# avoiding a second per-line classification pass in Bash.
+# Output is <name>|<start>|<end>|<executable>|<hit>.
 # shellcheck disable=SC2016
 _BASHUNIT_COVERAGE_AWK_HTML_FUNCTIONS='
 FILENAME == hitsfile {
@@ -172,7 +160,7 @@ function bashunit::coverage::generate_file_html() {
 
   local display_file="${file#"$PWD"/}"
   # Filenames reach the markup as text; the awk `escape` below covers the
-  # source lines, not these (#1254).
+  # source lines, not these.
   local esc_file esc_base
   esc_file=$(bashunit::str::html_escape "$display_file")
   esc_base=$(bashunit::str::html_escape "${display_file##*/}")
@@ -198,7 +186,7 @@ function bashunit::coverage::generate_file_html() {
 
   # The per-line test list, for the tooltips. It goes to a file because the row
   # emitter below is one awk pass that reads it alongside the hits and the
-  # source (#1098).
+  # source.
   local tests_file="${_BASHUNIT_COVERAGE_DATA_FILE%/*}/page-tests"
   if ! bashunit::coverage::get_all_line_tests "$file" >"$tests_file" 2>/dev/null; then
     : >"$tests_file"

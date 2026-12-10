@@ -2,19 +2,10 @@
 
 # Which files coverage tracks, and the hot-path caches behind that decision.
 
-# In-memory lookups for the hot paths.
-#
-# These used to be one long string per cache, scanned with a leading-`*` glob.
-# That scan is quadratic in the number of entries on Bash 3.2: measured at
-# 0.38ms per lookup at 11 entries, 3.4ms at 40 and 26.7ms at 121 -- the cache
-# cost more than the work it replaced (#1056).
-#
-# Bash's own variable table is the associative array this repo cannot declare,
-# the same trick the spy state uses (_BASHUNIT_SPY_${variable}_TIMES_FILE).
-# The key is the path with everything but [a-zA-Z0-9] collapsed to `_`, so two
-# different paths can produce the same key; the original path is stored beside
-# the value and compared on read, which makes a collision a miss rather than a
-# wrong answer.
+# Use Bash's variable table for indexed hot-path lookups, as spy state does.
+# Leading-* scans over a growing string cache are quadratic on Bash 3.2.
+# Path keys collapse non-alphanumeric characters to _. Store and compare the
+# original path beside each value so collisions produce misses.
 _BASHUNIT_COVERAGE_LOOKUP_OUT=""
 
 _BASHUNIT_COVERAGE_LOOKUP_KEY_OUT=""
@@ -80,20 +71,14 @@ function bashunit::coverage::normalize_path() {
 
   [ -f "$file" ] || {
     # `builtin printf` throughout: a test spying or mocking printf must not be
-    # able to shadow a path the coverage engine depends on (#724).
+    # able to shadow a path the coverage engine depends on.
     builtin printf '%s' "$file"
     return 0
   }
 
-  # One fork, not four. This runs on every cache miss in the DEBUG trap -- 494
-  # times in a single run of one test file -- and `$(cd "$(dirname X)" && pwd)`
-  # plus `$(basename X)` is a command substitution each: 2081ms per 500 calls
-  # against 424ms this way (#1102).
-  #
-  # The `cd` stays: it resolves symlinks, so `/tmp/x` normalizes to
-  # `/private/tmp/x` on macOS the way the rest of the tracking expects. Pure
-  # string manipulation would be faster still and would report the unresolved
-  # path, which no longer matches the tracked roots.
+  # Resolve symlinks with one cd/pwd capture on each DEBUG-trap cache miss.
+  # String-only normalization would leave /tmp paths unmatched against macOS
+  # tracking roots resolved under /private/tmp.
   local dir="${file%/*}" base="${file##*/}"
   if [ "$dir" = "$file" ]; then
     dir="."
@@ -112,24 +97,12 @@ function bashunit::coverage::get_tracked_files() {
   sort -u "$_BASHUNIT_COVERAGE_TRACKED_FILES"
 }
 
-##
-# The `case` pattern the DEBUG trap uses to reject a file before calling into
-# the recorder, built once per run from BASHUNIT_COVERAGE_PATHS.
-#
-# The trap fires for every executed line, including every line of bashunit's
-# own code running inside the test body and the hooks; most of those events
-# used to pay a function call, two locals and a cache lookup only to be
-# rejected (#1060). This pattern is a pre-filter, deliberately a SUPERSET of
-# what should_track admits -- exclusions and the real decision stay there.
-#
-# Each configured path contributes four alternatives, because the trap sees
-# ${BASH_SOURCE[0]} exactly as the source wrote it: resolved absolute, as
-# given, and the two forms of "somewhere under a directory of that name",
-# which is what keeps a test that `cd`s (issue #529) from losing coverage.
-#
-# Writes _BASHUNIT_COVERAGE_TRAP_GLOB; empty means "no filtering", which is
-# what an unset BASHUNIT_COVERAGE_PATHS must produce so behaviour cannot change.
-##
+# Build the DEBUG trap's pre-filter once, avoiding recorder calls for paths
+# coverage cannot admit. It must remain a superset of should_track, which owns
+# exclusions and the final decision.
+# Each root includes resolved, given and directory-suffix forms because
+# BASH_SOURCE preserves the spelling used by source and hooks can change cwd.
+# An empty _BASHUNIT_COVERAGE_TRAP_GLOB disables filtering for unset paths.
 _BASHUNIT_COVERAGE_TRAP_GLOB=""
 
 ##
@@ -174,13 +147,8 @@ function bashunit::coverage::build_trap_glob() {
     "$cwd"/*) relative="${relative#"$cwd"/}" ;;
     esac
 
-    # The literal segments are single-quoted, the `*` and `|` left as syntax.
-    # This whole string is baked into a `case` inside the DEBUG trap, so an
-    # unquoted path containing a space produced a trap that does not parse --
-    # "syntax error near unexpected token" on every executed line, coverage
-    # silently 0%, and the test reported failed although it passed (#1245).
-    # Quoting is also the more correct reading: a coverage path is a literal,
-    # so a `[` or `?` in a directory name must not act as a pattern.
+    # Quote literal path segments so spaces, [ and ? cannot alter trap syntax or
+    # become patterns. Keep the generated * and | as case syntax.
     local q_resolved q_relative
     q_resolved=$(bashunit::coverage::_single_quote "$resolved")
     q_relative=$(bashunit::coverage::_single_quote "$relative")
@@ -195,21 +163,10 @@ function bashunit::coverage::build_trap_glob() {
   _BASHUNIT_COVERAGE_TRAP_GLOB="$glob"
 }
 
-##
-# Writes every file under BASHUNIT_COVERAGE_PATHS into the tracked list, before
-# a single test runs.
-#
-# A file entered that list the first time one of its lines executed, so a file
-# no test ever reached was absent from the report and could not lower the
-# percentage: coverage was measured over the files that ran, not over the files
-# the user asked about. On this repo that was 11 files of 121, and a
-# denominator of 2,200 against a real 9,285 (#1053).
-#
-# The capture path still adds files as it sees them, so nothing changes for
-# executed code; get_tracked_files already sorts and dedupes. Cost is one find
-# per run, bounded by the project rather than by the test count. A file created
-# after this point is not seeded -- it is still tracked if it executes.
-##
+# Seed all source files under coverage roots before tests, so untouched code
+# contributes to the denominator. One find bounds work by the project size.
+# Capture can still add files created later when they execute. Tracked-file
+# enumeration sorts and deduplicates both sources.
 _BASHUNIT_COVERAGE_SEEDED=false
 
 function bashunit::coverage::seed_tracked_files() {
@@ -293,17 +250,9 @@ function bashunit::coverage::_seed_emit() {
   printf '%s\n' "$file" >>"$_BASHUNIT_COVERAGE_TRACKED_FILES"
 }
 
-# The decision cache on disk, read into memory once per process.
-#
-# It used to be consulted with `grep "^$file:" | head -1`, three processes per
-# lookup, on every in-memory miss -- and the in-memory caches die with each
-# test subshell, so that was 1427 lookups in a single run of one test file:
-# 2ms each against 0.064ms for an in-memory scan of the same 13 entries
-# (#1104). The same shape #1076 removed from the stats cache.
-#
-# Entries this process writes are appended to both, so the file is read once
-# and never re-read. A worker that misses an entry another worker appended
-# afterwards just recomputes it, which is the same decision at a little cost.
+# Read the disk decision cache once per process to avoid forks on cache misses.
+# Append this process's entries to memory and disk. Entries another worker
+# appends later can safely be recomputed here.
 _BASHUNIT_COVERAGE_DISKCACHE_FILE=""
 _BASHUNIT_COVERAGE_DISKCACHE_KEYS=()
 _BASHUNIT_COVERAGE_DISKCACHE_VALUES=()
@@ -471,7 +420,7 @@ _BASHUNIT_COVERAGE_SAFE_NAME_OUT=""
 # Sets _BASHUNIT_COVERAGE_SAFE_NAME_OUT to the page name for a source path.
 #
 # `$PWD` rather than `$(pwd)`: the HTML report calls this once per page and the
-# subshell cost more than the string work it wrapped (#1117).
+# subshell cost more than the string work it wrapped.
 # Arguments: $1 - source file
 ##
 function bashunit::coverage::path_to_filename_to_slot() {
