@@ -94,4 +94,3 @@ function test_normalize_variable_name() {
   assert_same "_variable" "$(bashunit::helper::normalize_variable_name "_variable")"
   assert_same "__________" "$(bashunit::helper::normalize_variable_name "!@#$%^&*()")"
 }
-

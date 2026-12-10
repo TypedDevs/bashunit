@@ -37,4 +37,3 @@ function test_successful_unset_if_exists() {
 
   assert_successful_code "$(bashunit::helper::unset_if_exists "fake_function")"
 }
-

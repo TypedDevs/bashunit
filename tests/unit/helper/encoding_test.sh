@@ -39,4 +39,3 @@ function test_generate_id_sanitizes_basename() {
 
   export BASHUNIT_PARALLEL_RUN="$_orig"
 }
-

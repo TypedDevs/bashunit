@@ -194,4 +194,3 @@ EOF
   assert_same "0.39.0" "$(bashunit::helper::get_latest_tag)"
   unset -f git # remove the mock
 }
-
