@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   FIXTURE="tests/acceptance/fixtures/test_bashunit_report_json.sh"
   JQ_AVAILABLE=false
   # `|| true` so a jq-less box means "skip", not "hook failed" (#836)
@@ -12,7 +11,7 @@ function test_report_json_writes_valid_json_with_correct_counts() {
   if [ "$JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
   local report
   report="$(mktemp)"
-  ./bashunit --no-parallel --env "$TEST_ENV_FILE" --report-json "$report" "$FIXTURE" >/dev/null 2>&1 || true
+  run_bashunit --no-parallel --report-json "$report" "$FIXTURE" >/dev/null 2>&1 || true
 
   assert_successful_code "$(jq empty "$report" 2>&1)"
   assert_same "2" "$(jq '.summary.total' "$report")"
@@ -25,7 +24,7 @@ function test_report_json_escapes_special_characters_in_messages() {
   if [ "$JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
   local report
   report="$(mktemp)"
-  ./bashunit --no-parallel --env "$TEST_ENV_FILE" --report-json "$report" "$FIXTURE" >/dev/null 2>&1 || true
+  run_bashunit --no-parallel --report-json "$report" "$FIXTURE" >/dev/null 2>&1 || true
 
   # A double quote inside the failure message must round-trip as valid JSON.
   local message
@@ -38,7 +37,7 @@ function test_report_json_is_valid_json_under_parallel() {
   if [ "$JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
   local report
   report="$(mktemp)"
-  ./bashunit --parallel --env "$TEST_ENV_FILE" --report-json "$report" "$FIXTURE" >/dev/null 2>&1 || true
+  run_bashunit --parallel --report-json "$report" "$FIXTURE" >/dev/null 2>&1 || true
 
   assert_successful_code "$(jq empty "$report" 2>&1)"
   rm -f "$report"
@@ -48,7 +47,7 @@ function test_report_json_is_not_written_without_the_flag() {
   local report
   report="$(mktemp)"
   rm -f "$report"
-  ./bashunit --no-parallel --env "$TEST_ENV_FILE" "$FIXTURE" >/dev/null 2>&1 || true
+  run_bashunit --no-parallel "$FIXTURE" >/dev/null 2>&1 || true
 
   assert_file_not_exists "$report"
 }
@@ -68,7 +67,7 @@ function test_report_json_counts_a_hook_failure_once_under_parallel() {
     printf 'function %s() { assert_true true; }\n' "test_never_runs"
   } >"$dir/hook_test.sh"
 
-  ./bashunit --parallel --env "$TEST_ENV_FILE" --report-json "$report" \
+  run_bashunit --parallel --report-json "$report" \
     "$dir/hook_test.sh" >/dev/null 2>&1 || true
 
   assert_same "1" "$(jq '.summary.total' "$report")"
@@ -87,7 +86,7 @@ function test_report_json_matches_the_console_summary_under_parallel() {
     printf 'function %s() { return 1; }\n' "tear_down_after_script"
   } >"$dir/td_test.sh"
 
-  output=$(./bashunit --parallel --env "$TEST_ENV_FILE" --report-json "$report" \
+  output=$(run_bashunit --parallel --report-json "$report" \
     "$dir/td_test.sh" 2>&1) || true
 
   # Console says "1 passed, 1 failed, 2 total"; the report must say the same.
@@ -102,11 +101,11 @@ function test_json_reports_keep_function_ids_in_both_channels() {
   local mode="$1" dir report output failed_id replay code=0
   dir="$(bashunit::temp_dir json_ids)"
   report="$dir/results.json"
-  output="$(./bashunit "$mode" --env "$TEST_ENV_FILE" --output json --report-json "$report" "$FIXTURE")" || true
+  output="$(run_bashunit "$mode" --output json --report-json "$report" "$FIXTURE")" || true
 
   failed_id=$(jq -r '.tests[] | select(.status == "failed") | .id' <<<"$output")
   assert_same "$FIXTURE::test_json_fail_with_quote" "$failed_id"
-  replay=$(./bashunit "$mode" --env "$TEST_ENV_FILE" --output json --id "$failed_id") || code=$?
+  replay=$(run_bashunit "$mode" --output json --id "$failed_id") || code=$?
   assert_same 1 "$code"
   assert_same "$failed_id" "$(jq -r '.tests[].id' <<<"$replay")"
   assert_same "$FIXTURE::test_json_pass" "$(jq -r '.tests[] | select(.status == "passed") | .id' "$report")"
@@ -132,8 +131,8 @@ function test_json_ids_preserve_paths_provider_rows_and_hook_boundaries() {
   } >"$first"
   cp "$first" "$second"
 
-  listing="$(./bashunit --env "$TEST_ENV_FILE" --list --list-format json "$first" "$second")"
-  ./bashunit "$mode" --env "$TEST_ENV_FILE" --report-json "$report" "$first" "$second" >/dev/null || true
+  listing="$(run_bashunit --list --list-format json "$first" "$second")"
+  run_bashunit "$mode" --report-json "$report" "$first" "$second" >/dev/null || true
   assert_same "$first::test_identity_provider" "$(printf '%s' "$listing" | jq -r '.tests[0].id')"
   assert_same "$second::test_identity_provider" "$(jq -r '.tests[1].id' <<<"$listing")"
   local matches
@@ -157,17 +156,17 @@ function test_json_ids_round_trip_control_characters_in_paths() {
   report="$dir/results.json"
   printf 'function %s() { assert_same x y; }\n' test_json_control_identity >"$fixture"
 
-  listing=$(./bashunit --env "$TEST_ENV_FILE" --list --list-format json --id "$fixture::test_json_control_identity")
+  listing=$(run_bashunit --list --list-format json --id "$fixture::test_json_control_identity")
   id=$(jq -r '.tests[0].id' <<<"$listing")
   assert_same "$fixture::test_json_control_identity" "$id"
 
-  output=$(./bashunit "$mode" --env "$TEST_ENV_FILE" --output json --report-json "$report" \
+  output=$(run_bashunit "$mode" --output json --report-json "$report" \
     --id "$fixture::test_json_control_identity") || true
   assert_same "$id" "$(jq -r '.tests[0].id' <<<"$output")"
   assert_same "$fixture" "$(jq -r '.tests[0].failure_location.file' <<<"$output")"
   assert_same 1 "$(jq '.tests[0].failure_location.line' <<<"$output")"
   assert_same "$id" "$(jq -r '.tests[0].id' "$report")"
-  replay=$(./bashunit "$mode" --env "$TEST_ENV_FILE" --output json --id "$id" 2>&1) || code=$?
+  replay=$(run_bashunit "$mode" --output json --id "$id" 2>&1) || code=$?
   assert_same 1 "$code"
   assert_same 1 "$(jq '.summary.failed' <<<"$replay")"
   assert_same "$id" "$(jq -r '.tests[0].id' <<<"$replay")"
@@ -200,7 +199,7 @@ function test_json_failure_locations_follow_the_first_assertion_in_the_test_body
     '}' \
     'test_json_location_passes() { assert_same ok ok; }' \
     'test_json_location_runtime() { return 1; }' >"$fixture"
-  output=$(./bashunit "$mode" --run-all --env "$TEST_ENV_FILE" --output json --report-json "$report" "$fixture") || true
+  output=$(run_bashunit "$mode" --run-all --output json --report-json "$report" "$fixture") || true
   local document
   for document in "$output" "$(cat "$report")"; do
     assert_same '2,6,10,15' "$(jq -r '[.tests[] | select(.status == "failed" and .failure_location != null) |
@@ -219,8 +218,8 @@ function test_json_failure_location_points_to_the_mismatched_snapshot_assertion(
   dir=$(bashunit::temp_dir json_snapshot_line)
   fixture="$dir/location_test.sh"
   printf '%s\n' 'test_json_snapshot_line() {' '  assert_match_snapshot "$SNAPSHOT_VALUE"' '}' >"$fixture"
-  SNAPSHOT_VALUE=before ./bashunit --env "$TEST_ENV_FILE" "$fixture" >/dev/null
-  output=$(SNAPSHOT_VALUE=after ./bashunit --env "$TEST_ENV_FILE" --output json "$fixture") || code=$?
+  SNAPSHOT_VALUE=before run_bashunit "$fixture" >/dev/null
+  output=$(SNAPSHOT_VALUE=after run_bashunit --output json "$fixture") || code=$?
   assert_same 1 "$code"
   assert_contains "\"file\": \"$fixture\", \"line\": 2" "$output"
 }

@@ -7,6 +7,14 @@ function strip_ansi() {
   sed -E 's/\x1B\[[0-9;]*[A-Za-z]//g'
 }
 
+TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
+
+# Runs ./bashunit with the default acceptance env file. Every argument reaches
+# the run as typed; the exit code is the run's, so callers keep `|| ec=$?`.
+function run_bashunit() {
+  ./bashunit --env "$TEST_ENV_FILE" "$@"
+}
+
 function mock_non_existing_fn() {
   return 127
 }

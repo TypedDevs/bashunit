@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 function test_double_colon_syntax_runs_specific_test() {
   local output
-  output=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output=$(run_bashunit --no-parallel \
     "tests/acceptance/fixtures/tests_path/a_test.sh::test_assert_empty")
 
   assert_contains "1 passed" "$output"
@@ -16,7 +12,7 @@ function test_double_colon_syntax_runs_specific_test() {
 
 function test_double_colon_syntax_with_partial_match() {
   local output
-  output=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output=$(run_bashunit --no-parallel \
     "tests/acceptance/fixtures/tests_path/a_test.sh::test_assert")
 
   assert_contains "2 passed" "$output"
@@ -25,7 +21,7 @@ function test_double_colon_syntax_with_partial_match() {
 function test_line_number_syntax_runs_specific_test() {
   local output
   # Line 4 should be inside test_assert_greater_and_less_than (starts at line 3)
-  output=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output=$(run_bashunit --no-parallel \
     "tests/acceptance/fixtures/tests_path/a_test.sh:4")
 
   assert_contains "passed" "$output"
@@ -35,7 +31,7 @@ function test_line_number_syntax_runs_specific_test() {
 function test_line_number_at_second_function() {
   local output
   # Line 9 should be inside test_assert_empty (starts at line 8)
-  output=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output=$(run_bashunit --no-parallel \
     "tests/acceptance/fixtures/tests_path/a_test.sh:9")
 
   assert_contains "1 passed" "$output"
@@ -44,7 +40,7 @@ function test_line_number_at_second_function() {
 
 function test_line_number_before_any_test_shows_error() {
   local output
-  output=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output=$(run_bashunit --no-parallel \
     "tests/acceptance/fixtures/tests_path/a_test.sh:1" 2>&1) || true
 
   assert_contains "No test function found" "$output"
@@ -52,7 +48,7 @@ function test_line_number_before_any_test_shows_error() {
 
 function test_double_colon_syntax_no_match_runs_nothing() {
   local output
-  output=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output=$(run_bashunit --no-parallel \
     "tests/acceptance/fixtures/tests_path/a_test.sh::nonexistent_test" 2>&1) || true
 
   assert_contains "0 total" "$output"
@@ -60,7 +56,7 @@ function test_double_colon_syntax_no_match_runs_nothing() {
 
 function test_regular_filter_option_still_works() {
   local output
-  output=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output=$(run_bashunit --no-parallel \
     --filter "test_assert_empty" "tests/acceptance/fixtures/tests_path/a_test.sh")
 
   assert_contains "1 passed" "$output"
@@ -72,12 +68,12 @@ function test_id_selects_exact_function_and_keeps_partial_inline_matching() {
   printf '%s\n' 'test_id_login() { assert_same yes no; }' \
     'test_id_login_timeout() { assert_same ok ok; }' >"$fixture"
 
-  output=$(./bashunit --no-color --no-parallel --env "$TEST_ENV_FILE" --id "$fixture::test_id_login" 2>&1) || code=$?
+  output=$(run_bashunit --no-color --no-parallel --id "$fixture::test_id_login" 2>&1) || code=$?
   assert_same 1 "$code"
   assert_contains '1 failed, 1 total' "$output"
-  output=$(./bashunit --env "$TEST_ENV_FILE" --list --id "$fixture::test_id_login" 2>/dev/null)
+  output=$(run_bashunit --list --id "$fixture::test_id_login" 2>/dev/null)
   assert_same "$fixture::test_id_login" "$output"
-  output=$(./bashunit --env "$TEST_ENV_FILE" --list "$fixture::test_id_login" 2>/dev/null)
+  output=$(run_bashunit --list "$fixture::test_id_login" 2>/dev/null)
   assert_contains "$fixture::test_id_login_timeout" "$output"
 }
 
@@ -85,12 +81,12 @@ function test_id_missing_function_preserves_empty_selection_policy() {
   local fixture output code=0
   fixture=$(bashunit::temp_file)
   printf '%s\n' 'test_id_only_longer() { assert_same ok ok; }' >"$fixture"
-  output=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --id "$fixture::test_id_only" 2>&1) || code=$?
+  output=$(run_bashunit --no-parallel --id "$fixture::test_id_only" 2>&1) || code=$?
   assert_same 1 "$code"
   assert_contains '0 total' "$output"
-  output=$(./bashunit --env "$TEST_ENV_FILE" --list --id "$fixture::test_id_only" 2>/dev/null)
+  output=$(run_bashunit --list --id "$fixture::test_id_only" 2>/dev/null)
   assert_empty "$output"
-  ./bashunit --env "$TEST_ENV_FILE" --pass-with-no-tests --id "$fixture::test_id_only" >/dev/null
+  run_bashunit --pass-with-no-tests --id "$fixture::test_id_only" >/dev/null
 }
 
 function test_id_runs_all_provider_rows_in_parallel_with_quoted_path() {
@@ -101,7 +97,7 @@ function test_id_runs_all_provider_rows_in_parallel_with_quoted_path() {
     '# @data_provider id_rows' \
     'test_id_provider() { assert_not_empty "$1"; }' \
     'test_id_provider_longer() { assert_same x y; }' >"$fixture"
-  output=$(./bashunit --no-color --env "$TEST_ENV_FILE" --parallel --jobs 2 --id "$fixture::test_id_provider")
+  output=$(run_bashunit --no-color --parallel --jobs 2 --id "$fixture::test_id_provider")
   assert_contains '2 passed, 2 total' "$output"
 }
 
@@ -131,7 +127,7 @@ function test_id_intersects_filters_and_does_not_leak_to_child_commands() {
   printf '%s\n' 'test_id_child_scope() {' \
     '  output=$(./bashunit --list tests/acceptance/fixtures/tests_path/a_test.sh 2>/dev/null)' \
     '  assert_contains "test_assert_empty" "$output"' '}' >"$fixture"
-  output=$(./bashunit --env "$TEST_ENV_FILE" --no-parallel --id "$fixture::test_id_child_scope")
+  output=$(run_bashunit --no-parallel --id "$fixture::test_id_child_scope")
   assert_contains '1 passed' "$output"
   output=$(./bashunit --list --filter absent --id "$fixture::test_id_child_scope" 2>/dev/null)
   assert_empty "$output"
@@ -147,7 +143,7 @@ function test_id_preserves_literal_delimiters_and_globs_in_file_paths() {
   for name in 'login::special_test.sh' 'login*test.sh' 'login[1]_test.sh' 'login_test.sh:123'; do
     fixture="$directory/$name"
     printf '%s\n' 'test_id_literal_path() { assert_same ok ok; }' >"$fixture"
-    output=$(./bashunit --env "$TEST_ENV_FILE" --list --id "$fixture::test_id_literal_path" 2>/dev/null)
+    output=$(run_bashunit --list --id "$fixture::test_id_literal_path" 2>/dev/null)
     assert_same "$fixture::test_id_literal_path" "$output"
   done
 }
