@@ -237,6 +237,10 @@ cp .env.example .env
 
 Edit `.env` with your settings.
 
+## Adding a Test Flag
+
+Add a `case` branch to the option loop in `src/main/test.sh`, then add one row for the flag to `tools/cli-flags.tsv` and run `tools/generate-cli.sh`. The script rewrites the flag lists in `completions/bashunit.bash` and `completions/_bashunit`; do not edit those lists by hand. `tests/unit/main/completions_test.sh` fails when the table, the parser and the generated files disagree.
+
 ## Testing
 
 ```bash

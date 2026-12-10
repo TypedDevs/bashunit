@@ -146,3 +146,66 @@ function test_bash_completion_assert_functions_match_src() {
 
   assert_same "$expected" "$actual"
 }
+
+# Every name in tools/cli-flags.tsv, the table the completion scripts are
+# generated from. Column 2 holds the space-separated names of one flag.
+function completions_table_flags() {
+  awk -F '\t' '!/^#/ && NF { print $2 }' tools/cli-flags.tsv | tr ' ' '\n' | grep -v '^$' |
+    LC_ALL=C sort -u
+}
+
+function test_flag_table_matches_main_sh() {
+  local expected actual
+  expected=$(completions_expected_test_flags)
+  actual=$(completions_table_flags)
+
+  assert_not_empty "$actual"
+  assert_same "$expected" "$actual"
+}
+
+function test_generated_completions_are_up_to_date() {
+  local output
+  local ec=0
+  output=$("$BASH" tools/generate-cli.sh --check 2>&1) || ec=$?
+
+  assert_same "" "$output"
+  assert_successful_code "" "" "$ec"
+}
+
+function test_generator_check_names_the_stale_file_after_a_table_edit() {
+  local copy
+  copy=$(bashunit::temp_dir)
+  mkdir -p "$copy/tools" "$copy/completions"
+  cp tools/generate-cli.sh "$copy/tools/"
+  cp completions/bashunit.bash completions/_bashunit "$copy/completions/"
+  sed 's/Run tests sequentially/Run the tests one at a time/' tools/cli-flags.tsv >"$copy/tools/cli-flags.tsv"
+
+  local output
+  local ec=0
+  output=$("$BASH" "$copy/tools/generate-cli.sh" --check 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "Out of date: completions/_bashunit" "$output"
+  assert_not_contains "completions/bashunit.bash" "$output"
+}
+
+function test_generator_escapes_quotes_brackets_and_backslashes_for_zsh() {
+  local copy
+  copy=$(bashunit::temp_dir)
+  mkdir -p "$copy/tools" "$copy/completions"
+  cp tools/generate-cli.sh "$copy/tools/"
+  cp completions/bashunit.bash completions/_bashunit "$copy/completions/"
+  printf '%s\t%s\t%s\t%s\t%s\t%s' "Execution" "--probe" "-" "-" "Don't [x] a\\b" "-" >"$copy/tools/cli-flags.tsv"
+
+  "$BASH" "$copy/tools/generate-cli.sh" >/dev/null
+
+  assert_file_contains "$copy/completions/_bashunit" "'--probe[Don'\\''t \\[x\\] a\\\\b]'"
+  if command -v zsh >/dev/null 2>&1; then
+    {
+      sed -n '/BEGIN GENERATED/,/END GENERATED/p' "$copy/completions/_bashunit"
+      # shellcheck disable=SC2016 # zsh expands it, not this shell
+      printf '%s\n' 'print -r -- "${test_flag_specs[1]}"'
+    } >"$copy/probe.zsh"
+    assert_same "--probe[Don't \\[x\\] a\\\\b]" "$(zsh "$copy/probe.zsh")"
+  fi
+}

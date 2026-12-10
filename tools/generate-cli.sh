@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Writes the `bashunit test` flag lists that are generated from tools/cli-flags.tsv.
+# Usage: tools/generate-cli.sh [--check]
+#   --check  write nothing; exit 1 and name every file that is out of date
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+FLAGS_FILE="$ROOT_DIR/tools/cli-flags.tsv"
+BASH_COMPLETION="$ROOT_DIR/completions/bashunit.bash"
+ZSH_COMPLETION="$ROOT_DIR/completions/_bashunit"
+BEGIN_MARKER="# BEGIN GENERATED test flags (tools/generate-cli.sh)"
+END_MARKER="# END GENERATED test flags"
+# A Windows checkout can turn LF into CRLF; the table and scripts are compared
+# without it so --check does not report every file as stale there.
+CARRIAGE_RETURN=$(printf '\r')
+
+# Reads the table into parallel arrays. `-` marks an empty field: with a tab
+# IFS, `read` merges consecutive tabs, so a truly empty field shifts the columns.
+function generate_cli::load_flags() {
+  FLAG_COUNT=0
+  local group names value action description more
+  while IFS=$'\t' read -r group names value action description more || [ -n "$group" ]; do
+    case "$group" in '' | '#'*) continue ;; esac
+    if [ -z "$description" ] || [ -z "$more" ]; then
+      echo "tools/cli-flags.tsv: expected 6 tab-separated columns in the row for: $names" >&2
+      exit 1
+    fi
+    [ "$value" = "-" ] && value=""
+    [ "$action" = "-" ] && action=""
+    more=${more%"$CARRIAGE_RETURN"}
+    [ "$more" = "-" ] && more=""
+    FLAG_NAMES[FLAG_COUNT]=$names
+    FLAG_ACTIONS[FLAG_COUNT]=$action
+    FLAG_DESCRIPTIONS[FLAG_COUNT]=$description
+    FLAG_COUNT=$((FLAG_COUNT + 1))
+  done <"$FLAGS_FILE"
+}
+
+function generate_cli::bash_region() {
+  local words="" i name
+  for ((i = 0; i < FLAG_COUNT; i++)); do
+    for name in ${FLAG_NAMES[i]}; do
+      words="$words$name"$'\n'
+    done
+  done
+
+  local sorted
+  sorted=$(printf '%s' "$words" | LC_ALL=C sort -u)
+
+  local out="" line="_BASHUNIT_COMPLETIONS_TEST_OPTS=\""
+  local line_start=true
+  for name in $sorted; do
+    if [ "$line_start" = false ] && [ $((${#line} + ${#name})) -gt 90 ]; then
+      out="$out$line \\"$'\n'
+      line=""
+      line_start=true
+    fi
+    if [ "$line_start" = true ]; then line="$line$name"; else line="$line $name"; fi
+    line_start=false
+  done
+  printf '%s%s"\n' "$out" "$line"
+}
+
+# sed, not ${var//pat/rep}: how a replacement treats backslashes changed in Bash 4.3.
+function generate_cli::zsh_escape() {
+  ZSH_ESCAPED=$(printf '%s\n' "$1" | sed -e 's/\\/\\\\/g' -e "s/'/'\\\\''/g" -e 's/\[/\\[/g' -e 's/\]/\\]/g')
+}
+
+function generate_cli::zsh_region() {
+  local i names spec group_list brace_list name
+  echo "  local -a test_flag_specs"
+  echo "  test_flag_specs=("
+  for ((i = 0; i < FLAG_COUNT; i++)); do
+    names=${FLAG_NAMES[i]}
+    generate_cli::zsh_escape "${FLAG_DESCRIPTIONS[i]}"
+    case "$names" in
+      *' '*)
+        group_list=$names
+        brace_list=""
+        for name in $names; do
+          if [ -z "$brace_list" ]; then brace_list=$name; else brace_list="$brace_list,$name"; fi
+        done
+        spec="'($group_list)'{$brace_list}'[$ZSH_ESCAPED]${FLAG_ACTIONS[i]}'"
+        ;;
+      *)
+        spec="'${names}[$ZSH_ESCAPED]${FLAG_ACTIONS[i]}'"
+        ;;
+    esac
+    echo "    $spec"
+  done
+  echo "  )"
+}
+
+# Replaces the lines between the marker comments of $1 with the contents of $2,
+# writing the result to $3. The markers keep their own indentation.
+function generate_cli::splice() {
+  local target=$1 region=$2 out=$3
+  local begins ends
+  begins=$(grep -cF "$BEGIN_MARKER" "$target" || true)
+  ends=$(grep -cF "$END_MARKER" "$target" || true)
+  if [ "$begins" != 1 ] || [ "$ends" != 1 ]; then
+    echo "${target#"$ROOT_DIR"/}: expected one '$BEGIN_MARKER' and one '$END_MARKER' line" >&2
+    exit 1
+  fi
+  awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v region="$region" '
+    { sub(/\r$/, "") }
+    index($0, begin) { print; while ((getline line < region) > 0) print line; skipping = 1; next }
+    index($0, end) { skipping = 0 }
+    !skipping { print }
+  ' "$target" >"$out"
+}
+
+function generate_cli::main() {
+  local check=false
+  case "${1:-}" in
+    --check) check=true ;;
+    '') ;;
+    *)
+      echo "Usage: tools/generate-cli.sh [--check]" >&2
+      exit 2
+      ;;
+  esac
+
+  generate_cli::load_flags
+
+  GENERATE_CLI_WORK=$(mktemp -d)
+  trap 'rm -rf "$GENERATE_CLI_WORK"' EXIT
+  local work=$GENERATE_CLI_WORK
+
+  generate_cli::bash_region >"$work/bash.region"
+  generate_cli::zsh_region >"$work/zsh.region"
+
+  local stale=0 pair target region
+  for pair in "$BASH_COMPLETION:$work/bash.region" "$ZSH_COMPLETION:$work/zsh.region"; do
+    target=${pair%%:*}
+    region=${pair#*:}
+    generate_cli::splice "$target" "$region" "$work/out"
+    if ! tr -d '\r' <"$target" | cmp -s - "$work/out"; then
+      if [ "$check" = true ]; then
+        echo "Out of date: ${target#"$ROOT_DIR"/} (run tools/generate-cli.sh)" >&2
+        stale=1
+      else
+        cat "$work/out" >"$target"
+        echo "Wrote ${target#"$ROOT_DIR"/}"
+      fi
+    fi
+  done
+
+  return "$stale"
+}
+
+generate_cli::main "$@"

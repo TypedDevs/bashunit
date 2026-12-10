@@ -1,0 +1,73 @@
+# One row per `bashunit test` flag. Columns, tab-separated, `-` for empty:
+# group, names (space-separated), value, zsh action, description, help continuation.
+# After editing, run tools/generate-cli.sh.
+Selection	--id	<path::function>	:test ID:	Run one exact function and all its provider rows	-
+Selection	-f --filter	<name>	:name:	Only run matching test functions	-
+Selection	--exclude-filter	<name>	:name:	Skip matching functions (repeatable)	-
+Selection	--suite	<name>	:suite:	Use [suite:<name>] from .bashunitrc (repeatable)	-
+Selection	--list-suites	-	-	Print the suites in .bashunitrc and exit	-
+Selection	--tag	<expr>	:tag:	Match @tag expressions (repeatable, OR logic)	Supports 'a&&b' (AND) and '!a' (NOT)
+Selection	--exclude-tag	<name>	:tag:	Skip matching @tag values (repeatable)	Exclusions win over inclusions.
+Selection	--rerun-failed	-	-	Replay failures saved in .bashunit/last-failed	-
+Selection	--changed	[<ref>]	::ref:	Select test files changed since <ref>	Default: origin/HEAD, then HEAD
+Selection	--list --dry-run	-	-	Print selected tests without running them	-
+Selection	--list-format	<fmt>	:format:(text json)	List as text (default) or json	Also accepts --list --output json
+Selection	--list-tags	-	-	Print selected tags, one per line, then exit	-
+Selection	--shard	<i>/<n>	:shard:	Run shard i of n (split the suite across runners)	-
+Execution	-p --parallel	-	-	Run tests in parallel (unlimited concurrency)	-
+Execution	-j --jobs	<N|auto>	:jobs:(auto)	Run up to N parallel jobs (auto = CPU cores)	-
+Execution	--no-parallel	-	-	Run tests sequentially	-
+Execution	-R --run-all	-	-	Run all assertions after a failure	-
+Execution	-S --stop-on-failure	-	-	Stop on the first failure	-
+Execution	--pass-with-no-tests	-	-	Exit 0 when the run selects no tests	-
+Execution	--test-timeout	<seconds>	:seconds:	Fail tests taking longer than N seconds (0 = off)	-
+Execution	--retry	<n>	:count:	Retry failed tests up to N times (0 = off)	-
+Execution	--repeat	<n>	:count:	Run each test N times, failing if any run fails	-
+Execution	--order-by	<mode>	:mode:(defined defects random)	Order by defined (default), defects or random	Defects puts the previous run's failures first.
+Execution	--random-order	-	-	Randomize test execution order	-
+Execution	--seed	<n>	:seed:	Set a reproducible random-order seed	-
+Execution	--strict	-	-	Enable strict shell mode (set -euo pipefail)	-
+Execution	--sandbox	-	-	Fail unmocked external commands	-
+Execution	--sandbox-allow	<cmd,...>	:commands:	Allow commands in the sandbox (repeatable)	-
+Execution	--fail-on-risky	-	-	Fail tests that have no assertions	-
+Execution	--fail-on-flaky	-	-	Fail tests that pass only after a retry	-
+Execution	-w --watch	-	-	Watch for changes and re-run tests	-
+Output and reports	--output	<format>	:format:(text tap json junit)	Stdout format: text (default), tap, json or junit	-
+Output and reports	-s --simple	-	-	Show dots	-
+Output and reports	--detailed	-	-	Show detailed output (default)	-
+Output and reports	--failures-only	-	-	Only show failures	-
+Output and reports	--show-skipped	-	-	Show the skipped tests summary	-
+Output and reports	--show-incomplete	-	-	Show the incomplete tests summary	-
+Output and reports	--show-output	-	-	Show test output on failure (default: enabled)	-
+Output and reports	--no-output-on-failure	-	-	Hide test output on failure	-
+Output and reports	--no-progress	-	-	Hide real-time progress, show final results	-
+Output and reports	--no-output	-	-	Suppress all output	-
+Output and reports	--no-color	-	-	Disable colors (honors NO_COLOR)	-
+Output and reports	-vvv --verbose	-	-	Show execution details	-
+Output and reports	--debug	[file]	::file:_files	Enable shell debug mode	-
+Output and reports	--profile	-	-	Show the slowest tests	Count: BASHUNIT_PROFILE_COUNT (default: 10)
+Output and reports	--log-junit --report-junit	<file>	:file:_files	Write a JUnit XML report	-
+Output and reports	--log-gha	<file>	:file:_files	Write GitHub Actions annotations to a file	-
+Output and reports	--gha-annotations	<mode>	:mode:(auto always never)	Annotate stdout: auto, always or never	Auto enables annotations in GitHub Actions.
+Output and reports	-r --report-html	<file>	:file:_files	Write an HTML report	-
+Output and reports	--report-tap	<file>	:file:_files	Write a TAP version 13 report	-
+Output and reports	--report-json	<file>	:file:_files	Write a JSON report	-
+Output and reports	--report-md	<file>	:file:_files	Write a Markdown summary	Auto-appends to $GITHUB_STEP_SUMMARY.
+Snapshots	-u --snapshot-update	-	-	Rewrite snapshots (combine with --filter)	-
+Snapshots	--no-snapshot-create	-	-	Fail on missing snapshots (for CI)	-
+Snapshots	--snapshot-report-unused	-	-	List unused snapshots (requires a full run)	-
+Snapshots	--snapshot-prune	-	-	Delete unused snapshots (requires a full run)	-
+Coverage	--coverage	-	-	Enable code coverage tracking	-
+Coverage	--coverage-paths	<paths>	:paths:_files	Source paths to track (default: auto-discover)	-
+Coverage	--coverage-exclude	<pats>	:pattern:	Patterns to exclude (comma-separated)	-
+Coverage	--coverage-report	[file]	::file:_files	Write LCOV (default: coverage/lcov.info)	-
+Coverage	--coverage-report-html	[dir]	::dir:_files	Write HTML (default: coverage/html)	-
+Coverage	--coverage-report-cobertura	[file]	::file:_files	Write Cobertura XML for GitLab/Azure/Jenkins	Default: coverage/cobertura.xml
+Coverage	--coverage-min	<pct>	:percent:	Fail if coverage is below this percentage	-
+Coverage	--coverage-diff	<ref>	:ref:	Report coverage of lines changed since ref	-
+Coverage	--no-coverage-report	-	-	Disable file output, report to the console	-
+Environment and help	-e --env --boot	<file>	:file:_files	Load an env/bootstrap file (supports arguments)	-
+Environment and help	--skip-env-file	-	-	Skip .env loading, use the shell environment	-
+Environment and help	-l --login	-	-	Run tests in a login shell	-
+Environment and help	-h --help	-	-	Show this help message	-
+Deprecated	-a --assert	<fn> <args>	:function:	Run a standalone assertion	deprecated: use 'bashunit assert'
