@@ -2,73 +2,6 @@
 # shellcheck disable=SC2317
 # shellcheck disable=SC2329
 
-function tear_down() {
-  bashunit::helper::unset_if_exists fake_function
-}
-
-function tear_down_after_script() {
-  bashunit::helper::unset_if_exists dummy_function
-}
-
-function dummy_function() {
-  echo "dummy_function executed"
-}
-
-function test_normalize_test_function_name_empty() {
-  assert_same "" "$(bashunit::helper::normalize_test_function_name)"
-}
-
-function test_normalize_test_function_name_one_word() {
-  assert_same "Word" "$(bashunit::helper::normalize_test_function_name "word")"
-}
-
-function test_normalize_test_function_name_to_slot_writes_slot() {
-  bashunit::helper::normalize_test_function_name_to_slot "test_some_logic"
-
-  assert_same "Some logic" "$_BASHUNIT_HELPER_NORMALIZED_OUT"
-}
-
-function test_normalize_test_function_name_to_slot_does_not_shadow_internal_local() {
-  # Regression: passing a value equal to the helper's own internal local name
-  # ("result") must not corrupt the output (dynamic-scoping trap, see bash-style.md).
-  local result="caller-owned"
-
-  bashunit::helper::normalize_test_function_name_to_slot "result"
-
-  assert_same "Result" "$_BASHUNIT_HELPER_NORMALIZED_OUT"
-  assert_same "caller-owned" "$result"
-}
-
-function test_normalize_test_function_name_snake_case() {
-  assert_same "Some logic" "$(bashunit::helper::normalize_test_function_name "test_some_logic")"
-}
-
-function test_normalize_double_test_function_name_snake_case() {
-  assert_same "Test some logic" "$(bashunit::helper::normalize_test_function_name "test_test_some_logic")"
-}
-
-function test_normalize_test_function_name_camel_case() {
-  assert_same "SomeLogic" "$(bashunit::helper::normalize_test_function_name "testSomeLogic")"
-}
-
-function test_normalize_test_function_name_custom_title() {
-  bashunit::set_test_title "🔥 handles invalid input with 💣"
-  local expected="🔥 handles invalid input with 💣"
-  assert_same "$expected" \
-    "$(bashunit::helper::normalize_test_function_name "test_handles_invalid_input")"
-}
-
-function test_normalize_test_function_name_uses_current_interpolated_name_from_state() {
-  local fn_name="test_::1::_interpolated_output"
-  local interpolated_fn="test_'value'_interpolated_output"
-
-  bashunit::state::set_current_test_interpolated_function_name "$interpolated_fn"
-
-  assert_same "'value' interpolated output" "$(bashunit::helper::normalize_test_function_name "$fn_name")"
-
-  bashunit::state::reset_current_test_interpolated_function_name
-}
-
 function test_get_functions_to_run_no_filter_should_return_all_functions() {
   # Bash 3.0 compatible: separate declaration and assignment
   local functions
@@ -97,30 +30,6 @@ function test_get_functions_to_run_fail_when_duplicates() {
   functions=("prefix_function1" "prefix_function1")
 
   assert_general_error "$(bashunit::helper::get_functions_to_run "prefix" "" "${functions[*]}")"
-}
-
-function test_dummy_function_is_executed_with_execute_function_if_exists() {
-  local function_name='dummy_function'
-
-  assert_same "dummy_function executed" "$(bashunit::helper::execute_function_if_exists "$function_name")"
-}
-
-function test_no_function_is_executed_with_execute_function_if_exists() {
-  local function_name='not_existing_function'
-
-  assert_empty "$(bashunit::helper::execute_function_if_exists "$function_name")"
-}
-
-function test_successful_unset_if_exists_non_existent_function() {
-  assert_successful_code "$(bashunit::helper::unset_if_exists "fake_function")"
-}
-
-function test_successful_unset_if_exists() {
-  function fake_function() {
-    return 0
-  }
-
-  assert_successful_code "$(bashunit::helper::unset_if_exists "fake_function")"
 }
 
 function test_check_duplicate_functions_with_duplicates() {
@@ -184,170 +93,6 @@ function test_check_duplicate_functions_reports_each_duplicate_name_sorted() {
 
   assert_same "test_alpha
 test_beta" "$names"
-}
-
-function test_generate_id_uses_pid_suffix_when_not_parallel() {
-  local _orig="${BASHUNIT_PARALLEL_RUN-}"
-  export BASHUNIT_PARALLEL_RUN=false
-
-  bashunit::helper::generate_id "test_foo"
-  assert_same "test_foo_$$" "$_BASHUNIT_HELPER_ID_OUT"
-
-  export BASHUNIT_PARALLEL_RUN="$_orig"
-}
-
-function test_generate_id_appends_random_suffix_when_parallel() {
-  local _orig="${BASHUNIT_PARALLEL_RUN-}"
-  export BASHUNIT_PARALLEL_RUN=true
-
-  bashunit::helper::generate_id "test_foo"
-  local id1="$_BASHUNIT_HELPER_ID_OUT"
-  bashunit::helper::generate_id "test_foo"
-  local id2="$_BASHUNIT_HELPER_ID_OUT"
-
-  assert_matches "^test_foo_${$}_[a-zA-Z0-9]{6}$" "$id1"
-  assert_matches "^test_foo_${$}_[a-zA-Z0-9]{6}$" "$id2"
-
-  export BASHUNIT_PARALLEL_RUN="$_orig"
-}
-
-function test_generate_id_sanitizes_basename() {
-  local _orig="${BASHUNIT_PARALLEL_RUN-}"
-  export BASHUNIT_PARALLEL_RUN=false
-
-  bashunit::helper::generate_id "my-file.sh"
-  assert_same "my_file_sh_$$" "$_BASHUNIT_HELPER_ID_OUT"
-
-  bashunit::helper::generate_id "123start"
-  assert_same "_123start_$$" "$_BASHUNIT_HELPER_ID_OUT"
-
-  export BASHUNIT_PARALLEL_RUN="$_orig"
-}
-
-function test_normalize_variable_name() {
-  assert_same "valid_name123" "$(bashunit::helper::normalize_variable_name "valid_name123")"
-  assert_same "non_valid_symbols__________" "$(bashunit::helper::normalize_variable_name "non_valid_symbols!@#$%^&*()")"
-  assert_same "_123_starting_with_numbers" "$(bashunit::helper::normalize_variable_name "123_starting_with_numbers")"
-  assert_same "variable_name_with_spaces" "$(bashunit::helper::normalize_variable_name "variable name with spaces")"
-  assert_same "variable_name_with_hyphens" "$(bashunit::helper::normalize_variable_name "variable-name-with-hyphens")"
-  assert_same "_123_variable_name_" \
-    "$(bashunit::helper::normalize_variable_name "123 variable-name!")"
-  assert_same "_" "$(bashunit::helper::normalize_variable_name "")"
-  assert_same "variable_name_with_underscores" \
-    "$(bashunit::helper::normalize_variable_name "variable_name_with_underscores")"
-  assert_same "_variable" "$(bashunit::helper::normalize_variable_name "_variable")"
-  assert_same "__________" "$(bashunit::helper::normalize_variable_name "!@#$%^&*()")"
-}
-
-function fake_provider_data_string() {
-  echo "data_provided"
-}
-
-function test_get_provider_data() {
-  # shellcheck disable=SC2317
-  # @data_provider fake_provider_data_string
-  function fake_function_get_provider_data() {
-    return 0
-  }
-
-  assert_same "data_provided" \
-    "$(bashunit::helper::get_provider_data "fake_function_get_provider_data" "${BASH_SOURCE[0]}")"
-}
-
-function fake_provider_data_array() {
-  local data
-  data=("one" "two" "three")
-  bashunit::data_set "${data[@]}"
-}
-
-function test_get_provider_data_array() {
-  # @data_provider fake_provider_data_array
-  # shellcheck disable=SC2317
-  function fake_function_get_provider_data_array() {
-    return 0
-  }
-
-  assert_same \
-    "one two three ''" \
-    "$(bashunit::helper::get_provider_data "fake_function_get_provider_data_array" "${BASH_SOURCE[0]}")"
-}
-
-function test_get_provider_data_should_returns_empty_when_not_exists_provider_function() {
-  # shellcheck disable=SC2317
-  # @data_provider not_existing_provider
-  function fake_function_get_not_existing_provider_data() {
-    return 0
-  }
-
-  assert_same "" \
-    "$(bashunit::helper::get_provider_data "fake_function_get_not_existing_provider_data" "${BASH_SOURCE[0]}")"
-}
-
-FIXTURE_PROVIDER_MAP="$(dirname "${BASH_SOURCE[0]}")/../fixtures/provider_map/sample_providers.sh"
-
-function provider_for() {
-  bashunit::helper::build_provider_map "$1"
-  bashunit::helper::provider_for_function "$2"
-  echo "$_BASHUNIT_PROVIDER_FN_OUT"
-}
-
-function test_provider_map_resolves_at_annotation() {
-  assert_same "provide_at_form" \
-    "$(provider_for "$FIXTURE_PROVIDER_MAP" "test_with_at_annotation")"
-}
-
-function test_provider_map_resolves_plain_annotation_without_at() {
-  assert_same "provide_plain_form" \
-    "$(provider_for "$FIXTURE_PROVIDER_MAP" "test_without_at")"
-}
-
-function test_provider_map_resolves_annotation_two_lines_above_function() {
-  assert_same "provide_two_lines_up" \
-    "$(provider_for "$FIXTURE_PROVIDER_MAP" "test_annotation_two_lines_up")"
-}
-
-function test_provider_map_resolves_shared_provider_for_both_functions() {
-  assert_same "provide_shared" \
-    "$(provider_for "$FIXTURE_PROVIDER_MAP" "test_shares_provider_one")"
-  assert_same "provide_shared" \
-    "$(provider_for "$FIXTURE_PROVIDER_MAP" "test_shares_provider_two")"
-}
-
-function test_provider_map_returns_empty_when_function_has_no_provider() {
-  assert_same "" \
-    "$(provider_for "$FIXTURE_PROVIDER_MAP" "test_without_provider")"
-}
-
-function test_provider_map_returns_empty_for_unknown_function() {
-  assert_same "" \
-    "$(provider_for "$FIXTURE_PROVIDER_MAP" "test_does_not_exist")"
-}
-
-function test_provider_map_returns_empty_for_unreadable_script() {
-  assert_same "" \
-    "$(provider_for "/no/such/path/nope_test.sh" "test_with_at_annotation")"
-}
-
-function test_build_provider_map_flags_no_parallel_marker() {
-  local file
-  file="$(mktemp)"
-  printf '#!/usr/bin/env bash\n# bashunit: no-parallel-tests\nfunction test_foo() { :; }\n' >"$file"
-
-  bashunit::helper::build_provider_map "$file"
-
-  assert_same "true" "$_BASHUNIT_PROVIDER_MAP_NO_PARALLEL"
-  rm -f "$file"
-}
-
-function test_build_provider_map_no_parallel_marker_defaults_false() {
-  local file
-  file="$(mktemp)"
-  printf '#!/usr/bin/env bash\nfunction test_foo() { :; }\n' >"$file"
-
-  bashunit::helper::build_provider_map "$file"
-
-  assert_same "false" "$_BASHUNIT_PROVIDER_MAP_NO_PARALLEL"
-  rm -f "$file"
 }
 
 function test_find_files_recursive_given_file() {
@@ -419,29 +164,6 @@ function test_find_files_recursive_given_wildcard_does_not_evaluate_the_path() {
   assert_not_contains "pwned" "$result"
 }
 
-function test_get_latest_tag() {
-  bashunit::mock git <<EOF
-fc9aac40eb8e5ad4483f08d79eb678a3650dcf78        refs/tags/0.1.0
-a17e6816669ec8d0f18ed8c6d5564df9fc699bf9        refs/tags/0.10.0
-3977be123b0b73cfdf4b4eff46b909f37aa83b3c        refs/tags/0.10.1
-b546c693198870dd75d1a102b94f4ddad6f4f3ea        refs/tags/0.2.0
-732ea5e8b16c3c05f0a6977b794ed7098e1839e2        refs/tags/0.3.0
-EOF
-  assert_same "0.10.1" "$(bashunit::helper::get_latest_tag)"
-  unset -f git # remove the mock
-}
-
-function test_get_latest_tag_ignores_floating_major_tags() {
-  bashunit::mock git <<EOF
-fc9aac40eb8e5ad4483f08d79eb678a3650dcf78        refs/tags/0.38.0
-3977be123b0b73cfdf4b4eff46b909f37aa83b3c        refs/tags/0.39.0
-9bb3726a1bf83fb09ca548a398762ab89baaa9b6        refs/tags/v0
-b546c693198870dd75d1a102b94f4ddad6f4f3ea        refs/tags/v0^{}
-EOF
-  assert_same "0.39.0" "$(bashunit::helper::get_latest_tag)"
-  unset -f git # remove the mock
-}
-
 function test_to_run_with_filter_matching_string_in_function_name() {
   local functions
   functions=("test_my_awesome_function" "test_your_awesome_function" "test_so_lala_function")
@@ -465,29 +187,6 @@ function test_filters_strip_only_a_leading_test_prefix() {
   BASHUNIT_EXCLUDE_FILTER=''
   _BASHUNIT_CLI_EXCLUDE_FILTERS=(latest_version)
   assert_same test_other "$(bashunit::helper::get_functions_to_run test '' "${functions[*]}")"
-}
-
-function test_interpolate_fn_name() {
-  local result
-  result="$(bashunit::helper::interpolate_function_name "test_name_::1::_foo" "bar")"
-
-  assert_same "test_name_'bar'_foo" "$result"
-}
-
-function test_interpolate_fn_name_without_placeholder_ignores_args() {
-  local result
-  result="$(bashunit::helper::interpolate_function_name "test_plain_name" "bar" "baz")"
-
-  assert_same "test_plain_name" "$result"
-}
-
-function test_normalize_test_function_name_with_interpolation() {
-  local fn="test_returns_value_::1::_and_::2::_given"
-  # shellcheck disable=SC2155
-  local interpolated_fn="$(bashunit::helper::interpolate_function_name "$fn" "3" "4")"
-
-  assert_same "Returns value '3' and '4' given" \
-    "$(bashunit::helper::normalize_test_function_name "$fn" "$interpolated_fn")"
 }
 
 function helpers_test::find_total_in_subshell() {
