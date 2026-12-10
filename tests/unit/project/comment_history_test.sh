@@ -4,10 +4,6 @@ function set_up_before_script() {
   ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 }
 
-function set_up() {
-  bashunit::skip_unless_command shfmt jq
-}
-
 function _comment_history_violations() {
   local root=$1 file
   set -o pipefail
@@ -28,6 +24,7 @@ function _comment_history_violations() {
 }
 
 function test_source_comments_do_not_reference_issues_or_pull_requests() {
+  bashunit::skip_unless_command shfmt jq
   local output code=0
   output=$(_comment_history_violations "$ROOT_DIR") || code=$?
 
@@ -38,6 +35,7 @@ function test_source_comments_do_not_reference_issues_or_pull_requests() {
 }
 
 function test_issue_references_are_reported_with_the_file_and_line() {
+  bashunit::skip_unless_command shfmt jq
   local dir
   dir="$(bashunit::temp_dir)"
   mkdir -p "$dir/src"
@@ -54,6 +52,7 @@ src/probe.sh:8: # See #789.' "$(_comment_history_violations "$dir")"
 }
 
 function test_reference_like_text_in_shell_data_is_ignored() {
+  bashunit::skip_unless_command shfmt jq
   local dir
   dir="$(bashunit::temp_dir)"
   mkdir -p "$dir/src"
@@ -76,6 +75,7 @@ PROBE
 }
 
 function test_shell_comments_inside_commands_and_literal_hashes_are_distinguished() {
+  bashunit::skip_unless_command shfmt jq
   local dir
   dir="$(bashunit::temp_dir)"
   mkdir -p "$dir/src"
