@@ -1,18 +1,9 @@
 #!/usr/bin/env bash
 
-# The line classifier, as awk source.
-#
-# bashunit::coverage::is_executable_line is the reference implementation and
-# stays the place the rules are decided. This is the same rules in awk, so a
-# whole-file scan can classify without a Bash loop per line -- the shape
-# .claude/rules/perf-fork-budget.md prescribes for file scans (#1059).
-#
-# The two must agree exactly, or coverage numbers move silently. That is what
-# tests/unit/coverage/classifier_differential_test.sh checks, line by line,
-# over every `git ls-files '*.sh'` in the repo.
-#
-# It lives in a shell string rather than a .awk file because the build
-# flattens *.sh into one artifact (ADR-011); a separate file would not ship.
+# Keep whole-file awk classification aligned with is_executable_line.
+# tests/unit/coverage/classifier_differential_test.sh compares every source line.
+# One awk pass follows .agnostic-ai/rules/perf-fork-budget.md for file scans.
+# Keep the program in a shell string for flattened builds (ADR-011).
 
 # shellcheck disable=SC2016  # the $0/$1 in here are awk's, not the shell's
 _BASHUNIT_COVERAGE_AWK_RULES='
@@ -467,10 +458,10 @@ function bu_propagate(sl, hits, total,   ln, start, max, fill, h, open, d, was, 
 
 # The DA/LF/LH block of one file's LCOV record, in one pass.
 #
-# Reads the file's aggregated hit block first (#1057), then the source, and
+# Reads the file's aggregated hit block first, then the source, and
 # applies the same continuation propagation the Bash reader does: the DEBUG
 # trap attributes a multi-line statement to its starting line, so the count
-# carries forward across the backslash chain (#722).
+# carries forward across the backslash chain.
 # shellcheck disable=SC2016
 _BASHUNIT_COVERAGE_AWK_LCOV='
 # The guard is FILENAME, not the usual `FNR == NR`: a run with no recorded hits
@@ -504,16 +495,9 @@ END {
 }
 '
 
-# Executable and hit counts for MANY files, in one awk invocation.
-#
-# The report needs a count per tracked file, and computing it per file meant a
-# Bash loop over every line of every file: 1956ms for 128 files, the last
-# per-line Bash loop in the report phase. Reading the manifest and walking each
-# pair with getline pays the cost of a fork once for the whole run (#1088).
-#
-# Input is a manifest of "<hits block>\t<source>" lines; output is
-# "<executable>\t<hit>\t<source>". The source path comes last so a path holding
-# a tab still reads back whole.
+# Count executable and hit lines for all files in one awk invocation.
+# Input is <hits block>	<source>. Output is <executable>	<hit>	<source>.
+# Put the source path last so embedded tabs remain part of the path.
 # shellcheck disable=SC2016
 _BASHUNIT_COVERAGE_AWK_STATS='
 {
@@ -553,16 +537,9 @@ _BASHUNIT_COVERAGE_AWK_STATS='
 }
 '
 
-# The whole LCOV report, in one awk invocation.
-#
-# report_lcov used to run three awk forks and two Bash loops per tracked file:
-# 3133ms for 128 files, of which the awk work itself was a rounding error. This
-# reads the same manifest as the stats pass and emits every record a file needs
-# from a single walk that already holds the source lines and the propagated hit
-# counts: 262ms, byte-identical output (#1090).
-#
-# Composed with the classifier rules, the declaration scanner and the branch
-# scanner, all of which are included ahead of it.
+# Emit complete LCOV records in one pass over the shared file manifest.
+# Reuse source lines and propagated hits for declarations and branches.
+# Classifier, declaration and branch scanners are included ahead of this pass.
 # shellcheck disable=SC2016
 _BASHUNIT_COVERAGE_AWK_LCOV_ALL='
 # An arm ran as often as its FIRST executable line did (#1061).

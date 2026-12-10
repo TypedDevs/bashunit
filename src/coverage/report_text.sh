@@ -2,14 +2,8 @@
 
 # Terminal coverage report.
 
-##
-# Say which engine ran, and never let an ignored explicit request pass silently.
-#
-# The warning is unconditional because an ignored BASHUNIT_COVERAGE_ENGINE is a
-# misconfiguration the user cannot otherwise see: on macOS's Bash 3.2 an explicit
-# `xtrace` was accepted and dropped with no output at all (#1005). The engine
-# line itself is verbose-only, since `auto` resolving to trap is normal.
-##
+# Always warn when an explicit engine request cannot run. auto falling back
+# to trap is expected, so the engine name is verbose-only.
 function bashunit::coverage::print_engine_notice() {
   if bashunit::coverage::engine_was_downgraded; then
     printf "%sWarning: coverage engine 'xtrace' needs Bash 4.1+ (running %s.%s); using 'trap'.%s\n" \
@@ -24,7 +18,7 @@ function bashunit::coverage::print_engine_notice() {
     # `set -T`, so lines executed inside ( ), $( ) or <( ) are never recorded
     # and the percentage comes out lower than the same project measures on
     # Bash 4+. Nothing in the numbers hints at it, so say it where the engine
-    # is already being reported (#1112).
+    # is already being reported.
     if [ "${BASH_VERSINFO[0]:-0}" -lt 4 ]; then
       printf "%sNote: Bash %s.%s does not report lines run inside a subshell; \
 coverage may read lower than on Bash 4+.%s\n" \

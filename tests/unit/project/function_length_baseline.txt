@@ -2,8 +2,7 @@ assert_exec 164
 bashunit::console_results::render_result 190
 bashunit::coverage::generate_file_html 343
 bashunit::coverage::generate_index_html 374
-bashunit::coverage::get_all_line_hits 133
-bashunit::coverage::is_executable_line 102
+bashunit::coverage::get_all_line_hits 125
 bashunit::coverage::report_cobertura 171
 bashunit::coverage::scan_line 272
 bashunit::coverage::should_track 106

@@ -11,10 +11,8 @@ function bashunit::coverage::report_lcov() {
 
   mkdir -p "$(dirname "$output_file")" || return 1
 
-  # One awk invocation for the whole report: three forks and two Bash loops per
-  # tracked file was 3133ms for 128 files against 262ms this way, and the awk
-  # work itself is a rounding error either way (#1090). The per-file path below
-  # stays as the fallback for when the batch pass cannot run.
+  # Batch the report in one awk invocation. Retain the per-file fallback when
+  # the batch pass cannot run.
   if bashunit::coverage::write_batch_manifest "lcov-manifest"; then
     if [ -z "$_BASHUNIT_COVERAGE_MANIFEST_OUT" ]; then
       echo "TN:" >"$output_file" || return 1
@@ -45,9 +43,7 @@ function bashunit::coverage::report_lcov() {
       local _fdi=0
       while IFS='|' read -r fn_name fn_start fn_end; do
         [ -z "$fn_name" ] && continue
-        # Belt and braces alongside the extract_functions fix (#936): a record
-        # whose span is not numeric must never reach the `for ((...))` below,
-        # where it aborts the report with a raw bash arithmetic error.
+        # Reject non-numeric spans before Bash arithmetic can abort the report.
         case "$fn_start$fn_end" in '' | *[!0-9]*) continue ;; esac
         echo "FN:${fn_start},${fn_name}"
         fn_total=$((fn_total + 1))
@@ -82,10 +78,7 @@ function bashunit::coverage::report_lcov() {
       echo "BRF:$br_total"
       echo "BRH:$br_hit"
 
-      # One awk pass for the whole file instead of a Bash loop over every
-      # line calling the classifier per line: an 18,000-line file scan written
-      # as a Bash loop is the shape perf-fork-budget.md says loses to awk
-      # (#1059). One fork per file, not per line.
+      # Classify this file in one awk pass to avoid per-line calls and forks.
       bashunit::coverage::awk_lcov_lines "$file" || return 1
       echo "end_of_record" || return 1
     done < <(bashunit::coverage::get_tracked_files)

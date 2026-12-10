@@ -2,20 +2,9 @@
 
 # Locating function definitions and their line spans, for the reports.
 
-# The declaration scanner, as awk source.
-#
-# It was a Bash `while read` loop with two `${line//[^\{]/}` substitutions per
-# line to count braces. Bash 3.2 pattern substitution over a whole file is the
-# single most expensive thing in the report phase: 17.5 ms per file against
-# awk's 3.1 ms, and the report calls this once per file per renderer. One pass
-# in awk instead (#1084).
-#
-# Braces are counted as code only: a brace inside a comment, a string or a
-# heredoc body is data, and counting it kept the enclosing function open so it
-# swallowed every later declaration in the file (#1086).
-#
-# It lives in a shell string rather than a .awk file because the build flattens
-# *.sh into one artifact (ADR-011); a separate file would not ship.
+# One awk pass avoids per-line Bash substitutions over whole source files.
+# Ignore braces inside comments, strings and heredocs to keep spans accurate.
+# Keep awk in a shell string so the flattened build includes it (ADR-011).
 # shellcheck disable=SC2016  # the $0 in here is awk's, not the shell's
 _BASHUNIT_COVERAGE_AWK_FUNCTIONS='
 BEGIN { SQ = sprintf("%c", 39) }

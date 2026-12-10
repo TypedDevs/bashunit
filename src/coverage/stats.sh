@@ -11,7 +11,7 @@ _BASHUNIT_COVERAGE_COLOR_OUT=""
 # Arguments: $1 - percentage
 ##
 # Executable-line total behind the last get_percentage call, so the threshold
-# gate can tell "nothing covered" from "nothing to cover" (#1171).
+# gate can tell "nothing covered" from "nothing to cover".
 _BASHUNIT_COVERAGE_TOTAL_EXEC_OUT=0
 _BASHUNIT_COVERAGE_TOTAL_HIT_OUT=0
 
@@ -39,10 +39,8 @@ function bashunit::coverage::color_to_slot() {
   esac
 }
 
-# The two above are the decision; these are the same thing for a caller that
-# wants it on stdout. Every per-file and per-function caller uses the slots: a
-# subshell to pick one of three constants cost 168ms of the 253ms the text
-# report spent on 128 files (#1092).
+# Echoing wrappers remain available, while hot-path callers read slots to
+# avoid subshells for percentage and class.
 function bashunit::coverage::get_coverage_class() {
   bashunit::coverage::class_to_slot "$1"
   echo "$_BASHUNIT_COVERAGE_CLASS_OUT"
@@ -81,10 +79,7 @@ function bashunit::coverage::_compute_file_stats() {
   bashunit::coverage::_derive_file_stats "${stats%%:*}" "${stats##*:}"
 }
 
-# Fills the four slots from an executable/hit pair. Split out so the batch pass
-# and the per-file path derive pct and class the same way, and so neither forks
-# for them: percentage and class each used to cost a subshell per file, which
-# at 128 tracked files was more than the arithmetic they wrapped (#1088).
+# Batch and per-file paths derive percentage and class in the same shell.
 function bashunit::coverage::_derive_file_stats() {
   local executable="$1" hit="$2"
   _BASHUNIT_COVERAGE_FILE_STATS_EXEC_OUT="$executable"
@@ -120,7 +115,7 @@ _BASHUNIT_COVERAGE_STATS_COUNT=0
 # Pre-compute stats for all tracked files (call once before reports)
 function bashunit::coverage::precompute_file_stats() {
   # The report is about the files the user asked for, not only the ones that
-  # happened to run (#1053).
+  # happened to run.
   bashunit::coverage::seed_tracked_files
 
   _BASHUNIT_COVERAGE_STATS_FILES=()
@@ -186,7 +181,7 @@ function bashunit::coverage::_precompute_batch() {
 # Look up cached stats for a file, returns "executable:hit:pct:class"
 ##
 # Fills the four split slots for a file, without the command substitution
-# get_cached_stats costs its callers (#1117).
+# get_cached_stats costs its callers.
 # Arguments: $1 - source file
 ##
 function bashunit::coverage::cached_stats_to_slots() {
@@ -241,14 +236,8 @@ function bashunit::coverage::split_stats() {
   _BASHUNIT_COVERAGE_SPLIT_CLASS_OUT="${rest#*:}"
 }
 
-##
-# Totals behind the last percentage, in the CALLER's shell.
-#
-# get_percentage echoes, so every caller wraps it in $( ) -- and a return slot
-# set inside that subshell dies with it, which is why the threshold gate could
-# not see the executable total (#1171). This does the work and sets the slots;
-# get_percentage stays the echoing wrapper it has always been.
-##
+# Set percentage totals in the caller's shell. get_percentage echoes through
+# a subshell, which cannot carry the executable count to the threshold gate.
 function bashunit::coverage::totals_to_slots() {
   local total_executable=0
   local total_hit=0
@@ -305,10 +294,8 @@ function bashunit::coverage::check_threshold() {
   if [ "$pct" -lt "$BASHUNIT_COVERAGE_MIN" ]; then
     local message
     if [ "${_BASHUNIT_COVERAGE_TOTAL_EXEC_OUT:-0}" -eq 0 ]; then
-      # 0% here is arithmetic, not a measurement: nothing was found to measure.
-      # Reporting it as low coverage sends the reader to their tests when the
-      # cause is almost always the paths (#1171). Still fails -- a misconfigured
-      # run quietly satisfying an 80% gate is worse than either message.
+      # No executable source is a path/configuration failure, so an empty run must
+      # not satisfy the coverage threshold or be described as measured low coverage.
       message=$(printf "%sCoverage gate failed: no executable lines were tracked%s\n%s" \
         "$_BASHUNIT_COLOR_FAILED" "$_BASHUNIT_COLOR_DEFAULT" \
         "Check --coverage-paths (BASHUNIT_COVERAGE_PATHS): it matched no shell file with executable code.")

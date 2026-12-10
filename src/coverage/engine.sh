@@ -50,7 +50,7 @@ function bashunit::coverage::enable_trap() {
   #
   # The `case` runs inside the trap, before any function call: a line from a
   # file no coverage path can admit is rejected there instead of paying a call
-  # into record_line to be rejected inside it (#1060).
+  # into record_line to be rejected inside it.
   # shellcheck disable=SC2064  # the body is built here on purpose: what must
   # survive to trap time is the ${BASH_SOURCE}/${LINENO} inside the
   # single-quoted string, and the glob has to be baked in as syntax.
@@ -238,7 +238,7 @@ function bashunit::coverage::record_line() {
 
   # One cache, not two: the decision and the normalized path live under a
   # single key, so a line pays the ${file//[^a-zA-Z0-9]/_} key rebuild once
-  # instead of twice (#1110). Value is "0" or "1 <normalized path>".
+  # instead of twice. Value is "0" or "1 <normalized path>".
   local entry="" decision="" normalized_file=""
   if bashunit::coverage::lookup_get "_BASHUNIT_COVLOOKUP_FILE_" "$file"; then
     entry="$_BASHUNIT_COVERAGE_LOOKUP_OUT"
@@ -257,19 +257,9 @@ function bashunit::coverage::record_line() {
     fi
   fi
 
-  # Write the record out now rather than buffering it in a variable.
-  #
-  # A buffer that lives in a shell variable dies with the subshell that filled
-  # it, so every hit recorded inside a `$( )` was lost unless that subshell
-  # happened to reach the flush threshold first: 196 of 236 hits on Bash 5,
-  # deterministically, while Bash 3.2 lost none -- the same project reporting
-  # different coverage per Bash version. Appending is also FASTER than growing
-  # the string was (8896ms to 6739ms on 3.2, 4612ms to 3988ms on 5), and a
-  # one-line append interleaves better between parallel workers than a
-  # multi-kilobyte flush (#1101).
-  #
-  # `builtin printf` so a test spying or mocking printf cannot shadow the
-  # coverage write and silently drop data (#724).
+  # Append each hit immediately because an in-memory buffer dies with its test
+  # subshell. Single-line writes also interleave better between parallel workers.
+  # builtin printf prevents a test double from shadowing the coverage writer.
   bashunit::coverage::_resolve_output_files
   builtin printf '%s:%s\n' "$normalized_file" "$lineno" \
     >>"$_BASHUNIT_COVERAGE_DATA_TARGET_OUT"
@@ -307,14 +297,7 @@ function bashunit::coverage::_resolve_output_files() {
   fi
 }
 
-##
-# Makes the records written so far readable by the report.
-#
-# It used to write out an in-memory buffer; records go straight to disk now
-# (#1101), so all that remains is dropping the aggregation computed before
-# them. Kept because callers mean "publish what I recorded", not "write a
-# buffer".
-##
+# Invalidate earlier aggregation so the report can read all recorded hits.
 function bashunit::coverage::flush_buffer() {
   bashunit::coverage::invalidate_hits_aggregation
 }
