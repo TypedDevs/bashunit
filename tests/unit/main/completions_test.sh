@@ -146,3 +146,45 @@ function test_bash_completion_assert_functions_match_src() {
 
   assert_same "$expected" "$actual"
 }
+
+# Every name in tools/cli-flags.tsv, the table the completion scripts are
+# generated from. Column 2 holds the space-separated names of one flag.
+function completions_table_flags() {
+  awk -F '\t' '!/^#/ && NF { print $2 }' tools/cli-flags.tsv | tr ' ' '\n' | grep -v '^$' |
+    LC_ALL=C sort -u
+}
+
+function test_flag_table_matches_main_sh() {
+  local expected actual
+  expected=$(completions_expected_test_flags)
+  actual=$(completions_table_flags)
+
+  assert_not_empty "$actual"
+  assert_same "$expected" "$actual"
+}
+
+function test_generated_completions_are_up_to_date() {
+  local output
+  local ec=0
+  output=$(tools/generate-cli.sh --check 2>&1) || ec=$?
+
+  assert_same "" "$output"
+  assert_successful_code "" "" "$ec"
+}
+
+function test_generator_check_names_the_stale_file_after_a_table_edit() {
+  local copy
+  copy=$(bashunit::temp_dir)
+  mkdir -p "$copy/tools" "$copy/completions"
+  cp tools/generate-cli.sh "$copy/tools/"
+  cp completions/bashunit.bash completions/_bashunit "$copy/completions/"
+  sed 's/Run tests sequentially/Run the tests one at a time/' tools/cli-flags.tsv >"$copy/tools/cli-flags.tsv"
+
+  local output
+  local ec=0
+  output=$("$copy/tools/generate-cli.sh" --check 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "Out of date: completions/_bashunit" "$output"
+  assert_not_contains "completions/bashunit.bash" "$output"
+}

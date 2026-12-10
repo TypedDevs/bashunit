@@ -5,8 +5,9 @@
 # or source it from your ~/.bashrc:
 #   source /path/to/bashunit/completions/bashunit.bash
 #
-# Kept in sync with src/main/test.sh and src/main/subcommands.sh by
-# tests/unit/main/completions_test.sh (anti-drift).
+# The test-flag list between the GENERATED markers comes from tools/cli-flags.tsv:
+# edit the table and run tools/generate-cli.sh. tests/unit/main/completions_test.sh
+# checks the rest against src/main/test.sh and src/main/subcommands.sh.
 # Works on bash 3.0+ (plain compgen -W, no bash-completion helpers required).
 
 _BASHUNIT_COMPLETIONS_SUBCOMMANDS="test bench doc init upgrade assert watch"
@@ -14,21 +15,21 @@ _BASHUNIT_COMPLETIONS_SUBCOMMANDS="test bench doc init upgrade assert watch"
 # Flags accepted by the doc subcommand.
 _BASHUNIT_COMPLETIONS_DOC_OPTS="--custom -e --env --boot -h --help"
 
-_BASHUNIT_COMPLETIONS_TEST_OPTS="--assert --boot --changed --coverage --coverage-exclude \
---coverage-diff --coverage-min --coverage-paths --coverage-report --coverage-report-cobertura --coverage-report-html \
---debug --detailed --dry-run --env --exclude-filter --exclude-tag --fail-on-flaky --fail-on-risky --failures-only \
---filter --gha-annotations --help --id --jobs --list --list-format --list-suites --list-tags \
---log-gha --log-junit --login --no-color \
---no-coverage-report --no-output --no-output-on-failure --no-parallel \
---no-progress --no-snapshot-create --order-by --output --parallel --profile \
---random-order --repeat --report-html \
+# BEGIN GENERATED test flags (tools/generate-cli.sh)
+_BASHUNIT_COMPLETIONS_TEST_OPTS="--assert --boot --changed --coverage --coverage-diff \
+--coverage-exclude --coverage-min --coverage-paths --coverage-report \
+--coverage-report-cobertura --coverage-report-html --debug --detailed --dry-run --env \
+--exclude-filter --exclude-tag --fail-on-flaky --fail-on-risky --failures-only --filter \
+--gha-annotations --help --id --jobs --list --list-format --list-suites --list-tags \
+--log-gha --log-junit --login --no-color --no-coverage-report --no-output \
+--no-output-on-failure --no-parallel --no-progress --no-snapshot-create --order-by --output \
+--parallel --pass-with-no-tests --profile --random-order --repeat --report-html \
 --report-json --report-junit --report-md --report-tap --rerun-failed --retry --run-all \
---sandbox --sandbox-allow \
---seed --shard --show-incomplete --show-output --show-skipped --simple \
---skip-env-file --snapshot-prune --snapshot-report-unused --snapshot-update -u \
---pass-with-no-tests --stop-on-failure --strict --suite --tag \
---test-timeout --verbose \
---watch -R -S -a -e -f -h -j -l -p -r -s -vvv -w"
+--sandbox --sandbox-allow --seed --shard --show-incomplete --show-output --show-skipped \
+--simple --skip-env-file --snapshot-prune --snapshot-report-unused --snapshot-update \
+--stop-on-failure --strict --suite --tag --test-timeout --verbose --watch -R -S -a -e -f -h \
+-j -l -p -r -s -u -vvv -w"
+# END GENERATED test flags
 
 _BASHUNIT_COMPLETIONS_ASSERT_FNS="assert_array_contains assert_array_length \
 assert_array_not_contains assert_arrays_equal assert_assertion_fails \

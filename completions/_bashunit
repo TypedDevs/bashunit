@@ -5,8 +5,9 @@
 #   cp completions/_bashunit /usr/local/share/zsh/site-functions/_bashunit
 # then restart zsh (or reinitialize completions with compinit).
 #
-# Kept in sync with src/main/test.sh and src/main/subcommands.sh by
-# tests/unit/main/completions_test.sh (anti-drift).
+# The test-flag list between the GENERATED markers comes from tools/cli-flags.tsv:
+# edit the table and run tools/generate-cli.sh. tests/unit/main/completions_test.sh
+# checks the rest against src/main/test.sh and src/main/subcommands.sh.
 
 _bashunit() {
   local curcontext="$curcontext" ret=1
@@ -62,79 +63,85 @@ _bashunit() {
     _describe 'bashunit command' subcommands && ret=0
   fi
 
+  # BEGIN GENERATED test flags (tools/generate-cli.sh)
+  local -a test_flag_specs
+  test_flag_specs=(
+    '--id[Run one exact function and all its provider rows]:test ID:'
+    '(-f --filter)'{-f,--filter}'[Only run matching test functions]:name:'
+    '--exclude-filter[Skip matching functions (repeatable)]:name:'
+    '--suite[Use \[suite:<name>\] from .bashunitrc (repeatable)]:suite:'
+    '--list-suites[Print the suites in .bashunitrc and exit]'
+    '--tag[Match @tag expressions (repeatable, OR logic)]:tag:'
+    '--exclude-tag[Skip matching @tag values (repeatable)]:tag:'
+    '--rerun-failed[Replay failures saved in .bashunit/last-failed]'
+    '--changed[Select test files changed since <ref>]::ref:'
+    '(--list --dry-run)'{--list,--dry-run}'[Print selected tests without running them]'
+    '--list-format[List as text (default) or json]:format:(text json)'
+    '--list-tags[Print selected tags, one per line, then exit]'
+    '--shard[Run shard i of n (split the suite across runners)]:shard:'
+    '(-p --parallel)'{-p,--parallel}'[Run tests in parallel (unlimited concurrency)]'
+    '(-j --jobs)'{-j,--jobs}'[Run up to N parallel jobs (auto = CPU cores)]:jobs:(auto)'
+    '--no-parallel[Run tests sequentially]'
+    '(-R --run-all)'{-R,--run-all}'[Run all assertions after a failure]'
+    '(-S --stop-on-failure)'{-S,--stop-on-failure}'[Stop on the first failure]'
+    '--pass-with-no-tests[Exit 0 when the run selects no tests]'
+    '--test-timeout[Fail tests taking longer than N seconds (0 = off)]:seconds:'
+    '--retry[Retry failed tests up to N times (0 = off)]:count:'
+    '--repeat[Run each test N times, failing if any run fails]:count:'
+    '--order-by[Order by defined (default), defects or random]:mode:(defined defects random)'
+    '--random-order[Randomize test execution order]'
+    '--seed[Set a reproducible random-order seed]:seed:'
+    '--strict[Enable strict shell mode (set -euo pipefail)]'
+    '--sandbox[Fail unmocked external commands]'
+    '--sandbox-allow[Allow commands in the sandbox (repeatable)]:commands:'
+    '--fail-on-risky[Fail tests that have no assertions]'
+    '--fail-on-flaky[Fail tests that pass only after a retry]'
+    '(-w --watch)'{-w,--watch}'[Watch for changes and re-run tests]'
+    '--output[Stdout format: text (default), tap, json or junit]:format:(text tap json junit)'
+    '(-s --simple)'{-s,--simple}'[Show dots]'
+    '--detailed[Show detailed output (default)]'
+    '--failures-only[Only show failures]'
+    '--show-skipped[Show the skipped tests summary]'
+    '--show-incomplete[Show the incomplete tests summary]'
+    '--show-output[Show test output on failure (default: enabled)]'
+    '--no-output-on-failure[Hide test output on failure]'
+    '--no-progress[Hide real-time progress, show final results]'
+    '--no-output[Suppress all output]'
+    '--no-color[Disable colors (honors NO_COLOR)]'
+    '(-vvv --verbose)'{-vvv,--verbose}'[Show execution details]'
+    '--debug[Enable shell debug mode]::file:_files'
+    '--profile[Show the slowest tests]'
+    '(--log-junit --report-junit)'{--log-junit,--report-junit}'[Write a JUnit XML report]:file:_files'
+    '--log-gha[Write GitHub Actions annotations to a file]:file:_files'
+    '--gha-annotations[Annotate stdout: auto, always or never]:mode:(auto always never)'
+    '(-r --report-html)'{-r,--report-html}'[Write an HTML report]:file:_files'
+    '--report-tap[Write a TAP version 13 report]:file:_files'
+    '--report-json[Write a JSON report]:file:_files'
+    '--report-md[Write a Markdown summary]:file:_files'
+    '(-u --snapshot-update)'{-u,--snapshot-update}'[Rewrite snapshots (combine with --filter)]'
+    '--no-snapshot-create[Fail on missing snapshots (for CI)]'
+    '--snapshot-report-unused[List unused snapshots (requires a full run)]'
+    '--snapshot-prune[Delete unused snapshots (requires a full run)]'
+    '--coverage[Enable code coverage tracking]'
+    '--coverage-paths[Source paths to track (default: auto-discover)]:paths:_files'
+    '--coverage-exclude[Patterns to exclude (comma-separated)]:pattern:'
+    '--coverage-report[Write LCOV (default: coverage/lcov.info)]:file:_files'
+    '--coverage-report-html[Write HTML (default: coverage/html)]::dir:_files'
+    '--coverage-report-cobertura[Write Cobertura XML for GitLab/Azure/Jenkins]::file:_files'
+    '--coverage-min[Fail if coverage is below this percentage]:percent:'
+    '--coverage-diff[Report coverage of lines changed since ref]:ref:'
+    '--no-coverage-report[Disable file output, report to the console]'
+    '(-e --env --boot)'{-e,--env,--boot}'[Load an env/bootstrap file (supports arguments)]:file:_files'
+    '--skip-env-file[Skip .env loading, use the shell environment]'
+    '(-l --login)'{-l,--login}'[Run tests in a login shell]'
+    '(-h --help)'{-h,--help}'[Show this help message]'
+    '(-a --assert)'{-a,--assert}'[Run a standalone assertion]:function:'
+  )
+  # END GENERATED test flags
+
   _arguments \
     '--custom[Show only the assertions your project defines]' \
-    '(-a --assert)'{-a,--assert}'[Run a standalone assert function]:function:' \
-    '(-e --env --boot)'{-e,--env,--boot}'[Load a custom env/bootstrap file]:file:_files' \
-    '(-f --filter)'{-f,--filter}'[Only run tests matching the name]:name:' \
-    '--tag[Only run tests with matching @tag; supports a&&b and !a]:tag:' \
-    '--id[Run one exact test function]:test ID:' \
-    '--exclude-filter[Skip tests whose name matches]:name:' \
-    '--suite[Run a named suite from .bashunitrc]:suite:' \
-    '--list-suites[Print the suites defined in .bashunitrc and exit]' \
-    '--sandbox[Fail a test that runs an unmocked external command]' \
-    '--sandbox-allow[Commands the sandbox still allows]:commands:' \
-    '--exclude-tag[Skip tests with matching @tag]:tag:' \
-    '--log-junit[Write JUnit XML report]:file:_files' \
-    '--gha-annotations[GitHub Actions annotations on stdout]:mode:(auto always never)' \
-    '--report-junit[Write JUnit XML report]:file:_files' \
-    '--log-gha[Write GitHub Actions workflow-commands log]:file:_files' \
-    '(-j --jobs)'{-j,--jobs}'[Max N parallel jobs, or auto]:jobs:(auto)' \
-    '(-p --parallel)'{-p,--parallel}'[Run tests in parallel]' \
-    '--no-parallel[Run tests sequentially]' \
-    '(-r --report-html)'{-r,--report-html}'[Write HTML report]:file:_files' \
-    '--report-tap[Write TAP version 13 report]:file:_files' \
-    '--report-json[Write machine-readable JSON report]:file:_files' \
-    '--report-md[Write a Markdown summary]:file:_files' \
-    '(-s --simple)'{-s,--simple}'[Simple output with dots]' \
-    '--detailed[Detailed output, the default]' \
-    '--output[Output format]:format:(text tap json junit)' \
-    '(-R --run-all)'{-R,--run-all}'[Run all assertions without stopping on first failure]' \
-    '(-S --stop-on-failure)'{-S,--stop-on-failure}'[Stop on first failure]' \
-    '--pass-with-no-tests[Exit 0 when the run selects no tests]' \
-    '--test-timeout[Fail a test running longer than N seconds]:seconds:' \
-    '--retry[Rerun a failed test up to N extra times]:count:' \
-    '--repeat[Run each selected test N times]:count:' \
-    '--random-order[Randomize test execution order]' \
-    '--fail-on-flaky[Treat tests that only passed after a retry as failures]' \
-    '--order-by[Execution order]:mode:(defined defects random)' \
-    '--seed[Seed for random order]:seed:' \
-    '--shard[Run shard i of n]:shard:' \
-    '--rerun-failed[Replay only the tests that failed on the last run]' \
-    '--changed[Run only the test files changed since a git ref]::ref:' \
-    '(--list --dry-run)'{--list,--dry-run}'[Print the tests that would run, then exit]' \
-    '--list-format[Rendering for --list]:format:(text json)' \
-    '--list-tags[Print the tags of the selected files, one per line, then exit]' \
-    '(-u --snapshot-update)'{-u,--snapshot-update}'[Rewrite existing snapshots from the actual value]' \
-    '--no-snapshot-create[Fail instead of recording a missing snapshot]' \
-    '--snapshot-prune[Delete snapshot files no test resolved]' \
-    '--snapshot-report-unused[List snapshot files no test resolved]' \
-    '(-vvv --verbose)'{-vvv,--verbose}'[Show execution details]' \
-    '--debug[Enable shell debug mode]::file:_files' \
-    '--no-output[Suppress all output]' \
-    '--failures-only[Only show failures]' \
-    '--fail-on-risky[Treat tests without assertions as failures]' \
-    '--profile[Report the slowest tests]' \
-    '--no-progress[Suppress real-time progress]' \
-    '--show-output[Show test output on failure]' \
-    '--no-output-on-failure[Hide test output on failure]' \
-    '--show-skipped[Show skipped tests summary]' \
-    '--show-incomplete[Show incomplete tests summary]' \
-    '--strict[Enable strict shell mode]' \
-    '--skip-env-file[Skip .env loading]' \
-    '(-l --login)'{-l,--login}'[Run tests in login shell context]' \
-    '(-w --watch)'{-w,--watch}'[Watch for changes and rerun tests]' \
-    '--no-color[Disable colored output]' \
-    '--coverage[Enable code coverage tracking]' \
-    '--coverage-paths[Paths to track]:paths:_files' \
-    '--coverage-exclude[Coverage exclusion patterns]:pattern:' \
-    '--coverage-report[LCOV output path]:file:_files' \
-    '--coverage-report-html[Generate HTML coverage report]::dir:_files' \
-    '--coverage-report-cobertura[Cobertura XML coverage report]::file:_files' \
-    '--coverage-min[Minimum coverage threshold]:percent:' \
-    '--coverage-diff[Report coverage only for lines changed since ref]:ref:' \
-    '--no-coverage-report[Console coverage output only]' \
-    '(-h --help)'{-h,--help}'[Show help message]' \
+    "${test_flag_specs[@]}" \
     '*:path:_files' && ret=0
 
   return ret
