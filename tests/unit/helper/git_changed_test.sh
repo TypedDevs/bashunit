@@ -171,3 +171,26 @@ function test_git_changed_ref_falls_back_to_head_without_an_origin() {
   # shellcheck disable=SC2031  # ditto: the empty override must not outlive the subshell
   assert_same "HEAD" "$(cd "$repo" && export BASHUNIT_CHANGED_REF='' && bashunit::helper::git_changed_ref)"
 }
+
+function test_get_latest_tag() {
+  bashunit::mock git <<EOF
+fc9aac40eb8e5ad4483f08d79eb678a3650dcf78        refs/tags/0.1.0
+a17e6816669ec8d0f18ed8c6d5564df9fc699bf9        refs/tags/0.10.0
+3977be123b0b73cfdf4b4eff46b909f37aa83b3c        refs/tags/0.10.1
+b546c693198870dd75d1a102b94f4ddad6f4f3ea        refs/tags/0.2.0
+732ea5e8b16c3c05f0a6977b794ed7098e1839e2        refs/tags/0.3.0
+EOF
+  assert_same "0.10.1" "$(bashunit::helper::get_latest_tag)"
+  unset -f git # remove the mock
+}
+
+function test_get_latest_tag_ignores_floating_major_tags() {
+  bashunit::mock git <<EOF
+fc9aac40eb8e5ad4483f08d79eb678a3650dcf78        refs/tags/0.38.0
+3977be123b0b73cfdf4b4eff46b909f37aa83b3c        refs/tags/0.39.0
+9bb3726a1bf83fb09ca548a398762ab89baaa9b6        refs/tags/v0
+b546c693198870dd75d1a102b94f4ddad6f4f3ea        refs/tags/v0^{}
+EOF
+  assert_same "0.39.0" "$(bashunit::helper::get_latest_tag)"
+  unset -f git # remove the mock
+}
