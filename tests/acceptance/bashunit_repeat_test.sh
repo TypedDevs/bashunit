@@ -5,7 +5,6 @@
 # times" is asserted directly rather than inferred from the summary.
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   FIXTURE="tests/acceptance/fixtures/test_bashunit_repeat.sh"
 }
 
@@ -22,7 +21,7 @@ function tear_down() {
 
 function test_repeat_runs_the_body_once_per_iteration() {
   local output
-  output="$(./bashunit --no-parallel --no-color --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel --no-color \
     --repeat 3 --filter test_repeat_counts "$FIXTURE")"
 
   assert_same "3" "$(cat "$COUNTER_FILE")"
@@ -31,7 +30,7 @@ function test_repeat_runs_the_body_once_per_iteration() {
 
 function test_repeat_does_not_multiply_the_assertion_count() {
   local output
-  output="$(./bashunit --no-parallel --no-color --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel --no-color \
     --repeat 3 --filter test_repeat_counts "$FIXTURE")"
 
   assert_contains "Assertions: 1 passed, 1 total" "$(printf '%s' "$output" | tr -s ' ')"
@@ -40,7 +39,7 @@ function test_repeat_does_not_multiply_the_assertion_count() {
 function test_repeat_reports_the_failing_iteration() {
   export BASHUNIT_REPEAT_FIXTURE_FAIL_ON=2
   local output
-  output="$(./bashunit --no-parallel --no-color --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel --no-color \
     --repeat 3 --filter test_repeat_fails "$FIXTURE")" || true
 
   assert_contains "Tests: 1 failed, 1 total" "$(printf '%s' "$output" | tr -s ' ')"
@@ -49,7 +48,7 @@ function test_repeat_reports_the_failing_iteration() {
 
 function test_repeat_stops_the_iterations_at_the_first_failure() {
   export BASHUNIT_REPEAT_FIXTURE_FAIL_ON=2
-  ./bashunit --no-parallel --no-color --env "$TEST_ENV_FILE" \
+  run_bashunit --no-parallel --no-color \
     --repeat 5 --filter test_repeat_fails "$FIXTURE" >/dev/null 2>&1 || true
 
   assert_same "2" "$(cat "$COUNTER_FILE")"
@@ -57,10 +56,10 @@ function test_repeat_stops_the_iterations_at_the_first_failure() {
 
 function test_repeat_one_matches_no_flag_at_all() {
   local with_flag without_flag
-  without_flag="$(./bashunit --no-parallel --no-color --env "$TEST_ENV_FILE" \
+  without_flag="$(run_bashunit --no-parallel --no-color \
     --filter test_repeat_counts "$FIXTURE")"
   printf '0' >"$COUNTER_FILE"
-  with_flag="$(./bashunit --no-parallel --no-color --env "$TEST_ENV_FILE" \
+  with_flag="$(run_bashunit --no-parallel --no-color \
     --repeat 1 --filter test_repeat_counts "$FIXTURE")"
 
   assert_same "$without_flag" "$with_flag"
@@ -71,7 +70,7 @@ function test_repeat_one_matches_no_flag_at_all() {
 function test_repeat_wraps_retry_rather_than_the_other_way_round() {
   export BASHUNIT_REPEAT_FIXTURE_FAIL_ON=1
   local output
-  output="$(./bashunit --no-parallel --no-color --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel --no-color \
     --repeat 2 --retry 1 --filter test_repeat_fails "$FIXTURE")"
 
   assert_contains "Tests: 1 passed" "$(printf '%s' "$output" | tr -s ' ')"
@@ -80,7 +79,7 @@ function test_repeat_wraps_retry_rather_than_the_other_way_round() {
 
 function test_repeat_works_in_parallel() {
   local output
-  output="$(./bashunit --parallel --no-color --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --parallel --no-color \
     --repeat 3 --filter test_repeat_counts "$FIXTURE")"
 
   assert_same "3" "$(cat "$COUNTER_FILE")"
@@ -90,7 +89,7 @@ function test_repeat_works_in_parallel() {
 function test_repeat_rejects_zero() {
   local ec=0
   local output
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel \
     --repeat 0 "$FIXTURE" 2>&1)" || ec=$?
 
   assert_general_error "" "" "$ec"
@@ -100,7 +99,7 @@ function test_repeat_rejects_zero() {
 function test_repeat_rejects_a_non_numeric_value() {
   local ec=0
   local output
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel \
     --repeat abc "$FIXTURE" 2>&1)" || ec=$?
 
   assert_general_error "" "" "$ec"
@@ -110,7 +109,7 @@ function test_repeat_rejects_a_non_numeric_value() {
 function test_repeat_rejects_a_negative_value() {
   local ec=0
   local output
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel \
     --repeat -1 "$FIXTURE" 2>&1)" || ec=$?
 
   assert_general_error "" "" "$ec"

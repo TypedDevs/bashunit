@@ -39,6 +39,7 @@ Use `assert_match_snapshot` or `assert_match_named_snapshot`; update snapshots d
 ## Isolation
 
 - Use `$(bashunit::temp_file)` or `$(bashunit::temp_dir)` for framework-cleaned fixtures. No shared fixed temporary paths or global state between tests.
+- Start a nested run with `run_bashunit` from `tests/bootstrap.sh`: it adds `--env "$TEST_ENV_FILE"` (the default acceptance env file) and passes every other argument through. Fork-count tests and runs that pick another env file keep their own `./bashunit` line.
 - Mock network calls and nondeterministic external dependencies. Tests must work under `./bashunit --parallel tests/`.
 - Embedded test-function definitions are scanned textually by the duplicate check, even inside strings. Give every embedded definition a unique name across its containing file; quote-state heuristics cannot safely hide them.
 - Strict CI (`make test/strict`) uses `set -euo pipefail`: initialize arrays, guard optional elements, use `if` for conditional side effects, and isolate `extdebug` in a subshell. Simple output contains markers, so test rendering helpers rather than assuming full `print_line` output.
