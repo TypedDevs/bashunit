@@ -787,11 +787,18 @@ function bashunit::runner::run_test() {
   local _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=$_BASHUNIT_RUNNER_FIELD_OUT
   bashunit::reports::set_current_test_output "$runtime_output"
 
-  # parse_result accumulates _BASHUNIT_TEST_EXIT_CODE; reset it so each test's
-  # exit code is read in isolation (a non-zero/timed-out test must not poison
-  # the next one).
+  bashunit::runner::record_test_result "$@"
+}
+
+# Reads run_test's per-test context through Bash dynamic scope to keep the hot-path call count.
+function bashunit::runner::record_test_result() {
+  # A previous test's exit code must not carry into this result.
   _BASHUNIT_TEST_EXIT_CODE=0
-  bashunit::runner::parse_result "$fn_name" "$test_execution_result" "$@"
+  if bashunit::parallel::is_enabled; then
+    bashunit::runner::parse_result_parallel "$fn_name" "$test_execution_result" "$@"
+  else
+    bashunit::runner::parse_result_sync "$fn_name" "$test_execution_result"
+  fi
 
   local test_exit_code="$_BASHUNIT_TEST_EXIT_CODE"
 
@@ -816,18 +823,12 @@ function bashunit::runner::run_test() {
   bashunit::state::reset_test_title
   bashunit::state::reset_current_test_interpolated_function_name
 
-  # Under --repeat the test is reported once, so the message has to say which
-  # iteration produced the failure or the count is unactionable.
   local repeat_note=""
   if [ "$repeat_max" -gt 1 ] && [ "$failed_iteration" -gt 0 ]; then
     repeat_note=" (failed on iteration $failed_iteration of $repeat_max)"
   fi
 
-  # A failed assertion already explains a non-zero exit status, so it must not be
-  # reported a second time as an execution error. `bashunit::assert_that` returns
-  # 1 on failure by design, so any custom assertion ending with it makes the test
-  # body exit 1 and used to print a spurious `✗ Error` on top of the `✗ Failed`.
-  # A real runtime error still wins: it sets $runtime_error regardless of counts.
+  # An assertion failure explains a non-zero exit; a runtime error still wins.
   local exit_code_is_unexplained=false
   if [ "$test_exit_code" -ne 0 ] &&
     [ "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT" -eq 0 ]; then
@@ -849,7 +850,6 @@ function bashunit::runner::run_test() {
 
   if [ "$current_assertions_snapshot" != "$_BASHUNIT_ASSERTIONS_SNAPSHOT" ]; then
     bashunit::state::add_tests_snapshot
-    # In failures-only mode, suppress snapshot test output
     if ! bashunit::env::is_failures_only_enabled; then
       bashunit::console_results::print_snapshot_test "$label"
     fi

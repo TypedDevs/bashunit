@@ -17,7 +17,6 @@ bashunit::reports::print_junit_xml 153
 bashunit::runner::call_test_functions 183
 bashunit::runner::detect_runtime_error 103
 bashunit::runner::parse_data_provider_args 134
-bashunit::runner::run_test 193
 bashunit::runner::run_test_file 207
 bashunit::runner::run_with_timeout 106
 bashunit::state::aggregate_parallel_results 153
