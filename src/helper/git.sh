@@ -154,8 +154,3 @@ $normalized
     esac
   done
 }
-
-# Also written by find_total_tests so a main-shell caller can read the count
-# without a $() capture (which would discard the provider-map cache built here).
-_BASHUNIT_HELPER_TOTAL_TESTS_OUT=0
-

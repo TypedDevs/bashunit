@@ -36,6 +36,23 @@ function bashunit::helper::_resolve_provider_script() {
 }
 
 
+# Provider map for the most recently scanned script. Scanning a file once and
+# caching the test-function -> provider-function pairs replaces a per-test
+# grep+sed fork with a pure-bash lookup on the hot path (issue #763).
+_BASHUNIT_PROVIDER_MAP_SCRIPT=""
+_BASHUNIT_PROVIDER_MAP_FNS=()
+_BASHUNIT_PROVIDER_MAP_PROVIDERS=()
+_BASHUNIT_PROVIDER_FN_OUT=""
+# Set true when the scanned file carries the "# bashunit: no-parallel-tests"
+# opt-out; detected in the same awk pass to avoid a per-file grep fork (#774).
+_BASHUNIT_PROVIDER_MAP_NO_PARALLEL=false
+# Every function the scanned file defines at column 0, space-separated, and
+# whether the file could also define one out of the scan's sight. The header
+# counts a file's tests from these instead of sourcing it a second time and
+# re-running its providers (#1347).
+_BASHUNIT_PROVIDER_MAP_TEST_FNS=""
+_BASHUNIT_PROVIDER_MAP_DYNAMIC=false
+
 #
 # Scans provider pairs, annotations and test discovery metadata for the current script.
 # Arguments: $1 - path to the test script

@@ -18,6 +18,12 @@ unset _bashunit_base64_help
 # (helpers.sh, runner/payload.sh) sides byte-identical.
 _BASHUNIT_BASE64_EMPTY_SENTINEL="_BASHUNIT_EMPTY_"
 
+# base64-encodes a field, writing the result into _BASHUNIT_STATE_ENCODED_OUT.
+# Empty values (the common case for title/hook message, and output on a passing
+# test) encode to an empty field with no base64 fork (#762). base64 of "" is ""
+# anyway, so this stays wire-compatible.
+_BASHUNIT_STATE_ENCODED_OUT=""
+
 function bashunit::state::encode_field() {
   local value=$1
   if [ -z "$value" ]; then

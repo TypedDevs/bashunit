@@ -293,9 +293,6 @@ function bashunit::console_results::print_execution_time() {
     "Time taken: ${formatted}"
 }
 
-_BASHUNIT_CONSOLE_DURATION_OUT=""
-
-
 function bashunit::console_results::print_hook_completed() {
   local hook_name="$1"
   local duration_ms="$2"
