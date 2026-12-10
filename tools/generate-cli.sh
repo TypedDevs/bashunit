@@ -8,6 +8,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FLAGS_FILE="$ROOT_DIR/tools/cli-flags.tsv"
 BASH_COMPLETION="$ROOT_DIR/completions/bashunit.bash"
 ZSH_COMPLETION="$ROOT_DIR/completions/_bashunit"
+TEST_HELP="$ROOT_DIR/src/console/header.sh"
 BEGIN_MARKER="# BEGIN GENERATED test flags (tools/generate-cli.sh)"
 END_MARKER="# END GENERATED test flags"
 # A Windows checkout can turn LF into CRLF; the table and scripts are compared
@@ -30,8 +31,11 @@ function generate_cli::load_flags() {
     more=${more%"$CARRIAGE_RETURN"}
     [ "$more" = "-" ] && more=""
     FLAG_NAMES[FLAG_COUNT]=$names
+    FLAG_GROUPS[FLAG_COUNT]=$group
+    FLAG_VALUES[FLAG_COUNT]=$value
     FLAG_ACTIONS[FLAG_COUNT]=$action
     FLAG_DESCRIPTIONS[FLAG_COUNT]=$description
+    FLAG_CONTINUATIONS[FLAG_COUNT]=$more
     FLAG_COUNT=$((FLAG_COUNT + 1))
   done <"$FLAGS_FILE"
 }
@@ -91,6 +95,37 @@ function generate_cli::zsh_region() {
   echo "  )"
 }
 
+function generate_cli::help_text() {
+  local i name label group=""
+  printf 'Options:\n'
+  for ((i = 0; i < FLAG_COUNT; i++)); do
+    if [ "${FLAG_GROUPS[i]}" != "$group" ]; then
+      group=${FLAG_GROUPS[i]}
+      printf '\n%s:\n' "$group"
+    fi
+    label=""
+    for name in ${FLAG_NAMES[i]}; do
+      if [ -z "$label" ]; then label=$name; else label="$label, $name"; fi
+    done
+    if [ -n "${FLAG_VALUES[i]}" ]; then label="$label ${FLAG_VALUES[i]}"; fi
+    if [ "${#label}" -gt 29 ]; then
+      printf '  %s\n                              %s\n' "$label" "${FLAG_DESCRIPTIONS[i]}"
+    else
+      printf '  %-29s%s\n' "$label" "${FLAG_DESCRIPTIONS[i]}"
+    fi
+    if [ -n "${FLAG_CONTINUATIONS[i]}" ]; then
+      printf '                              %s\n' "${FLAG_CONTINUATIONS[i]}"
+    fi
+  done
+}
+
+function generate_cli::help_region() {
+  local options
+  options=$(generate_cli::help_text)
+  options=$(printf '%s' "$options" | sed "s/'/'\\\\''/g")
+  printf "function bashunit::console_header::print_test_options() {\n  printf '%%s\\\\n' '%s'\n}\n" "$options"
+}
+
 # Replaces the lines between the marker comments of $1 with the contents of $2,
 # writing the result to $3. The markers keep their own indentation.
 function generate_cli::splice() {
@@ -129,9 +164,11 @@ function generate_cli::main() {
 
   generate_cli::bash_region >"$work/bash.region"
   generate_cli::zsh_region >"$work/zsh.region"
+  generate_cli::help_region >"$work/help.region"
 
   local stale=0 pair target region
-  for pair in "$BASH_COMPLETION:$work/bash.region" "$ZSH_COMPLETION:$work/zsh.region"; do
+  for pair in "$BASH_COMPLETION:$work/bash.region" "$ZSH_COMPLETION:$work/zsh.region" \
+    "$TEST_HELP:$work/help.region"; do
     target=${pair%%:*}
     region=${pair#*:}
     generate_cli::splice "$target" "$region" "$work/out"

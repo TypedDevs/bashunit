@@ -1,5 +1,4 @@
 assert_exec 164
-bashunit::console_header::print_test_help 121
 bashunit::console_results::render_result 190
 bashunit::coverage::generate_file_html 343
 bashunit::coverage::generate_index_html 374
