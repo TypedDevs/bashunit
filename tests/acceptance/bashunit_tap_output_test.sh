@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 function test_tap_output_passing_tests_matches_snapshot() {
   local test_file=tests/acceptance/fixtures/test_bashunit_when_a_test_passes.sh
 
-  assert_match_snapshot "$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --output tap "$test_file")"
+  assert_match_snapshot "$(run_bashunit --no-parallel --output tap "$test_file")"
 }
 
 function test_tap_output_failing_tests_matches_snapshot() {
   local test_file=tests/acceptance/fixtures/test_bashunit_when_a_test_fail.sh
 
-  assert_match_snapshot "$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --output tap "$test_file" 2>&1 || true)"
+  assert_match_snapshot "$(run_bashunit --no-parallel --output tap "$test_file" 2>&1 || true)"
 }
 
 function test_tap_output_env_var_equivalent_to_flag() {
@@ -22,8 +18,8 @@ function test_tap_output_env_var_equivalent_to_flag() {
   local via_flag
   local via_env
 
-  via_flag=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --output tap "$test_file")
-  via_env=$(BASHUNIT_OUTPUT_FORMAT=tap ./bashunit --no-parallel --env "$TEST_ENV_FILE" "$test_file")
+  via_flag=$(run_bashunit --no-parallel --output tap "$test_file")
+  via_env=$(BASHUNIT_OUTPUT_FORMAT=tap run_bashunit --no-parallel "$test_file")
 
   assert_equals "$via_flag" "$via_env"
 }
@@ -31,7 +27,7 @@ function test_tap_output_env_var_equivalent_to_flag() {
 function test_tap_output_exits_non_zero_on_failure() {
   local test_file=tests/acceptance/fixtures/test_bashunit_when_a_test_fail.sh
 
-  assert_general_error "$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --output tap "$test_file" 2>&1)"
+  assert_general_error "$(run_bashunit --no-parallel --output tap "$test_file" 2>&1)"
 }
 
 # TAP 13 reads an unescaped `#` on a test line as the start of a directive, so a
@@ -53,7 +49,7 @@ function test_output_tap_escapes_a_hash_in_the_description() {
   } >"$dir/hash_test.sh"
 
   local output
-  output=$(./bashunit --no-parallel --no-color --env "$TEST_ENV_FILE" \
+  output=$(run_bashunit --no-parallel --no-color \
     --output tap "$dir/hash_test.sh" 2>/dev/null) || true
 
   local line

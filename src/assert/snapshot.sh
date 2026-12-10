@@ -94,7 +94,7 @@ _BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT=0
 
 # Collects the snapshot files under $@ that no test resolved this run into
 # _BASHUNIT_SNAPSHOT_UNUSED_OUT (one path per line) and their count into
-# _BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT.
+# _BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT. Returns 1 when no search scope exists.
 #
 # Shared by --snapshot-report-unused and --snapshot-prune so the list one prints
 # is exactly the list the other deletes; two implementations of "unused" is how
@@ -113,7 +113,9 @@ function bashunit::snapshot::collect_unused() {
     fi
   done
   if [ "${#search_paths[@]}" -eq 0 ]; then
-    search_paths[0]="."
+    _BASHUNIT_SNAPSHOT_UNUSED_OUT=""
+    _BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT=0
+    return 1
   fi
 
   # A snapshot is named "<normalized test file>.<normalized function>.snapshot",
@@ -198,7 +200,7 @@ function bashunit::snapshot::collect_unused() {
 # assertion into one that asserts nothing. --snapshot-prune is that cleanup,
 # asked for.
 function bashunit::snapshot::report_unused() {
-  bashunit::snapshot::collect_unused "$@"
+  bashunit::snapshot::collect_unused "$@" || return 0
 
   if [ "$_BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT" -eq 0 ]; then
     printf "\n%sNo unused snapshots.%s\n" \
@@ -235,7 +237,11 @@ function bashunit::snapshot::prune_unused() {
     return
   fi
 
-  bashunit::snapshot::collect_unused "$@"
+  if ! bashunit::snapshot::collect_unused "$@"; then
+    printf "\n%sNo tests ran, so no snapshots were pruned.%s\n" \
+      "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
+    return
+  fi
 
   if [ "$_BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT" -eq 0 ]; then
     printf "\n%sNo unused snapshots.%s\n" \

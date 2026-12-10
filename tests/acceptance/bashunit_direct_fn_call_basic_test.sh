@@ -2,7 +2,6 @@
 set -euo pipefail
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   TEST_MULTILINE_STR="first line
 \n
 four line
@@ -21,7 +20,7 @@ function test_bashunit_direct_fn_call_passes() {
   local expected="foo"
   local actual="foo"
 
-  ./bashunit -a assert_same --env "$TEST_ENV_FILE" "$expected" $actual
+  run_bashunit -a assert_same "$expected" $actual
   assert_successful_code
 }
 
@@ -29,7 +28,7 @@ function test_bashunit_direct_fn_call_without_assert_prefix_passes() {
   local expected="foo"
   local actual="foo"
 
-  ./bashunit -a equals --env "$TEST_ENV_FILE" "$expected" $actual
+  run_bashunit -a equals "$expected" $actual
   assert_successful_code
 }
 

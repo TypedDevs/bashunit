@@ -2,13 +2,12 @@
 set -euo pipefail
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   FIXTURE="tests/acceptance/fixtures/test_bashunit_timeout.sh"
 }
 
 function test_bashunit_terminates_a_hanging_test_with_timeout() {
   local output
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --test-timeout 1 "$FIXTURE")" || true
+  output="$(run_bashunit --no-parallel --test-timeout 1 "$FIXTURE")" || true
 
   assert_contains "Test timed out after 1s" "$output"
 }
@@ -22,7 +21,7 @@ function test_bashunit_keeps_running_tests_after_a_timed_out_one() {
   # reported `2 failed` and the job went red (#1093). Five seconds against a
   # thirty-second sleep still proves both halves.
   local output
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --test-timeout 5 "$FIXTURE")" || true
+  output="$(run_bashunit --no-parallel --test-timeout 5 "$FIXTURE")" || true
 
   # The fast test still ran and passed and the run reached its summary instead
   # of hanging forever on the blocked test.
@@ -32,14 +31,14 @@ function test_bashunit_keeps_running_tests_after_a_timed_out_one() {
 
 function test_bashunit_returns_error_when_a_test_times_out() {
   assert_general_error \
-    "$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --test-timeout 1 "$FIXTURE")"
+    "$(run_bashunit --no-parallel --test-timeout 1 "$FIXTURE")"
 }
 
 function test_bashunit_does_not_time_out_a_fast_test() {
   local fast_only=./tests/acceptance/fixtures/test_bashunit_when_a_test_passes.sh
 
   assert_successful_code \
-    "$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --test-timeout 5 "$fast_only")"
+    "$(run_bashunit --no-parallel --test-timeout 5 "$fast_only")"
 }
 
 # A caller capturing a run's output waits for EOF on the pipe, which arrives
@@ -112,7 +111,7 @@ function test_bashunit_runs_tear_down_for_a_timed_out_test() {
   } >"$fixture"
 
   local output
-  output="$(TIMEOUT_MARKER="$marker" ./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(TIMEOUT_MARKER="$marker" run_bashunit --no-parallel \
     --test-timeout 1 "$fixture")" || true
 
   assert_contains "Test timed out after 1s" "$output"
@@ -136,7 +135,7 @@ function test_bashunit_waits_for_a_slow_tear_down_of_a_timed_out_test() {
   } >"$fixture"
 
   local output
-  output="$(TIMEOUT_MARKER="$marker" ./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(TIMEOUT_MARKER="$marker" run_bashunit --no-parallel \
     --test-timeout 1 "$fixture")" || true
 
   assert_contains "Test timed out after 1s" "$output"
@@ -186,8 +185,8 @@ function test_late_term_body_hangs() {
 TEST
 
   local output exit_code=0
-  output="$(TIMEOUT_EVENTS="$events" TIMEOUT_MARKER="$marker" ./bashunit "$@" \
-    --env "$TEST_ENV_FILE" --test-timeout 1 "$fixture")" || exit_code=$?
+  output="$(TIMEOUT_EVENTS="$events" TIMEOUT_MARKER="$marker" run_bashunit "$@" \
+    --test-timeout 1 "$fixture")" || exit_code=$?
 
   assert_same 1 "$exit_code"
   assert_contains "Test timed out after 1s" "$output"
@@ -234,8 +233,8 @@ function test_hanging_teardown_body_hangs() { sleep 30; }
 TEST
 
   local output exit_code=0
-  output="$(TIMEOUT_MARKER="$marker" ./bashunit --no-parallel \
-    --env "$TEST_ENV_FILE" --test-timeout 1 "$fixture")" || exit_code=$?
+  output="$(TIMEOUT_MARKER="$marker" run_bashunit --no-parallel \
+    --test-timeout 1 "$fixture")" || exit_code=$?
 
   assert_same 1 "$exit_code"
   assert_contains "Test timed out after 1s" "$output"

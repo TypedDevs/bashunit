@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 
 FIXTURE="tests/acceptance/fixtures/test_assert_once_composed.sh"
-TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
 
 function fixture_summary() {
-  ./bashunit --no-parallel --no-color --env "$TEST_ENV_FILE" "$FIXTURE" 2>&1 || true
+  run_bashunit --no-parallel --no-color "$FIXTURE" 2>&1 || true
 }
 
 function test_a_composed_assertion_counts_once_per_call() {

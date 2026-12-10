@@ -2,7 +2,6 @@
 set -euo pipefail
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   TEST_FILE="tests/acceptance/fixtures/tests_path/a_test.sh"
 }
 
@@ -30,7 +29,7 @@ function test_bashunit_fails_when_the_bootstrap_file_is_missing_via_boot_alias()
 function test_bashunit_fails_when_a_report_path_is_not_writable() {
   local ec=0
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" --report-json /nope/dir/out.json "$TEST_FILE" 2>&1) || ec=$?
+  output=$(run_bashunit --report-json /nope/dir/out.json "$TEST_FILE" 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
   assert_contains "/nope/dir/out.json" "$output"
@@ -39,7 +38,7 @@ function test_bashunit_fails_when_a_report_path_is_not_writable() {
 function test_bashunit_fails_when_a_junit_report_path_is_not_writable() {
   local ec=0
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" --log-junit /nope/dir/out.xml "$TEST_FILE" 2>&1) || ec=$?
+  output=$(run_bashunit --log-junit /nope/dir/out.xml "$TEST_FILE" 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
 }
@@ -47,7 +46,7 @@ function test_bashunit_fails_when_a_junit_report_path_is_not_writable() {
 function test_bashunit_fails_when_seed_is_not_a_number() {
   local ec=0
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" --seed abc "$TEST_FILE" 2>&1) || ec=$?
+  output=$(run_bashunit --seed abc "$TEST_FILE" 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
   assert_contains "--seed" "$output"
@@ -61,7 +60,7 @@ function test_bashunit_fails_when_seed_is_not_a_number() {
 function test_bashunit_names_a_test_path_that_does_not_exist() {
   local ec=0
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" definitely/not/here 2>&1) || ec=$?
+  output=$(run_bashunit definitely/not/here 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
   assert_contains "definitely/not/here" "$output"
@@ -71,7 +70,7 @@ function test_bashunit_names_a_test_path_that_does_not_exist() {
 function test_bashunit_names_a_missing_path_among_several() {
   local ec=0
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" "$TEST_FILE" definitely/not/here 2>&1) || ec=$?
+  output=$(run_bashunit "$TEST_FILE" definitely/not/here 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
   assert_contains "definitely/not/here" "$output"
@@ -85,7 +84,7 @@ function test_bashunit_still_reports_no_tests_found_for_an_empty_directory() {
 
   local ec=0
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" "$empty_dir" 2>&1) || ec=$?
+  output=$(run_bashunit "$empty_dir" 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
   assert_contains "No tests found" "$output"
@@ -97,7 +96,7 @@ function test_bashunit_still_reports_no_tests_found_for_an_empty_directory() {
 function test_bashunit_still_reports_no_tests_found_for_a_glob_matching_nothing() {
   local ec=0
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" 'tests/acceptance/fixtures/tests_path/zz*_test.sh' 2>&1) || ec=$?
+  output=$(run_bashunit 'tests/acceptance/fixtures/tests_path/zz*_test.sh' 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
   assert_contains "No tests found" "$output"
@@ -122,7 +121,7 @@ function test_bashunit_still_writes_a_report_to_a_writable_path() {
 
   local ec=0
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" --report-json "$report_dir/out.json" "$TEST_FILE" 2>&1) || ec=$?
+  output=$(run_bashunit --report-json "$report_dir/out.json" "$TEST_FILE" 2>&1) || ec=$?
 
   assert_successful_code "" "" "$ec"
   assert_file_exists "$report_dir/out.json"
