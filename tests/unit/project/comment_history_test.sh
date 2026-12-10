@@ -4,107 +4,27 @@ function set_up_before_script() {
   ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 }
 
+function set_up() {
+  bashunit::skip_unless_command shfmt jq
+}
+
 function _comment_history_violations() {
-  local root=$1
+  local root=$1 file
+  set -o pipefail
   {
     printf '%s\0' "$root/bashunit"
     find "$root/src" -type f -name '*.sh' -print0
-  } | LC_ALL=C xargs -0 awk -v root="$root" '
-    BEGIN { single = sprintf("%c", 39); backtick = sprintf("%c", 96) }
-
-    function heredoc(line, at,   j, char, delim_quote, word, strip_tabs) {
-      j = at + 2
-      strip_tabs = (substr(line, j, 1) == "-")
-      if (strip_tabs) j++
-      while (substr(line, j, 1) ~ /[[:blank:]]/) j++
-      for (; j <= length(line); j++) {
-        char = substr(line, j, 1)
-        if (delim_quote != "") {
-          if (char == delim_quote) delim_quote = ""
-          else word = word char
-        } else if (char == single || char == "\"") delim_quote = char
-        else if (char == "\\") word = word substr(line, ++j, 1)
-        else if (char ~ /[[:blank:];&|()<>]/) break
-        else word = word char
-      }
-      if (word != "") {
-        pending++
-        delimiter[pending] = word
-        strip[pending] = strip_tabs
-      }
-      return j - 1
+  } | LC_ALL=C xargs -0 awk '
+    /#[0-9]/ || tolower($0) ~ /(pr|issue)[[:blank:]]+#/ {
+      if (!seen[FILENAME]++) printf "%s%c", FILENAME, 0
     }
-
-    FNR == 1 { quote = ""; pending = 0; body = 1; arithmetic_depth = 0; command_depth = 0 }
-    {
-      line = $0
-      sub(/\r$/, "", line)
-      if (body <= pending) {
-        if (strip[body]) sub(/^\t+/, "", line)
-        if (line == delimiter[body]) body++
-        next
-      }
-
-      at_word_start = 1
-      for (i = 1; i <= length(line); i++) {
-        char = substr(line, i, 1)
-        if ((quote == "" || quote == "\"") && !arithmetic_depth &&
-            substr(line, i, 2) == "$(" && substr(line, i + 2, 1) != "(") {
-          command_depth++
-          outer_quote[command_depth] = quote
-          outer_escapes[command_depth] = quote_escapes
-          parens[command_depth] = 1
-          quote = ""
-          at_word_start = 1
-          i++
-          continue
-        }
-        if (quote != "") {
-          if (char == "\\" && quote_escapes) { i++; continue }
-          if (char == quote) quote = ""
-          continue
-        }
-        if (char == "\\") { i++; at_word_start = 0; continue }
-        if (char == single || char == "\"" || char == backtick) {
-          quote = char
-          quote_escapes = (char != single || (i > 1 && substr(line, i - 1, 1) == "$"))
-          at_word_start = 0
-          continue
-        }
-        if (arithmetic_depth) {
-          if (char == "(") arithmetic_depth++
-          else if (char == ")") arithmetic_depth--
-          continue
-        }
-        if (char == "(" && substr(line, i + 1, 1) == "(") {
-          arithmetic_depth = 2
-          i++
-          continue
-        }
-        if (command_depth && char == "(") parens[command_depth]++
-        if (command_depth && char == ")" && --parens[command_depth] == 0) {
-          quote = outer_quote[command_depth]
-          quote_escapes = outer_escapes[command_depth]
-          command_depth--
-          at_word_start = 0
-          continue
-        }
-        if (char == "#" && at_word_start) {
-          comment = substr(line, i + 1)
-          if (comment ~ /#[0-9][0-9][0-9][0-9]?([^0-9]|$)/ ||
-              tolower(comment) ~ /(^|[^[:alnum:]_])(pr|issue)[[:blank:]]+#/) {
-            printf "%s:%d: #%s\n", substr(FILENAME, length(root) + 2), FNR, comment
-          }
-          break
-        }
-        if (char == "<" && substr(line, i + 1, 1) == "<") {
-          if (substr(line, i + 2, 1) == "<") i += 2
-          else i = heredoc(line, i)
-        }
-        at_word_start = (char ~ /[[:blank:];&|()<>]/)
-      }
-    }
-  '
+  ' | while IFS= read -r -d '' file; do
+    shfmt -ln=bash --to-json <"$file" | jq -r --arg file "${file#"$root"/}" '
+      [.. | objects | select(has("Hash") and has("Text"))
+        | select(("#" + .Text) | test("#[0-9]{3,4}([^0-9]|$)|(^|[^[:alnum:]_])(pr|issue)[[:blank:]]+#"; "i"))]
+      | sort_by(.Hash.Offset)[] | "\($file):\(.Hash.Line): #\(.Text)"
+    ' || return 1
+  done
 }
 
 function test_source_comments_do_not_reference_issues_or_pull_requests() {
@@ -153,4 +73,36 @@ read -r value <<<"# Another #1234"
 PROBE
 
   assert_empty "$(_comment_history_violations "$dir")"
+}
+
+function test_shell_comments_inside_commands_and_literal_hashes_are_distinguished() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  mkdir -p "$dir/src"
+  : >"$dir/bashunit"
+  cat >"$dir/src/probe.sh" <<'PROBE'
+value=${empty:- # See #123}
+value="$(case x in x)
+  : # See #456
+;; esac)"
+value=`
+  : # See #789
+`
+cat <<\
+END
+# See #333 in the heredoc
+END
+#1234
+printf %s abc\
+#123
+cat <<EOF \
+; # See #222
+text
+EOF
+PROBE
+
+  assert_same 'src/probe.sh:3: # See #456
+src/probe.sh:6: # See #789
+src/probe.sh:12: #1234
+src/probe.sh:16: # See #222' "$(_comment_history_violations "$dir")"
 }
