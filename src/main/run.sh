@@ -42,11 +42,8 @@ function bashunit::main::collect_test_files() {
 
   _BASHUNIT_MAIN_TEST_FILES=()
   _BASHUNIT_MAIN_TEST_FILES_COUNT=0
-  # load_test_files falls back to BASHUNIT_DEFAULT_PATH when handed no files,
-  # which is right only when the caller named no path. When they named one that
-  # selected nothing, the fallback answered a question they did not ask -- with
-  # a green run over the default suite (#1263). Skip discovery entirely there
-  # and let the empty selection render as "No tests found".
+  # Fall back to BASHUNIT_DEFAULT_PATH only when no path was given. An explicit
+  # path selecting nothing must stay empty and render No tests found.
   local _line
   if [ "$#" -gt 0 ] || [ "${_BASHUNIT_MAIN_PATHS_GIVEN:-false}" != true ]; then
     while IFS= read -r _line; do
@@ -60,13 +57,8 @@ function bashunit::main::collect_test_files() {
 }
 
 function bashunit::main::require_test_files_or_exit() {
-  # Only when the caller named no path at all: with nothing to go on, the help
-  # dump is the answer. A path they DID name that holds no test files is an
-  # empty selection instead, so it falls through to "No tests found" -- the same
-  # shape an empty shard has. Without that distinction zero files here meant
-  # "use BASHUNIT_DEFAULT_PATH", and `bashunit empty_dir/` ran the default
-  # suite and exited 0, reporting a pass for tests the caller never asked for
-  # and never saw named (#1263).
+  # Show help only with no path. An explicit empty directory or shard is an
+  # empty selection, without discovery falling back to the default suite.
   if [ "$_BASHUNIT_MAIN_TEST_FILES_COUNT" -eq 0 ] && [ "${_BASHUNIT_MAIN_PATHS_GIVEN:-false}" != true ]; then
     local message="Error: At least one file path is required."
     if bashunit::env::is_json_output_enabled && ! bashunit::env::is_list_enabled; then
@@ -146,7 +138,7 @@ function bashunit::main::prepare_run() {
   bashunit::sandbox::prepare
 
   # --list is a query: stdout must be nothing but test ids, so the banner and
-  # the seed line are suppressed and the run header never prints (#1007).
+  # the seed line are suppressed and the run header never prints.
   if bashunit::env::is_list_enabled; then
     :
   elif bashunit::env::is_tap_output_enabled; then
@@ -262,7 +254,7 @@ function bashunit::main::write_reports() {
 
   # To stdout, not to a file: GitHub reads workflow commands from the job log.
   # After load_spooled so a --parallel run annotates the rows its workers
-  # spooled, which the parent would otherwise never have seen (#1004).
+  # spooled, which the parent would otherwise never have seen.
   if bashunit::env::should_print_gha_annotations; then
     bashunit::reports::print_gha_annotations all
   fi
@@ -393,13 +385,8 @@ function bashunit::main::exec_benchmarks() {
 
   bashunit::runner::load_bench_files "$filter" "${bench_files[@]}"
 
-  # A path that does not exist survives find_files_recursive and
-  # helper::load_bench_files, and is dropped silently by the `[ -f ]` guard
-  # inside the loop -- so the count above is non-zero and the "at least one
-  # file path" check never fires. The run then printed a header and exited 0,
-  # green having measured nothing, which on a benchmark job is invisible
-  # because the whole output is numbers (#1199). Same for a file that holds no
-  # bench_ function. `test` reports "No tests found" and exits 1; match it.
+  # Missing paths and files without bench_ functions must fail as empty runs,
+  # matching test, instead of reporting success without measurements.
   if [ "${#_BASHUNIT_BENCH_NAMES[@]}" -eq 0 ]; then
     printf "\n%s%s%s\n" "$_BASHUNIT_COLOR_RETURN_ERROR" " No benchmarks found " \
       "$_BASHUNIT_COLOR_DEFAULT"
@@ -462,7 +449,7 @@ function bashunit::main::cleanup() {
   wait || true
   # After the kill, so the per-test tear_down that the test subshell's EXIT trap
   # runs comes first, as it does in a normal run. Before the temp-file sweep, so
-  # a hook reading a bashunit::temp_file still finds it (#1323).
+  # a hook reading a bashunit::temp_file still finds it.
   bashunit::runner::run_pending_file_teardown || true
   bashunit::cleanup_script_temp_files
   if bashunit::parallel::is_enabled; then

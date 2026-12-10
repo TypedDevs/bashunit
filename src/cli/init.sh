@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 
-# Appends `line` to .env, leaves the file alone when it already holds it, and
-# comments an older, different `KEY=` out first. Commenting the line out and
-# appending an identical one made every re-init add a dead line, so a third
-# run left three (#1175); -Fx so a dot in the path is compared literally.
+# Keep identical env entries, comment differing KEY entries before appending,
+# and use -Fx so dots in paths compare literally.
 function bashunit::init::write_env_line() {
   local env_file=".env"
   local line=$1

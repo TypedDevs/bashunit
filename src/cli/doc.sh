@@ -10,9 +10,7 @@ function bashunit::doc::get_embedded_docs() {
   # __BASHUNIT_EMBEDDED_DOCS_END__
 }
 
-# Single awk pass over the embedded docs: the previous line-by-line shell loop
-# forked an `echo | sed` pipe per line (~3.2k forks, ~5s for the ~1.6k-line
-# docs page); one awk fork does the same work in milliseconds (#832).
+# One awk pass avoids per-line echo/sed forks over the embedded docs.
 function bashunit::doc::print_asserts() {
   local filter="${1:-}"
 
@@ -88,7 +86,7 @@ $fn
 
     # Insertion sort. A project's own assertion list is tiny, so this beats a
     # `sort` fork -- and `LC_ALL=C sort` is banned in src/ because bash 5.3.9 on
-    # macOS segfaults on that prefix inside a command substitution (#912).
+    # macOS segfaults on that prefix inside a command substitution.
     local i=$count
     while [ "$i" -gt 0 ] && [ "${found[$((i - 1))]}" \> "$fn" ]; do
       found[i]=${found[$((i - 1))]}
@@ -118,7 +116,7 @@ function bashunit::doc::print_fn_comment() {
   local fn="$1"
 
   # extdebug is toggled inside the subshell only: enabling it in the caller's
-  # shell clobbers caller state (#808).
+  # shell clobbers caller state.
   local info
   info="$(
     shopt -s extdebug
@@ -134,8 +132,7 @@ function bashunit::doc::print_fn_comment() {
   esac
   [ -n "$file" ] && [ -f "$file" ] || return 0
 
-  # Read the file once into an array; walking backwards needs random access and
-  # a per-line `sed -n Np` loop is exactly the quadratic pattern #807 removed.
+  # Read once into an array for backwards random access without per-line sed.
   local -a lines
   lines=()
   local count=0

@@ -30,7 +30,7 @@ function bashunit::env::test_timeout_secs() {
 ##
 # Validates BASHUNIT_RETRY into the integer global _BASHUNIT_RETRY_VALIDATED.
 # In-shell (no fork) so the per-test hot path can read the global instead of
-# capturing retry_count in a $(...) subshell every test (#764).
+# capturing retry_count in a $(...) subshell every test.
 _BASHUNIT_RETRY_VALIDATED=0
 _BASHUNIT_REPEAT_VALIDATED=1
 ##
@@ -128,7 +128,7 @@ function bashunit::env::is_show_execution_time_enabled() {
 
 # The total "Time taken" footer costs two clock reads per run (negligible), so it
 # stays visible in "auto" mode even when per-test timing is skipped; only an
-# explicit "false" hides it (#765).
+# explicit "false" hides it.
 function bashunit::env::is_total_execution_time_enabled() {
   [ "$BASHUNIT_SHOW_EXECUTION_TIME" != "false" ]
 }
@@ -239,7 +239,7 @@ function bashunit::env::is_no_color_enabled() {
 
 function bashunit::env::is_diff_enabled() {
   # :- guard: a user (or test) may have unset BASHUNIT_NO_DIFF; a bare read
-  # dies under set -u (--strict) (#836)
+  # dies under set -u (--strict)
   [ "${BASHUNIT_NO_DIFF:-}" != "true" ]
 }
 
