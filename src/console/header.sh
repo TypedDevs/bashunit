@@ -125,7 +125,13 @@ Arguments:
                               Directories run all '*test.sh' files.
                               Wildcards can match multiple files.
 
-Options:
+EOF
+  bashunit::console_header::print_test_options
+}
+
+# BEGIN GENERATED test flags (tools/generate-cli.sh)
+function bashunit::console_header::print_test_options() {
+  printf '%s\n' 'Options:
 
 Selection:
   --id <path::function>        Run one exact function and all its provider rows
@@ -134,7 +140,7 @@ Selection:
   --suite <name>               Use [suite:<name>] from .bashunitrc (repeatable)
   --list-suites                Print the suites in .bashunitrc and exit
   --tag <expr>                 Match @tag expressions (repeatable, OR logic)
-                              Supports 'a&&b' (AND) and '!a' (NOT)
+                              Supports '\''a&&b'\'' (AND) and '\''!a'\'' (NOT)
   --exclude-tag <name>         Skip matching @tag values (repeatable)
                               Exclusions win over inclusions.
   --rerun-failed               Replay failures saved in .bashunit/last-failed
@@ -157,7 +163,7 @@ Execution:
   --retry <n>                  Retry failed tests up to N times (0 = off)
   --repeat <n>                 Run each test N times, failing if any run fails
   --order-by <mode>            Order by defined (default), defects or random
-                              Defects puts the previous run's failures first.
+                              Defects puts the previous run'\''s failures first.
   --random-order               Randomize test execution order
   --seed <n>                   Set a reproducible random-order seed
   --strict                     Enable strict shell mode (set -euo pipefail)
@@ -192,7 +198,7 @@ Output and reports:
   --report-tap <file>          Write a TAP version 13 report
   --report-json <file>         Write a JSON report
   --report-md <file>           Write a Markdown summary
-                              Auto-appends to \$GITHUB_STEP_SUMMARY.
+                              Auto-appends to $GITHUB_STEP_SUMMARY.
 
 Snapshots:
   -u, --snapshot-update        Rewrite snapshots (combine with --filter)
@@ -221,9 +227,9 @@ Environment and help:
 
 Deprecated:
   -a, --assert <fn> <args>     Run a standalone assertion
-                              deprecated: use 'bashunit assert'
-EOF
+                              deprecated: use '\''bashunit assert'\'''
 }
+# END GENERATED test flags
 
 function bashunit::console_header::print_bench_help() {
   cat <<EOF

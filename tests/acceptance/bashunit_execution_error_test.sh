@@ -2,10 +2,6 @@
 # shellcheck disable=SC2155
 set -euo pipefail
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 function test_bashunit_when_a_execution_error() {
   local test_file=./tests/acceptance/fixtures/test_bashunit_when_a_execution_error.sh
   local color_default="$(bashunit::sgr 0)"
@@ -37,7 +33,7 @@ function test_bashunit_when_a_execution_error() {
   bashunit::todo "Add snapshots with simple/verbose modes as in bashunit_pass_test and bashunit_fail_test"
 
   local actual exit_code=0
-  actual="$(./bashunit --no-parallel --detailed --env "$TEST_ENV_FILE" "$test_file")" || exit_code=$?
+  actual="$(run_bashunit --no-parallel --detailed "$test_file")" || exit_code=$?
   assert_contains "$fixture_start" "$actual"
   assert_contains "invalid_function_name" "$actual"
   assert_contains "$fixture_end" "$actual"

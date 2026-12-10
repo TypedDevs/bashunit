@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 function test_bashunit_when_tear_down_sources_nonexistent_file() {
   local test_file=./tests/acceptance/fixtures/test_bashunit_when_teardown_sources_nonexistent_file.sh
 
   local actual_raw
   local exit_code=0
-  actual_raw="$(./bashunit --no-parallel --detailed --env "$TEST_ENV_FILE" "$test_file")" || exit_code=$?
+  actual_raw="$(run_bashunit --no-parallel --detailed "$test_file")" || exit_code=$?
 
   local actual
   actual="$(printf "%s" "$actual_raw" | strip_ansi)"
@@ -24,7 +20,7 @@ function test_bashunit_when_set_up_before_script_sources_nonexistent_file() {
 
   local actual_raw
   local exit_code=0
-  actual_raw="$(./bashunit --no-parallel --detailed --env "$TEST_ENV_FILE" "$test_file")" || exit_code=$?
+  actual_raw="$(run_bashunit --no-parallel --detailed "$test_file")" || exit_code=$?
 
   local actual
   actual="$(printf "%s" "$actual_raw" | strip_ansi)"
@@ -38,7 +34,7 @@ function test_bashunit_when_tear_down_after_script_sources_nonexistent_file() {
 
   local actual_raw
   local exit_code=0
-  actual_raw="$(./bashunit --no-parallel --detailed --env "$TEST_ENV_FILE" "$test_file")" || exit_code=$?
+  actual_raw="$(run_bashunit --no-parallel --detailed "$test_file")" || exit_code=$?
 
   local actual
   actual="$(printf "%s" "$actual_raw" | strip_ansi)"
@@ -58,7 +54,7 @@ function test_a_silent_source_failure_reports_the_file_size() {
 
   local actual
   set +e
-  actual="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" "$fixture" 2>&1)"
+  actual="$(run_bashunit --no-parallel "$fixture" 2>&1)"
   set -e
 
   assert_contains "no stderr" "$(printf '%s' "$actual" | strip_ansi)"
@@ -79,7 +75,7 @@ function _script_temp_file_of_failed_source() {
   } >"$fixture"
 
   set +e
-  LEAK_RECORD="$leak_record" ./bashunit "$@" --env "$TEST_ENV_FILE" "$fixture" >/dev/null 2>&1
+  LEAK_RECORD="$leak_record" run_bashunit "$@" "$fixture" >/dev/null 2>&1
   set -e
 
   cat "$leak_record"

@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   TEST_ENV_FILE_BASHUNIT_LOG_JUNIT="tests/acceptance/fixtures/.env.log_junit"
 }
 
 function test_bashunit_when_log_junit_option() {
   local test_file=./tests/acceptance/fixtures/test_bashunit_when_log_junit.sh
 
-  assert_match_snapshot "$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --log-junit custom.xml "$test_file")"
+  assert_match_snapshot "$(run_bashunit --no-parallel --log-junit custom.xml "$test_file")"
   assert_file_exists custom.xml
   rm custom.xml
 }
@@ -26,7 +25,7 @@ function test_junit_carries_classname_suites_and_captured_output() {
   local report
   report="$(bashunit::temp_file)"
 
-  ./bashunit --no-parallel --env "$TEST_ENV_FILE" --log-junit "$report" "$fixture" >/dev/null 2>&1 || true
+  run_bashunit --no-parallel --log-junit "$report" "$fixture" >/dev/null 2>&1 || true
 
   local content
   content="$(cat "$report")"
@@ -43,7 +42,7 @@ function test_junit_captured_output_survives_parallel() {
   local report
   report="$(bashunit::temp_file)"
 
-  ./bashunit --parallel --env "$TEST_ENV_FILE" --log-junit "$report" "$fixture" >/dev/null 2>&1 || true
+  run_bashunit --parallel --log-junit "$report" "$fixture" >/dev/null 2>&1 || true
 
   local content
   content="$(cat "$report")"
@@ -57,7 +56,7 @@ function test_bashunit_report_junit_is_alias_of_log_junit() {
 
   # The fixture contains failing tests by design, so the run exits non-zero;
   # swallow it (we only care that --report-junit produced the file).
-  ./bashunit --no-parallel --env "$TEST_ENV_FILE" --report-junit "$report" "$test_file" >/dev/null 2>&1 || true
+  run_bashunit --no-parallel --report-junit "$report" "$test_file" >/dev/null 2>&1 || true
   assert_file_exists "$report"
   assert_file_contains "$report" "<testsuite"
   rm "$report"
@@ -73,7 +72,7 @@ function test_junit_escapes_a_quote_in_the_file_path() {
   dir="$(bashunit::temp_dir junit_quote_path)"
   printf 'function test_ok() { assert_true true; }\n' >"$dir/say \"hi\"_test.sh"
 
-  ./bashunit --no-parallel --no-color --env "$TEST_ENV_FILE" \
+  run_bashunit --no-parallel --no-color \
     --report-junit "$dir/r.xml" "$dir/say \"hi\"_test.sh" >/dev/null 2>&1 || true
 
   assert_file_exists "$dir/r.xml"

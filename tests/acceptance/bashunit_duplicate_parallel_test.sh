@@ -7,10 +7,6 @@ set -euo pipefail
 # state it set died with the subshell and the check was off in the mode CI uses
 # (#1147). Same boundary as the provider counter in #1145.
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 function duplicate_fixture() {
   local fixture
   fixture="$(bashunit::temp_file duplicate_fns).sh"
@@ -25,7 +21,7 @@ function duplicate_fixture() {
 function run_mode() { # $1 = --parallel | --no-parallel, $2 = fixture
   local code=0
   local out
-  out="$(./bashunit "$1" --env "$TEST_ENV_FILE" "$2" 2>&1)" || code=$?
+  out="$(run_bashunit "$1" "$2" 2>&1)" || code=$?
   printf '%s\n%s' "$code" "$(printf '%s' "$out" | strip_ansi)"
 }
 
