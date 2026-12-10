@@ -206,7 +206,8 @@ function generate_cli::main() {
     target=${pair%%:*}
     region=${pair#*:}
     generate_cli::splice "$target" "$region" "$work/out"
-    if ! tr -d '\r' <"$target" | cmp -s - "$work/out"; then
+    tr -d '\r' <"$target" >"$work/current"
+    if ! cmp -s "$work/current" "$work/out"; then
       if [ "$check" = true ]; then
         echo "Out of date: ${target#"$ROOT_DIR"/} (run tools/generate-cli.sh)" >&2
         stale=1
