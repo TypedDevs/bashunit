@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 
-# shellcheck disable=SC2034
-
 function bashunit::env::load_config_file() {
   local file=$1
   [ -f "$file" ] || return 0

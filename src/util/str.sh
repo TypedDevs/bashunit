@@ -3,7 +3,7 @@
 _BASHUNIT_STR_STRIPPED_OUT=""
 
 # Fork-free random alphanumeric string. Lives in this leaf module (not globals.sh)
-# because env.sh calls it at source time to build the run-unique scratch paths:
+# because scratch.sh calls it at source time to build the run-unique scratch paths:
 # a helper used by the lowest layer must not sit above it.
 function bashunit::random_str() {
   local length=${1:-6}

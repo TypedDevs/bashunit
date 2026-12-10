@@ -145,8 +145,8 @@ function bashunit::env::is_internal_log_enabled() {
 # Dev-log writers.
 #
 # They live next to BASHUNIT_DEV_LOG/BASHUNIT_INTERNAL_LOG and their predicates
-# rather than in globals.sh: env.sh is the lowest layer and logs from its own
-# source-time code, so keeping the writers here removes the env.sh <-> globals.sh
+# rather than in globals.sh: config/ is the lowest layer and scratch.sh logs from
+# its source-time code, so keeping the writers here removes a config <-> globals.sh
 # call cycle instead of papering over it with a duplicated predicate.
 ##
 function bashunit::current_timestamp() {
