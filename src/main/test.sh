@@ -5,10 +5,7 @@
 # The argv the suite pre-scan produces, read by cmd_test below.
 _BASHUNIT_MAIN_SUITE_ARGV=()
 
-# Whether the caller named a path of their own. Zero test files then means "what
-# you asked for holds no tests", which is an answer; without it the run falls
-# back to BASHUNIT_DEFAULT_PATH, and asking for one directory and being given
-# another one's results is not (#1263).
+# An explicit path selecting no files must not fall back to another suite.
 _BASHUNIT_MAIN_PATHS_GIVEN=false
 
 # Whether this invocation named a seed, and whether it named an order. A seed
@@ -131,34 +128,20 @@ function bashunit::main::cmd_test() {
 
   # Parse test-specific options.
   #
-  # Flag branches assign WITHOUT export and strip the export attribute with
-  # `export -n`: run-mode flags are this-process-only. Everything that reads
-  # them (runner, reporters, parallel workers) runs in this shell or its
-  # subshells, which inherit unexported variables — while exec'd children
-  # (nested bashunit runs: bashunit's own acceptance suite under
-  # `build.sh --verify`, or a user's script under test that calls bashunit)
-  # must NOT inherit the parent's flags (#834, #837). The explicit `export -n`
-  # also clears an export attribute stamped by an allexport .env load.
-  # Pair any newly exported-by-necessity flag with a comment naming the exec'd
-  # consumer, and extend tests/acceptance/fixtures/flag_env_leak/leak_probe.sh.
+  # Assign run flags without export and use export -n to clear attributes from
+  # allexport env loading. Runner subshells inherit them, while exec'd children,
+  # including nested bashunit runs, must not inherit the parent's flags.
+  # Document any flag that must be exported by naming its exec'd consumer and
+  # extend tests/acceptance/fixtures/flag_env_leak/leak_probe.sh.
   while [ $# -gt 0 ]; do
     if [ $# -lt 2 ] && bashunit::main::option_takes_value "$1"; then
       bashunit::main::abort_argument_error 'Error: %s requires a value.\n' "$1"
     fi
     case "$1" in
     -a | --assert)
-      # Superseded by the `bashunit assert` subcommand. The help text has said
-      # "deprecated" since that subcommand landed without ever warning at
-      # runtime, which is how a deprecation stays put forever.
-      #
-      # Not a pure rename: this path goes through cmd_test's parser, so it also
-      # accepts test-level flags (`--env`, `--no-parallel`). `bashunit assert`
-      # forwards everything to the assertion instead. Removing this form needs
-      # that gap closed first.
-      #
-      # Quote back the invocation that was typed: `bashunit -a` reaches here
-      # through the inferred `test` subcommand, and naming a command the user
-      # never ran reads like a warning about something else (#1366).
+      # Keep the deprecated form until bashunit assert can accept the test-level
+      # flags this parser supports, including --env and --no-parallel.
+      # Quote the invocation the user typed, including the inferred test subcommand.
       deprecated_assert_form="bashunit $1"
       if [ "${_SUBCOMMAND_IS_EXPLICIT:-false}" = "true" ]; then
         deprecated_assert_form="bashunit test $1"
@@ -183,10 +166,10 @@ function bashunit::main::cmd_test() {
     --exclude-filter)
       # One flag is one filter. Keep CLI values in an array so a comma in a
       # function name stays literal; BASHUNIT_EXCLUDE_FILTER keeps its existing
-      # comma-separated configuration format (#1340).
+      # comma-separated configuration format.
       _BASHUNIT_CLI_EXCLUDE_FILTERS[_bashunit_cli_exclude_filter_count]="$2"
       _bashunit_cli_exclude_filter_count=$((_bashunit_cli_exclude_filter_count + 1))
-      # export -n like every other flag (#839): find_total_tests reads this
+      # export -n like every other flag: find_total_tests reads this
       # from a plain subshell, which inherits it without exporting, and a real
       # export would leak into nested ./bashunit runs.
       export -n BASHUNIT_EXCLUDE_FILTER
@@ -246,17 +229,13 @@ function bashunit::main::cmd_test() {
       set -x
       ;;
     -S | --stop-on-failure)
-      # This-process-only: parallel stop uses a flag file and sync stop uses
-      # exit codes, so no child process needs it — exported (including via an
-      # allexport .env load, hence export -n) it leaked into nested bashunit
-      # runs, aborting them before rerun::persist could write
-      # .bashunit/last-failed (broke verify's acceptance tests, #834).
+      # Stop flags stay in this process. Clear any allexport attribute so a nested
+      # bashunit run can complete and persist its own failures.
       BASHUNIT_STOP_ON_FAILURE=true
       export -n BASHUNIT_STOP_ON_FAILURE
       ;;
     --pass-with-no-tests)
-      # Named after jest's and vitest's --passWithNoTests so nobody has to learn
-      # a third spelling for the same idea (#1263).
+      # Match jest/vitest's passWithNoTests spelling.
       BASHUNIT_PASS_WITH_NO_TESTS=true
       export -n BASHUNIT_PASS_WITH_NO_TESTS
       ;;
@@ -381,19 +360,15 @@ function bashunit::main::cmd_test() {
         BASHUNIT_BOOTSTRAP_ARGS="$boot_args"
         export -n BASHUNIT_BOOTSTRAP_ARGS
       fi
-      # A missing bootstrap used to leak a raw `source` error, abort the rest of
-      # the parse and exit 0 with no tests run at all (#875).
+      # Validate the bootstrap before sourcing so missing files fail clearly.
       if [ ! -f "$boot_file" ] || [ ! -r "$boot_file" ]; then
         bashunit::main::report_unreadable_bootstrap "$boot_file" "$2"
       fi
       # Export all variables from the env file so they're available in subshells
       # (e.g., process substitution used in load_test_files)
       set -o allexport
-      # Two ways this never returns: a syntax error makes `source` return
-      # non-zero, which ends the shell because `set -e` is active here, and a
-      # bare `exit` in the file ends it regardless. Either way nothing below
-      # runs, so the marker is what the EXIT trap reports when it was never
-      # cleared (#1181).
+      # A source error under set -e or an explicit exit can prevent this call
+      # from returning. The EXIT trap reports the uncleared bootstrap marker.
       _BASHUNIT_LOADING_BOOTSTRAP="$boot_file"
       # shellcheck disable=SC1090,SC2086
       source "$boot_file" ${BASHUNIT_BOOTSTRAP_ARGS:-}
@@ -401,12 +376,8 @@ function bashunit::main::cmd_test() {
       set +o allexport
       shift
       ;;
-    # Report flags are this-process-only: reports are generated by the main
-    # shell after aggregation, no child process reads these. `export -n` also
-    # strips an export attribute inherited from an allexport .env load —
-    # otherwise nested bashunit runs (bashunit's own acceptance tests, or a
-    # user's scripts under test that call bashunit) silently write their own
-    # reports over the parent's files and blow the per-run fork budget (#834).
+    # Report paths belong to the parent after aggregation. Clear allexport
+    # attributes so nested runs cannot overwrite reports or add reporting forks.
     --log-junit | --report-junit)
       BASHUNIT_LOG_JUNIT="$2"
       export -n BASHUNIT_LOG_JUNIT
@@ -596,10 +567,8 @@ function bashunit::main::cmd_test() {
       _bashunit_coverage_opt_set=true
       ;;
     -*)
-      # Anything option-shaped reaching here matched no branch above. It used to
-      # be filed under test paths, so a typo degraded the run silently and still
-      # exited 0: `--parralel` ran sequentially, `--filterr x` ran the whole
-      # suite (#871). Test paths never start with a dash.
+      # Unknown options must fail, since treating a typo as a path can silently
+      # change the selection. Test paths never start with a dash.
       bashunit::main::abort_unknown_option "$1" "test"
       ;;
     *)
@@ -671,7 +640,7 @@ function bashunit::main::cmd_test() {
       _BASHUNIT_MAIN_PATHS_GIVEN=true
       # No `< <(...)` in this loop: Bash 3.x keeps each process substitution's
       # descriptor until the function returns, and Apple's Bash 3.2 corrupts
-      # its heap near 256 of them (#1461).
+      # its heap near 256 of them.
       local arg
       for arg in "${raw_args[@]+"${raw_args[@]}"}"; do
         local parsed_path parsed_filter
@@ -686,7 +655,7 @@ function bashunit::main::cmd_test() {
         fi
 
         # Checked on the stripped path, so `tsets/a_test.sh::test_x` names the
-        # file rather than the whole argument (#1263). Shared with `bench`.
+        # file rather than the whole argument. Shared with `bench`.
         bashunit::main::require_existing_path_or_exit "$parsed_path"
 
         local file files
@@ -784,20 +753,11 @@ function bashunit::main::cmd_test() {
 
   _BASHUNIT_TEST_ARGUMENT_ERRORS=false
 
-  # Optional bootstrap. Absent is fine -- BASHUNIT_BOOTSTRAP defaults to
-  # tests/bootstrap.sh, which most projects do not have. Present but broken is
-  # not: `[ -f ] && source` swallowed the failure, so a bootstrap with a syntax
-  # error left the run with no tests, no summary and exit 0, and CI passed
-  # having executed nothing (#1179).
+  # The default bootstrap may be absent, but a present broken file must fail.
   if [ -f "${BASHUNIT_BOOTSTRAP:-}" ]; then
-    # Two ways this never returns: a syntax error makes `source` return
-    # non-zero, which ends the shell because `set -e` is active here, and a
-    # bare `exit` in the file ends it regardless of `set -e`. Either way
-    # nothing after the call runs, and the run ended with no tests, no summary
-    # and exit 0 (#1179). Pre-validating with `bash -n` would cost an
-    # interpreter fork on every invocation, which the cold-start budget
-    # forbids, so leave a marker and let the EXIT trap notice it was never
-    # cleared.
+    # A source error under set -e or an explicit exit can prevent returning.
+    # Leave a marker for the EXIT trap rather than adding a bash -n process to
+    # every cold start.
     _BASHUNIT_LOADING_BOOTSTRAP="$BASHUNIT_BOOTSTRAP"
     # shellcheck disable=SC1090,SC2086
     source "$BASHUNIT_BOOTSTRAP" ${BASHUNIT_BOOTSTRAP_ARGS:-}

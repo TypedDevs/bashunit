@@ -2,11 +2,8 @@
 
 # shellcheck disable=SC2034
 
-##
-# The base for every scratch path. Without TMPDIR it is per user: a single
-# shared /tmp/bashunit belonged to whoever ran bashunit first, which locked
-# every other account out and let its owner redirect their files (#1471).
-##
+# Keep the scratch base per user without TMPDIR, so another account cannot
+# own the shared directory or redirect this user's files.
 function bashunit::env::default_temp_root() {
   _BASHUNIT_ENV_TEMP_ROOT_OUT="${TMPDIR:-/tmp/bashunit-${EUID:-0}}"
 }
@@ -57,16 +54,12 @@ MKTEMP="$(command -v mktemp)"
 AWK="$(command -v awk)"
 _BASHUNIT_PS="$(type -P ps 2>/dev/null || true)"
 _BASHUNIT_SLEEP="$(type -P sleep 2>/dev/null || true)"
-# Deferred-output scratch files. Each used to be its own `mktemp` fork; at ~258
-# nested cold starts in the acceptance suite that is ~1.5k forks and dominates
-# cold-start cost (#798). Derive them from one run-unique directory instead:
-# `bashunit::random_str` is fork-free and every consumer appends with `>>` (which
-# creates the file lazily) or guards reads with `[ -s ... ]`, so the files need
-# not be pre-created. The random suffix keeps the directory unique across
-# recursive and parallel invocations, matching TEMP_DIR_PARALLEL_TEST_SUITE.
+# Derive scratch files from one run-unique directory to avoid mktemp per file.
+# Consumers append lazily or guard reads with -s. The fork-free random suffix
+# separates recursive and parallel invocations, like TEMP_DIR_PARALLEL_TEST_SUITE.
 _BASHUNIT_RUN_OUTPUT_DIR="$_BASHUNIT_TEMP_ROOT/bashunit/run/${_BASHUNIT_OS:-Unknown}/$(bashunit::random_str 8)"
 # Set once if the directory above is found missing during a run, so the warning
-# is printed a single time rather than per file (#1137).
+# is printed a single time rather than per file.
 _BASHUNIT_RUN_DIR_VANISHED=false
 FAILURES_OUTPUT_PATH="$_BASHUNIT_RUN_OUTPUT_DIR/failures"
 SKIPPED_OUTPUT_PATH="$_BASHUNIT_RUN_OUTPUT_DIR/skipped"
@@ -76,7 +69,7 @@ PROFILE_OUTPUT_PATH="$_BASHUNIT_RUN_OUTPUT_DIR/profile"
 # Prefix for one file-per-worker capture of stderr written inside a parallel
 # worker but outside a test body. An ordinal is appended per spawned worker;
 # these must not live under TEMP_DIR_PARALLEL_TEST_SUITE, whose every entry is
-# walked by state::aggregate_parallel_results (#864).
+# walked by state::aggregate_parallel_results.
 WORKER_STDERR_OUTPUT_PREFIX="$_BASHUNIT_RUN_OUTPUT_DIR/worker-stderr"
 # Collects "<test_file>:<function_name>" for every failing test in a run so the
 # next --rerun-failed can replay just those. Shared across parallel subshells.
@@ -131,24 +124,11 @@ fi
 bashunit::env::secure_temp_root "$_BASHUNIT_TEMP_ROOT/bashunit" || exit 1
 bashunit::env::create_scratch_dirs "$_BASHUNIT_RUN_OUTPUT_DIR" "$BASHUNIT_TEMP_DIR" || exit 1
 
-##
-# Restores the run scratch directory when it vanishes mid-run.
-#
-# A missing directory makes a capture redirect fail, and bash reports that as
-# the *command* failing: exit 1 with nothing written to the capture file. That
-# read as a test file which would not source (#1137), and as a hook that failed
-# (#1345). Callers fall back to /dev/null when this returns 1 -- losing one
-# capture is worth far less than failing something for a reason that is not its
-# own.
-#
-# Says so when it happens, once per run: #1137 is open precisely because a
-# scratch directory goes missing on CI and nobody can say what removed it.
-# Surviving it silently would keep it that way.
-#
-# The common case is a `[ -d ]` builtin, so callers on the per-test path pay no
-# fork (.claude/rules/perf-fork-budget.md).
-# Returns: 0 when the directory is there, 1 when it could not be restored
-##
+# Restore missing scratch storage before redirecting, so redirect failures
+# cannot masquerade as test-source or hook failures. Warn once per run to
+# expose the missing directory. Callers use /dev/null if restoration fails.
+# The common -d check starts no process on the per-test path.
+# Returns 0 with storage available, 1 when it cannot be restored.
 function bashunit::env::ensure_run_output_dir() {
   if [ -d "$_BASHUNIT_RUN_OUTPUT_DIR" ]; then
     return 0
@@ -169,15 +149,9 @@ function bashunit::env::ensure_run_output_dir() {
 # a run and on SIGINT; without it every invocation leaks one directory.
 function bashunit::env::cleanup_run_output_dir() {
   local target="$_BASHUNIT_RUN_OUTPUT_DIR"
-  # The path is "<tmp>/bashunit/run/<os>/<token>". Matching only on
-  # "/bashunit/run/" also accepted the per-OS parent, so a run whose token came
-  # out empty -- a failed `$(...)` fork under load is the way that happens --
-  # would delete every *concurrent* run's directory on the machine rather than
-  # its own. Require the token, and refuse a trailing slash, which is exactly
-  # what an empty token leaves behind (#1165).
-  # A trailing slash is what an empty token leaves, and it would otherwise
-  # satisfy the pattern below via the parent segment; drop it so such a path
-  # falls through to the refusal.
+  # Require the full <tmp>/bashunit/run/<os>/<token> path. An empty token or
+  # trailing slash must not let cleanup delete the shared per-OS parent and
+  # other concurrent runs. A failed command substitution can leave the token empty.
   target="${target%/}"
   case "$target" in
   */bashunit/run/*/?*)
@@ -198,7 +172,7 @@ function bashunit::env::cleanup_run_output_dir() {
 # Set while a bootstrap file is being sourced, cleared immediately after. A
 # `source` that never returns -- a syntax error while `set -e` is active, or a
 # bare `exit` in the file -- leaves it set, which is the only trace such a
-# failure leaves (#1179).
+# failure leaves.
 _BASHUNIT_LOADING_BOOTSTRAP=""
 
 function bashunit::env::report_unfinished_bootstrap() {

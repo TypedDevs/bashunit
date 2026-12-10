@@ -85,15 +85,9 @@ if [ "${BASHUNIT_SKIP_ENV_FILE:-false}" != "true" ]; then
   bashunit::env::load_config_file ".bashunitrc"
 
   if [ -f ".env" ]; then
-    # `.env` is sourced under allexport so it can hold arbitrary shell, which
-    # means every `KEY=` line is an unconditional assignment: an empty entry used
-    # to wipe a value the caller exported, so a project could not document a
-    # setting without breaking it on the command line (#865).
-    #
-    # Snapshot the caller's non-empty BASHUNIT_* values and put back any the file
-    # blanked. A non-empty entry still wins -- that is what a project config is
-    # for -- and only an empty one is treated as "not configured here", matching
-    # how .bashunitrc already applies values.
+    # Sourcing under allexport makes empty assignments overwrite exported values.
+    # Restore non-empty caller BASHUNIT_* values that the file blanked.
+    # A non-empty .env entry takes precedence over the caller.
     _bashunit_env_preserved=""
     for _bashunit_env_name in $(compgen -v BASHUNIT_ 2>/dev/null || true); do
       eval "_bashunit_env_value=\${$_bashunit_env_name}"
@@ -120,13 +114,9 @@ if [ "${BASHUNIT_SKIP_ENV_FILE:-false}" != "true" ]; then
   fi
 fi
 
-# Settings that still answer to an unprefixed name (`VERBOSE`, `COVERAGE`, …).
-# The prefix landed in 0.15.0; these remain only for back-compat and are an
-# active hazard, because the names are generic enough that an unrelated tool
-# exporting COVERAGE=true silently reconfigures bashunit (#866).
-#
-# Kept in sync with the `: "${BASHUNIT_X:=${X:=…}}"` lines below by
-# tests/unit/env_deprecated_aliases_test.sh, which fails if the two drift.
+# Unprefixed names remain for compatibility, but unrelated tools can export
+# generic names such as COVERAGE and configure bashunit accidentally.
+# tests/unit/env_deprecated_aliases_test.sh keeps this list aligned with defaults.
 _BASHUNIT_DEPRECATED_ALIASES="DEFAULT_PATH DEV_LOG BOOTSTRAP BOOTSTRAP_ARGS
 LOG_JUNIT LOG_GHA REPORT_HTML REPORT_TAP REPORT_JSON WATCH_INTERVAL COVERAGE
 COVERAGE_PATHS COVERAGE_EXCLUDE COVERAGE_REPORT COVERAGE_REPORT_HTML
@@ -140,7 +130,7 @@ PROFILE_COUNT TEST_TIMEOUT"
 # Record which unprefixed names are about to supply a value. Runs BEFORE the
 # `:=` block below, because after it the prefixed name is set either way and the
 # two cases are indistinguishable. Pure bash: a `compgen -v` capture would cost
-# a fork on the cold-start path, which is budgeted (#801).
+# a fork on the cold-start path, which is budgeted.
 _bashunit_deprecated_in_use=""
 for _bashunit_alias in $_BASHUNIT_DEPRECATED_ALIASES; do
   eval "_bashunit_alias_prefixed=\${BASHUNIT_$_bashunit_alias+set}"
@@ -179,13 +169,13 @@ _BASHUNIT_DEFAULT_COVERAGE_REPORT_COBERTURA=""
 _BASHUNIT_DEFAULT_COVERAGE_MIN=""
 _BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_LOW="50"
 _BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_HIGH="80"
-# Per-line execution counts in the text coverage report (#856)
+# Per-line execution counts in the text coverage report
 _BASHUNIT_DEFAULT_COVERAGE_SHOW_LINE_HITS="false"
 # Opt-in text-report blocks, read by src/coverage/report_text.sh
 _BASHUNIT_DEFAULT_COVERAGE_SHOW_FUNCTIONS="false"
 _BASHUNIT_DEFAULT_COVERAGE_SHOW_UNCOVERED="false"
 # Tracing engine: auto|xtrace|trap. auto takes the xtrace fast path wherever
-# BASH_XTRACEFD exists (Bash 4.1+) and the DEBUG trap below it (ADR-009, #860)
+# BASH_XTRACEFD exists (Bash 4.1+) and the DEBUG trap below it (ADR-009)
 _BASHUNIT_DEFAULT_COVERAGE_ENGINE="auto"
 # Restrict the coverage text report to lines changed against this ref
 _BASHUNIT_DEFAULT_COVERAGE_DIFF=""
@@ -240,7 +230,7 @@ _BASHUNIT_DEFAULT_HEADER_ASCII_ART="false"
 _BASHUNIT_DEFAULT_SIMPLE_OUTPUT="false"
 _BASHUNIT_DEFAULT_STOP_ON_FAILURE="false"
 _BASHUNIT_DEFAULT_PASS_WITH_NO_TESTS="false"
-# "auto" shows per-test times only when the clock is fork-free (#765).
+# "auto" shows per-test times only when the clock is fork-free.
 _BASHUNIT_DEFAULT_SHOW_EXECUTION_TIME="auto"
 _BASHUNIT_DEFAULT_VERBOSE="false"
 _BASHUNIT_DEFAULT_BENCH_MODE="false"
@@ -335,7 +325,7 @@ _BASHUNIT_DEFAULT_SNAPSHOT_REPORT_UNUSED="false"
 : "${BASHUNIT_OUTPUT_FORMAT:=${OUTPUT_FORMAT:=$_BASHUNIT_DEFAULT_OUTPUT_FORMAT}}"
 : "${BASHUNIT_FAIL_ON_RISKY:=${FAIL_ON_RISKY:=$_BASHUNIT_DEFAULT_FAIL_ON_RISKY}}"
 # No unprefixed alias on purpose: SANDBOX is generic enough that an unrelated
-# tool exporting it would silently constrain the suite (#866).
+# tool exporting it would silently constrain the suite.
 : "${BASHUNIT_SNAPSHOT_PRUNE:=$_BASHUNIT_DEFAULT_SNAPSHOT_PRUNE}"
 : "${BASHUNIT_BENCH_BASELINE:=$_BASHUNIT_DEFAULT_BENCH_BASELINE}"
 : "${BASHUNIT_BENCH_BASELINE_TOLERANCE:=$_BASHUNIT_DEFAULT_BENCH_BASELINE_TOLERANCE}"
@@ -382,15 +372,11 @@ export _BASHUNIT_GHA_ANNOTATIONS_CLAIMED=1
 # lives here rather than inline in rerun.sh so every BASHUNIT_* default has one
 # home; bashunit::rerun::is_enabled keeps its :- guard for callers that unset it.
 : "${BASHUNIT_RERUN_FAILED:=$_BASHUNIT_DEFAULT_RERUN_FAILED}"
-# No bare CHANGED/CHANGED_REF aliases, same reasoning: `CHANGED` in the
-# environment silently cutting a full run down to a handful of files is the
-# surprise the unprefixed forms caused (#866).
+# Bare CHANGED/CHANGED_REF aliases could silently narrow a full run.
 : "${BASHUNIT_CHANGED:=$_BASHUNIT_DEFAULT_CHANGED}"
 : "${BASHUNIT_CHANGED_REF:=$_BASHUNIT_DEFAULT_CHANGED_REF}"
-# No bare LIST/LIST_FORMAT aliases: `LIST` is far too generic a name to let the
-# environment turn a real run into a no-op query.
-# No bare EXCLUDE_FILTER alias: a generic name silently dropping tests from a
-# run is exactly the kind of surprise the unprefixed forms caused (#866).
+# Bare LIST/LIST_FORMAT aliases could turn a run into a query.
+# A bare EXCLUDE_FILTER alias could silently omit tests.
 : "${BASHUNIT_EXCLUDE_FILTER:=$_BASHUNIT_DEFAULT_EXCLUDE_FILTER}"
 : "${BASHUNIT_LIST_TESTS:=$_BASHUNIT_DEFAULT_LIST_TESTS}"
 : "${BASHUNIT_LIST_FORMAT:=$_BASHUNIT_DEFAULT_LIST_FORMAT}"

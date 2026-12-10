@@ -9,9 +9,9 @@ bashunit::coverage::scan_line 272
 bashunit::coverage::should_track 106
 bashunit::helper::build_provider_map 243
 bashunit::helper::build_tags_map 114
-bashunit::main::cmd_bench 174
-bashunit::main::cmd_test 757
-bashunit::main::validate_config_or_exit 179
+bashunit::main::cmd_bench 159
+bashunit::main::cmd_test 720
+bashunit::main::validate_config_or_exit 166
 bashunit::reports::generate_report_html 192
 bashunit::reports::print_junit_xml 153
 bashunit::runner::call_test_functions 183
