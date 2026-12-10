@@ -4,7 +4,6 @@
 # means the test hits the network and passes, slowly and differently in CI.
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   FIXTURE="tests/acceptance/fixtures/test_bashunit_sandbox.sh"
 }
 
@@ -21,7 +20,7 @@ function set_up() {
 
 function run_fixture() { # $1 = extra flags, $2 = filter
   # shellcheck disable=SC2086
-  PATH="$PROBE_DIR:$PATH" NO_COLOR=1 ./bashunit --no-parallel --env "$TEST_ENV_FILE" $1 \
+  PATH="$PROBE_DIR:$PATH" NO_COLOR=1 run_bashunit --no-parallel $1 \
     --filter "$2" "$FIXTURE" 2>&1 || true
 }
 
@@ -75,7 +74,7 @@ function test_without_the_flag_the_command_runs_for_real() {
 
 function test_the_sandbox_holds_under_parallel() {
   local output
-  output=$(PATH="$PROBE_DIR:$PATH" NO_COLOR=1 ./bashunit --parallel --env "$TEST_ENV_FILE" \
+  output=$(PATH="$PROBE_DIR:$PATH" NO_COLOR=1 run_bashunit --parallel \
     --sandbox --filter "test_sandbox_calls_an_unmocked_command" "$FIXTURE" 2>&1 || true)
 
   assert_contains "1 failed" "$output"
@@ -86,7 +85,7 @@ function test_the_sandbox_holds_under_parallel() {
 # use assertions, temp files, snapshots and hooks.
 function test_the_framework_is_not_sandboxed_against_itself() {
   local output
-  output=$(NO_COLOR=1 ./bashunit --no-parallel --env "$TEST_ENV_FILE" --sandbox \
+  output=$(NO_COLOR=1 run_bashunit --no-parallel --sandbox \
     tests/acceptance/fixtures/test_bashunit_when_a_test_passes.sh 2>&1 || true)
 
   assert_contains "4 passed" "$output"
@@ -96,7 +95,7 @@ function test_the_framework_is_not_sandboxed_against_itself() {
 function test_an_invalid_sandbox_allow_value_is_rejected() {
   local ec=0
   local output
-  output=$(NO_COLOR=1 ./bashunit --no-parallel --env "$TEST_ENV_FILE" --sandbox \
+  output=$(NO_COLOR=1 run_bashunit --no-parallel --sandbox \
     --sandbox-allow "curl;rm -rf" "$FIXTURE" 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"

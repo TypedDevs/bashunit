@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 # The counts of the run's own summary, and nothing else.
 #
 # These tests used to scrape `[0-9]+ (passed|total)` over the whole capture,
@@ -33,11 +29,11 @@ function test_parallel_and_sequential_results_match() {
   local file3=tests/acceptance/fixtures/test_bashunit_when_a_execution_error.sh
 
   local sequential_output
-  sequential_output=$(NO_COLOR=1 ./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  sequential_output=$(NO_COLOR=1 run_bashunit --no-parallel \
     "$file1" "$file2" "$file3" 2>&1) || true
 
   local parallel_output
-  parallel_output=$(NO_COLOR=1 ./bashunit --parallel --env "$TEST_ENV_FILE" \
+  parallel_output=$(NO_COLOR=1 run_bashunit --parallel \
     "$file1" "$file2" "$file3" 2>&1) || true
 
   assert_equals "$(summary_counts "$sequential_output")" \
@@ -49,10 +45,10 @@ function test_jobs_auto_caps_at_detected_cores_and_matches_sequential() {
   local file2=tests/acceptance/fixtures/test_bashunit_when_a_test_fail.sh
 
   local sequential_output
-  sequential_output=$(NO_COLOR=1 ./bashunit --no-parallel --env "$TEST_ENV_FILE" "$file1" "$file2" 2>&1) || true
+  sequential_output=$(NO_COLOR=1 run_bashunit --no-parallel "$file1" "$file2" 2>&1) || true
 
   local auto_output
-  auto_output=$(NO_COLOR=1 ./bashunit --jobs auto --env "$TEST_ENV_FILE" "$file1" "$file2" 2>&1) || true
+  auto_output=$(NO_COLOR=1 run_bashunit --jobs auto "$file1" "$file2" 2>&1) || true
 
   assert_equals "$(summary_counts "$sequential_output")" \
     "$(summary_counts "$auto_output")"
@@ -68,10 +64,10 @@ function test_parallel_does_not_lose_same_named_files_in_different_dirs() {
   local two=tests/acceptance/fixtures/dup_basename/two/test_dup.sh
 
   local sequential_output
-  sequential_output=$(NO_COLOR=1 ./bashunit --no-parallel --env "$TEST_ENV_FILE" "$one" "$two" 2>&1) || true
+  sequential_output=$(NO_COLOR=1 run_bashunit --no-parallel "$one" "$two" 2>&1) || true
 
   local parallel_output
-  parallel_output=$(NO_COLOR=1 ./bashunit --parallel --env "$TEST_ENV_FILE" "$one" "$two" 2>&1) || true
+  parallel_output=$(NO_COLOR=1 run_bashunit --parallel "$one" "$two" 2>&1) || true
 
   # Counts only, not the rendered line: the parallel spinner leaves control bytes
   # and indentation on the summary, which is cosmetic and not what this asserts.
@@ -101,7 +97,7 @@ function test_parallel_keeps_slashes_and_underscores_distinct() {
 
   for mode in --no-parallel --parallel; do
     status=0
-    output=$(NO_COLOR=1 ./bashunit --jobs 1 "$mode" --env "$TEST_ENV_FILE" \
+    output=$(NO_COLOR=1 run_bashunit --jobs 1 "$mode" \
       "$first" "$second" 2>&1) || status=$?
 
     assert_same 1 "$status"
@@ -222,9 +218,9 @@ function test_parallel_runs_tear_down_after_script_after_the_files_tests() {
 
   local sequential_output parallel_output
   sequential_output=$(SHARED_FIXTURE="$dir/sequential.fixture" NO_COLOR=1 \
-    ./bashunit --no-parallel --env "$TEST_ENV_FILE" "$fixture" 2>&1) || true
+    run_bashunit --no-parallel "$fixture" 2>&1) || true
   parallel_output=$(SHARED_FIXTURE="$dir/parallel.fixture" NO_COLOR=1 \
-    ./bashunit --parallel --env "$TEST_ENV_FILE" "$fixture" 2>&1) || true
+    run_bashunit --parallel "$fixture" 2>&1) || true
 
   local sequential_counts parallel_counts
   sequential_counts=$(summary_counts "$sequential_output")

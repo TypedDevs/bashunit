@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 function test_bashunit_risky_test_shows_warning() {
   local test_file=./tests/acceptance/fixtures/test_bashunit_risky_no_assertions.sh
 

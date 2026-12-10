@@ -22,7 +22,6 @@ set -euo pipefail
 # what holds the behaviour itself.
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   PARITY_DIR="$(bashunit::temp_dir)"
 }
 
@@ -43,7 +42,7 @@ function parity_fixture() { # $1 = name, $2 = body
 # per-test lines, timing) legitimately differs between the modes.
 function verdict() { # $1 = mode flag, $2 = fixture
   local out code=0
-  out="$(./bashunit "$1" --env "$TEST_ENV_FILE" "$2" 2>&1)" || code=$?
+  out="$(run_bashunit "$1" "$2" 2>&1)" || code=$?
 
   local totals
   totals="$(printf '%s' "$out" | strip_ansi | tr -d '\r' \

@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 function test_bootstrap_receives_arguments_via_env_flag() {
   local output
   output=$(./bashunit --no-parallel --simple \
@@ -15,7 +11,7 @@ function test_bootstrap_receives_arguments_via_env_flag() {
 
 function test_bootstrap_without_arguments_still_works() {
   local output
-  output=$(./bashunit --no-parallel --simple --env "$TEST_ENV_FILE" \
+  output=$(run_bashunit --no-parallel --simple \
     tests/acceptance/fixtures/test_bashunit_when_a_test_passes.sh 2>&1) || true
 
   assert_contains "All tests passed" "$output"

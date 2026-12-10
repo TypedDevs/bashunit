@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   FIXTURE="tests/acceptance/fixtures/test_bashunit_retry.sh"
 }
 
@@ -19,7 +18,7 @@ function tear_down() {
 function test_bashunit_retry_recovers_a_flaky_test() {
   export BASHUNIT_RETRY_FIXTURE_PASS_ON=2
   local output
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel \
     --retry 1 --filter test_a_flaky "$FIXTURE")"
 
   assert_contains "1 passed" "$output"
@@ -29,7 +28,7 @@ function test_bashunit_retry_recovers_a_flaky_test() {
 function test_bashunit_retry_annotates_a_test_that_only_passed_on_retry() {
   export BASHUNIT_RETRY_FIXTURE_PASS_ON=2
   local output
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel \
     --retry 1 --filter test_a_flaky "$FIXTURE")"
 
   assert_contains "retry" "$output"
@@ -38,7 +37,7 @@ function test_bashunit_retry_annotates_a_test_that_only_passed_on_retry() {
 function test_bashunit_without_retry_a_flaky_test_fails() {
   export BASHUNIT_RETRY_FIXTURE_PASS_ON=2
   local output
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel \
     --retry 0 --filter test_a_flaky "$FIXTURE")" || true
 
   assert_contains "1 failed" "$output"
@@ -48,7 +47,7 @@ function test_bashunit_without_retry_a_flaky_test_fails() {
 function test_bashunit_retry_gives_up_after_exhausting_attempts() {
   export BASHUNIT_RETRY_FIXTURE_PASS_ON=99
   local output
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel \
     --retry 2 --filter test_a_flaky "$FIXTURE")" || true
 
   # Counted once, not once per attempt.
@@ -60,7 +59,7 @@ function test_bashunit_retry_gives_up_after_exhausting_attempts() {
 function test_bashunit_retry_recovers_a_flaky_test_in_parallel() {
   export BASHUNIT_RETRY_FIXTURE_PASS_ON=2
   local output
-  output="$(./bashunit --parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --parallel \
     --retry 1 --filter test_a_flaky "$FIXTURE")"
 
   assert_contains "1 passed" "$output"
@@ -69,7 +68,7 @@ function test_bashunit_retry_recovers_a_flaky_test_in_parallel() {
 function test_bashunit_retry_defers_stop_on_failure_until_attempts_exhausted() {
   export BASHUNIT_RETRY_FIXTURE_PASS_ON=2
   local output
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel \
     --stop-on-failure --retry 1 "$FIXTURE")"
 
   # The flaky test recovers on retry, so stop-on-failure never fires and the

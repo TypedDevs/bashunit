@@ -2,13 +2,12 @@
 set -euo pipefail
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   TEST_ENV_FILE_WITH_PATH="tests/acceptance/fixtures/.env.with_path"
 }
 
 function test_bashunit_without_path_env_nor_argument() {
   local output exit_code=0
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE")" || exit_code=$?
+  output="$(run_bashunit --no-parallel)" || exit_code=$?
   assert_match_snapshot "$output"
   assert_general_error "" "" "$exit_code"
 }
@@ -17,7 +16,7 @@ function test_bashunit_with_argument_path() {
   local path="tests/acceptance/fixtures/tests_path"
 
   local output exit_code=0
-  output="$(./bashunit --no-parallel "$path" --env "$TEST_ENV_FILE")" || exit_code=$?
+  output="$(run_bashunit --no-parallel "$path")" || exit_code=$?
   assert_match_snapshot "$output"
   assert_successful_code "" "" "$exit_code"
 }

@@ -7,10 +7,6 @@ set -euo pipefail
 # then said "No tests found", diagnosing a missing *test* when what was missing
 # was the *provider*, and the name of the annotation was never printed (#1145).
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 function run_fixture() { # $1 = file contents
   local fixture
   fixture="$(bashunit::temp_file provider_missing).sh"
@@ -18,7 +14,7 @@ function run_fixture() { # $1 = file contents
 
   local actual
   set +e
-  actual="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" "$fixture" 2>&1)"
+  actual="$(run_bashunit --no-parallel "$fixture" 2>&1)"
   set -e
 
   printf '%s' "$actual" | strip_ansi
@@ -42,7 +38,7 @@ function test_undefined_code() { assert_same "a" "$1"; }' >"$fixture"
   # Under --strict the suite runs with `set -e`, so the non-zero exit under
   # test would abort this function before the assertion ever ran.
   local code=0
-  ./bashunit --no-parallel --env "$TEST_ENV_FILE" "$fixture" >/dev/null 2>&1 || code=$?
+  run_bashunit --no-parallel "$fixture" >/dev/null 2>&1 || code=$?
 
   # The code goes in $3: assert_general_error reads ${3-"$?"}, and after the
   # `|| code=$?` above `$?` is the assignment's own zero.
@@ -74,7 +70,7 @@ function test_broken() { assert_same "a" "$1"; }' >"$fixture"
 
   local actual
   set +e
-  actual="$(./bashunit --parallel --env "$TEST_ENV_FILE" "$fixture" 2>&1)"
+  actual="$(run_bashunit --parallel "$fixture" 2>&1)"
   local code=$?
   set -e
 
