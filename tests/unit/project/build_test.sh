@@ -323,8 +323,9 @@ function test_built_binary_contains_no_source_lines() {
   assert_equals "0" "$(grep -c '^source ' "$build_dir/bashunit")"
 }
 
-# Signal-safe capture builds to 661767 bytes; keep the 32 KiB growth steps.
-function test_built_binary_stays_below_672_kib() {
+# Splitting exec_tests into phase functions builds to 689065 bytes; keep the
+# 32 KiB growth steps.
+function test_built_binary_stays_below_704_kib() {
   if ! build_optimizer_is_available; then
     bashunit::skip "shfmt and jq are required for standalone optimization"
     return
@@ -337,7 +338,7 @@ function test_built_binary_stays_below_672_kib() {
 
   local bytes
   bytes=$(wc -c <"$build_dir/bashunit" | tr -d ' ')
-  assert_less_or_equal_than 688128 "$bytes"
+  assert_less_or_equal_than 720896 "$bytes"
 }
 
 function test_build_assert_valid_syntax_rejects_broken_file() {
