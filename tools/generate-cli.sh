@@ -10,6 +10,9 @@ BASH_COMPLETION="$ROOT_DIR/completions/bashunit.bash"
 ZSH_COMPLETION="$ROOT_DIR/completions/_bashunit"
 BEGIN_MARKER="# BEGIN GENERATED test flags (tools/generate-cli.sh)"
 END_MARKER="# END GENERATED test flags"
+# A Windows checkout can turn LF into CRLF; the table and scripts are compared
+# without it so --check does not report every file as stale there.
+CARRIAGE_RETURN=$(printf '\r')
 
 # Reads the table into parallel arrays. `-` marks an empty field: with a tab
 # IFS, `read` merges consecutive tabs, so a truly empty field shifts the columns.
@@ -24,6 +27,7 @@ function generate_cli::load_flags() {
     fi
     [ "$value" = "-" ] && value=""
     [ "$action" = "-" ] && action=""
+    more=${more%"$CARRIAGE_RETURN"}
     [ "$more" = "-" ] && more=""
     FLAG_NAMES[FLAG_COUNT]=$names
     FLAG_ACTIONS[FLAG_COUNT]=$action
@@ -99,6 +103,7 @@ function generate_cli::splice() {
     exit 1
   fi
   awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v region="$region" '
+    { sub(/\r$/, "") }
     index($0, begin) { print; while ((getline line < region) > 0) print line; skipping = 1; next }
     index($0, end) { skipping = 0 }
     !skipping { print }
@@ -130,7 +135,7 @@ function generate_cli::main() {
     target=${pair%%:*}
     region=${pair#*:}
     generate_cli::splice "$target" "$region" "$work/out"
-    if ! cmp -s "$target" "$work/out"; then
+    if ! tr -d '\r' <"$target" | cmp -s - "$work/out"; then
       if [ "$check" = true ]; then
         echo "Out of date: ${target#"$ROOT_DIR"/} (run tools/generate-cli.sh)" >&2
         stale=1
