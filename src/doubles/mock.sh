@@ -88,16 +88,8 @@ function bashunit::doubles::is_exit_code() {
 }
 
 
-# Refuses a name the doubles cannot build a function from.
-#
-# All three doubles run `eval "function $command() { … }"`, so a name carrying
-# whitespace or shell syntax is a syntax error and the user sees bashunit's
-# internals rather than their mistake -- `mock "ls -l" echo hi` reported
-# `syntax error near unexpected token '-l'` (#1136).
-#
-# Narrow on purpose: `foo-bar`, `a.b`, `x+y`, `a$b` and `a:b` are all legal
-# function names in bash and legitimate commands to mock, so only the
-# characters that actually break the eval are rejected.
+# Reject whitespace and shell syntax before evaluating a double's definition.
+# Keep legal Bash function-name punctuation such as foo-bar, a.b, x+y, a$b and a:b.
 function bashunit::doubles::refuse_unusable_name() {
   local fn=$1 command=$2
 
@@ -111,7 +103,7 @@ function bashunit::doubles::refuse_unusable_name() {
     # name and counts it, so the misuse is visible in a default run rather than
     # only under --strict.
     # $fn is the namespaced helper: a bare `mock` is `command not found`, so
-    # advice built from the short name sends the reader nowhere (#1229). The
+    # advice built from the short name sends the reader nowhere. The
     # example names the command alone, which is true for all three callers --
     # spy takes only a name, and mock forwards the call's own arguments to the
     # replacement, so the name never carries them.

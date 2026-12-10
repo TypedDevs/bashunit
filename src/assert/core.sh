@@ -157,24 +157,9 @@ function bashunit::assert::_run_bool_subject() {
 _BASHUNIT_ASSERT_EXIT_DESC_OUT=""
 _BASHUNIT_ASSERT_EVAL_HINT="(pass the command and its arguments unquoted, or prefix the string with 'eval ')"
 
-##
-# Describes a failing exit code for assert_true / assert_false. 127 and 126 are
-# the two codes the shell reserves for "I could not run this at all", and a bare
-# number tells the reader nothing: the most natural shell idiom,
-# `assert_true "[ -d /tmp ]"`, hits 127 because the argument is run as a command
-# word rather than evaluated, and the failure used to point nowhere near the
-# cause.
-#
-# The wording avoided the literal phrase "command not found" because
-# runner/diagnostics.sh used to classify a test as a runtime error by scanning
-# its output for that exact string, which made every such failure report as both
-# Failed and Error. That constraint is gone -- the classifier now requires a
-# shell diagnostic's source-and-line prefix as well (#992). The phrasing stays
-# as it is because it is already documented and released, not because it must.
-# A single argument with whitespace in it is almost always a quoted compound
-# command, which runs only with the `eval ` prefix, so 127 says how to fix it.
-# Arguments: $1 - exit code, $2 - the command as written, $3 - argument count
-##
+# Explain reserved command-execution failures 126 and 127. A single argument
+# containing whitespace is usually a quoted compound command that needs eval.
+# Arguments are the exit code, command text and argument count.
 function bashunit::assert::_describe_exit_code() {
   case "$1" in
   127)
@@ -473,28 +458,10 @@ function assert_contains_ignore_case() {
   local actual="$2"
   local label_override="${3:-}"
 
-  # nocasematch (Bash 3.1+) folds case inside the `case` itself, which costs no
-  # fork at all; the two `tr` pipelines below cost two. Measured on Bash 3.2:
-  # 0.087ms per call versus 12.8ms.
-  #
-  # Only ASCII folding is promised, because only ASCII folding is portable.
-  # Measured on `ÑÜ`:
-  #
-  #   BSD tr (macOS)        folds      -> ñü
-  #   GNU tr (Debian)       does not   -> ÑÜ
-  #   busybox tr            does not   -> ÑÜ
-  #   nocasematch, UTF-8    folds      -> matches
-  #   nocasematch, LC_ALL=C does not   -> no match
-  #
-  # So the two branches disagree on non-ASCII wherever `tr` is not BSD, and the
-  # fast path alone disagrees with itself across locales. The Bash 3.0 job runs
-  # on Debian, so that is CI, not a hypothetical. This comment used to claim the
-  # two agreed on non-ASCII in a UTF-8 locale, and used that to rule out a
-  # pure-bash A-Z fold for the fallback; the claim was wrong (#1351).
-  #
-  # Prior state is saved and restored rather than blindly unset: nocasematch is
-  # a global shell option and a user's test file may already have set it. `shopt
-  # -q` is a builtin, so the save costs nothing.
+  # nocasematch (Bash 3.1+) avoids two tr forks. Only ASCII folding is portable.
+  # BSD tr folds non-ASCII in UTF-8 while GNU and busybox tr do not. nocasematch
+  # also changes with the locale. Bash 3.0 CI uses Debian.
+  # Save and restore nocasematch because a test may have set this global option.
   if bashunit::assert::_supports_nocasematch; then
     local nocase_was_set=1
     shopt -q nocasematch || nocase_was_set=0
@@ -708,12 +675,8 @@ function assert_exec() {
     local stdin_file
     stdin_file=$("$MKTEMP")
     printf '%s' "$stdin_input" >"$stdin_file"
-    # `|| exit_code=$?`, and the local declared first: under --strict the runner
-    # enables set -e, so a command that exits non-zero would abort the test
-    # function on the eval and never reach the next line -- the one assertion
-    # whose job is checking an exit code could not check a failing one (#1207).
-    # Declaring and assigning together would also mask the status behind
-    # `local`'s own.
+    # Declare separately to preserve the command's status, and capture failure
+    # with || so set -e cannot stop the assertion before it checks that status.
     local exit_code=0
     eval "$cmd" <"$stdin_file" >"$stdout_file" 2>"$stderr_file" || exit_code=$?
     rm -f "$stdin_file"
@@ -1345,11 +1308,8 @@ function assert_within_delta() {
   actual=${actual#+}
   delta=${delta#+}
 
-  # Fork-free path: bring all three operands to one decimal scale, then compare
-  # as integers. The bc/awk chain below costs a subshell plus a process, twice,
-  # on a per-assertion path. bc also cannot parse a leading `+`, which
-  # _is_numeric accepts, so `assert_within_delta +5 5 1` used to fail with an
-  # empty comparison result rather than pass.
+  # Scaling to integers avoids two bc/awk process chains per assertion.
+  # bc cannot parse the leading + accepted by _is_numeric.
   local scale expected_places actual_places delta_places
   bashunit::math::decimals_to_slot "$expected"
   expected_places=$_BASHUNIT_MATH_DECIMALS_OUT

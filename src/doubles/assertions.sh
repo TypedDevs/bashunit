@@ -304,9 +304,7 @@ function assert_have_never_been_called() {
     label=$_BASHUNIT_HELPER_NORMALIZED_OUT
   fi
 
-  # #895: a command nobody spied is a broken test, not a vacuous pass -- and
-  # this assertion is the one where a vacuous pass is most reassuring and most
-  # wrong.
+  # A never-called check still requires a registered spy to detect broken tests.
   if [ "$_BASHUNIT_SPY_REGISTERED_OUT" = false ]; then
     bashunit::spy::fail_unregistered "$command" "$label"
     return

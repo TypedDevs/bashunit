@@ -336,7 +336,7 @@ function assert_file_contains() {
   local string="$2"
 
   # `-e` and `--`: a needle starting with a dash is a pattern, not an option,
-  # and a file named like one is still a file (#1108).
+  # and a file named like one is still a file.
   if ! grep -F -q -e "$string" -- "$file"; then
     bashunit::assert::fail_with "" "${file}" "to contain" "${string}"
     return
@@ -352,7 +352,7 @@ function assert_file_not_contains() {
   local string="$2"
 
   # -F for the same reason assert_file_contains uses it: the needle is a
-  # literal, so `a.c` must not match `abc` here either (#1108).
+  # literal, so `a.c` must not match `abc` here either.
   if grep -F -q -e "$string" -- "$file"; then
     bashunit::assert::fail_with "" "${file}" "to not contain" "${string}"
     return

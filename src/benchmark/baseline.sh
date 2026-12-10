@@ -1,21 +1,8 @@
 #!/usr/bin/env bash
 
-# Comparing a bench run against a previous one.
-#
-# `@max_ms` is an absolute ceiling. To survive the slowest CI runner it has to
-# be loose, which means it only catches catastrophes and says nothing about the
-# 30% slowdown that stays under it. A baseline compares this run against the
-# last one instead, which is the question every performance campaign in this
-# repo (#761, #798, #830, #977) actually asked.
-#
-# The comparison uses the **median**, not the average: one descheduled
-# iteration on a shared runner moves the mean far more than the middle value,
-# and a gate that cries wolf gets disabled.
-#
-# The baseline file is the --report-json document of an earlier run. It is
-# parsed with awk rather than jq: jq is optional everywhere else in bashunit,
-# and a gate that silently does nothing when a tool is missing is the bug this
-# feature exists to prevent.
+# Compare run medians against an earlier --report-json baseline to detect
+# relative regressions below the absolute @max_ms ceiling. Medians limit noise
+# from descheduled iterations. Use awk because jq is optional.
 
 _BASHUNIT_BASELINE_NAMES=()
 _BASHUNIT_BASELINE_MEDIANS=()
@@ -92,7 +79,7 @@ function bashunit::benchmark::baseline_median_of() {
 # exceeds $3 percent. Prints "<delta>\t<regressed>".
 #
 # awk under LC_ALL=C throughout: the numbers are decimals and several CI
-# locales would render them with a comma (#912).
+# locales would render them with a comma.
 ##
 function bashunit::benchmark::baseline_delta() {
   local before=$1

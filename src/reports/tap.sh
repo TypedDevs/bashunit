@@ -13,14 +13,8 @@ function bashunit::reports::__tap_message() {
     | sed -e "s/'/''/g"
 }
 
-##
-# Escapes a test description for a TAP `ok`/`not ok` line.
-#
-# TAP 13 reads an unescaped `#` as the start of a directive, so a passing test
-# called "check # SKIP me" is reported as skipped and vanishes from the count
-# (#1119). The backslash goes first, or an escape written by this function
-# would itself be re-escaped.
-##
+# Escape # in TAP descriptions so titles cannot introduce SKIP or TODO.
+# Escape backslashes first to avoid re-escaping the sequences added here.
 function bashunit::reports::__tap_description() {
   local text="$1"
   text="${text//$'\r'/ }"

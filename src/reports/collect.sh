@@ -103,11 +103,8 @@ function bashunit::reports::add_test() {
   local test_output="$_BASHUNIT_REPORTS_CURRENT_OUTPUT"
   _BASHUNIT_REPORTS_CURRENT_OUTPUT=""
 
-  # Capture the line number from the current test location ("file:line"),
-  # but only when it belongs to this test's file, so a stale location from a
-  # prior test never mislabels this entry. Resolved here rather than per test:
-  # reports are opt-in and this function has already returned when they are off
-  # (#1346).
+  # Resolve file:line only for enabled reports, and require the current file so
+  # stale locations from an earlier test cannot mislabel the row.
   bashunit::runner::ensure_test_location
   local line=""
   case "${_BASHUNIT_TEST_LOCATION:-}" in

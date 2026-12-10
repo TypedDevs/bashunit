@@ -4,15 +4,9 @@
 
 _BASHUNIT_TOTAL_TESTS_COUNT=0
 
-##
-# Emit one progress entry for a finished test, in whichever output mode is
-# active (verbose line, --simple char, or TAP).
-#
-# Lived in state.sh until #868. Rendering from the counter module was a layering
-# inversion, and it was the sole reason for the state -> parallel call cycle that
-# #862 broke; keep it here so state.sh owns counters and the payload only.
-# Arguments: $1 - test type, $2 - already formatted line
-##
+# Emit one progress entry in verbose, simple or TAP mode. Rendering stays in
+# console code so state owns counters and payloads without a parallel call cycle.
+# Arguments are the test type and an already formatted line.
 function bashunit::console_results::print_line() {
   local type=$1
   local line=$2
@@ -79,11 +73,8 @@ function bashunit::console_results::print_tap_line() {
   test_name=$(printf "%s" "$test_name" | \
     sed 's/[[:space:]]*[0-9][0-9]*m\{0,1\}[[:space:]]*[0-9.]*[ms]*[[:space:]]*$//')
 
-  # TAP 13 reads an unescaped `#` on a test line as the start of a directive, so
-  # a title holding one hands the consumer a directive bashunit never meant -- a
-  # failing test titled "... # SKIP ..." is read as not-a-failure and leaves CI
-  # silently. Only the description is escaped; the directives below are ours.
-  # `--report-tap` has done this since #1119 via the same helper.
+  # Escape # in TAP descriptions so a test title cannot introduce SKIP or TODO.
+  # The directives appended below are intentional.
   local tap_name
   tap_name=$(bashunit::reports::__tap_description "$test_name")
 
