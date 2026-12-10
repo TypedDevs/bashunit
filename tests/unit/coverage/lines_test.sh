@@ -153,3 +153,26 @@ EOF
 
   rm -f "$temp_file"
 }
+
+# === Line hits tests ===
+
+function test_coverage_get_all_line_hits_counts_per_line() {
+  BASHUNIT_COVERAGE="true"
+  bashunit::coverage::init
+
+  local test_file
+  test_file="$(bashunit::temp_file coverage_line_hits).sh"
+  printf 'echo one\necho two\necho three\necho four\necho five\n' >"$test_file"
+  {
+    echo "${test_file}:5"
+    echo "${test_file}:5"
+    echo "${test_file}:5"
+  } >>"$_BASHUNIT_COVERAGE_DATA_FILE"
+
+  local result
+  result=$(bashunit::coverage::get_all_line_hits "$test_file")
+
+  rm -f "$test_file"
+
+  assert_equals "5:3" "$result"
+}
