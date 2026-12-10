@@ -85,3 +85,28 @@ function test_render_diff_ignores_a_configured_external_diff() {
   rm -f "$a" "$b"
   unset BASHUNIT_NO_COLOR GIT_EXTERNAL_DIFF
 }
+
+function test_snapshot_line_diff_marks_changed_lines() {
+  local output
+  output="$(bashunit::console_results::snapshot_line_diff \
+    "$(printf 'alpha\nbeta')" "$(printf 'alpha\ngamma')")"
+
+  assert_contains "- beta" "$output"
+  assert_contains "+ gamma" "$output"
+}
+
+function test_snapshot_line_diff_keeps_common_lines() {
+  local output
+  output="$(bashunit::console_results::snapshot_line_diff \
+    "$(printf 'alpha\nbeta')" "$(printf 'alpha\ngamma')")"
+
+  assert_contains "alpha" "$output"
+}
+
+function test_snapshot_line_diff_handles_extra_actual_lines() {
+  local output
+  output="$(bashunit::console_results::snapshot_line_diff \
+    "$(printf 'alpha')" "$(printf 'alpha\nextra')")"
+
+  assert_contains "+ extra" "$output"
+}
