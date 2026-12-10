@@ -103,3 +103,19 @@ function test_coverage_get_tracked_files_returns_sorted_unique() {
   # Should be sorted and unique
   assert_equals "/path/to/a.sh /path/to/b.sh " "$result"
 }
+
+# === Path to filename tests ===
+
+function test_coverage_path_to_filename_converts_slashes() {
+  cd /tmp || return
+  local result
+  result=$(bashunit::coverage::path_to_filename '/tmp/src/lib/utils.sh')
+  assert_equals 'src_lib_utils_sh' "$result"
+}
+
+function test_coverage_path_to_filename_handles_dots() {
+  cd /tmp || return
+  local result
+  result=$(bashunit::coverage::path_to_filename '/tmp/test.spec.sh')
+  assert_equals 'test_spec_sh' "$result"
+}

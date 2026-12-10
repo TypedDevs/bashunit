@@ -139,3 +139,31 @@ EOF
   rm -rf "$out_dir"
   rm -f "$temp_file"
 }
+
+# === HTML escape tests ===
+
+function test_coverage_html_escape_ampersand() {
+  local result
+  result=$(bashunit::coverage::html_escape 'foo & bar')
+  assert_equals 'foo &amp; bar' "$result"
+}
+
+function test_coverage_html_escape_less_than() {
+  local result
+  result=$(bashunit::coverage::html_escape 'x < y')
+  assert_equals 'x &lt; y' "$result"
+}
+
+function test_coverage_html_escape_greater_than() {
+  local result
+  result=$(bashunit::coverage::html_escape 'x > y')
+  assert_equals 'x &gt; y' "$result"
+}
+
+function test_coverage_html_escape_combined() {
+  local result
+  # shellcheck disable=SC2016 # Single quotes intentional - testing literal string escaping
+  result=$(bashunit::coverage::html_escape 'if [[ $a < $b && $c > $d ]]; then')
+  # shellcheck disable=SC2016
+  assert_equals 'if [[ $a &lt; $b &amp;&amp; $c &gt; $d ]]; then' "$result"
+}

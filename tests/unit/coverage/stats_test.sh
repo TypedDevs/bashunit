@@ -245,3 +245,91 @@ EOF
 
   rm -f "$temp_file"
 }
+
+# === Coverage class tests ===
+
+function test_coverage_get_coverage_class_returns_high() {
+  local result
+  export BASHUNIT_COVERAGE_THRESHOLD_HIGH=80
+  export BASHUNIT_COVERAGE_THRESHOLD_LOW=50
+  result=$(bashunit::coverage::get_coverage_class 85)
+  assert_equals "high" "$result"
+}
+
+function test_coverage_get_coverage_class_returns_medium() {
+  local result
+  export BASHUNIT_COVERAGE_THRESHOLD_HIGH=80
+  export BASHUNIT_COVERAGE_THRESHOLD_LOW=50
+  result=$(bashunit::coverage::get_coverage_class 65)
+  assert_equals "medium" "$result"
+}
+
+function test_coverage_get_coverage_class_returns_low() {
+  local result
+  export BASHUNIT_COVERAGE_THRESHOLD_HIGH=80
+  export BASHUNIT_COVERAGE_THRESHOLD_LOW=50
+  result=$(bashunit::coverage::get_coverage_class 30)
+  assert_equals "low" "$result"
+}
+
+function test_coverage_get_coverage_class_boundary_high() {
+  local result
+  export BASHUNIT_COVERAGE_THRESHOLD_HIGH=80
+  export BASHUNIT_COVERAGE_THRESHOLD_LOW=50
+  result=$(bashunit::coverage::get_coverage_class 80)
+  assert_equals "high" "$result"
+}
+
+function test_coverage_get_coverage_class_boundary_low() {
+  local result
+  export BASHUNIT_COVERAGE_THRESHOLD_HIGH=80
+  export BASHUNIT_COVERAGE_THRESHOLD_LOW=50
+  result=$(bashunit::coverage::get_coverage_class 50)
+  assert_equals "medium" "$result"
+}
+
+# _BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_HIGH/_LOW (env.sh) are the single source
+# of truth for the threshold defaults. When the BASHUNIT_COVERAGE_THRESHOLD_*
+# env vars are unset, get_coverage_class must fall back to those same globals
+# rather than an independently hardcoded number, so the two never drift apart.
+function test_coverage_get_coverage_class_falls_back_to_the_default_high_threshold_when_unset() {
+  local result
+  unset BASHUNIT_COVERAGE_THRESHOLD_HIGH
+  unset BASHUNIT_COVERAGE_THRESHOLD_LOW
+  result=$(bashunit::coverage::get_coverage_class "$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_HIGH")
+  assert_equals "high" "$result"
+}
+
+function test_coverage_get_coverage_class_falls_back_to_the_default_low_threshold_when_unset() {
+  local result
+  unset BASHUNIT_COVERAGE_THRESHOLD_HIGH
+  unset BASHUNIT_COVERAGE_THRESHOLD_LOW
+  result=$(bashunit::coverage::get_coverage_class "$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_LOW")
+  assert_equals "medium" "$result"
+}
+
+# === Percentage calculation tests ===
+
+function test_coverage_calculate_percentage_basic() {
+  local result
+  result=$(bashunit::coverage::calculate_percentage 5 10)
+  assert_equals "50" "$result"
+}
+
+function test_coverage_calculate_percentage_full_coverage() {
+  local result
+  result=$(bashunit::coverage::calculate_percentage 100 100)
+  assert_equals "100" "$result"
+}
+
+function test_coverage_calculate_percentage_zero_hits() {
+  local result
+  result=$(bashunit::coverage::calculate_percentage 0 50)
+  assert_equals "0" "$result"
+}
+
+function test_coverage_calculate_percentage_zero_executable() {
+  local result
+  result=$(bashunit::coverage::calculate_percentage 0 0)
+  assert_equals "0" "$result"
+}
