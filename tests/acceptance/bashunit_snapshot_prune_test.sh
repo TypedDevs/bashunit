@@ -60,6 +60,24 @@ function test_prune_deletes_nothing_when_no_snapshot_is_unused() {
   assert_contains "No unused snapshots" "$output"
 }
 
+function test_prune_preserves_snapshots_when_no_test_file_is_selected() {
+  rm "$WORKDIR/snap.sh"
+  local nested="$WORKDIR/deep/snapshots/other_test_sh.test_keep.snapshot"
+  mkdir -p "${nested%/*}"
+  printf '%s\n' "keep" >"$nested"
+
+  local ec=0
+  local output
+  output=$(cd "$WORKDIR" && "$BASHUNIT_BIN" --no-parallel --skip-env-file \
+    --snapshot-prune 2>&1) || ec=$?
+
+  assert_same "1" "$ec"
+  assert_contains "No tests found" "$output"
+  assert_contains "No tests ran, so no snapshots were pruned." "$output"
+  assert_file_exists "$ORPHAN"
+  assert_file_exists "$nested"
+}
+
 function test_prune_leaves_a_snapshot_of_a_file_outside_the_run_alone() {
   # The owner has to be on disk for this to be the case the name describes: a
   # file that exists and simply was not selected. This is the guarantee that

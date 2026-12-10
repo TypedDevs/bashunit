@@ -973,6 +973,8 @@ executes a *subset of the tests* in those files would still be misleading, so
 the flag is refused alongside `--filter`, `--tag`, `--exclude-tag`, `--shard`,
 `--rerun-failed` and `--changed`.
 
+When no test files are selected, the run skips the unused snapshot report.
+
 ### Snapshot prune
 
 > `bashunit test --snapshot-prune`
@@ -981,6 +983,8 @@ Deletes exactly what the report above lists, printing every path it removes.
 It refuses the same partial runs, and additionally deletes nothing when the run
 has failures: a test that stopped at an earlier assertion never resolved its
 snapshot either, so "unused" there can mean "not run".
+
+When no test files are selected, pruning skips all snapshots and prints why.
 
 See [snapshots](/snapshots#deleting-them).
 
