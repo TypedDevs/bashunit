@@ -12,30 +12,25 @@ set -euo pipefail
 
 function set_up_before_script() {
   BASHUNIT_BIN="$(pwd)/bashunit"
-  NOJQ_PATH="$(_path_without_jq "$(bashunit::temp_dir nojq)")"
 }
 
 function set_up() {
   WORKDIR="$(bashunit::temp_dir)"
+  cat >"$WORKDIR/without-jq.sh" <<'ENV'
+function command() {
+  if [ "$#" -eq 2 ] && [ "$1" = -v ] && [ "$2" = jq ]; then
+    return 1
+  fi
+  builtin command "$@"
 }
-
-# A PATH holding everything the framework needs except jq. Symlinking the real
-# directories keeps the run working; dropping one name is the whole point.
-function _path_without_jq() { # $1 = dir
-  local dir="$1"
-  ln -sf /bin/* /usr/bin/* "$dir" 2>/dev/null || true
-  rm -f "$dir/jq"
-  echo "$dir"
+ENV
 }
 
 function _run_without_jq() { # $1 = test file
-  (cd "$WORKDIR" && PATH="$NOJQ_PATH" "$BASHUNIT_BIN" --no-parallel "$1" 2>&1 | strip_ansi) || true
+  (cd "$WORKDIR" && "$BASHUNIT_BIN" --no-parallel --env ./without-jq.sh "$1" 2>&1 | strip_ansi) || true
 }
 
 function test_a_skipped_json_test_is_named_after_the_test() {
-  if command -v jq >/dev/null 2>&1; then :; else
-    bashunit::skip "needs a jq to hide" && return
-  fi
   {
     printf '%s\n' '#!/usr/bin/env bash'
     printf '%s\n' 'function test_user_has_a_name() { assert_json_key_exists ".name" "{\"name\":\"x\"}"; }'
@@ -51,9 +46,6 @@ function test_a_skipped_json_test_is_named_after_the_test() {
 # Two tests skipped for the same reason must still be told apart -- the failure
 # this guards is both of them rendering as one internal name.
 function test_two_skipped_json_tests_keep_their_own_names() {
-  if command -v jq >/dev/null 2>&1; then :; else
-    bashunit::skip "needs a jq to hide" && return
-  fi
   {
     printf '%s\n' '#!/usr/bin/env bash'
     printf '%s\n' 'function test_alpha_case() { assert_json_key_exists ".a" "{\"a\":1}"; }'
@@ -69,9 +61,6 @@ function test_two_skipped_json_tests_keep_their_own_names() {
 
 # The documented contract itself: skipped, not failed, and the run still passes.
 function test_a_missing_jq_skips_rather_than_fails() {
-  if command -v jq >/dev/null 2>&1; then :; else
-    bashunit::skip "needs a jq to hide" && return
-  fi
   {
     printf '%s\n' '#!/usr/bin/env bash'
     printf '%s\n' 'function test_gamma_case() { assert_json_key_exists ".a" "{\"a\":1}"; }'
