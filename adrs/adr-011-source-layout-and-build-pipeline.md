@@ -52,7 +52,7 @@ Sixteen, in load order. The order is the dependency layering: leaves first.
 | 2 | `system/` | 5 | 236 | capability probing: OS, `command -v`, small I/O, Bash version tiers |
 | 3 | `util/` | 4 | 735 | computation: strings, arithmetic, time |
 | 4 | `api/` | 5 | 205 | the surface a user's test file calls (except assertions) |
-| 5 | `config/` | 5 | 1163 | `BASHUNIT_*` defaults, scratch dirs, parallel mode, rerun cache, named suites |
+| 5 | `config/` | 7 | 1629 | `BASHUNIT_*` defaults, scratch dirs, parallel mode, rerun cache, named suites |
 | 6 | `coverage/` | 16 | 3277 | line/branch tracking, diff coverage and the five report formats |
 | 7 | `state/` | 6 | 474 | counters, per-test context, result payload, parallel aggregation |
 | 8 | `console/` | 9 | 1278 | everything printed: palette, header, per-test lines, totals |
@@ -88,9 +88,9 @@ Most of it is ordinary dependency layering, but three points are genuinely load-
   `system/dependencies.sh` repeats them at module #2 — both before `api/` (#4) loads.
   The line is worth keeping for anything that sources `api/globals.sh` alone; moving
   `api/` would not turn strict mode off.
-* **`config/env.sh` executes at source time** — it loads `.bashunitrc` and `.env` and creates
-  the scratch dirs. It must come before `console/`, whose palette is built at file scope from
-  the values it resolves.
+* **`config/env.sh` and `config/scratch.sh` execute at source time**: `env.sh` loads
+  `.bashunitrc` and `.env`, and `scratch.sh` creates the scratch dirs. They must come before
+  `console/`, whose palette is built at file scope from the values they resolve.
 * **`main/` is sourced last**, after everything it dispatches to. This is a description of
   the current order rather than a proven constraint: sourcing `main/` first was tried and
   the suite still passed, because every call it makes resolves at runtime.
@@ -179,8 +179,9 @@ artifact — its code content should be identical.
 * Each file is small enough to read whole. The two largest are deliberate and were re-examined
   more than once: `assert/core.sh` (970 lines) is one assertion catalogue whose size is
   inherent to holding 42 assertions, and `main/test.sh` (489) is a single `case` over ~60
-  flags, which is the one shape that must not be cut across files. `config/env.sh` (754) is
-  likewise whole: 51 functions, but 33 of them are `is_*` predicates over one concern.
+  flags, which is the one shape that must not be cut across files. `config/env.sh` was
+  split in #1514 by job: loading settings (`env.sh`), the `is_*` readers (`settings.sh`) and
+  the scratch dirs (`scratch.sh`).
 
 **Bad**
 

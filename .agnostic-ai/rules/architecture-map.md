@@ -21,6 +21,6 @@ Module paths are under `src/` unless stated. Use function names as anchors; veri
 - Follow `.agnostic-ai/rules/perf-fork-budget.md` for process costs. Keep each path's acceptance budget; budgets differ.
 - Background file dispatch cannot return counters or flags through shell state. Put whole-file validation before dispatch or return failures through explicit results. Always test sequential and parallel modes when changing this boundary.
 - Use dispatcher ordinals for worker identity. Subshells share `$$`; `RANDOM` reseeding varies by platform and nesting and cannot guarantee uniqueness.
-- Framework binaries are pinned at startup (`$GREP`, `$MKTEMP`, `$CAT` in `config/env.sh`) so test doubles and PATH changes cannot hijack internal plumbing.
+- Framework binaries are pinned at startup (`$GREP`, `$MKTEMP`, `$CAT` in `config/scratch.sh`) so test doubles and PATH changes cannot hijack internal plumbing.
 - Snapshots use an 80-column non-TTY fallback. Rendering width changes affect `tests/acceptance/snapshots/`.
 - `build.sh` emits a file's body before recursively flattening its source lines and deduplicates by repository-relative path. Module `index.sh` files must contain only source lines and comments; other statements can run in a different order in the built artifact. Every source file starts with a shebang, which the build strips. See ADR-010.

@@ -218,7 +218,7 @@ assumed here until a per-source-file profile disproved it. Measured on macOS
 with the `# src/<path>` marker technique: 41.6ms of executed top-level code,
 against 10ms to parse the whole 600KB artifact and define all 915 functions.
 Parsing is cheap; what runs at source time is not. The current shape is
-`config/env.sh` ~12.6ms (config files, `tput`, `mkdir`), `state/payload.sh`
+`config/env.sh` + `config/scratch.sh` ~12.6ms (config files, `tput`, `mkdir`), `state/payload.sh`
 ~2.9ms (the `base64 --help` probe) and `system/check_os.sh` ~2.4ms (`uname`).
 Lazy-loading whole modules was still rejected in #798.
 
