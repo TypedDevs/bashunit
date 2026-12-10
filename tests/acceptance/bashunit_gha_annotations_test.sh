@@ -12,15 +12,14 @@
 # summaries would land on the real job page under CI.
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   FIXTURE="./tests/acceptance/fixtures/test_bashunit_when_log_junit.sh"
 }
 
 function test_annotations_reach_stdout_inside_github_actions() {
   local output
   output="$(_BASHUNIT_GHA_ANNOTATIONS_CLAIMED='' GITHUB_STEP_SUMMARY='' GITHUB_ACTIONS=true \
-    ./bashunit --no-parallel --no-color \
-    --env "$TEST_ENV_FILE" "$FIXTURE")" || true
+    run_bashunit --no-parallel --no-color \
+    "$FIXTURE")" || true
 
   assert_contains "::error file=$FIXTURE" "$output"
   assert_contains "title=Failure" "$output"
@@ -29,16 +28,16 @@ function test_annotations_reach_stdout_inside_github_actions() {
 function test_the_annotation_carries_the_failing_line() {
   local output
   output="$(_BASHUNIT_GHA_ANNOTATIONS_CLAIMED='' GITHUB_STEP_SUMMARY='' GITHUB_ACTIONS=true \
-    ./bashunit --no-parallel --no-color \
-    --env "$TEST_ENV_FILE" "$FIXTURE")" || true
+    run_bashunit --no-parallel --no-color \
+    "$FIXTURE")" || true
 
   assert_matches "::error file=[^,]*,line=[0-9]+,title=" "$output"
 }
 
 function test_nothing_extra_is_printed_outside_github_actions() {
   local output
-  output="$(GITHUB_ACTIONS='' ./bashunit --no-parallel --no-color \
-    --env "$TEST_ENV_FILE" "$FIXTURE")" || true
+  output="$(GITHUB_ACTIONS='' run_bashunit --no-parallel --no-color \
+    "$FIXTURE")" || true
 
   assert_not_contains "::error" "$output"
 }
@@ -48,8 +47,8 @@ function test_nothing_extra_is_printed_outside_github_actions() {
 # run in a suite would annotate the parent's log with its own fixtures.
 function test_a_nested_run_never_annotates_the_parents_log() {
   local output
-  output="$(GITHUB_ACTIONS=true ./bashunit --no-parallel --no-color \
-    --env "$TEST_ENV_FILE" "$FIXTURE")" || true
+  output="$(GITHUB_ACTIONS=true run_bashunit --no-parallel --no-color \
+    "$FIXTURE")" || true
 
   assert_not_contains "::error" "$output"
 }
@@ -57,15 +56,15 @@ function test_a_nested_run_never_annotates_the_parents_log() {
 function test_never_suppresses_annotations_inside_github_actions() {
   local output
   output="$(_BASHUNIT_GHA_ANNOTATIONS_CLAIMED='' GITHUB_STEP_SUMMARY='' GITHUB_ACTIONS=true \
-    ./bashunit --no-parallel --no-color \
-    --env "$TEST_ENV_FILE" --gha-annotations never "$FIXTURE")" || true
+    run_bashunit --no-parallel --no-color \
+    --gha-annotations never "$FIXTURE")" || true
 
   assert_not_contains "::error" "$output"
 }
 
 function test_always_emits_annotations_outside_github_actions() {
   local output
-  output="$(./bashunit --no-parallel --no-color --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel --no-color \
     --gha-annotations always "$FIXTURE")" || true
 
   assert_contains "::error file=$FIXTURE" "$output"
@@ -74,8 +73,8 @@ function test_always_emits_annotations_outside_github_actions() {
 function test_a_multi_line_message_stays_one_annotation() {
   local output
   output="$(_BASHUNIT_GHA_ANNOTATIONS_CLAIMED='' GITHUB_STEP_SUMMARY='' GITHUB_ACTIONS=true \
-    ./bashunit --no-parallel --no-color \
-    --env "$TEST_ENV_FILE" "$FIXTURE")" || true
+    run_bashunit --no-parallel --no-color \
+    "$FIXTURE")" || true
 
   # One failing test, so one ::error line, with the newlines percent-encoded.
   assert_same "1" "$(printf '%s\n' "$output" | grep -c '^::error' | tr -d ' ')"
@@ -88,8 +87,8 @@ function test_log_gha_still_writes_the_file_without_duplicating_stdout() {
 
   local output
   output="$(_BASHUNIT_GHA_ANNOTATIONS_CLAIMED='' GITHUB_STEP_SUMMARY='' GITHUB_ACTIONS=true \
-    ./bashunit --no-parallel --no-color \
-    --env "$TEST_ENV_FILE" --log-gha "$log_file" "$FIXTURE")" || true
+    run_bashunit --no-parallel --no-color \
+    --log-gha "$log_file" "$FIXTURE")" || true
 
   assert_contains "::error" "$(cat "$log_file")"
   assert_same "1" "$(printf '%s\n' "$output" | grep -c '^::error' | tr -d ' ')"
@@ -98,8 +97,8 @@ function test_log_gha_still_writes_the_file_without_duplicating_stdout() {
 function test_annotations_survive_parallel_aggregation() {
   local output
   output="$(_BASHUNIT_GHA_ANNOTATIONS_CLAIMED='' GITHUB_STEP_SUMMARY='' GITHUB_ACTIONS=true \
-    ./bashunit --parallel --no-color \
-    --env "$TEST_ENV_FILE" "$FIXTURE")" || true
+    run_bashunit --parallel --no-color \
+    "$FIXTURE")" || true
 
   assert_contains "::error file=$FIXTURE" "$output"
 }
@@ -111,7 +110,7 @@ function test_log_gha_appears_in_the_help() {
 function test_an_unknown_mode_is_a_usage_error() {
   local ec=0
   local output
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel \
     --gha-annotations sometimes "$FIXTURE" 2>&1)" || ec=$?
 
   assert_general_error "" "" "$ec"
@@ -135,8 +134,8 @@ function test_a_comma_in_a_custom_title_does_not_split_the_properties() {
 
   local output
   output="$(_BASHUNIT_GHA_ANNOTATIONS_CLAIMED='' GITHUB_STEP_SUMMARY='' GITHUB_ACTIONS=true \
-    ./bashunit --no-parallel --no-color \
-    --env "$TEST_ENV_FILE" "$dir/title_test.sh")" || true
+    run_bashunit --no-parallel --no-color \
+    "$dir/title_test.sh")" || true
 
   local annotation
   annotation="$(printf '%s\n' "$output" | grep '^::error' | head -1)"

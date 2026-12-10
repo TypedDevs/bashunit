@@ -2,7 +2,6 @@
 set -euo pipefail
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   TEST_FILE="tests/acceptance/fixtures/tests_path/a_test.sh"
 }
 
@@ -11,7 +10,7 @@ function set_up_before_script() {
 function test_bashunit_fails_when_given_an_unknown_option() {
   local ec=0
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" --parralel "$TEST_FILE" 2>&1) || ec=$?
+  output=$(run_bashunit --parralel "$TEST_FILE" 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
   assert_contains "--parralel" "$output"
@@ -19,7 +18,7 @@ function test_bashunit_fails_when_given_an_unknown_option() {
 
 function test_bashunit_reports_an_unknown_option_before_running_any_test() {
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" --parralel "$TEST_FILE" 2>&1 || true)
+  output=$(run_bashunit --parralel "$TEST_FILE" 2>&1 || true)
 
   assert_not_contains "All tests passed" "$output"
 }
@@ -28,7 +27,7 @@ function test_bashunit_reports_an_unknown_option_before_running_any_test() {
 function test_bashunit_fails_when_given_an_unknown_option_that_takes_a_value() {
   local ec=0
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" --filterr nope "$TEST_FILE" 2>&1) || ec=$?
+  output=$(run_bashunit --filterr nope "$TEST_FILE" 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
   assert_contains "--filterr" "$output"
@@ -37,7 +36,7 @@ function test_bashunit_fails_when_given_an_unknown_option_that_takes_a_value() {
 function test_bashunit_still_accepts_a_known_option_with_a_path() {
   local ec=0
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" --no-parallel "$TEST_FILE" 2>&1) || ec=$?
+  output=$(run_bashunit --no-parallel "$TEST_FILE" 2>&1) || ec=$?
 
   assert_successful_code "" "" "$ec"
   assert_contains "All tests passed" "$output"
@@ -59,7 +58,7 @@ function test_bashunit_bench_fails_when_given_an_unknown_option() {
 function test_bashunit_still_accepts_a_bare_path() {
   local ec=0
   local output
-  output=$(./bashunit --env "$TEST_ENV_FILE" "$TEST_FILE" 2>&1) || ec=$?
+  output=$(run_bashunit "$TEST_FILE" 2>&1) || ec=$?
 
   assert_successful_code "" "" "$ec"
   assert_contains "All tests passed" "$output"

@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 function test_skip_env_file_skips_dotenv_loading() {
   # The project .env sets BASHUNIT_BOOTSTRAP="" which would override this
   local output
@@ -29,7 +25,7 @@ function test_skip_env_file_via_flag() {
 function test_without_skip_env_file_loads_dotenv() {
   # Without --skip-env-file, the .env is loaded (the default path).
   local output
-  output=$(./bashunit --no-parallel --simple --env "$TEST_ENV_FILE" \
+  output=$(run_bashunit --no-parallel --simple \
     tests/acceptance/fixtures/test_bashunit_when_a_test_passes.sh 2>&1) || true
 
   assert_contains "All tests passed" "$output"

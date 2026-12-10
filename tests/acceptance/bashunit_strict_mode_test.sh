@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 function test_permissive_mode_allows_unset_variables() {
   local output
   output=$(BASHUNIT_STRICT_MODE=false ./bashunit --no-parallel --simple --skip-env-file --env "$TEST_ENV_FILE" \

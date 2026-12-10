@@ -166,7 +166,7 @@ function test_parallel_files_without_test_workers_keep_their_results_separate() 
     } >"$dir/${name}_test.sh"
   done
 
-  output=$(./bashunit --parallel --jobs 2 --no-color --env tests/acceptance/fixtures/.env.default \
+  output=$(run_bashunit --parallel --jobs 2 --no-color \
     "$dir" 2>&1) || status=$?
 
   assert_same 1 "$status"
@@ -190,7 +190,7 @@ function test_failed_capture_open_does_not_reuse_a_previous_result() {
     printf 'function %s() {\n  : >"%s/body"\n  assert_same expected actual\n}\n' test_b_capture_body "$dir"
   } >"$fixture"
 
-  output=$(./bashunit --no-parallel --no-color --env tests/acceptance/fixtures/.env.default \
+  output=$(run_bashunit --no-parallel --no-color \
     "$fixture" 2>&1) || status=$?
 
   assert_same 1 "$status"
@@ -209,7 +209,7 @@ function test_failed_capture_open_reports_an_error_without_running_the_body() {
     printf 'function %s() {\n  : >"%s/body"\n  assert_true true\n}\n' test_blocked_capture_body "$dir"
   } >"$fixture"
 
-  output=$(./bashunit --no-parallel --no-color --env tests/acceptance/fixtures/.env.default \
+  output=$(run_bashunit --no-parallel --no-color \
     "$fixture" 2>&1) || status=$?
 
   assert_same 1 "$status"

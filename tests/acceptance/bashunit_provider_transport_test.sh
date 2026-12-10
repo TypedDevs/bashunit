@@ -36,8 +36,8 @@ function test_row_with_unavailable_storage() {
   } >"$dir/setup_failure_test.sh"
 
   local output code=0
-  output="$(PROVIDER_BODY_MARKER="$dir/body" ./bashunit "$mode" \
-    --env tests/acceptance/fixtures/.env.default --report-json "$dir/report.json" \
+  output="$(PROVIDER_BODY_MARKER="$dir/body" run_bashunit "$mode" \
+    --report-json "$dir/report.json" \
     "$dir/setup_failure_test.sh" 2>&1)" || code=$?
   output="$(printf '%s' "$output" | strip_ansi)"
 
@@ -84,8 +84,8 @@ function test_row_with_unreadable_storage() {
   } >"$dir/io_failure_test.sh"
 
   local output code=0
-  output="$(PROVIDER_BODY_MARKER="$dir/body" ./bashunit "$mode" \
-    --env tests/acceptance/fixtures/.env.default --report-json "$dir/report.json" \
+  output="$(PROVIDER_BODY_MARKER="$dir/body" run_bashunit "$mode" \
+    --report-json "$dir/report.json" \
     "$dir/io_failure_test.sh" 2>&1)" || code=$?
   output="$(printf '%s' "$output" | strip_ansi)"
 
@@ -126,7 +126,7 @@ function test_row_after_scratch_loss() {
 
   local output code=0
   output="$(PROVIDER_ROWS_MARKER="$dir/rows" PROVIDER_PUBLIC_FILES="$dir/public_files" \
-    ./bashunit "$mode" --env tests/acceptance/fixtures/.env.default \
+    run_bashunit "$mode" \
     "$dir/scratch_loss_test.sh" 2>&1)" || code=$?
   output="$(printf '%s' "$output" | strip_ansi)"
 

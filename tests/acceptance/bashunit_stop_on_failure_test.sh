@@ -2,7 +2,6 @@
 set -euo pipefail
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   TEST_ENV_FILE_STOP_ON_FAILURE="tests/acceptance/fixtures/.env.stop_on_failure"
 }
 
@@ -10,7 +9,7 @@ function test_bashunit_when_stop_on_failure_option() {
   local test_file=./tests/acceptance/fixtures/test_bashunit_when_stop_on_failure.sh
 
   local output exit_code=0
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --stop-on-failure "$test_file")" || exit_code=$?
+  output="$(run_bashunit --no-parallel --stop-on-failure "$test_file")" || exit_code=$?
   assert_match_snapshot "$output"
   assert_general_error "" "" "$exit_code"
 }
@@ -28,7 +27,7 @@ function test_different_snapshots_matches() {
   local test_file=./tests/acceptance/fixtures/test_bashunit_when_stop_on_failure.sh
 
   assert_match_named_snapshot "option" \
-    "$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --stop-on-failure "$test_file")"
+    "$(run_bashunit --no-parallel --stop-on-failure "$test_file")"
   assert_match_named_snapshot "env" \
     "$(./bashunit --no-parallel --env "$TEST_ENV_FILE_STOP_ON_FAILURE" "$test_file")"
 }
@@ -47,7 +46,7 @@ function test_bashunit_stop_on_failure_with_runtime_error() {
   local output=""
   local exit_code=0
 
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --stop-on-failure "$test_file")" || exit_code=$?
+  output="$(run_bashunit --no-parallel --stop-on-failure "$test_file")" || exit_code=$?
 
   assert_same 1 "$exit_code"
   assert_contains "A runtime error" "$output"
@@ -64,7 +63,7 @@ function test_stopped_runs_write_all_requested_reports_and_the_rerun_cache() {
   local mode="$1" dir status=0 output report
   local fixture=./tests/acceptance/fixtures/test_bashunit_when_stop_on_failure.sh
   dir="$(bashunit::temp_dir stopped_reports)"
-  output=$(BASHUNIT_RERUN_CACHE_DIR="$dir/cache" ./bashunit --env "$TEST_ENV_FILE" \
+  output=$(BASHUNIT_RERUN_CACHE_DIR="$dir/cache" run_bashunit \
     --jobs 1 "$mode" --stop-on-failure --log-junit "$dir/junit.xml" --report-json "$dir/result.json" \
     --report-html "$dir/result.html" --report-tap "$dir/result.tap" --report-md "$dir/result.md" \
     --log-gha "$dir/annotations.log" "$fixture" 2>&1) || status=$?
@@ -83,7 +82,7 @@ function test_stopped_runs_write_all_requested_reports_and_the_rerun_cache() {
   assert_contains ':test_b_error' "$(cat "$dir/cache/last-failed")"
 
   status=0
-  output=$(BASHUNIT_RERUN_CACHE_DIR="$dir/cache" ./bashunit --env "$TEST_ENV_FILE" \
+  output=$(BASHUNIT_RERUN_CACHE_DIR="$dir/cache" run_bashunit \
     "$mode" --rerun-failed "$fixture" 2>&1) || status=$?
   assert_same 1 "$status"
   assert_contains 'B error' "$output"
@@ -98,7 +97,7 @@ function test_stop_on_failure_skips_remaining_provider_rows_and_later_files() {
   printf '# @data_provider provide_stopped_rows\nfunction %s() { assert_same 0 "$1"; }\n' \
     test_stopping_provider >>"$dir/a_test.sh"
   printf 'function %s() { assert_true true; }\n' test_later_file_not_run >"$dir/b_test.sh"
-  output=$(./bashunit --no-parallel --env "$TEST_ENV_FILE" --no-color --stop-on-failure "$dir" 2>&1) || status=$?
+  output=$(run_bashunit --no-parallel --no-color --stop-on-failure "$dir" 2>&1) || status=$?
 
   assert_same 1 "$status"
   assert_contains '1 failed, 1 total' "$output"
@@ -124,7 +123,7 @@ function test_bashunit_stop_on_failure_runs_tear_down_after_script() {
   } >"$fixture"
 
   local output="" exit_code=0
-  output="$(HALT_MARKER="$marker" ./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(HALT_MARKER="$marker" run_bashunit --no-parallel \
     --stop-on-failure "$fixture")" || exit_code=$?
 
   assert_same 1 "$exit_code"
@@ -145,7 +144,7 @@ function test_bashunit_stop_on_failure_reports_a_failing_tear_down_after_script(
   } >"$fixture"
 
   local output="" exit_code=0
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel \
     --stop-on-failure "$fixture" 2>&1)" || exit_code=$?
 
   assert_same 1 "$exit_code"
