@@ -18,49 +18,36 @@ function bashunit::runner::load_test_files() {
   local -a worker_stderr_owners=()
   local worker_stderr_count=0
 
-  # --order-by defects: files holding last run's failures go first. The cache is
-  # only read here, never used to drop a file, so the full suite still runs.
-  if bashunit::env::is_defects_order_enabled; then
-    bashunit::rerun::load
-    local -a _defect_files=()
-    local _defect_file
-    while IFS= read -r _defect_file; do
-      [ -n "$_defect_file" ] && _defect_files[${#_defect_files[@]}]=$_defect_file
-    done < <(bashunit::rerun::order_files "${files[@]+"${files[@]}"}")
-    files=("${_defect_files[@]+"${_defect_files[@]}"}")
-  fi
-
-  # Randomize file execution order (deterministic for the resolved seed).
-  if bashunit::env::is_random_order_enabled; then
-    local -a _shuffled_files=()
-    local _sf
-    while IFS= read -r _sf; do
-      [ -n "$_sf" ] && _shuffled_files[${#_shuffled_files[@]}]=$_sf
-    done < <(printf '%s\n' "${files[@]+"${files[@]}"}" | bashunit::math::shuffle "$(bashunit::env::seed)")
-    files=("${_shuffled_files[@]+"${_shuffled_files[@]}"}")
-  fi
+  bashunit::runner::order_test_files "${files[@]+"${files[@]}"}"
+  files=("${_BASHUNIT_RUNNER_ORDERED_FILES[@]+"${_BASHUNIT_RUNNER_ORDERED_FILES[@]}"}")
 
   bashunit::runner::sync_coverage_flag
 
-  # Initialize coverage tracking if enabled
-  if [ "$_BASHUNIT_COVERAGE_ON" = 1 ]; then
-    # Auto-discover coverage paths if not explicitly set
-    if [ -z "$BASHUNIT_COVERAGE_PATHS" ]; then
-      BASHUNIT_COVERAGE_PATHS=$(bashunit::coverage::auto_discover_paths "${files[@]}")
-      # Fallback: if auto-discovery yields no paths, track the src/ folder
-      if [ -z "$BASHUNIT_COVERAGE_PATHS" ]; then
-        BASHUNIT_COVERAGE_PATHS="src/"
-      fi
-    fi
-    bashunit::coverage::init
-  fi
+  bashunit::runner::init_coverage_for_files "${files[@]+"${files[@]}"}"
 
-  local test_file
+  local test_file source_err_file source_status
   for test_file in "${files[@]+"${files[@]}"}"; do
     if [ "${_BASHUNIT_STOP_REQUESTED:-false}" = true ]; then
       break
     fi
-    bashunit::runner::load_test_file "$test_file" "$filter" "$tag_filter" "$exclude_tag_filter"
+    if [ ! -f "$test_file" ]; then
+      continue
+    fi
+    bashunit::runner::begin_test_file "$test_file"
+    source_err_file=$_BASHUNIT_RUNNER_SOURCE_ERR_FILE_OUT
+    # Sourced here, not in a helper: a test file's top-level `declare` and its
+    # view of "$@" are scoped to the function that sources it.
+    # shellcheck source=/dev/null
+    source "$test_file" 2>"$source_err_file"
+    source_status=$?
+    # A test file may enable `set -euo pipefail` at its top level; sourcing
+    # runs that in THIS shell, so a later non-zero status in the loop (e.g. a
+    # failing set_up_before_script) would kill the whole run mid-suite with no
+    # summary. Strictness is applied per-test in execute_test_body — reset the
+    # runner loop to its set +euo invariant (see main.sh exec_tests) (#836).
+    set +euo pipefail
+    bashunit::runner::run_test_file "$test_file" "$filter" "$tag_filter" "$exclude_tag_filter" \
+      "$source_err_file" "$source_status"
   done
 
   # A listing dispatched no worker, so there is nothing to wait for and no
@@ -99,17 +86,63 @@ function bashunit::runner::load_test_files() {
   fi
 }
 
-# Loads, filters and runs one test file. Writes the caller's scripts_ids and
-# worker_stderr_* arrays by name: load_test_files reads them once the loop ends.
-function bashunit::runner::load_test_file() {
-  local test_file=$1
-  local filter=$2
-  local tag_filter=$3
-  local exclude_tag_filter=$4
+_BASHUNIT_RUNNER_ORDERED_FILES=()
 
-  if [ ! -f "$test_file" ]; then
-    return 0
+# Orders the test files in "$@" for --order-by defects or random order, writing
+# the result to _BASHUNIT_RUNNER_ORDERED_FILES.
+function bashunit::runner::order_test_files() {
+  local -a files
+  files=("$@")
+
+  # --order-by defects: files holding last run's failures go first. The cache is
+  # only read here, never used to drop a file, so the full suite still runs.
+  if bashunit::env::is_defects_order_enabled; then
+    bashunit::rerun::load
+    local -a _defect_files=()
+    local _defect_file
+    while IFS= read -r _defect_file; do
+      [ -n "$_defect_file" ] && _defect_files[${#_defect_files[@]}]=$_defect_file
+    done < <(bashunit::rerun::order_files "${files[@]+"${files[@]}"}")
+    files=("${_defect_files[@]+"${_defect_files[@]}"}")
   fi
+
+  # Randomize file execution order (deterministic for the resolved seed).
+  if bashunit::env::is_random_order_enabled; then
+    local -a _shuffled_files=()
+    local _sf
+    while IFS= read -r _sf; do
+      [ -n "$_sf" ] && _shuffled_files[${#_shuffled_files[@]}]=$_sf
+    done < <(printf '%s\n' "${files[@]+"${files[@]}"}" | bashunit::math::shuffle "$(bashunit::env::seed)")
+    files=("${_shuffled_files[@]+"${_shuffled_files[@]}"}")
+  fi
+
+  _BASHUNIT_RUNNER_ORDERED_FILES=("${files[@]+"${files[@]}"}")
+}
+
+
+function bashunit::runner::init_coverage_for_files() {
+  # Initialize coverage tracking if enabled
+  if [ "$_BASHUNIT_COVERAGE_ON" = 1 ]; then
+    # Auto-discover coverage paths if not explicitly set
+    if [ -z "$BASHUNIT_COVERAGE_PATHS" ]; then
+      BASHUNIT_COVERAGE_PATHS=$(bashunit::coverage::auto_discover_paths "$@")
+      # Fallback: if auto-discovery yields no paths, track the src/ folder
+      if [ -z "$BASHUNIT_COVERAGE_PATHS" ]; then
+        BASHUNIT_COVERAGE_PATHS="src/"
+      fi
+    fi
+    bashunit::coverage::init
+  fi
+}
+
+_BASHUNIT_RUNNER_SOURCE_ERR_FILE_OUT=""
+
+# Readies the run state for one test file and names where its source errors
+# go, in _BASHUNIT_RUNNER_SOURCE_ERR_FILE_OUT. Writes the caller's scripts_ids
+# by name: load_test_files reads it once the loop ends.
+function bashunit::runner::begin_test_file() {
+  local test_file=$1
+
   unset BASHUNIT_CURRENT_TEST_ID
   bashunit::helper::generate_id "${test_file}"
   export BASHUNIT_CURRENT_SCRIPT_ID="$_BASHUNIT_HELPER_ID_OUT"
@@ -120,26 +153,30 @@ function bashunit::runner::load_test_file() {
   _BASHUNIT_REPORTS_CONTROL_RECORD_ORDINAL=0
   _BASHUNIT_RUNNER_RESULT_ORDINAL=0
   bashunit::internal_log "Loading file" "$test_file"
-  # Files are sourced sequentially in this loop (parallel workers fork after),
+  # Files are sourced sequentially in load_test_files (parallel workers fork after),
   # so a fixed path in the run dir is safe: `2>` truncates it per file and the
   # run-dir cleanup removes it, saving a mktemp and an rm fork per file.
-  local source_err_file source_err source_status
-  source_err_file="$_BASHUNIT_RUN_OUTPUT_DIR/source_err"
+  local source_err_file="$_BASHUNIT_RUN_OUTPUT_DIR/source_err"
   # A missing scratch dir makes the redirect below fail, which read as "this
   # test file failed to source" against a file that was complete and valid
   # (#1137). Restore it, and capture nothing if even that is refused.
   if ! bashunit::env::ensure_run_output_dir; then
     source_err_file=/dev/null
   fi
-  # shellcheck source=/dev/null
-  source "$test_file" 2>"$source_err_file"
-  source_status=$?
-  # A test file may enable `set -euo pipefail` at its top level; sourcing
-  # runs that in THIS shell, so a later non-zero status in the loop (e.g. a
-  # failing set_up_before_script) would kill the whole run mid-suite with no
-  # summary. Strictness is applied per-test in execute_test_body — reset the
-  # runner loop to its set +euo invariant (see main.sh exec_tests) (#836).
-  set +euo pipefail
+  _BASHUNIT_RUNNER_SOURCE_ERR_FILE_OUT=$source_err_file
+}
+
+# Filters and runs one test file that load_test_files has just sourced. Writes
+# the caller's worker_stderr_* arrays by name: load_test_files reads them once
+# the loop ends.
+function bashunit::runner::run_test_file() {
+  local test_file=$1
+  local filter=$2
+  local tag_filter=$3
+  local exclude_tag_filter=$4
+  local source_err_file=$5
+  local source_status=$6
+  local source_err
   source_err=""
   if [ -s "$source_err_file" ]; then
     source_err="$(cat "$source_err_file")"
