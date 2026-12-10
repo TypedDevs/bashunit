@@ -171,6 +171,8 @@ function bashunit::helper::interpolate_function_name() {
 }
 
 
+_BASHUNIT_HELPER_VARNAME_OUT=""
+
 # Return-slot variant of normalize_variable_name: writes the result into
 # _BASHUNIT_HELPER_VARNAME_OUT with no fork, for hot-path callers that would
 # otherwise capture it with a command substitution (e.g. snapshot path
@@ -195,24 +197,6 @@ function bashunit::helper::normalize_variable_name() {
   bashunit::helper::normalize_variable_name_to_slot "$1"
   builtin echo "$_BASHUNIT_HELPER_VARNAME_OUT"
 }
-
-# Provider map for the most recently scanned script. Scanning a file once and
-# caching the test-function -> provider-function pairs replaces a per-test
-# grep+sed fork with a pure-bash lookup on the hot path (issue #763).
-_BASHUNIT_PROVIDER_MAP_SCRIPT=""
-_BASHUNIT_PROVIDER_MAP_FNS=()
-_BASHUNIT_PROVIDER_MAP_PROVIDERS=()
-_BASHUNIT_PROVIDER_FN_OUT=""
-# Set true when the scanned file carries the "# bashunit: no-parallel-tests"
-# opt-out; detected in the same awk pass to avoid a per-file grep fork (#774).
-_BASHUNIT_PROVIDER_MAP_NO_PARALLEL=false
-# Every function the scanned file defines at column 0, space-separated, and
-# whether the file could also define one out of the scan's sight. The header
-# counts a file's tests from these instead of sourcing it a second time and
-# re-running its providers (#1347).
-_BASHUNIT_PROVIDER_MAP_TEST_FNS=""
-_BASHUNIT_PROVIDER_MAP_DYNAMIC=false
-
 
 _BASHUNIT_HELPER_TEST_ID_OUT=""
 function bashunit::helper::test_id_to_slot() {

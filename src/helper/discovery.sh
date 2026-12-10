@@ -205,10 +205,6 @@ function bashunit::helper::find_files_recursive() {
   fi
 }
 
-_BASHUNIT_HELPER_VARNAME_OUT=""
-
-
-
 _BASHUNIT_HELPER_FILE_COUNT_OUT=0
 
 ##
@@ -263,6 +259,10 @@ function bashunit::helper::_count_tests_statically() {
 
   _BASHUNIT_HELPER_FILE_COUNT_OUT=$count
 }
+
+# A main-shell caller reads the count here instead of through a $() capture,
+# which would discard the provider-map cache find_total_tests builds.
+_BASHUNIT_HELPER_TOTAL_TESTS_OUT=0
 
 function bashunit::helper::find_total_tests() {
   local filter=${1:-}
@@ -505,12 +505,3 @@ function bashunit::helper::find_function_at_line() {
 
   echo "$best_match"
 }
-
-# Tags map for the most recently scanned script. Mirrors the provider map
-# (build_provider_map): scanning a file once and caching each test-function ->
-# comma-separated tags pair replaces a per-test grep/sed backward walk with a
-# pure-bash lookup on the hot path when `--tag`/`--exclude-tag` is used (#773).
-_BASHUNIT_TAGS_MAP_SCRIPT=""
-_BASHUNIT_TAGS_MAP_FNS=()
-_BASHUNIT_TAGS_MAP_TAGS=()
-_BASHUNIT_TAGS_OUT=""

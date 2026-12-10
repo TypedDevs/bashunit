@@ -13,6 +13,8 @@ function bashunit::runner::record_profile() {
   printf '%s\t%s\t%s\n' "$duration" "$test_name" "$test_file" >>"$PROFILE_OUTPUT_PATH"
 }
 
+_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=""
+
 # Sets _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT when a line of $1 is a real bash
 # diagnostic: one carrying the source-and-line prefix as well as a known
 # phrase. Split out so a text miss falls through to the exit-code check rather

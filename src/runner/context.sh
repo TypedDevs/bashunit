@@ -147,6 +147,8 @@ function bashunit::runner::resolve_test_location() {
   fi
 }
 
+_BASHUNIT_RUNNER_INTERP_OUT=""
+
 # Writes the interpolated test-function name into _BASHUNIT_RUNNER_INTERP_OUT.
 # Arguments: $1 fn_name, $@ test arguments
 function bashunit::runner::apply_interpolated_title() {

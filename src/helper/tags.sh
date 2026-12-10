@@ -6,6 +6,15 @@
 # so an empty --tag selection can name the tags that exist (#1265).
 _BASHUNIT_SEEN_TAGS=""
 
+# Tags map for the most recently scanned script. Mirrors the provider map
+# (build_provider_map): scanning a file once and caching each test-function ->
+# comma-separated tags pair replaces a per-test grep/sed backward walk with a
+# pure-bash lookup on the hot path when `--tag`/`--exclude-tag` is used (#773).
+_BASHUNIT_TAGS_MAP_SCRIPT=""
+_BASHUNIT_TAGS_MAP_FNS=()
+_BASHUNIT_TAGS_MAP_TAGS=()
+_BASHUNIT_TAGS_OUT=""
+
 #
 # Scans a script once and caches its test-function -> tags pairs.
 # Memoized by resolved path, so repeated calls for the same file do not rescan.

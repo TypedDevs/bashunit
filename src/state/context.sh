@@ -69,9 +69,3 @@ function bashunit::state::initialize_assertions_count() {
   _BASHUNIT_ASSERTION_FAILED_IN_TEST=0
   bashunit::assert::once_reset
 }
-
-# base64-encodes a field, writing the result into _BASHUNIT_STATE_ENCODED_OUT.
-# Empty values (the common case for title/hook message, and output on a passing
-# test) encode to an empty field with no base64 fork (#762). base64 of "" is ""
-# anyway, so this stays wire-compatible.
-_BASHUNIT_STATE_ENCODED_OUT=""

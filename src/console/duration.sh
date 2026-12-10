@@ -2,6 +2,8 @@
 
 # Formatting a millisecond duration for display.
 
+_BASHUNIT_CONSOLE_DURATION_OUT=""
+
 ##
 # Writes a human-readable duration (Xm Ys / X.XXs / Xms) into
 # _BASHUNIT_CONSOLE_DURATION_OUT. Fork-free, so per-test render paths can format
