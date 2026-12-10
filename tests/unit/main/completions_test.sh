@@ -175,8 +175,9 @@ function test_generated_completions_are_up_to_date() {
 function test_generator_check_names_the_stale_file_after_a_table_edit() {
   local copy
   copy=$(bashunit::temp_dir)
-  mkdir -p "$copy/tools" "$copy/completions"
+  mkdir -p "$copy/tools" "$copy/completions" "$copy/src/console"
   cp tools/generate-cli.sh "$copy/tools/"
+  cp src/console/header.sh "$copy/src/console/"
   cp completions/bashunit.bash completions/_bashunit "$copy/completions/"
   sed 's/Run tests sequentially/Run the tests one at a time/' tools/cli-flags.tsv >"$copy/tools/cli-flags.tsv"
 
@@ -186,14 +187,16 @@ function test_generator_check_names_the_stale_file_after_a_table_edit() {
 
   assert_general_error "" "" "$ec"
   assert_contains "Out of date: completions/_bashunit" "$output"
+  assert_contains "Out of date: src/console/header.sh" "$output"
   assert_not_contains "completions/bashunit.bash" "$output"
 }
 
 function test_generator_escapes_quotes_brackets_and_backslashes_for_zsh() {
   local copy
   copy=$(bashunit::temp_dir)
-  mkdir -p "$copy/tools" "$copy/completions"
+  mkdir -p "$copy/tools" "$copy/completions" "$copy/src/console"
   cp tools/generate-cli.sh "$copy/tools/"
+  cp src/console/header.sh "$copy/src/console/"
   cp completions/bashunit.bash completions/_bashunit "$copy/completions/"
   printf '%s\t%s\t%s\t%s\t%s\t%s' "Execution" "--probe" "-" "-" "Don't [x] a\\b" "-" >"$copy/tools/cli-flags.tsv"
 
@@ -208,4 +211,31 @@ function test_generator_escapes_quotes_brackets_and_backslashes_for_zsh() {
     } >"$copy/probe.zsh"
     assert_same "--probe[Don't \\[x\\] a\\\\b]" "$(zsh "$copy/probe.zsh")"
   fi
+}
+
+function test_generated_help_keeps_literal_shell_characters() {
+  local copy
+  copy=$(bashunit::temp_dir)
+  mkdir -p "$copy/tools" "$copy/completions" "$copy/src/console"
+  cp tools/generate-cli.sh "$copy/tools/"
+  cp src/console/header.sh "$copy/src/console/"
+  cp completions/bashunit.bash completions/_bashunit "$copy/completions/"
+  local description="Don't [x] a\\b"
+  # shellcheck disable=SC2016
+  local continuation='Keep $GITHUB_STEP_SUMMARY literal'
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "Execution" "--probe" "-" "-" "$description" "$continuation" >"$copy/tools/cli-flags.tsv"
+
+  "$BASH" "$copy/tools/generate-cli.sh" >/dev/null
+
+  local output
+  output=$(
+    # shellcheck source=/dev/null
+    source "$copy/src/console/header.sh"
+    bashunit::console_header::print_test_options
+  )
+  local expected
+  expected=$(printf 'Options:\n\nExecution:\n  %-29s%s\n                              %s' \
+    "--probe" "$description" "$continuation")
+  assert_same "$expected" "$output"
 }
