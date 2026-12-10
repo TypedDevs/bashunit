@@ -12,22 +12,37 @@ function set_up_before_script() {
 # One "<name> <lines> <file>" line per shell function under $1/src.
 #
 # A function starts at a column-0 `function <name>() {` and ends at the next
-# column-0 `}`, both lines counted. Anything else is not a shell function:
-# src/coverage/rules_awk.sh holds awk functions, which take parameters.
+# line that is only a column-0 `}`, both lines counted. Anything else is not a
+# shell function: src/coverage/rules_awk.sh holds awk functions, which take
+# parameters. Heredoc bodies are skipped, or a function template printed from
+# one would end the function that prints it.
 function _function_lengths() { # $1 = dir holding src/
   find "$1/src" -name '*.sh' -type f -print0 | xargs -0 awk '
-    FNR == 1 { name = "" }
+    FNR == 1 { name = ""; heredoc = "" }
+    heredoc != "" {
+      line = $0
+      if (strip_tabs) sub(/^\t+/, "", line)
+      if (line == heredoc) heredoc = ""
+      next
+    }
     /^function [^ ]+\(\) *\{/ {
       name = $2
       sub(/\(\).*$/, "", name)
       start = FNR
       next
     }
-    /^}/ && name != "" {
+    /^}[[:space:]]*$/ && name != "" {
       file = FILENAME
       sub(/^.*\/src\//, "src/", file)
       print name, FNR - start + 1, file
       name = ""
+      next
+    }
+    /^[[:space:]]*#/ { next }
+    match($0, /<<-?[ ]*["\047]?[A-Za-z_][A-Za-z_0-9]*/) && substr($0, RSTART - 1, 1) != "<" {
+      heredoc = substr($0, RSTART, RLENGTH)
+      strip_tabs = (heredoc ~ /^<<-/)
+      sub(/^<<-?[ ]*["\047]?/, "", heredoc)
     }
   '
 }
@@ -109,6 +124,39 @@ function test_the_scan_ignores_awk_functions_inside_a_shell_file() {
   } >"$dir/src/rules_awk.sh"
 
   assert_empty "$(_function_lengths "$dir")"
+}
+
+function test_the_scan_ignores_a_function_template_inside_a_heredoc() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  mkdir -p "$dir/src"
+  {
+    printf '%s\n' 'function bashunit::probe::write() {'
+    printf '%s\n' "  cat <<'TEMPLATE'"
+    printf '%s\n' 'function test_generated() {'
+    printf '%s\n' '}'
+    printf '%s\n' 'TEMPLATE'
+    printf '%s\n' '  # a comment naming `cat <<EOF` opens nothing'
+    printf '%s\n' '  local here_string'
+    printf '%s\n' '  read -r here_string <<<"TEMPLATE"'
+    printf '%s\n' '}'
+  } >"$dir/src/probe.sh"
+
+  assert_same "bashunit::probe::write 9 src/probe.sh" "$(_function_lengths "$dir")"
+}
+
+function test_the_scan_ignores_a_closing_brace_that_continues_a_string() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  mkdir -p "$dir/src"
+  {
+    printf '%s\n' 'function bashunit::probe::trim() {'
+    printf '%s\n' '  echo "${1%'
+    printf '%s\n' '}" "$2"'
+    printf '%s\n' '}'
+  } >"$dir/src/probe.sh"
+
+  assert_same "bashunit::probe::trim 4 src/probe.sh" "$(_function_lengths "$dir")"
 }
 
 function test_a_function_at_the_limit_passes_without_a_baseline_entry() {
