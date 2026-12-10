@@ -37,7 +37,9 @@ Module paths are under `src/` unless stated otherwise. Verify the current caller
 | `state/payload.sh` | the encoded per-test result payload and the base64 capability probe |
 | `state/parallel.sh` | aggregating per-test result files after a `--parallel` run |
 | `config/index.sh` | aggregator only, sources the `src/config/` module below |
-| `config/env.sh` | all `BASHUNIT_*` defaults/config files, scratch dirs (`_BASHUNIT_RUN_OUTPUT_DIR` + EXIT-trap cleanup); executes at source time |
+| `config/env.sh` | all `BASHUNIT_*` defaults, `.env` and `.bashunitrc` loading; executes at source time |
+| `config/settings.sh` | the `bashunit::env::is_*` readers, terminal width, verbose printing, internal log |
+| `config/scratch.sh` | scratch dirs (`_BASHUNIT_RUN_OUTPUT_DIR` + EXIT-trap cleanup), pinned binaries (`$GREP`, `$CAT`, `$MKTEMP`); executes at source time |
 | `config/rerun.sh` | the `.bashunit/last-failed` cache for `--rerun-failed` |
 | `config/suites.sh` | named `[suite:<name>]` sections in `.bashunitrc` |
 | `config/parallel.sh` | is this run parallel; worker temp tree and stop-on-failure flag file (not `runner/parallel.sh`, which waits on job slots) |
