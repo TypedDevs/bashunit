@@ -9,6 +9,7 @@ FLAGS_FILE="$ROOT_DIR/tools/cli-flags.tsv"
 BASH_COMPLETION="$ROOT_DIR/completions/bashunit.bash"
 ZSH_COMPLETION="$ROOT_DIR/completions/_bashunit"
 TEST_HELP="$ROOT_DIR/src/console/header.sh"
+TEST_DOC="$ROOT_DIR/docs/command-line.md"
 BEGIN_MARKER="# BEGIN GENERATED test flags (tools/generate-cli.sh)"
 END_MARKER="# END GENERATED test flags"
 # A Windows checkout can turn LF into CRLF; the table and scripts are compared
@@ -19,8 +20,8 @@ CARRIAGE_RETURN=$(printf '\r')
 # IFS, `read` merges consecutive tabs, so a truly empty field shifts the columns.
 function generate_cli::load_flags() {
   FLAG_COUNT=0
-  local group names value action description more
-  while IFS=$'\t' read -r group names value action description more || [ -n "$group" ]; do
+  local group names value action description more docs
+  while IFS=$'\t' read -r group names value action description more docs || [ -n "$group" ]; do
     case "$group" in '' | '#'*) continue ;; esac
     if [ -z "$description" ] || [ -z "$more" ]; then
       echo "tools/cli-flags.tsv: expected 6 tab-separated columns in the row for: $names" >&2
@@ -30,12 +31,15 @@ function generate_cli::load_flags() {
     [ "$action" = "-" ] && action=""
     more=${more%"$CARRIAGE_RETURN"}
     [ "$more" = "-" ] && more=""
+    docs=${docs%"$CARRIAGE_RETURN"}
+    [ "$docs" = "-" ] && docs=""
     FLAG_NAMES[FLAG_COUNT]=$names
     FLAG_GROUPS[FLAG_COUNT]=$group
     FLAG_VALUES[FLAG_COUNT]=$value
     FLAG_ACTIONS[FLAG_COUNT]=$action
     FLAG_DESCRIPTIONS[FLAG_COUNT]=$description
     FLAG_CONTINUATIONS[FLAG_COUNT]=$more
+    FLAG_DOC_DESCRIPTIONS[FLAG_COUNT]=$docs
     FLAG_COUNT=$((FLAG_COUNT + 1))
   done <"$FLAGS_FILE"
 }
@@ -95,19 +99,25 @@ function generate_cli::zsh_region() {
   echo "  )"
 }
 
+function generate_cli::flag_label() {
+  local i=$1 name
+  FLAG_LABEL=""
+  for name in ${FLAG_NAMES[i]}; do
+    if [ -z "$FLAG_LABEL" ]; then FLAG_LABEL=$name; else FLAG_LABEL="$FLAG_LABEL, $name"; fi
+  done
+  if [ -n "${FLAG_VALUES[i]}" ]; then FLAG_LABEL="$FLAG_LABEL ${FLAG_VALUES[i]}"; fi
+}
+
 function generate_cli::help_text() {
-  local i name label group=""
+  local i label group=""
   printf 'Options:\n'
   for ((i = 0; i < FLAG_COUNT; i++)); do
     if [ "${FLAG_GROUPS[i]}" != "$group" ]; then
       group=${FLAG_GROUPS[i]}
       printf '\n%s:\n' "$group"
     fi
-    label=""
-    for name in ${FLAG_NAMES[i]}; do
-      if [ -z "$label" ]; then label=$name; else label="$label, $name"; fi
-    done
-    if [ -n "${FLAG_VALUES[i]}" ]; then label="$label ${FLAG_VALUES[i]}"; fi
+    generate_cli::flag_label "$i"
+    label=$FLAG_LABEL
     if [ "${#label}" -gt 29 ]; then
       printf '  %s\n                              %s\n' "$label" "${FLAG_DESCRIPTIONS[i]}"
     else
@@ -126,18 +136,41 @@ function generate_cli::help_region() {
   printf "function bashunit::console_header::print_test_options() {\n  printf '%%s\\\\n' '%s'\n}\n" "$options"
 }
 
+function generate_cli::docs_region() {
+  local i label description
+  printf '| Option | Description |\n|--------|-------------|\n'
+  for ((i = 0; i < FLAG_COUNT; i++)); do
+    generate_cli::flag_label "$i"
+    label=$(printf '%s' "$FLAG_LABEL" | sed 's/|/\\|/g')
+    description=${FLAG_DOC_DESCRIPTIONS[i]}
+    if [ -z "$description" ]; then
+      description=${FLAG_DESCRIPTIONS[i]}
+      if [ -n "${FLAG_CONTINUATIONS[i]}" ]; then
+        description="$description ${FLAG_CONTINUATIONS[i]}"
+      fi
+    fi
+    description=$(printf '%s' "$description" | sed 's/|/\\|/g')
+    printf '| `%s` | %s |\n' "$label" "$description"
+  done
+}
+
 # Replaces the lines between the marker comments of $1 with the contents of $2,
 # writing the result to $3. The markers keep their own indentation.
 function generate_cli::splice() {
   local target=$1 region=$2 out=$3
+  local begin=$BEGIN_MARKER end=$END_MARKER
+  if [ "$target" = "$TEST_DOC" ]; then
+    begin="<!-- BEGIN GENERATED test flags -->"
+    end="<!-- END GENERATED test flags -->"
+  fi
   local begins ends
-  begins=$(grep -cF "$BEGIN_MARKER" "$target" || true)
-  ends=$(grep -cF "$END_MARKER" "$target" || true)
+  begins=$(grep -cF "$begin" "$target" || true)
+  ends=$(grep -cF "$end" "$target" || true)
   if [ "$begins" != 1 ] || [ "$ends" != 1 ]; then
-    echo "${target#"$ROOT_DIR"/}: expected one '$BEGIN_MARKER' and one '$END_MARKER' line" >&2
+    echo "${target#"$ROOT_DIR"/}: expected one '$begin' and one '$end' line" >&2
     exit 1
   fi
-  awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v region="$region" '
+  awk -v begin="$begin" -v end="$end" -v region="$region" '
     { sub(/\r$/, "") }
     index($0, begin) { print; while ((getline line < region) > 0) print line; skipping = 1; next }
     index($0, end) { skipping = 0 }
@@ -165,14 +198,16 @@ function generate_cli::main() {
   generate_cli::bash_region >"$work/bash.region"
   generate_cli::zsh_region >"$work/zsh.region"
   generate_cli::help_region >"$work/help.region"
+  generate_cli::docs_region >"$work/docs.region"
 
   local stale=0 pair target region
   for pair in "$BASH_COMPLETION:$work/bash.region" "$ZSH_COMPLETION:$work/zsh.region" \
-    "$TEST_HELP:$work/help.region"; do
+    "$TEST_HELP:$work/help.region" "$TEST_DOC:$work/docs.region"; do
     target=${pair%%:*}
     region=${pair#*:}
     generate_cli::splice "$target" "$region" "$work/out"
-    if ! tr -d '\r' <"$target" | cmp -s - "$work/out"; then
+    tr -d '\r' <"$target" >"$work/current"
+    if ! cmp -s "$work/current" "$work/out"; then
       if [ "$check" = true ]; then
         echo "Out of date: ${target#"$ROOT_DIR"/} (run tools/generate-cli.sh)" >&2
         stale=1

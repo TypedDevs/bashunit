@@ -175,9 +175,10 @@ function test_generated_completions_are_up_to_date() {
 function test_generator_check_names_the_stale_file_after_a_table_edit() {
   local copy
   copy=$(bashunit::temp_dir)
-  mkdir -p "$copy/tools" "$copy/completions" "$copy/src/console"
+  mkdir -p "$copy/tools" "$copy/completions" "$copy/src/console" "$copy/docs"
   cp tools/generate-cli.sh "$copy/tools/"
   cp src/console/header.sh "$copy/src/console/"
+  cp docs/command-line.md "$copy/docs/"
   cp completions/bashunit.bash completions/_bashunit "$copy/completions/"
   sed 's/Run tests sequentially/Run the tests one at a time/' tools/cli-flags.tsv >"$copy/tools/cli-flags.tsv"
 
@@ -188,15 +189,17 @@ function test_generator_check_names_the_stale_file_after_a_table_edit() {
   assert_general_error "" "" "$ec"
   assert_contains "Out of date: completions/_bashunit" "$output"
   assert_contains "Out of date: src/console/header.sh" "$output"
+  assert_contains "Out of date: docs/command-line.md" "$output"
   assert_not_contains "completions/bashunit.bash" "$output"
 }
 
 function test_generator_escapes_quotes_brackets_and_backslashes_for_zsh() {
   local copy
   copy=$(bashunit::temp_dir)
-  mkdir -p "$copy/tools" "$copy/completions" "$copy/src/console"
+  mkdir -p "$copy/tools" "$copy/completions" "$copy/src/console" "$copy/docs"
   cp tools/generate-cli.sh "$copy/tools/"
   cp src/console/header.sh "$copy/src/console/"
+  cp docs/command-line.md "$copy/docs/"
   cp completions/bashunit.bash completions/_bashunit "$copy/completions/"
   printf '%s\t%s\t%s\t%s\t%s\t%s' "Execution" "--probe" "-" "-" "Don't [x] a\\b" "-" >"$copy/tools/cli-flags.tsv"
 
@@ -216,9 +219,10 @@ function test_generator_escapes_quotes_brackets_and_backslashes_for_zsh() {
 function test_generated_help_keeps_literal_shell_characters() {
   local copy
   copy=$(bashunit::temp_dir)
-  mkdir -p "$copy/tools" "$copy/completions" "$copy/src/console"
+  mkdir -p "$copy/tools" "$copy/completions" "$copy/src/console" "$copy/docs"
   cp tools/generate-cli.sh "$copy/tools/"
   cp src/console/header.sh "$copy/src/console/"
+  cp docs/command-line.md "$copy/docs/"
   cp completions/bashunit.bash completions/_bashunit "$copy/completions/"
   local description="Don't [x] a\\b"
   # shellcheck disable=SC2016
@@ -238,4 +242,45 @@ function test_generated_help_keeps_literal_shell_characters() {
   expected=$(printf 'Options:\n\nExecution:\n  %-29s%s\n                              %s' \
     "--probe" "$description" "$continuation")
   assert_same "$expected" "$output"
+}
+
+function test_generated_docs_escape_pipes_and_keep_docs_only_markdown() {
+  local copy
+  copy=$(bashunit::temp_dir)
+  mkdir -p "$copy/tools" "$copy/completions" "$copy/src/console" "$copy/docs"
+  cp tools/generate-cli.sh "$copy/tools/"
+  cp src/console/header.sh "$copy/src/console/"
+  cp docs/command-line.md "$copy/docs/"
+  cp completions/bashunit.bash completions/_bashunit "$copy/completions/"
+  local docs_description='Use [`example`](https://example.test/) | alternative'
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "Execution" "--probe" "<N|auto>" "-" "Shared description" "-" "$docs_description" >"$copy/tools/cli-flags.tsv"
+
+  "$BASH" "$copy/tools/generate-cli.sh" >/dev/null
+
+  assert_file_contains "$copy/docs/command-line.md" \
+    '| `--probe <N\|auto>` | Use [`example`](https://example.test/) \| alternative |'
+  assert_file_not_contains "$copy/src/console/header.sh" "https://example.test/"
+  assert_file_not_contains "$copy/completions/_bashunit" "https://example.test/"
+}
+
+function test_a_docs_only_description_edit_marks_only_the_docs_stale() {
+  local copy
+  copy=$(bashunit::temp_dir)
+  mkdir -p "$copy/tools" "$copy/completions" "$copy/src/console" "$copy/docs"
+  cp tools/generate-cli.sh "$copy/tools/"
+  cp src/console/header.sh "$copy/src/console/"
+  cp docs/command-line.md "$copy/docs/"
+  cp completions/bashunit.bash completions/_bashunit "$copy/completions/"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "Execution" "--probe" "-" "-" "Shared description" "-" "First docs description" >"$copy/tools/cli-flags.tsv"
+  "$BASH" "$copy/tools/generate-cli.sh" >/dev/null
+  sed 's/First docs description/Second docs description/' "$copy/tools/cli-flags.tsv" >"$copy/flags.tsv"
+  mv "$copy/flags.tsv" "$copy/tools/cli-flags.tsv"
+
+  local output ec=0
+  output=$("$BASH" "$copy/tools/generate-cli.sh" --check 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_same "Out of date: docs/command-line.md (run tools/generate-cli.sh)" "$output"
 }
