@@ -60,7 +60,7 @@ Snapshots	--snapshot-prune	-	-	Delete unused snapshots (requires a full run)	-
 Coverage	--coverage	-	-	Enable code coverage tracking	-
 Coverage	--coverage-paths	<paths>	:paths:_files	Source paths to track (default: auto-discover)	-
 Coverage	--coverage-exclude	<pats>	:pattern:	Patterns to exclude (comma-separated)	-
-Coverage	--coverage-report	[file]	:file:_files	Write LCOV (default: coverage/lcov.info)	-
+Coverage	--coverage-report	[file]	::file:_files	Write LCOV (default: coverage/lcov.info)	-
 Coverage	--coverage-report-html	[dir]	::dir:_files	Write HTML (default: coverage/html)	-
 Coverage	--coverage-report-cobertura	[file]	::file:_files	Write Cobertura XML for GitLab/Azure/Jenkins	Default: coverage/cobertura.xml
 Coverage	--coverage-min	<pct>	:percent:	Fail if coverage is below this percentage	-

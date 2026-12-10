@@ -16,7 +16,7 @@ END_MARKER="# END GENERATED test flags"
 function generate_cli::load_flags() {
   FLAG_COUNT=0
   local group names value action description more
-  while IFS=$'\t' read -r group names value action description more; do
+  while IFS=$'\t' read -r group names value action description more || [ -n "$group" ]; do
     case "$group" in '' | '#'*) continue ;; esac
     if [ -z "$description" ] || [ -z "$more" ]; then
       echo "tools/cli-flags.tsv: expected 6 tab-separated columns in the row for: $names" >&2
@@ -59,7 +59,7 @@ function generate_cli::bash_region() {
 
 # sed, not ${var//pat/rep}: how a replacement treats backslashes changed in Bash 4.3.
 function generate_cli::zsh_escape() {
-  ZSH_ESCAPED=$(printf '%s\n' "$1" | sed -e "s/'/'\\\\''/g" -e 's/\[/\\[/g' -e 's/\]/\\]/g')
+  ZSH_ESCAPED=$(printf '%s\n' "$1" | sed -e 's/\\/\\\\/g' -e "s/'/'\\\\''/g" -e 's/\[/\\[/g' -e 's/\]/\\]/g')
 }
 
 function generate_cli::zsh_region() {

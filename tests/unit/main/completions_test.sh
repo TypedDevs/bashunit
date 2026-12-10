@@ -166,7 +166,7 @@ function test_flag_table_matches_main_sh() {
 function test_generated_completions_are_up_to_date() {
   local output
   local ec=0
-  output=$(tools/generate-cli.sh --check 2>&1) || ec=$?
+  output=$("$BASH" tools/generate-cli.sh --check 2>&1) || ec=$?
 
   assert_same "" "$output"
   assert_successful_code "" "" "$ec"
@@ -182,9 +182,30 @@ function test_generator_check_names_the_stale_file_after_a_table_edit() {
 
   local output
   local ec=0
-  output=$("$copy/tools/generate-cli.sh" --check 2>&1) || ec=$?
+  output=$("$BASH" "$copy/tools/generate-cli.sh" --check 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
   assert_contains "Out of date: completions/_bashunit" "$output"
   assert_not_contains "completions/bashunit.bash" "$output"
+}
+
+function test_generator_escapes_quotes_brackets_and_backslashes_for_zsh() {
+  local copy
+  copy=$(bashunit::temp_dir)
+  mkdir -p "$copy/tools" "$copy/completions"
+  cp tools/generate-cli.sh "$copy/tools/"
+  cp completions/bashunit.bash completions/_bashunit "$copy/completions/"
+  printf '%s\t%s\t%s\t%s\t%s\t%s' "Execution" "--probe" "-" "-" "Don't [x] a\\b" "-" >"$copy/tools/cli-flags.tsv"
+
+  "$BASH" "$copy/tools/generate-cli.sh" >/dev/null
+
+  assert_file_contains "$copy/completions/_bashunit" "'--probe[Don'\\''t \\[x\\] a\\\\b]'"
+  if command -v zsh >/dev/null 2>&1; then
+    {
+      sed -n '/BEGIN GENERATED/,/END GENERATED/p' "$copy/completions/_bashunit"
+      # shellcheck disable=SC2016 # zsh expands it, not this shell
+      printf '%s\n' 'print -r -- "${test_flag_specs[1]}"'
+    } >"$copy/probe.zsh"
+    assert_same "--probe[Don't \\[x\\] a\\\\b]" "$(zsh "$copy/probe.zsh")"
+  fi
 }

@@ -125,7 +125,7 @@ _bashunit() {
     '--coverage[Enable code coverage tracking]'
     '--coverage-paths[Source paths to track (default: auto-discover)]:paths:_files'
     '--coverage-exclude[Patterns to exclude (comma-separated)]:pattern:'
-    '--coverage-report[Write LCOV (default: coverage/lcov.info)]:file:_files'
+    '--coverage-report[Write LCOV (default: coverage/lcov.info)]::file:_files'
     '--coverage-report-html[Write HTML (default: coverage/html)]::dir:_files'
     '--coverage-report-cobertura[Write Cobertura XML for GitLab/Azure/Jenkins]::file:_files'
     '--coverage-min[Fail if coverage is below this percentage]:percent:'
