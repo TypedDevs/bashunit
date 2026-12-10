@@ -9,7 +9,7 @@ function bashunit::console_results::print_successful_test() {
   shift
 
   # Pure-bash concatenation (the printf only did %s substitution) to avoid a
-  # $(...) fork per passing test (#764).
+  # $(...) fork per passing test.
   local line
   if [ -z "$*" ]; then
     line="${_BASHUNIT_COLOR_PASSED}✓ Passed${_BASHUNIT_COLOR_DEFAULT}: ${test_name}"

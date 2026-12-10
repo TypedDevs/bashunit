@@ -13,10 +13,8 @@ function bashunit::reports::__xml_escape() {
     | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' -e "s/'/\&apos;/g"
 }
 
-# Milliseconds to "S.mmm" seconds, written into the slot below. Pure bash on
-# purpose: the previous `env LC_ALL=C awk` call (needed so the radix stays a
-# dot, #912) forked once per testcase; printf with a literal dot is
-# locale-immune and free.
+# Format S.mmm seconds with a literal decimal point, avoiding locale-dependent
+# output and an external calculation for each testcase.
 _BASHUNIT_REPORTS_MS_TO_S_OUT=""
 function bashunit::reports::__ms_to_s() {
   local ms="${1:-0}"
@@ -120,10 +118,8 @@ function bashunit::reports::print_junit_xml() {
       total_failures=$((total_failures + 1))
       local escaped_message plain_message msg_head
       escaped_message=$(bashunit::reports::__xml_escape "$failure_message")
-      # The first informative line as @message: many consumers show only the
-      # attribute, and a constant "Test failed" there hid the real reason
-      # (#1016). The "✗ Failed: <name>" banner repeats the name attribute, so
-      # when a further line exists that one speaks for the failure instead.
+      # Consumers often show only @message. Prefer the first informative line after
+      # the failure banner, which repeats the test name.
       plain_message=$(bashunit::reports::__strip_ansi "$failure_message")
       msg_head="${plain_message%%$'\n'*}"
       case "$msg_head" in

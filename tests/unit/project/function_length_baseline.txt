@@ -1,4 +1,4 @@
-assert_exec 164
+assert_exec 160
 bashunit::console_results::render_result 190
 bashunit::coverage::generate_file_html 343
 bashunit::coverage::generate_index_html 374
@@ -10,8 +10,8 @@ bashunit::helper::build_provider_map 243
 bashunit::helper::build_tags_map 107
 bashunit::main::cmd_bench 159
 bashunit::main::validate_config_or_exit 166
-bashunit::reports::generate_report_html 192
-bashunit::reports::print_junit_xml 153
+bashunit::reports::generate_report_html 178
+bashunit::reports::print_junit_xml 151
 bashunit::runner::call_test_functions 183
 bashunit::runner::detect_runtime_error 103
 bashunit::runner::parse_data_provider_args 134

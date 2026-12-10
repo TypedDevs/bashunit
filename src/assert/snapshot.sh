@@ -118,16 +118,9 @@ function bashunit::snapshot::collect_unused() {
     return 1
   fi
 
-  # A snapshot is named "<normalized test file>.<normalized function>.snapshot",
-  # so it can be attributed to the test file that owns it. Only the files this
-  # run discovered are considered: running one file or one directory must not
-  # report every snapshot belonging to the files it did not run.
-  #
-  # That leaves one class no run can ever own: a snapshot whose test file was
-  # deleted or renamed. No run discovers it, so the check below skipped it
-  # forever and neither flag could see the most common kind of dead snapshot
-  # (#1194). Disk decides that case, per snapshots dir, in the loop further
-  # down -- an owner that exists but was not selected is still left alone.
+  # Snapshot names identify their normalized test file and function. Consider
+  # selected files and snapshots whose owners were deleted or renamed. A live
+  # owner outside this selection must keep its snapshots.
   local owners=""
   for path in "$@"; do
     [ -f "$path" ] || continue

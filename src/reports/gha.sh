@@ -5,29 +5,16 @@
 function bashunit::reports::__gha_encode() {
   local text="$1"
   text=$(bashunit::reports::__strip_ansi "$text")
-  # Percent-encode reserved chars per GHA workflow-commands spec.
-  # Bash 3.0+ parameter expansion avoids extra awk/sed calls.
-  # Order matters: encode '%' first so the sequences we inject stay literal.
-  # `[%]`, not `%`: Bash 3.0 reads the `%` right after `//` as the anchor-to-end
-  # syntax with an empty pattern, appending the replacement instead of
-  # substituting -- `100% and 50%` came out as `100% and 50%%25`, so an
-  # annotation reached GitHub unencoded (#1121). Same trap as #1119 with `#`.
+  # Encode % before adding escape sequences. Bash 3.0 needs [%] after // because
+  # a bare % is the anchor-to-end syntax rather than a literal pattern.
   text="${text//[%]/%25}"
   text="${text//$'\r'/%0D}"
   text="${text//$'\n'/%0A}"
   printf '%s' "$text"
 }
 
-##
-# A property VALUE carries a stricter rule than the message: GitHub splits the
-# property list on `,` and a key from its value on `=`, and the spec also
-# reserves `:`. A `set_test_title` holding a comma therefore ended the title
-# there and turned the remainder into an invented property.
-#
-# Built on the message encoder, so `%` is already encoded first and the `%3A`
-# and `%2C` added here stay literal -- and it inherits the `[%]` workaround for
-# Bash 3.0 reading a bare `%` after `//` as anchor-to-end (#1121).
-##
+# Properties also reserve commas, colons and equals signs. Build on the message
+# encoder so percent encoding precedes injected %3A and %2C sequences.
 function bashunit::reports::__gha_encode_property() {
   local text
   text=$(bashunit::reports::__gha_encode "$1")
