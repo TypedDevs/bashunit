@@ -6,27 +6,29 @@
 # becomes a watched directory rather than an error.
 #
 # The expected set is derived from cmd_test's own parser instead of being
-# repeated here: an option takes a value there precisely when its case arm ends
-# in an unconditional `shift`.
+# repeated here: an option takes a value when its case arm unconditionally
+# consumes two words, or shifts once in the suite pre-scan.
 
-# Options whose case arm in the parse loop shifts. Two sources, because --suite
+# Options whose case arm consumes a value. Two sources, because --suite
 # is resolved by the pre-scan in apply_suites and removed from argv before the
 # main loop sees it.
 function option_values_expected() {
   {
-    awk '/# Parse test-specific options/,/^  done$/' src/main/test.sh
+    awk '/^function bashunit::main::parse_test_([[:alpha:]_]+_option|options)\(\)/,/^}$/' src/main/test.sh
     awk '/^function bashunit::main::apply_suites\(\)/,/^}$/' src/main/test.sh
   } |
     awk '
+      /^function bashunit::main::parse_test_options\(\)/ { argv_loop = 1 }
+      /^}$/ { argv_loop = 0 }
       /^[[:space:]]+--?[a-zA-Z][a-zA-Z0-9-]*( \| --?[a-zA-Z][a-zA-Z0-9-]*)*\)$/ {
         arm = $0
         sub(/\)$/, "", arm)
         gsub(/[[:space:]]/, "", arm)
         next
       }
-      # Only an unconditional shift at the arm body indent counts: --debug
-      # shifts one level deeper, inside a conditional, and takes an optional
-      # value rather than a required one.
+      # Optional values only consume a second word inside a conditional.
+      argv_loop && /^      _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2$/ { if (arm != "") print arm }
+      !argv_loop && /^    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2$/ { if (arm != "") print arm }
       /^      shift$/ { if (arm != "") print arm }
       /^[[:space:]]+;;$/ { arm = "" }
     ' |
