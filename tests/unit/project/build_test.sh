@@ -323,8 +323,9 @@ function test_built_binary_contains_no_source_lines() {
   assert_equals "0" "$(grep -c '^source ' "$build_dir/bashunit")"
 }
 
-# Splitting the runner's long functions into phases (#1505, #1506, #1507)
-# grows the build past 672 KiB; keep the 32 KiB growth steps.
+# main built to 687673 bytes, 455 under the 672 KiB step, before the runner's
+# long functions were split into phases (#1505, #1506, #1507), each adding
+# under 4 KB; keep the 32 KiB growth steps.
 function test_built_binary_stays_below_704_kib() {
   if ! build_optimizer_is_available; then
     bashunit::skip "shfmt and jq are required for standalone optimization"
