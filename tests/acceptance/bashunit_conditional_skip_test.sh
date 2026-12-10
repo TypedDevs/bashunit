@@ -4,14 +4,13 @@
 # had to remember `&& return`. The conditional helpers below do both.
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   FIXTURE="tests/acceptance/fixtures/test_bashunit_conditional_skip.sh"
   OS_FIXTURE="tests/acceptance/fixtures/test_bashunit_skip_on.sh"
 }
 
 function run_fixture() { # $1 = extra flags, $2 = fixture
   # shellcheck disable=SC2086
-  NO_COLOR=1 ./bashunit $1 --env "$TEST_ENV_FILE" "${2:-$FIXTURE}" 2>&1 || true
+  NO_COLOR=1 run_bashunit $1 "${2:-$FIXTURE}" 2>&1 || true
 }
 
 function test_skip_if_marks_the_test_skipped_and_stops_the_body() {
@@ -77,7 +76,7 @@ function test_skip_on_an_unknown_os_is_a_usage_error() {
 function test_reports_carry_the_skipped_tests() {
   local report
   report="$(bashunit::temp_file)"
-  NO_COLOR=1 ./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  NO_COLOR=1 run_bashunit --no-parallel \
     --report-junit "$report" "$FIXTURE" >/dev/null 2>&1 || true
 
   assert_contains 'skipped="6"' "$(cat "$report")"

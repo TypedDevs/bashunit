@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   FIXTURE="tests/acceptance/fixtures/test_bashunit_random_order.sh"
 }
 
@@ -11,7 +10,7 @@ function order_of() {
   local order_file
   order_file="$(mktemp)"
   BASHUNIT_TEST_ORDER_FILE="$order_file" \
-    ./bashunit --no-parallel --env "$TEST_ENV_FILE" "$@" "$FIXTURE" >/dev/null 2>&1
+    run_bashunit --no-parallel "$@" "$FIXTURE" >/dev/null 2>&1
   tr '\n' ' ' <"$order_file" | sed 's/ *$//'
   rm -f "$order_file"
 }
@@ -35,7 +34,7 @@ function test_random_order_reorders_tests() {
 function test_random_order_prints_the_seed_for_replay() {
   local output
   output="$(BASHUNIT_TEST_ORDER_FILE="$(mktemp)" \
-    ./bashunit --no-parallel --env "$TEST_ENV_FILE" --random-order --seed 42 "$FIXTURE")"
+    run_bashunit --no-parallel --random-order --seed 42 "$FIXTURE")"
 
   assert_contains "Randomized with seed:" "$output"
 }
@@ -43,7 +42,7 @@ function test_random_order_prints_the_seed_for_replay() {
 function test_random_order_prints_a_generated_seed_when_none_given() {
   local output
   output="$(BASHUNIT_TEST_ORDER_FILE="$(mktemp)" \
-    ./bashunit --no-parallel --env "$TEST_ENV_FILE" --random-order "$FIXTURE")"
+    run_bashunit --no-parallel --random-order "$FIXTURE")"
 
   assert_contains "Randomized with seed:" "$output"
 }
@@ -51,7 +50,7 @@ function test_random_order_prints_a_generated_seed_when_none_given() {
 function test_random_order_composes_with_parallel() {
   local output
   output="$(BASHUNIT_TEST_ORDER_FILE="$(mktemp)" \
-    ./bashunit --parallel --env "$TEST_ENV_FILE" --random-order --seed 42 "$FIXTURE")"
+    run_bashunit --parallel --random-order --seed 42 "$FIXTURE")"
 
   assert_contains "8 passed" "$output"
 }
