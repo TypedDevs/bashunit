@@ -39,6 +39,21 @@ function test_reports_nothing_when_every_snapshot_is_used() {
   assert_contains "No unused snapshots" "$output"
 }
 
+function test_reports_nothing_when_no_test_file_is_selected() {
+  rm "$WORKDIR/snap.sh"
+
+  local ec=0
+  local output
+  output=$(cd "$WORKDIR" && "$BASHUNIT_BIN" --no-parallel --skip-env-file \
+    --snapshot-report-unused 2>&1) || ec=$?
+
+  assert_same "1" "$ec"
+  assert_contains "No tests found" "$output"
+  assert_not_contains "nused snapshot" "$output"
+  assert_not_contains "${ORPHAN##*/}" "$output"
+  assert_file_exists "$ORPHAN"
+}
+
 function test_a_snapshot_of_a_test_file_outside_the_run_is_not_reported() {
   # The owner has to be on disk for this to be the case the name describes.
   # Without it the snapshot is an orphan, not a file "outside the run", and the
