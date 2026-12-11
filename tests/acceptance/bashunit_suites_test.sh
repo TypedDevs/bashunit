@@ -33,7 +33,7 @@ RC
 }
 
 function run_in_project() { # $@ = bashunit arguments
-  (cd "$WORKDIR" && "$BIN" --no-color "$@" 2>&1) || true
+  (cd "$WORKDIR" && "$BIN" --no-color "$@" 2>&1)
 }
 
 function test_a_suite_runs_only_its_own_paths() {
@@ -156,16 +156,67 @@ TEST
 function test_probe_outside() { assert_same a a; }
 TEST
 
-  local output
-  output=$(run_in_project --no-parallel --suite unit -f probe)
+  local output ec=0
+  output=$(run_in_project --no-parallel --suite unit -f probe) || ec=$?
+  assert_successful_code "" "" "$ec"
   assert_contains "Probe unit" "$output"
   assert_not_contains "Probe outside" "$output"
 
-  output=$(run_in_project --no-parallel --filter probe --suite unit)
+  ec=0
+  output=$(run_in_project --no-parallel --filter probe --suite unit) || ec=$?
+  assert_successful_code "" "" "$ec"
   assert_contains "Probe unit" "$output"
   assert_not_contains "Probe outside" "$output"
 
-  output=$(run_in_project --no-parallel --suite unit --filter probe tests/outside)
+  ec=0
+  output=$(run_in_project --no-parallel --suite unit --filter probe tests/outside) || ec=$?
+  assert_successful_code "" "" "$ec"
   assert_contains "Probe outside" "$output"
   assert_not_contains "Probe unit" "$output"
+}
+
+function prepare_changed_suite_project() {
+  (
+    cd "$WORKDIR" || exit 1
+    git init -q
+    git symbolic-ref HEAD refs/heads/main
+    git config user.email "test@bashunit.dev"
+    git config user.name "bashunit test"
+    git config commit.gpgsign false
+    git add .
+    git commit -q -m "initial"
+  )
+  printf '\n# changed unit\n' >>"$WORKDIR/tests/unit/a_test.sh"
+  printf '\n# changed acceptance\n' >>"$WORKDIR/tests/acceptance/b_test.sh"
+}
+
+function test_a_changed_ref_keeps_the_suite_paths() {
+  prepare_changed_suite_project
+
+  local output ec=0
+  output=$(run_in_project --suite unit --no-parallel --list --changed HEAD) || ec=$?
+
+  assert_successful_code "" "" "$ec"
+  assert_contains "tests/unit/a_test.sh::test_unit_one" "$output"
+  assert_not_contains "tests/acceptance/b_test.sh" "$output"
+}
+
+function test_an_existing_path_after_changed_replaces_the_suite_paths() {
+  prepare_changed_suite_project
+
+  local output ec=0
+  output=$(run_in_project --suite unit --no-parallel --list --changed tests/acceptance) || ec=$?
+
+  assert_successful_code "" "" "$ec"
+  assert_contains "tests/acceptance/b_test.sh::test_acceptance_one" "$output"
+  assert_not_contains "tests/unit/a_test.sh" "$output"
+}
+
+function test_an_optional_coverage_destination_keeps_the_suite_paths() {
+  local output ec=0
+  output=$(run_in_project --suite unit --no-parallel --list --coverage-report coverage.txt) || ec=$?
+
+  assert_successful_code "" "" "$ec"
+  assert_contains "tests/unit/a_test.sh::test_unit_one" "$output"
+  assert_not_contains "tests/acceptance/b_test.sh" "$output"
 }

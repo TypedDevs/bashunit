@@ -382,6 +382,9 @@ explicit path argument **replaces** the suite's `paths`, keeping its options:
 bashunit --suite unit tests/unit/assert/basic_test.sh
 ```
 
+Option values such as `probe` in `--filter probe` or `HEAD` in
+`--changed HEAD` leave the suite's paths in place.
+
 An unknown name exits non-zero and lists the defined suites; a suite section
 that is not `key = value` exits non-zero quoting the offending line.
 

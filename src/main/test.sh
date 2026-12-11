@@ -2,8 +2,8 @@
 
 # Flag parsing for the default 'test' subcommand.
 
-# The argv the suite pre-scan produces, read by cmd_test below.
 _BASHUNIT_MAIN_SUITE_ARGV=()
+_BASHUNIT_MAIN_SUITE_PATHS_OUT=()
 
 # An explicit path selecting no files must not fall back to another suite.
 _BASHUNIT_MAIN_PATHS_GIVEN=false
@@ -14,23 +14,11 @@ _BASHUNIT_MAIN_PATHS_GIVEN=false
 _BASHUNIT_MAIN_SEED_GIVEN=false
 _BASHUNIT_MAIN_ORDER_GIVEN=false
 
-##
-# Resolves `--suite <name>` (repeatable) and `--list-suites` before the main
-# parse loop and rewrites argv into _BASHUNIT_MAIN_SUITE_ARGV.
-#
-# The suites' own options are placed FIRST, so a flag the caller typed is
-# parsed later and wins -- the documented precedence is
-# CLI flags > suite settings > global .bashunitrc > .env > defaults. An
-# explicit path argument likewise replaces the suites' paths rather than
-# adding to them.
-#
-# `--list-suites` prints and exits here: it is a query about the config file,
-# and nothing below it in the run has anything to add.
-##
+# Prepend suite options so explicit flags win. Keep suite paths out of argv.
 function bashunit::main::apply_suites() {
+  _BASHUNIT_MAIN_SUITE_PATHS_OUT=()
   local -a suite_names=()
   local -a rest=()
-  local -a cli_paths=()
   local has_suite=false
 
   while [ $# -gt 0 ]; do
@@ -51,19 +39,13 @@ function bashunit::main::apply_suites() {
       ;;
     -*)
       rest[${#rest[@]}]="$1"
-      # The value belongs to the option, not to the path list.
-      if bashunit::main::option_takes_value "$1" && [ $# -gt 1 ]; then
-        # --id names the test file, so it still replaces the suite paths.
-        # -a/--assert keeps its old behaviour: suite paths are not appended.
-        if [ "$1" = "--id" ] || [ "$1" = "-a" ] || [ "$1" = "--assert" ]; then
-          cli_paths[${#cli_paths[@]}]="$2"
-        fi
+      # A required value can itself spell --suite or --list-suites.
+      if [ "$#" -gt 1 ] && bashunit::main::option_takes_value "$1"; then
         shift
         rest[${#rest[@]}]="$1"
       fi
       ;;
     *)
-      cli_paths[${#cli_paths[@]}]="$1"
       rest[${#rest[@]}]="$1"
       ;;
     esac
@@ -78,7 +60,6 @@ function bashunit::main::apply_suites() {
   bashunit::suites::load ".bashunitrc"
 
   local -a expanded=()
-  local -a suite_paths=()
   local name entry path
   for name in ${suite_names[@]+"${suite_names[@]}"}; do
     bashunit::suites::resolve "$name"
@@ -89,17 +70,9 @@ function bashunit::main::apply_suites() {
 $_BASHUNIT_SUITE_ARGS_OUT
 EOF
     for path in $_BASHUNIT_SUITE_PATHS_OUT; do
-      suite_paths[${#suite_paths[@]}]="$path"
+      _BASHUNIT_MAIN_SUITE_PATHS_OUT[${#_BASHUNIT_MAIN_SUITE_PATHS_OUT[@]}]="$path"
     done
   done
-
-  # Only when the caller named no path of their own: an explicit path is the
-  # more specific instruction, the same way an explicit flag is.
-  if [ "${#cli_paths[@]}" -eq 0 ]; then
-    for path in ${suite_paths[@]+"${suite_paths[@]}"}; do
-      expanded[${#expanded[@]}]="$path"
-    done
-  fi
 
   _BASHUNIT_MAIN_SUITE_ARGV=(${expanded[@]+"${expanded[@]}"} ${rest[@]+"${rest[@]}"})
 }
@@ -132,12 +105,17 @@ function bashunit::main::cmd_test() {
   local _bashunit_coverage_opt_set=false
   local _rerun_explicit_scope=""
 
-  # Named suites are resolved into plain flags and paths before anything is
-  # parsed, so the loop below never has to know about them.
   bashunit::main::apply_suites "$@"
   set -- ${_BASHUNIT_MAIN_SUITE_ARGV[@]+"${_BASHUNIT_MAIN_SUITE_ARGV[@]}"}
 
   bashunit::main::parse_test_options "$@"
+  if [ "$raw_args_count" -eq 0 ] && [ -z "$exact_id" ] && [ -z "$assert_fn" ]; then
+    local suite_path
+    for suite_path in ${_BASHUNIT_MAIN_SUITE_PATHS_OUT[@]+"${_BASHUNIT_MAIN_SUITE_PATHS_OUT[@]}"}; do
+      raw_args[raw_args_count]="$suite_path"
+      raw_args_count=$((raw_args_count + 1))
+    done
+  fi
   bashunit::main::reconcile_test_options
   bashunit::main::expand_test_paths
   bashunit::main::require_full_run_for_snapshots

@@ -37,7 +37,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 #### Suites
 
-- `--suite` keeps its configured paths when another option is given its required value, so `--suite unit --filter probe` no longer runs tests outside the suite (#1540)
+- Named suites keep their configured paths when options take values, including `--filter probe` and `--changed HEAD` (#1540)
 
 ### Security
 
