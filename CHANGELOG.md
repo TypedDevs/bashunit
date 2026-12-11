@@ -35,6 +35,10 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 - Runs that select no test files skip unused snapshot reporting and pruning, preserving snapshots in the current directory and its subdirectories (#1528)
 
+#### Suites
+
+- Named suites keep their configured paths when options take values, including `--filter probe` and `--changed HEAD` (#1540)
+
 ### Security
 
 - Without `TMPDIR`, each user gets a private `/tmp/bashunit-<uid>` instead of the shared `/tmp/bashunit`. Scratch directories that are symlinks, or owned or writable by another user, are rejected, including under a shared `TMPDIR` (#1471)
