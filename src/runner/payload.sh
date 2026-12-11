@@ -97,7 +97,7 @@ function bashunit::runner::format_subshell_output() {
 
 # Writes the decoded subshell output into _BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT.
 # The empty case (a passing test with no captured output) short-circuits with
-# no subshell at all; only the non-empty path pays the base64 fork (#762/#764).
+# no subshell at all; only the non-empty path pays the base64 fork.
 # Arguments: $1 test_execution_result
 function bashunit::runner::decode_subshell_output() {
   local test_execution_result="$1"

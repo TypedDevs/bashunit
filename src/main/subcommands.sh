@@ -43,11 +43,8 @@ function bashunit::main::cmd_doc() {
         exit 1
       fi
     else
-      # Two ways this never returns: a syntax error makes `source` return
-      # non-zero, which ends the shell because `set -e` is active here, and a
-      # bare `exit` in the file ends it regardless. Either way nothing below
-      # runs, so the marker is what the EXIT trap reports when it was never
-      # cleared (#1181).
+      # A source error under set -e or an explicit exit can prevent this call
+      # from returning. The EXIT trap reports the uncleared bootstrap marker.
       _BASHUNIT_LOADING_BOOTSTRAP="$boot_file"
       # shellcheck disable=SC1090,SC2086
       source "$boot_file" ${BASHUNIT_BOOTSTRAP_ARGS:-}
@@ -65,10 +62,8 @@ function bashunit::main::cmd_doc() {
     exit 0
   fi
 
-  # Mirrors the --custom branch above: an empty answer to a lookup is
-  # indistinguishable from a broken install (#1201). Emptiness is decided here
-  # rather than by a non-zero return from print_asserts, whose status is part
-  # of its contract -- under `set -e` a capturing caller would abort instead.
+  # Decide empty lookup results here. print_asserts keeps its existing return
+  # contract so a set -e caller capturing its output can handle an empty answer.
   local rendered
   rendered=$(bashunit::doc::print_asserts "$filter")
   if [ -n "$rendered" ]; then

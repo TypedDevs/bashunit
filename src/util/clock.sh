@@ -91,7 +91,7 @@ function bashunit::clock::_choose_impl() {
 }
 
 # Returns 0 when the chosen clock impl forks an interpreter (perl/python/node/
-# powershell), so callers can skip optional timing to avoid a per-read fork (#765).
+# powershell), so callers can skip optional timing to avoid a per-read fork.
 function bashunit::clock::is_expensive() {
   [ -n "$_BASHUNIT_CLOCK_NOW_IMPL" ] || bashunit::clock::_choose_impl >/dev/null 2>&1 || true
   case "$_BASHUNIT_CLOCK_NOW_IMPL" in
@@ -184,22 +184,15 @@ function bashunit::clock::shell_time() {
   # Get time directly from the shell variable EPOCHREALTIME (Bash 5+)
   # No `LC_ALL=C` prefix: the value is expanded before the temporary environment
   # applies, so it cannot normalize the decimal separator (callers accept both),
-  # and that form segfaults inside `$()` on Bash 5.3 macOS (#912).
+  # and that form segfaults inside `$()` on Bash 5.3 macOS.
   [ -n "${EPOCHREALTIME+x}" ] && [ -n "$EPOCHREALTIME" ] && echo "$EPOCHREALTIME"
 }
 
 function bashunit::clock::total_runtime_in_milliseconds() {
-  # Every now_to_slot branch yields an integer nanosecond count, so the whole
-  # sum is integer arithmetic the shell can do itself. It used to go through
-  # math::calculate, i.e. `echo | bc`, and staging that pipe is what failed in
-  # #1271 -- leaving the total empty, which the footer then printed as 0ms. A
-  # run's own clock should not depend on a fork it does not need: this is also
-  # one less fork and one less subshell per run.
-  #
-  # The digit guards are not decoration. An unexpected value (a `date` that
-  # printed a literal %N, an interpreter that wrote a warning) would otherwise
-  # reach `$(( ))`, and a bad arithmetic expression is fatal under `set -e`
-  # while the caller is only trying to print a footer.
+  # Clock slots contain integer nanoseconds, so calculate the total without a
+  # subshell or external process. Guard digits before arithmetic because date
+  # can print a literal %N and interpreters can emit warnings. Invalid arithmetic
+  # must not abort a set -e caller while it prints the footer.
   bashunit::clock::now_to_slot || {
     echo ""
     return

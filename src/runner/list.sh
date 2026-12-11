@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # `--list` / `--dry-run`: report which tests a run would execute, without
-# executing any of them (#1007).
+# executing any of them.
 #
 # The listing hooks into load_test_files *after* every selection step (file
 # shuffle, --filter, definition-line ordering, --tag/--exclude-tag,
@@ -31,7 +31,7 @@ function bashunit::runner::list_functions() {
   bashunit::runner::order_functions_for_script "$script" "$fns"
 
   # --list-tags wants only the names, and gets them from the same scan: the map
-  # builder accumulates every tag it sees into _BASHUNIT_SEEN_TAGS (#1265). No
+  # builder accumulates every tag it sees into _BASHUNIT_SEEN_TAGS. No
   # test ids are emitted, so the answer can be piped straight into another
   # command.
   if bashunit::env::is_list_tags_enabled; then

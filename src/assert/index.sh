@@ -16,6 +16,5 @@ source "$BASHUNIT_ROOT_DIR/src/assert/folders.sh"
 source "$BASHUNIT_ROOT_DIR/src/assert/json.sh"
 source "$BASHUNIT_ROOT_DIR/src/assert/snapshot.sh"
 
-# Not assertions, but part of the same public test surface the runner loads.
-# skip_todo moved to src/api/ in #949, where the rest of that surface lives.
+# Doubles share the public test surface loaded with assertions.
 source "$BASHUNIT_ROOT_DIR/src/doubles/index.sh"

@@ -62,45 +62,24 @@ function bashunit::main::require_non_negative_int_or_exit() {
   esac
 }
 
-##
-# Exits non-zero unless the path can be written: either it already exists and is
-# writable, or its parent directory exists and is writable. Reports are produced
-# after the suite has finished, so an unwritable destination used to surface as a
-# raw redirect error on a run that had already reported success (#875).
-# Arguments: $1 - path, $2 - the setting name to quote in the error
-##
-##
-# Exits with the same shape as the writability errors, but says which mistake
-# it was: "cannot be written" sends the reader to permissions, and a directory
-# is almost always a forgotten filename.
-# Arguments: $1 - path, $2 - setting name
-##
+# Report missing filenames separately from unwritable destinations, since a
+# directory suggests an omitted filename rather than a permissions problem.
+# Arguments are the path and setting name.
 function bashunit::main::report_path_is_a_directory() {
   bashunit::main::abort_argument_error "%sError: %s is a directory, not a file: '%s'.%s\n" \
     "$_BASHUNIT_COLOR_FAILED" "${2:-path}" "$1" "$_BASHUNIT_COLOR_DEFAULT"
 }
 
 
-##
-# Reports an unreadable bootstrap file and exits.
-#
-# `-e/--env/--boot` takes "file arg1 arg2", so it splits its value on the first
-# space. That is deliberate, and it makes a path containing a space unusable --
-# but the plain message then names a truncated path the user never typed
-# (`--env "my boot.sh"` reported `'my'`), telling them a file that is right
-# there does not exist. When the whole value is readable, say what happened and
-# name the way out: BASHUNIT_BOOTSTRAP is not split (#1247).
-# Arguments: $1 - the file after the split, $2 - the whole flag value
-##
+# Env flags split file arguments at the first space. When the complete value
+# names a readable file, explain the split and point to BASHUNIT_BOOTSTRAP,
+# which preserves spaces. Arguments are the split file and complete value.
 function bashunit::main::report_unreadable_bootstrap() {
   local boot_file=$1
   local raw=${2-}
 
-  # Name the actual cause. All three used to report "cannot read", which is true
-  # of only one: a directory *is* readable -- the check that rejects it is -f,
-  # not -r -- and for a missing path "cannot read" understates "is not there".
-  # Pointing --env at a directory or mistyping a filename are ordinary mistakes,
-  # and one message sent the reader to permissions for both (#1262).
+  # Distinguish missing paths, directories and unreadable files so the error
+  # identifies the required correction.
   local diagnostic
   diagnostic=$(
     if [ ! -e "$boot_file" ]; then
@@ -130,25 +109,10 @@ function bashunit::main::report_unreadable_bootstrap() {
 }
 
 
-##
-# Aborts unless a positional path argument exists on disk.
-#
-# An empty result is a real answer -- a directory with no test files, a filter
-# matching nothing, an empty shard -- and every one of those keeps saying "No
-# tests found". A path that is not there is a wrong invocation instead, and
-# giving the first answer to the second question sent the reader after test
-# naming, filters and the discovery glob rather than the typo (#1263).
-#
-# Shared by `test` and `bench` on purpose: #1199 closed exactly the gap where
-# the two disagreed about a path that is not there, and a second copy of this
-# rule is how they would drift apart again.
-#
-# Deliberately NOT part of validate_config_or_exit, which runs before argv is
-# expanded: these are positional arguments, not configuration, and they do not
-# exist yet at that point.
-#
-# Arguments: $1 - the path as the caller typed it
-##
+# Shared by test and bench to reject missing positional paths. Existing paths
+# with no matching tests remain valid empty selections.
+# Run after argv expansion because validate_config_or_exit runs before these
+# positional arguments exist. Argument is the path as typed.
 function bashunit::main::require_existing_path_or_exit() {
   local path=$1
 
@@ -199,12 +163,8 @@ function bashunit::main::option_takes_value() {
 }
 
 
-##
-# Exits when a report path names an existing shell script. A report flag whose
-# value was left out takes the next argument, usually a test file, and the
-# report used to overwrite it.
-# Arguments: $1 - path, $2 - setting name
-##
+# Reject report paths naming shell scripts, since an omitted destination can
+# consume the next test path and overwrite it. Arguments are path and setting.
 function bashunit::main::refuse_shell_script_or_exit() {
   # Drop an inline filter (`a_test.sh::test_name`, `a_test.sh:12`) first.
   local script=${1%%::*}
@@ -233,9 +193,7 @@ function bashunit::main::require_writable_path_or_exit() {
   [ "$parent" = "$1" ] && parent="."
   [ -z "$parent" ] && parent="/"
 
-  # A directory satisfies both -e and -w, so it used to pass here and fail much
-  # later inside the writer -- with a raw bash message naming a bashunit source
-  # file, and an exit status of 0 (#1177).
+  # A directory passes -e and -w but cannot be a report file.
   if [ -d "$path" ]; then
     bashunit::main::report_path_is_a_directory "$path" "${2:-}"
   fi
@@ -279,13 +237,8 @@ function bashunit::main::require_creatable_path_or_exit() {
     "${_BASHUNIT_COLOR_FAILED}" "$2" "$path" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
-##
-# Validates the resolved configuration and exits non-zero on a bad value.
-# Runs after flag parsing so it covers both the flags and the BASHUNIT_* env
-# vars, which bypass the parser entirely. The numeric settings are compared with
-# `[ -lt ]`, which errors instead of returning false on a non-integer operand: the
-# job-slot poll looped forever and the rest silently dropped the setting (#873).
-##
+# Validate after flag parsing to cover both CLI values and environment-only
+# settings. Reject invalid numbers before comparisons or worker polling.
 function bashunit::main::validate_config_or_exit() {
   if [ "${BASHUNIT_PARALLEL_JOBS:-0}" != "0" ]; then
     bashunit::main::require_non_negative_int_or_exit \
@@ -308,10 +261,7 @@ function bashunit::main::validate_config_or_exit() {
     bashunit::main::require_non_negative_int_or_exit \
       "${BASHUNIT_COVERAGE_MIN}" "BASHUNIT_COVERAGE_MIN (--coverage-min)"
   fi
-  # Env-only (no CLI flag). Compared with `[ -ge ]` in
-  # bashunit::coverage::get_coverage_class, which errors instead of returning
-  # false on a non-integer operand, leaking a raw shell error into the
-  # coverage report and silently mis-bucketing every file's class (#879).
+  # Validate this env-only number before get_coverage_class compares it with -ge.
   bashunit::main::require_non_negative_int_or_exit \
     "${BASHUNIT_COVERAGE_THRESHOLD_LOW:-$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_LOW}" \
     "BASHUNIT_COVERAGE_THRESHOLD_LOW"
@@ -323,13 +273,8 @@ function bashunit::main::validate_config_or_exit() {
     bashunit::main::require_non_negative_int_or_exit "${BASHUNIT_SEED}" "BASHUNIT_SEED (--seed)"
   fi
 
-  # BASHUNIT_SHARD_INDEX/BASHUNIT_SHARD_TOTAL set directly (e.g. via .bashunitrc)
-  # bypass bashunit::main::set_shard_or_exit's parsing, which only runs on the
-  # --shard flag path. Left unchecked, a non-numeric or zero total reached the
-  # raw arithmetic in main/run.sh as a "division by 0" shell error, and an
-  # out-of-range index silently produced "No tests found" instead of a clear
-  # message -- the same failure shape this function already closed for other
-  # settings (#873, #879).
+  # Direct shard settings bypass --shard parsing. Validate numeric bounds here
+  # before arithmetic can divide by zero or silently produce an empty shard.
   if bashunit::env::is_shard_enabled; then
     bashunit::main::require_non_negative_int_or_exit \
       "${BASHUNIT_SHARD_INDEX}" "BASHUNIT_SHARD_INDEX"
@@ -343,9 +288,7 @@ function bashunit::main::validate_config_or_exit() {
     fi
   fi
 
-  # --changed asks git a question, and both ways of asking it wrongly return
-  # "nothing changed": outside a work tree, and with a ref that does not exist.
-  # Left unchecked that is a green run of zero tests, the #871 failure shape.
+  # Reject invalid git context or refs before an error becomes an empty selection.
   if bashunit::env::is_changed_enabled; then
     if ! bashunit::helper::git_is_repo; then
       bashunit::main::abort_argument_error "%sError: --changed needs a git work tree; '%s' is not inside one.%s\n" \
@@ -368,10 +311,8 @@ function bashunit::main::validate_config_or_exit() {
     fi
   done
 
-  # The coverage writers mkdir -p their target directory, so missing ancestors
-  # are fine; what must fail fast is a target whose first existing ancestor
-  # cannot be written, which otherwise surfaces as a raw mkdir error after the
-  # whole suite already ran (#875).
+  # Writers create missing directories, but fail before tests if the first
+  # existing ancestor cannot be written.
   if [ -n "${BASHUNIT_COVERAGE_REPORT_COBERTURA:-}" ]; then
     bashunit::main::require_creatable_path_or_exit \
       "$BASHUNIT_COVERAGE_REPORT_COBERTURA" "BASHUNIT_COVERAGE_REPORT_COBERTURA"
@@ -388,8 +329,7 @@ function bashunit::main::validate_config_or_exit() {
     fi
   fi
 
-  # An unrecognised name used to fall back to the default renderer without a
-  # word, so `--output tpa` looked like it worked.
+  # Reject unknown renderer names so typos cannot select a default silently.
   case "${BASHUNIT_OUTPUT_FORMAT:-}" in
   '' | text | tap | json | junit) ;;
   *)
@@ -466,15 +406,9 @@ On a shallow clone, fetch it first (git fetch --depth=... origin %s).%s\n" \
   esac
 }
 
-##
-# Validates a `--tag` value and exits non-zero on a malformed expression.
-#
-# A value is a comma-separated list of expressions, each `term&&term&&...` with
-# an optional leading `!` per term. An empty term (`a&&`, `&&`, a bare `!`) can
-# never match, so without this check the flag would silently select nothing —
-# the failure shape #871/#873 closed for other settings.
-# Arguments: $1 - the raw --tag value
-##
+# Validate comma-separated tag expressions with && terms and optional !.
+# Empty terms such as a&&, && or ! cannot match and must fail explicitly.
+# Argument is the raw --tag value.
 function bashunit::main::require_valid_tag_expression_or_exit() {
   local value="${1:-}"
   local IFS=','

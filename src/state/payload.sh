@@ -20,7 +20,7 @@ _BASHUNIT_BASE64_EMPTY_SENTINEL="_BASHUNIT_EMPTY_"
 
 # base64-encodes a field, writing the result into _BASHUNIT_STATE_ENCODED_OUT.
 # Empty values (the common case for title/hook message, and output on a passing
-# test) encode to an empty field with no base64 fork (#762). base64 of "" is ""
+# test) encode to an empty field with no base64 fork. base64 of "" is ""
 # anyway, so this stays wire-compatible.
 _BASHUNIT_STATE_ENCODED_OUT=""
 

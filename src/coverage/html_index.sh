@@ -323,7 +323,7 @@ EOF
       # Filenames reach the markup as text, so they need escaping the same way
       # the source lines rendered by html_file.sh do: `a<b>c.sh` was parsed as
       # a tag and leaked into the document, and `read&write.sh` was invalid
-      # entity syntax (#1254).
+      # entity syntax.
       local esc_name esc_path
       esc_name=$(bashunit::str::html_escape "${display_file##*/}")
       esc_path=$(bashunit::str::html_escape "$display_file")

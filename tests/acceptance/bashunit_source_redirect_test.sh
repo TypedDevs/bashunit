@@ -12,10 +12,6 @@ set -euo pipefail
 # investigations at the fixture (#1137). The directory going missing mid-run is
 # a separate open question; a run should survive it either way.
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 # Two files: the first removes the run's scratch directory while it is being
 # sourced, which is exactly the state the flake produces; the second must still
 # be sourced and run.
@@ -28,7 +24,7 @@ function test_removes_the_scratch_dir() { assert_same 1 1; }' >"$dir/a_killer_te
     >"$dir/b_victim_test.sh"
 
   local output code=0
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel \
     "$dir/a_killer_test.sh" "$dir/b_victim_test.sh" 2>&1)" || code=$?
   output="$(printf '%s' "$output" | strip_ansi)"
 
@@ -48,7 +44,7 @@ function test_removes_it() { assert_same 1 1; }' >"$dir/a_killer_test.sh"
   printf '%s\n' 'function test_runs_anyway() { assert_same 2 2; }' >"$dir/b_victim_test.sh"
 
   local output
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" \
+  output="$(run_bashunit --no-parallel \
     "$dir/a_killer_test.sh" "$dir/b_victim_test.sh" 2>&1 || true)"
   output="$(printf '%s' "$output" | strip_ansi)"
 
@@ -65,7 +61,7 @@ function test_a_real_source_failure_is_still_reported() {
 false' >"$fixture"
 
   local output code=0
-  output="$(./bashunit --no-parallel --env "$TEST_ENV_FILE" "$fixture" 2>&1)" || code=$?
+  output="$(run_bashunit --no-parallel "$fixture" 2>&1)" || code=$?
   output="$(printf '%s' "$output" | strip_ansi)"
 
   assert_same 1 "$code"

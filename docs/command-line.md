@@ -95,70 +95,80 @@ A missing literal path still fails with an error naming the path.
 
 ### Test Options
 
-| Option                         | Description                                      |
-|--------------------------------|--------------------------------------------------|
-| `-a, --assert <fn> <args>`     | Run a standalone assert function (deprecated: use [`bashunit assert`](#assert)) |
-| `-e, --env, --boot <file>`     | Load custom env/bootstrap file (supports args)   |
-| `-f, --filter <name>`          | Only run tests matching name                     |
-| `--id <path::function>`       | Select one test function by its exact ID          |
-| `--exclude-filter <name>`      | Skip tests whose name matches (repeatable)       |
-| `--suite <name>`               | Run a `[suite:<name>]` from `.bashunitrc` (repeatable) |
-| `--sandbox`                    | Fail a test that runs an external command it did not mock |
-| `--sandbox-allow <cmd,...>`    | Commands the sandbox still allows (repeatable)   |
-| `--list-suites`                | Print the suites defined in `.bashunitrc` and exit |
-| `--tag <expr>`                 | Only run tests with matching `@tag`; supports `a&&b` and `!a` |
-| `--exclude-tag <name>`         | Skip tests with matching `@tag` (repeatable)     |
-| `--output <format>`            | Report on stdout: `text` (default), `tap`, `json`, `junit` |
-| `-w, --watch`                  | Watch files and re-run tests on change           |
-| `--log-junit, --report-junit <file>` | Write JUnit XML report                     |
-| `--log-gha <file>`             | Write GitHub Actions workflow-commands log       |
-| `--gha-annotations <mode>`     | Annotations on stdout: `auto` (default), `always` or `never` |
-| `-j, --jobs <N\|auto>`         | Run tests in parallel with max N concurrent jobs (`auto` = CPU cores) |
-| `-p, --parallel`               | Run tests in parallel                            |
-| `--no-parallel`                | Run tests sequentially                           |
-| `-r, --report-html <file>`     | Write HTML report                                |
-| `--report-tap <file>`          | Write TAP version 13 report to a file            |
-| `--report-json <file>`         | Write machine-readable JSON report to a file     |
-| `--report-md <file>`           | Write a Markdown summary (auto-appended to `$GITHUB_STEP_SUMMARY`) |
-| `-R, --run-all`                | Run all assertions (don't stop on first failure) |
-| `-s, --simple`                 | Simple output (dots)                             |
-| `--detailed`                   | Detailed output (default)                        |
-| `-S, --stop-on-failure`        | Stop on first failure                            |
-| `--pass-with-no-tests`         | Exit 0 when the run selects no tests             |
-| `--test-timeout <seconds>`     | Fail a test if it runs longer than N seconds     |
-| `--retry <n>`                  | Re-run a failed test up to N extra times         |
-| `--repeat <n>`                 | Run each selected test N times; it fails if any iteration fails |
-| `--random-order`               | Randomize test execution order                   |
-| `--order-by <mode>`            | Execution order: `defined` (default), `defects` or `random` |
-| `--seed <n>`                   | Seed the shuffle (reproducible); implies `--random-order` |
-| `--shard <i>/<n>`              | Run shard i of n (split suite across runners)    |
-| `--rerun-failed`               | Replay only the tests that failed on the last run |
-| `--changed [<ref>]`            | Run only the test files changed since `<ref>` (default: `origin/HEAD`, then `HEAD`) |
-| `--list`, `--dry-run`          | Print the tests that would run, then exit         |
-| `--list-format <fmt>`          | Rendering for `--list`: `text` (default) or `json` |
-| `--list-tags`                  | Print the tags of the selected files, one per line, then exit |
-| `-u, --snapshot-update`        | Rewrite existing snapshots from the actual value |
-| `--no-snapshot-create`         | Fail on a missing snapshot instead of recording it |
-| `--snapshot-report-unused`     | List snapshot files no test resolved (deletes nothing) |
-| `--snapshot-prune`             | Delete the snapshot files no test resolved (full runs only) |
-| `--show-skipped`               | Show skipped tests summary at end                |
-| `--show-incomplete`            | Show incomplete tests summary at end             |
-| `-vvv, --verbose`              | Show execution details                           |
-| `--debug [file]`               | Enable shell debug mode                          |
-| `--no-output`                  | Suppress all output                              |
-| `--failures-only`              | Only show failures                               |
-| `--fail-on-risky`              | Treat risky tests (no assertions) as failures    |
-| `--fail-on-flaky`              | Treat flaky tests (passed only after a retry) as failures |
-| `--profile`                    | Report the slowest tests after a run             |
-| `--no-progress`                | Suppress real-time progress, show only summary   |
-| `--show-output`                | Show test output on failure (default)            |
-| `--no-output-on-failure`       | Hide test output on failure                      |
-| `--strict`                     | Enable strict shell mode                         |
-| `--skip-env-file`              | Skip `.env` loading, use shell environment only  |
-| `-l, --login`                  | Run tests in login shell context                 |
-| `--no-color`                   | Disable colored output                           |
-| `-h, --help`                   | Show the test help                               |
-| `--coverage*`                  | Nine coverage flags, see [Coverage](#coverage)   |
+<!-- BEGIN GENERATED test flags -->
+| Option | Description |
+|--------|-------------|
+| `--id <path::function>` | Run one exact function and all its provider rows |
+| `-f, --filter <name>` | Only run matching test functions |
+| `--exclude-filter <name>` | Skip matching functions (repeatable) |
+| `--suite <name>` | Use `[suite:<name>]` from `.bashunitrc` (repeatable) |
+| `--list-suites` | Print the suites in .bashunitrc and exit |
+| `--tag <expr>` | Match `@tag` expressions (repeatable, OR logic). Supports `a&&b` (AND) and `!a` (NOT) |
+| `--exclude-tag <name>` | Skip matching `@tag` values (repeatable). Exclusions win over inclusions. |
+| `--rerun-failed` | Replay failures saved in `.bashunit/last-failed` |
+| `--changed [<ref>]` | Select test files changed since `<ref>` (default: `origin/HEAD`, then `HEAD`) |
+| `--list, --dry-run` | Print selected tests without running them |
+| `--list-format <fmt>` | List as `text` (default) or `json`. Also accepts `--list --output json` |
+| `--list-tags` | Print selected tags, one per line, then exit |
+| `--shard <i>/<n>` | Run shard i of n (split the suite across runners) |
+| `-p, --parallel` | Run tests in parallel (unlimited concurrency) |
+| `-j, --jobs <N\|auto>` | Run up to N parallel jobs (auto = CPU cores) |
+| `--no-parallel` | Run tests sequentially |
+| `-R, --run-all` | Run all assertions after a failure |
+| `-S, --stop-on-failure` | Stop on the first failure |
+| `--pass-with-no-tests` | Exit 0 when the run selects no tests |
+| `--test-timeout <seconds>` | Fail tests taking longer than N seconds (0 = off) |
+| `--retry <n>` | Retry failed tests up to N times (0 = off) |
+| `--repeat <n>` | Run each test N times, failing if any run fails |
+| `--order-by <mode>` | Order by `defined` (default), `defects` or `random`. Defects puts the previous run's failures first. |
+| `--random-order` | Randomize test execution order |
+| `--seed <n>` | Seed the shuffle (reproducible); implies `--random-order` |
+| `--strict` | Enable strict shell mode (`set -euo pipefail`) |
+| `--sandbox` | Fail unmocked external commands |
+| `--sandbox-allow <cmd,...>` | Allow commands in the sandbox (repeatable) |
+| `--fail-on-risky` | Fail tests that have no assertions |
+| `--fail-on-flaky` | Fail tests that pass only after a retry |
+| `-w, --watch` | Watch for changes and re-run tests |
+| `--output <format>` | Stdout format: `text` (default), `tap`, `json` or `junit` |
+| `-s, --simple` | Show dots |
+| `--detailed` | Show detailed output (default) |
+| `--failures-only` | Only show failures |
+| `--show-skipped` | Show the skipped tests summary |
+| `--show-incomplete` | Show the incomplete tests summary |
+| `--show-output` | Show test output on failure (default: enabled) |
+| `--no-output-on-failure` | Hide test output on failure |
+| `--no-progress` | Hide real-time progress, show final results |
+| `--no-output` | Suppress all output |
+| `--no-color` | Disable colors (honors `NO_COLOR`) |
+| `-vvv, --verbose` | Show execution details |
+| `--debug [file]` | Enable shell debug mode |
+| `--profile` | Show the slowest tests. Count: `BASHUNIT_PROFILE_COUNT` (default: 10) |
+| `--log-junit, --report-junit <file>` | Write a JUnit XML report |
+| `--log-gha <file>` | Write GitHub Actions annotations to a file |
+| `--gha-annotations <mode>` | Annotate stdout: `auto` (default), `always` or `never`. Auto enables annotations in GitHub Actions. |
+| `-r, --report-html <file>` | Write an HTML report |
+| `--report-tap <file>` | Write a TAP version 13 report |
+| `--report-json <file>` | Write a JSON report |
+| `--report-md <file>` | Write a Markdown summary (auto-appended to `$GITHUB_STEP_SUMMARY`) |
+| `-u, --snapshot-update` | Rewrite snapshots (combine with `--filter`) |
+| `--no-snapshot-create` | Fail on missing snapshots (for CI) |
+| `--snapshot-report-unused` | List unused snapshots (requires a full run) |
+| `--snapshot-prune` | Delete unused snapshots (requires a full run) |
+| `--coverage` | Enable code coverage tracking, see [Coverage](#coverage) |
+| `--coverage-paths <paths>` | Source paths to track (default: auto-discover) |
+| `--coverage-exclude <pats>` | Patterns to exclude (comma-separated) |
+| `--coverage-report [file]` | Write LCOV (default: `coverage/lcov.info`) |
+| `--coverage-report-html [dir]` | Write HTML (default: `coverage/html`) |
+| `--coverage-report-cobertura [file]` | Write Cobertura XML for GitLab/Azure/Jenkins (default: `coverage/cobertura.xml`) |
+| `--coverage-min <pct>` | Fail if coverage is below this percentage |
+| `--coverage-diff <ref>` | Report coverage of lines changed since ref |
+| `--no-coverage-report` | Disable file output, report to the console |
+| `-e, --env, --boot <file>` | Load an env/bootstrap file (supports arguments) |
+| `--skip-env-file` | Skip `.env` loading, use the shell environment |
+| `-l, --login` | Run tests in a login shell |
+| `-h, --help` | Show this help message |
+| `-a, --assert <fn> <args>` | Run a standalone assert function (deprecated: use [`bashunit assert`](#assert)) |
+<!-- END GENERATED test flags -->
 
 `--stop-on-failure` still writes requested reports and `.bashunit/last-failed` for the tests that ran.
 
@@ -973,6 +983,8 @@ executes a *subset of the tests* in those files would still be misleading, so
 the flag is refused alongside `--filter`, `--tag`, `--exclude-tag`, `--shard`,
 `--rerun-failed` and `--changed`.
 
+When no test files are selected, the run skips the unused snapshot report.
+
 ### Snapshot prune
 
 > `bashunit test --snapshot-prune`
@@ -981,6 +993,8 @@ Deletes exactly what the report above lists, printing every path it removes.
 It refuses the same partial runs, and additionally deletes nothing when the run
 has failures: a test that stopped at an earlier assertion never resolved its
 snapshot either, so "unused" there can mean "not run".
+
+When no test files are selected, pruning skips all snapshots and prints why.
 
 See [snapshots](/snapshots#deleting-them).
 

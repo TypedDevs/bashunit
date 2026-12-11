@@ -5,10 +5,7 @@
 # The argv the suite pre-scan produces, read by cmd_test below.
 _BASHUNIT_MAIN_SUITE_ARGV=()
 
-# Whether the caller named a path of their own. Zero test files then means "what
-# you asked for holds no tests", which is an answer; without it the run falls
-# back to BASHUNIT_DEFAULT_PATH, and asking for one directory and being given
-# another one's results is not (#1263).
+# An explicit path selecting no files must not fall back to another suite.
 _BASHUNIT_MAIN_PATHS_GIVEN=false
 
 # Whether this invocation named a seed, and whether it named an order. A seed
@@ -133,256 +130,34 @@ function bashunit::main::cmd_test() {
   local assert_fn=""
   local deprecated_assert_form=""
   local _bashunit_coverage_opt_set=false
+  local _rerun_explicit_scope=""
 
   # Named suites are resolved into plain flags and paths before anything is
   # parsed, so the loop below never has to know about them.
   bashunit::main::apply_suites "$@"
   set -- ${_BASHUNIT_MAIN_SUITE_ARGV[@]+"${_BASHUNIT_MAIN_SUITE_ARGV[@]}"}
 
-  # Parse test-specific options.
-  #
-  # Flag branches assign WITHOUT export and strip the export attribute with
-  # `export -n`: run-mode flags are this-process-only. Everything that reads
-  # them (runner, reporters, parallel workers) runs in this shell or its
-  # subshells, which inherit unexported variables — while exec'd children
-  # (nested bashunit runs: bashunit's own acceptance suite under
-  # `build.sh --verify`, or a user's script under test that calls bashunit)
-  # must NOT inherit the parent's flags (#834, #837). The explicit `export -n`
-  # also clears an export attribute stamped by an allexport .env load.
-  # Pair any newly exported-by-necessity flag with a comment naming the exec'd
-  # consumer, and extend tests/acceptance/fixtures/flag_env_leak/leak_probe.sh.
-  while [ $# -gt 0 ]; do
-    if [ $# -lt 2 ] && bashunit::main::option_takes_value "$1"; then
+  bashunit::main::parse_test_options "$@"
+  bashunit::main::reconcile_test_options
+  bashunit::main::expand_test_paths
+  bashunit::main::require_full_run_for_snapshots
+  bashunit::main::select_rerun_paths
+  _BASHUNIT_TEST_ARGUMENT_ERRORS=false
+  bashunit::main::load_test_bootstrap
+  bashunit::main::dispatch_test_run
+}
+
+_BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=0
+
+# Appends unconsumed arguments to the caller's raw_args array.
+function bashunit::main::parse_test_options() {
+  local parse_option
+  while [ "$#" -gt 0 ]; do
+    if [ "$#" -lt 2 ] && bashunit::main::option_takes_value "$1"; then
       bashunit::main::abort_argument_error 'Error: %s requires a value.\n' "$1"
     fi
+
     case "$1" in
-    -a | --assert)
-      # Superseded by the `bashunit assert` subcommand. The help text has said
-      # "deprecated" since that subcommand landed without ever warning at
-      # runtime, which is how a deprecation stays put forever.
-      #
-      # Not a pure rename: this path goes through cmd_test's parser, so it also
-      # accepts test-level flags (`--env`, `--no-parallel`). `bashunit assert`
-      # forwards everything to the assertion instead. Removing this form needs
-      # that gap closed first.
-      #
-      # Quote back the invocation that was typed: `bashunit -a` reaches here
-      # through the inferred `test` subcommand, and naming a command the user
-      # never ran reads like a warning about something else (#1366).
-      deprecated_assert_form="bashunit $1"
-      if [ "${_SUBCOMMAND_IS_EXPLICIT:-false}" = "true" ]; then
-        deprecated_assert_form="bashunit test $1"
-      fi
-      bashunit::env::warn_deprecated \
-        "\`$deprecated_assert_form\`" "\`bashunit assert\`"
-      assert_fn="$2"
-      shift
-      ;;
-    --id)
-      if [ -z "${2:-}" ] || [ -n "$exact_id" ]; then
-        bashunit::main::abort_argument_error \
-          '%s\n' 'Error: --id requires one path::function value and cannot be repeated.'
-      fi
-      exact_id="$2"
-      shift
-      ;;
-    -f | --filter)
-      filter="$2"
-      shift
-      ;;
-    --exclude-filter)
-      # One flag is one filter. Keep CLI values in an array so a comma in a
-      # function name stays literal; BASHUNIT_EXCLUDE_FILTER keeps its existing
-      # comma-separated configuration format (#1340).
-      _BASHUNIT_CLI_EXCLUDE_FILTERS[_bashunit_cli_exclude_filter_count]="$2"
-      _bashunit_cli_exclude_filter_count=$((_bashunit_cli_exclude_filter_count + 1))
-      # export -n like every other flag (#839): find_total_tests reads this
-      # from a plain subshell, which inherits it without exporting, and a real
-      # export would leak into nested ./bashunit runs.
-      export -n BASHUNIT_EXCLUDE_FILTER
-      shift
-      ;;
-    --tag)
-      bashunit::main::require_valid_tag_expression_or_exit "$2"
-      if [ -z "$tag_filter" ]; then
-        tag_filter="$2"
-      else
-        tag_filter="$tag_filter,$2"
-      fi
-      shift
-      ;;
-    --exclude-tag)
-      if [ -z "$exclude_tag_filter" ]; then
-        exclude_tag_filter="$2"
-      else
-        exclude_tag_filter="$exclude_tag_filter,$2"
-      fi
-      shift
-      ;;
-    --sandbox)
-      BASHUNIT_SANDBOX=true
-      export -n BASHUNIT_SANDBOX
-      ;;
-    --sandbox-allow)
-      # Repeatable and comma separated; both forms end up in one list.
-      if [ -z "$BASHUNIT_SANDBOX_ALLOW" ]; then
-        BASHUNIT_SANDBOX_ALLOW="$2"
-      else
-        BASHUNIT_SANDBOX_ALLOW="$BASHUNIT_SANDBOX_ALLOW,$2"
-      fi
-      export -n BASHUNIT_SANDBOX_ALLOW
-      shift
-      ;;
-    -s | --simple)
-      BASHUNIT_SIMPLE_OUTPUT=true
-      export -n BASHUNIT_SIMPLE_OUTPUT
-      ;;
-    --detailed)
-      BASHUNIT_SIMPLE_OUTPUT=false
-      export -n BASHUNIT_SIMPLE_OUTPUT
-      ;;
-    --output)
-      cli_output_format="$2"
-      BASHUNIT_OUTPUT_FORMAT="$2"
-      export -n BASHUNIT_OUTPUT_FORMAT
-      shift
-      ;;
-    --debug)
-      local output_file="${2:-}"
-      if [ -n "$output_file" ] && [ "${output_file:0:1}" != "-" ] && [ ! -e "$output_file" ]; then
-        exec >"$output_file" 2>&1
-        shift
-      fi
-      set -x
-      ;;
-    -S | --stop-on-failure)
-      # This-process-only: parallel stop uses a flag file and sync stop uses
-      # exit codes, so no child process needs it — exported (including via an
-      # allexport .env load, hence export -n) it leaked into nested bashunit
-      # runs, aborting them before rerun::persist could write
-      # .bashunit/last-failed (broke verify's acceptance tests, #834).
-      BASHUNIT_STOP_ON_FAILURE=true
-      export -n BASHUNIT_STOP_ON_FAILURE
-      ;;
-    --pass-with-no-tests)
-      # Named after jest's and vitest's --passWithNoTests so nobody has to learn
-      # a third spelling for the same idea (#1263).
-      BASHUNIT_PASS_WITH_NO_TESTS=true
-      export -n BASHUNIT_PASS_WITH_NO_TESTS
-      ;;
-    -p | --parallel)
-      BASHUNIT_PARALLEL_RUN=true
-      export -n BASHUNIT_PARALLEL_RUN
-      ;;
-    -j | --jobs)
-      BASHUNIT_PARALLEL_RUN=true
-      export -n BASHUNIT_PARALLEL_RUN
-      # "auto" caps at the detected core count; wait_for_job_slot needs an
-      # integer, so resolve it here rather than leaking the string downstream.
-      if [ "$2" = "auto" ]; then
-        BASHUNIT_PARALLEL_JOBS="$(bashunit::check_os::nproc)"
-        export -n BASHUNIT_PARALLEL_JOBS
-      else
-        BASHUNIT_PARALLEL_JOBS="$2"
-        export -n BASHUNIT_PARALLEL_JOBS
-      fi
-      shift
-      ;;
-    --no-parallel)
-      BASHUNIT_PARALLEL_RUN=false
-      export -n BASHUNIT_PARALLEL_RUN
-      ;;
-    --test-timeout)
-      BASHUNIT_TEST_TIMEOUT="$2"
-      export -n BASHUNIT_TEST_TIMEOUT
-      shift
-      ;;
-    --retry)
-      BASHUNIT_RETRY="$2"
-      export -n BASHUNIT_RETRY
-      shift
-      ;;
-    --repeat)
-      BASHUNIT_REPEAT="$2"
-      export -n BASHUNIT_REPEAT
-      shift
-      ;;
-    --random-order)
-      BASHUNIT_RANDOM_ORDER=true
-      export -n BASHUNIT_RANDOM_ORDER
-      _BASHUNIT_MAIN_ORDER_GIVEN=true
-      ;;
-    --order-by)
-      BASHUNIT_ORDER_BY="$2"
-      export -n BASHUNIT_ORDER_BY
-      _BASHUNIT_MAIN_ORDER_GIVEN=true
-      shift
-      ;;
-    --seed)
-      BASHUNIT_SEED="$2"
-      export -n BASHUNIT_SEED
-      _BASHUNIT_MAIN_SEED_GIVEN=true
-      shift
-      ;;
-    --shard)
-      bashunit::main::set_shard_or_exit "$2"
-      shift
-      ;;
-    --rerun-failed)
-      BASHUNIT_RERUN_FAILED=true
-      export -n BASHUNIT_RERUN_FAILED
-      ;;
-    --changed)
-      BASHUNIT_CHANGED=true
-      export -n BASHUNIT_CHANGED
-      # The ref is optional, so $2 is only taken when it cannot be the run's path
-      # argument: an existing path there is a path, never a ref. A ref that also
-      # names a file on disk has to be written as `--changed ./main` or set
-      # through BASHUNIT_CHANGED_REF.
-      if [ -n "${2:-}" ] && [ "${2#-}" = "${2:-}" ] && [ ! -e "$2" ]; then
-        BASHUNIT_CHANGED_REF="$2"
-        export -n BASHUNIT_CHANGED_REF
-        shift
-      fi
-      ;;
-    --list | --dry-run)
-      BASHUNIT_LIST_TESTS=true
-      export -n BASHUNIT_LIST_TESTS
-      ;;
-    --list-format)
-      cli_list_format="$2"
-      BASHUNIT_LIST_FORMAT="$2"
-      export -n BASHUNIT_LIST_FORMAT
-      shift
-      ;;
-    --list-tags)
-      # Implies --list: the answer comes from scanning the selected files, and
-      # nothing may run to produce it.
-      BASHUNIT_LIST_TAGS=true
-      BASHUNIT_LIST_TESTS=true
-      export -n BASHUNIT_LIST_TAGS
-      export -n BASHUNIT_LIST_TESTS
-      ;;
-    -u | --snapshot-update)
-      BASHUNIT_SNAPSHOT_UPDATE=true
-      export -n BASHUNIT_SNAPSHOT_UPDATE
-      ;;
-    --no-snapshot-create)
-      BASHUNIT_SNAPSHOT_CREATE=false
-      export -n BASHUNIT_SNAPSHOT_CREATE
-      ;;
-    --snapshot-prune)
-      BASHUNIT_SNAPSHOT_PRUNE=true
-      export -n BASHUNIT_SNAPSHOT_PRUNE
-      ;;
-    --snapshot-report-unused)
-      BASHUNIT_SNAPSHOT_REPORT_UNUSED=true
-      export -n BASHUNIT_SNAPSHOT_REPORT_UNUSED
-      ;;
-    -w | --watch)
-      BASHUNIT_WATCH_MODE=true
-      export -n BASHUNIT_WATCH_MODE
-      ;;
     -e | --env | --boot)
       # Support: --env "bootstrap.sh arg1 arg2"
       local boot_file="${2%% *}"
@@ -391,235 +166,499 @@ function bashunit::main::cmd_test() {
         BASHUNIT_BOOTSTRAP_ARGS="$boot_args"
         export -n BASHUNIT_BOOTSTRAP_ARGS
       fi
-      # A missing bootstrap used to leak a raw `source` error, abort the rest of
-      # the parse and exit 0 with no tests run at all (#875).
+      # Validate the bootstrap before sourcing so missing files fail clearly.
       if [ ! -f "$boot_file" ] || [ ! -r "$boot_file" ]; then
         bashunit::main::report_unreadable_bootstrap "$boot_file" "$2"
       fi
       # Export all variables from the env file so they're available in subshells
       # (e.g., process substitution used in load_test_files)
       set -o allexport
-      # Two ways this never returns: a syntax error makes `source` return
-      # non-zero, which ends the shell because `set -e` is active here, and a
-      # bare `exit` in the file ends it regardless. Either way nothing below
-      # runs, so the marker is what the EXIT trap reports when it was never
-      # cleared (#1181).
+      # A source error under set -e or an explicit exit can prevent this call
+      # from returning. The EXIT trap reports the uncleared bootstrap marker.
       _BASHUNIT_LOADING_BOOTSTRAP="$boot_file"
       # shellcheck disable=SC1090,SC2086
       source "$boot_file" ${BASHUNIT_BOOTSTRAP_ARGS:-}
       _BASHUNIT_LOADING_BOOTSTRAP=""
       set +o allexport
-      shift
-      ;;
-    # Report flags are this-process-only: reports are generated by the main
-    # shell after aggregation, no child process reads these. `export -n` also
-    # strips an export attribute inherited from an allexport .env load —
-    # otherwise nested bashunit runs (bashunit's own acceptance tests, or a
-    # user's scripts under test that call bashunit) silently write their own
-    # reports over the parent's files and blow the per-run fork budget (#834).
-    --log-junit | --report-junit)
-      BASHUNIT_LOG_JUNIT="$2"
-      export -n BASHUNIT_LOG_JUNIT
-      shift
-      ;;
-    --log-gha)
-      BASHUNIT_LOG_GHA="$2"
-      export -n BASHUNIT_LOG_GHA
-      shift
-      ;;
-    --gha-annotations)
-      BASHUNIT_GHA_ANNOTATIONS="$2"
-      export -n BASHUNIT_GHA_ANNOTATIONS
-      shift
-      ;;
-    -r | --report-html)
-      BASHUNIT_REPORT_HTML="$2"
-      export -n BASHUNIT_REPORT_HTML
-      shift
-      ;;
-    --report-tap)
-      BASHUNIT_REPORT_TAP="$2"
-      export -n BASHUNIT_REPORT_TAP
-      shift
-      ;;
-    --report-md)
-      BASHUNIT_REPORT_MD="$2"
-      export -n BASHUNIT_REPORT_MD
-      shift
-      ;;
-    --report-json)
-      BASHUNIT_REPORT_JSON="$2"
-      export -n BASHUNIT_REPORT_JSON
-      shift
-      ;;
-    --no-output)
-      BASHUNIT_NO_OUTPUT=true
-      export -n BASHUNIT_NO_OUTPUT
-      ;;
-    -vvv | --verbose)
-      BASHUNIT_VERBOSE=true
-      export -n BASHUNIT_VERBOSE
-      ;;
-    -h | --help)
-      bashunit::console_header::print_test_help
-      exit 0
-      ;;
-    --show-skipped)
-      BASHUNIT_SHOW_SKIPPED=true
-      export -n BASHUNIT_SHOW_SKIPPED
-      ;;
-    --show-incomplete)
-      BASHUNIT_SHOW_INCOMPLETE=true
-      export -n BASHUNIT_SHOW_INCOMPLETE
-      ;;
-    --failures-only)
-      BASHUNIT_FAILURES_ONLY=true
-      export -n BASHUNIT_FAILURES_ONLY
-      ;;
-    --fail-on-risky)
-      BASHUNIT_FAIL_ON_RISKY=true
-      export -n BASHUNIT_FAIL_ON_RISKY
-      ;;
-    --fail-on-flaky)
-      BASHUNIT_FAIL_ON_FLAKY=true
-      export -n BASHUNIT_FAIL_ON_FLAKY
-      ;;
-    --profile)
-      BASHUNIT_PROFILE=true
-      export -n BASHUNIT_PROFILE
-      ;;
-    --show-output)
-      BASHUNIT_SHOW_OUTPUT_ON_FAILURE=true
-      export -n BASHUNIT_SHOW_OUTPUT_ON_FAILURE
-      ;;
-    --no-output-on-failure)
-      BASHUNIT_SHOW_OUTPUT_ON_FAILURE=false
-      export -n BASHUNIT_SHOW_OUTPUT_ON_FAILURE
-      ;;
-    --no-progress)
-      BASHUNIT_NO_PROGRESS=true
-      export -n BASHUNIT_NO_PROGRESS
-      ;;
-    --strict)
-      BASHUNIT_STRICT_MODE=true
-      export -n BASHUNIT_STRICT_MODE
-      ;;
-    -R | --run-all)
-      BASHUNIT_STOP_ON_ASSERTION_FAILURE=false
-      export -n BASHUNIT_STOP_ON_ASSERTION_FAILURE
-      ;;
-    --skip-env-file)
-      BASHUNIT_SKIP_ENV_FILE=true
-      export -n BASHUNIT_SKIP_ENV_FILE
-      ;;
-    -l | --login)
-      BASHUNIT_LOGIN_SHELL=true
-      export -n BASHUNIT_LOGIN_SHELL
-      ;;
-    --no-color)
-      # shellcheck disable=SC2034
-      BASHUNIT_NO_COLOR=true
-      ;;
-    --coverage)
-      # Don't export - prevents nested bashunit runs from inheriting coverage
-      # shellcheck disable=SC2034
-      BASHUNIT_COVERAGE=true
-      ;;
-    --coverage-paths)
-      # shellcheck disable=SC2034
-      BASHUNIT_COVERAGE_PATHS="$2"
-      shift
-      ;;
-    --coverage-exclude)
-      # shellcheck disable=SC2034
-      BASHUNIT_COVERAGE_EXCLUDE="$2"
-      shift
-      ;;
-    --coverage-report)
-      # The value is optional, matching --coverage-report-html below and the
-      # `[file]` notation the docs use. Reading "$2" unconditionally aborted the
-      # run with `$2: unbound variable`, or took a following flag as the path.
-      # shellcheck disable=SC2034
-      case "${2:-}" in
-      '' | -*)
-        BASHUNIT_COVERAGE_REPORT="$_BASHUNIT_DEFAULT_COVERAGE_REPORT"
-        ;;
-      *)
-        BASHUNIT_COVERAGE_REPORT="$2"
-        shift
-        ;;
-      esac
-      _bashunit_coverage_opt_set=true
-      ;;
-    --coverage-min)
-      # shellcheck disable=SC2034
-      BASHUNIT_COVERAGE_MIN="$2"
-      _bashunit_coverage_opt_set=true
-      shift
-      ;;
-    --coverage-diff)
-      # The base ref is required rather than defaulted: an optional value would
-      # make `--coverage-diff tests/` swallow the path as a ref.
-      # shellcheck disable=SC2034
-      BASHUNIT_COVERAGE_DIFF="$2"
-      _bashunit_coverage_opt_set=true
-      shift
-      ;;
-    --no-coverage-report)
-      # shellcheck disable=SC2034
-      BASHUNIT_COVERAGE_REPORT=""
-      ;;
-    --coverage-report-html)
-      # shellcheck disable=SC2034
-      # Use default if no value provided or next arg is a flag
-      if [ -z "${2:-}" ]; then
-        BASHUNIT_COVERAGE_REPORT_HTML="coverage/html"
-      else
-        case "${2:-}" in
-        -*)
-          BASHUNIT_COVERAGE_REPORT_HTML="coverage/html"
-          ;;
-        *)
-          BASHUNIT_COVERAGE_REPORT_HTML="$2"
-          shift
-          ;;
-        esac
-      fi
-      _bashunit_coverage_opt_set=true
-      ;;
-    --coverage-report-cobertura)
-      # shellcheck disable=SC2034
-      # Use default if no value provided or next arg is a flag
-      if [ -z "${2:-}" ]; then
-        BASHUNIT_COVERAGE_REPORT_COBERTURA="coverage/cobertura.xml"
-      else
-        case "${2:-}" in
-        -*)
-          BASHUNIT_COVERAGE_REPORT_COBERTURA="coverage/cobertura.xml"
-          ;;
-        *)
-          BASHUNIT_COVERAGE_REPORT_COBERTURA="$2"
-          shift
-          ;;
-        esac
-      fi
-      _bashunit_coverage_opt_set=true
+      _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
       ;;
     -*)
-      # Anything option-shaped reaching here matched no branch above. It used to
-      # be filed under test paths, so a typo degraded the run silently and still
-      # exited 0: `--parralel` ran sequentially, `--filterr x` ran the whole
-      # suite (#871). Test paths never start with a dash.
-      bashunit::main::abort_unknown_option "$1" "test"
+      for parse_option in \
+        bashunit::main::parse_test_selection_option \
+        bashunit::main::parse_test_execution_option \
+        bashunit::main::parse_test_console_option \
+        bashunit::main::parse_test_report_option \
+        bashunit::main::parse_test_environment_option \
+        bashunit::main::parse_test_coverage_option; do
+        "$parse_option" "$@"
+        if [ "$_BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT" -gt 0 ]; then break; fi
+      done
+      if [ "$_BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT" -eq 0 ]; then
+        bashunit::main::abort_unknown_option "$1" "test"
+      fi
       ;;
     *)
       raw_args[raw_args_count]="$1"
       raw_args_count=$((raw_args_count + 1))
+      _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=1
       ;;
     esac
-    shift
-  done
 
+    shift "$_BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT"
+  done
+}
+
+# Strip the export attribute so nested bashunit runs cannot inherit run-mode flags.
+# This also clears the attribute set by an allexport load of an env file.
+# Updates the caller's assertion name and test selection filters.
+function bashunit::main::parse_test_selection_option() {
+  _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=1
+  case "$1" in
+  -a | --assert)
+    # Keep the deprecated form until bashunit assert can accept the test-level
+    # flags this parser supports, including --env and --no-parallel.
+    # Quote the invocation the user typed, including the inferred test subcommand.
+    deprecated_assert_form="bashunit $1"
+    if [ "${_SUBCOMMAND_IS_EXPLICIT:-false}" = "true" ]; then
+      deprecated_assert_form="bashunit test $1"
+    fi
+    bashunit::env::warn_deprecated \
+      "\`$deprecated_assert_form\`" "\`bashunit assert\`"
+    assert_fn="$2"
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --id)
+    if [ -z "${2:-}" ] || [ -n "$exact_id" ]; then
+      bashunit::main::abort_argument_error \
+        '%s\n' 'Error: --id requires one path::function value and cannot be repeated.'
+    fi
+    exact_id="$2"
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  -f | --filter)
+    filter="$2"
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --exclude-filter)
+    # One flag is one filter. Keep CLI values in an array so a comma in a
+    # function name stays literal; BASHUNIT_EXCLUDE_FILTER keeps its existing
+    # comma-separated configuration format.
+    _BASHUNIT_CLI_EXCLUDE_FILTERS[_bashunit_cli_exclude_filter_count]="$2"
+    _bashunit_cli_exclude_filter_count=$((_bashunit_cli_exclude_filter_count + 1))
+    # export -n like every other flag: find_total_tests reads this
+    # from a plain subshell, which inherits it without exporting, and a real
+    # export would leak into nested ./bashunit runs.
+    export -n BASHUNIT_EXCLUDE_FILTER
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --tag)
+    bashunit::main::require_valid_tag_expression_or_exit "$2"
+    if [ -z "$tag_filter" ]; then
+      tag_filter="$2"
+    else
+      tag_filter="$tag_filter,$2"
+    fi
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --exclude-tag)
+    if [ -z "$exclude_tag_filter" ]; then
+      exclude_tag_filter="$2"
+    else
+      exclude_tag_filter="$exclude_tag_filter,$2"
+    fi
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --shard)
+    bashunit::main::set_shard_or_exit "$2"
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --rerun-failed)
+    BASHUNIT_RERUN_FAILED=true
+    export -n BASHUNIT_RERUN_FAILED
+    ;;
+  --changed)
+    BASHUNIT_CHANGED=true
+    export -n BASHUNIT_CHANGED
+    # The ref is optional, so $2 is only taken when it cannot be the run's path
+    # argument: an existing path there is a path, never a ref. A ref that also
+    # names a file on disk has to be written as `--changed ./main` or set
+    # through BASHUNIT_CHANGED_REF.
+    if [ -n "${2:-}" ] && [ "${2#-}" = "${2:-}" ] && [ ! -e "$2" ]; then
+      BASHUNIT_CHANGED_REF="$2"
+      export -n BASHUNIT_CHANGED_REF
+      _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    fi
+    ;;
+  *) _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=0 ;;
+  esac
+}
+
+function bashunit::main::parse_test_execution_option() {
+  _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=1
+  case "$1" in
+  --sandbox)
+    BASHUNIT_SANDBOX=true
+    export -n BASHUNIT_SANDBOX
+    ;;
+  --sandbox-allow)
+    # Repeatable and comma separated; both forms end up in one list.
+    if [ -z "$BASHUNIT_SANDBOX_ALLOW" ]; then
+      BASHUNIT_SANDBOX_ALLOW="$2"
+    else
+      BASHUNIT_SANDBOX_ALLOW="$BASHUNIT_SANDBOX_ALLOW,$2"
+    fi
+    export -n BASHUNIT_SANDBOX_ALLOW
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  -S | --stop-on-failure)
+    # Stop flags stay in this process. Clear any allexport attribute so a nested
+    # bashunit run can complete and persist its own failures.
+    BASHUNIT_STOP_ON_FAILURE=true
+    export -n BASHUNIT_STOP_ON_FAILURE
+    ;;
+  --pass-with-no-tests)
+    # Match jest/vitest's passWithNoTests spelling.
+    BASHUNIT_PASS_WITH_NO_TESTS=true
+    export -n BASHUNIT_PASS_WITH_NO_TESTS
+    ;;
+  -p | --parallel)
+    BASHUNIT_PARALLEL_RUN=true
+    export -n BASHUNIT_PARALLEL_RUN
+    ;;
+  -j | --jobs)
+    BASHUNIT_PARALLEL_RUN=true
+    export -n BASHUNIT_PARALLEL_RUN
+    # "auto" caps at the detected core count; wait_for_job_slot needs an
+    # integer, so resolve it here rather than leaking the string downstream.
+    if [ "$2" = "auto" ]; then
+      BASHUNIT_PARALLEL_JOBS="$(bashunit::check_os::nproc)"
+      export -n BASHUNIT_PARALLEL_JOBS
+    else
+      BASHUNIT_PARALLEL_JOBS="$2"
+      export -n BASHUNIT_PARALLEL_JOBS
+    fi
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --no-parallel)
+    BASHUNIT_PARALLEL_RUN=false
+    export -n BASHUNIT_PARALLEL_RUN
+    ;;
+  --test-timeout)
+    BASHUNIT_TEST_TIMEOUT="$2"
+    export -n BASHUNIT_TEST_TIMEOUT
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --retry)
+    BASHUNIT_RETRY="$2"
+    export -n BASHUNIT_RETRY
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --repeat)
+    BASHUNIT_REPEAT="$2"
+    export -n BASHUNIT_REPEAT
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --random-order)
+    BASHUNIT_RANDOM_ORDER=true
+    export -n BASHUNIT_RANDOM_ORDER
+    _BASHUNIT_MAIN_ORDER_GIVEN=true
+    ;;
+  --order-by)
+    BASHUNIT_ORDER_BY="$2"
+    export -n BASHUNIT_ORDER_BY
+    _BASHUNIT_MAIN_ORDER_GIVEN=true
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --seed)
+    BASHUNIT_SEED="$2"
+    export -n BASHUNIT_SEED
+    _BASHUNIT_MAIN_SEED_GIVEN=true
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --fail-on-risky)
+    BASHUNIT_FAIL_ON_RISKY=true
+    export -n BASHUNIT_FAIL_ON_RISKY
+    ;;
+  --fail-on-flaky)
+    BASHUNIT_FAIL_ON_FLAKY=true
+    export -n BASHUNIT_FAIL_ON_FLAKY
+    ;;
+  *) _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=0 ;;
+  esac
+}
+
+# Updates the caller's requested output and list formats.
+function bashunit::main::parse_test_console_option() {
+  _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=1
+  case "$1" in
+  -s | --simple)
+    BASHUNIT_SIMPLE_OUTPUT=true
+    export -n BASHUNIT_SIMPLE_OUTPUT
+    ;;
+  --detailed)
+    BASHUNIT_SIMPLE_OUTPUT=false
+    export -n BASHUNIT_SIMPLE_OUTPUT
+    ;;
+  --output)
+    cli_output_format="$2"
+    BASHUNIT_OUTPUT_FORMAT="$2"
+    export -n BASHUNIT_OUTPUT_FORMAT
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --debug)
+    local output_file="${2:-}"
+    if [ -n "$output_file" ] && [ "${output_file:0:1}" != "-" ] && [ ! -e "$output_file" ]; then
+      exec >"$output_file" 2>&1
+      _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    fi
+    set -x
+    ;;
+  --list | --dry-run)
+    BASHUNIT_LIST_TESTS=true
+    export -n BASHUNIT_LIST_TESTS
+    ;;
+  --list-format)
+    cli_list_format="$2"
+    BASHUNIT_LIST_FORMAT="$2"
+    export -n BASHUNIT_LIST_FORMAT
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --list-tags)
+    # Implies --list: the answer comes from scanning the selected files, and
+    # nothing may run to produce it.
+    BASHUNIT_LIST_TAGS=true
+    BASHUNIT_LIST_TESTS=true
+    export -n BASHUNIT_LIST_TAGS
+    export -n BASHUNIT_LIST_TESTS
+    ;;
+  --no-output)
+    BASHUNIT_NO_OUTPUT=true
+    export -n BASHUNIT_NO_OUTPUT
+    ;;
+  -vvv | --verbose)
+    BASHUNIT_VERBOSE=true
+    export -n BASHUNIT_VERBOSE
+    ;;
+  -h | --help)
+    bashunit::console_header::print_test_help
+    exit 0
+    ;;
+  --show-skipped)
+    BASHUNIT_SHOW_SKIPPED=true
+    export -n BASHUNIT_SHOW_SKIPPED
+    ;;
+  --show-incomplete)
+    BASHUNIT_SHOW_INCOMPLETE=true
+    export -n BASHUNIT_SHOW_INCOMPLETE
+    ;;
+  --failures-only)
+    BASHUNIT_FAILURES_ONLY=true
+    export -n BASHUNIT_FAILURES_ONLY
+    ;;
+  --profile)
+    BASHUNIT_PROFILE=true
+    export -n BASHUNIT_PROFILE
+    ;;
+  --show-output)
+    BASHUNIT_SHOW_OUTPUT_ON_FAILURE=true
+    export -n BASHUNIT_SHOW_OUTPUT_ON_FAILURE
+    ;;
+  --no-output-on-failure)
+    BASHUNIT_SHOW_OUTPUT_ON_FAILURE=false
+    export -n BASHUNIT_SHOW_OUTPUT_ON_FAILURE
+    ;;
+  --no-progress)
+    BASHUNIT_NO_PROGRESS=true
+    export -n BASHUNIT_NO_PROGRESS
+    ;;
+  --no-color)
+    # shellcheck disable=SC2034
+    BASHUNIT_NO_COLOR=true
+    ;;
+  *) _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=0 ;;
+  esac
+}
+
+function bashunit::main::parse_test_report_option() {
+  _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=1
+  case "$1" in
+  -u | --snapshot-update)
+    BASHUNIT_SNAPSHOT_UPDATE=true
+    export -n BASHUNIT_SNAPSHOT_UPDATE
+    ;;
+  --no-snapshot-create)
+    BASHUNIT_SNAPSHOT_CREATE=false
+    export -n BASHUNIT_SNAPSHOT_CREATE
+    ;;
+  --snapshot-prune)
+    BASHUNIT_SNAPSHOT_PRUNE=true
+    export -n BASHUNIT_SNAPSHOT_PRUNE
+    ;;
+  --snapshot-report-unused)
+    BASHUNIT_SNAPSHOT_REPORT_UNUSED=true
+    export -n BASHUNIT_SNAPSHOT_REPORT_UNUSED
+    ;;
+  --log-junit | --report-junit)
+    BASHUNIT_LOG_JUNIT="$2"
+    export -n BASHUNIT_LOG_JUNIT
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --log-gha)
+    BASHUNIT_LOG_GHA="$2"
+    export -n BASHUNIT_LOG_GHA
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --gha-annotations)
+    BASHUNIT_GHA_ANNOTATIONS="$2"
+    export -n BASHUNIT_GHA_ANNOTATIONS
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  -r | --report-html)
+    BASHUNIT_REPORT_HTML="$2"
+    export -n BASHUNIT_REPORT_HTML
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --report-tap)
+    BASHUNIT_REPORT_TAP="$2"
+    export -n BASHUNIT_REPORT_TAP
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --report-md)
+    BASHUNIT_REPORT_MD="$2"
+    export -n BASHUNIT_REPORT_MD
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --report-json)
+    BASHUNIT_REPORT_JSON="$2"
+    export -n BASHUNIT_REPORT_JSON
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  *) _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=0 ;;
+  esac
+}
+
+function bashunit::main::parse_test_environment_option() {
+  _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=1
+  case "$1" in
+  -w | --watch)
+    BASHUNIT_WATCH_MODE=true
+    export -n BASHUNIT_WATCH_MODE
+    ;;
+  --strict)
+    BASHUNIT_STRICT_MODE=true
+    export -n BASHUNIT_STRICT_MODE
+    ;;
+  -R | --run-all)
+    BASHUNIT_STOP_ON_ASSERTION_FAILURE=false
+    export -n BASHUNIT_STOP_ON_ASSERTION_FAILURE
+    ;;
+  --skip-env-file)
+    BASHUNIT_SKIP_ENV_FILE=true
+    export -n BASHUNIT_SKIP_ENV_FILE
+    ;;
+  -l | --login)
+    BASHUNIT_LOGIN_SHELL=true
+    export -n BASHUNIT_LOGIN_SHELL
+    ;;
+  *) _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=0 ;;
+  esac
+}
+
+# Sets the caller's coverage-output flag for reconciliation.
+function bashunit::main::parse_test_coverage_option() {
+  _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=1
+  case "$1" in
+  --coverage)
+    # Don't export - prevents nested bashunit runs from inheriting coverage
+    # shellcheck disable=SC2034
+    BASHUNIT_COVERAGE=true
+    ;;
+  --coverage-paths)
+    # shellcheck disable=SC2034
+    BASHUNIT_COVERAGE_PATHS="$2"
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --coverage-exclude)
+    # shellcheck disable=SC2034
+    BASHUNIT_COVERAGE_EXCLUDE="$2"
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --coverage-report)
+    # The value is optional, matching --coverage-report-html below and the
+    # `[file]` notation the docs use. Reading "$2" unconditionally aborted the
+    # run with `$2: unbound variable`, or took a following flag as the path.
+    # shellcheck disable=SC2034
+    case "${2:-}" in
+    '' | -*)
+      BASHUNIT_COVERAGE_REPORT="$_BASHUNIT_DEFAULT_COVERAGE_REPORT"
+      ;;
+    *)
+      BASHUNIT_COVERAGE_REPORT="$2"
+      _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+      ;;
+    esac
+    _bashunit_coverage_opt_set=true
+    ;;
+  --coverage-min)
+    # shellcheck disable=SC2034
+    BASHUNIT_COVERAGE_MIN="$2"
+    _bashunit_coverage_opt_set=true
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --coverage-diff)
+    # The base ref is required rather than defaulted: an optional value would
+    # make `--coverage-diff tests/` swallow the path as a ref.
+    # shellcheck disable=SC2034
+    BASHUNIT_COVERAGE_DIFF="$2"
+    _bashunit_coverage_opt_set=true
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  --no-coverage-report)
+    # shellcheck disable=SC2034
+    BASHUNIT_COVERAGE_REPORT=""
+    ;;
+  --coverage-report-html)
+    # shellcheck disable=SC2034
+    # Use default if no value provided or next arg is a flag
+    if [ -z "${2:-}" ]; then
+      BASHUNIT_COVERAGE_REPORT_HTML="coverage/html"
+    else
+      case "${2:-}" in
+      -*)
+        BASHUNIT_COVERAGE_REPORT_HTML="coverage/html"
+        ;;
+      *)
+        BASHUNIT_COVERAGE_REPORT_HTML="$2"
+        _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+        ;;
+      esac
+    fi
+    _bashunit_coverage_opt_set=true
+    ;;
+  --coverage-report-cobertura)
+    # shellcheck disable=SC2034
+    # Use default if no value provided or next arg is a flag
+    if [ -z "${2:-}" ]; then
+      BASHUNIT_COVERAGE_REPORT_COBERTURA="coverage/cobertura.xml"
+    else
+      case "${2:-}" in
+      -*)
+        BASHUNIT_COVERAGE_REPORT_COBERTURA="coverage/cobertura.xml"
+        ;;
+      *)
+        BASHUNIT_COVERAGE_REPORT_COBERTURA="$2"
+        _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+        ;;
+      esac
+    fi
+    _bashunit_coverage_opt_set=true
+    ;;
+  *) _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=0 ;;
+  esac
+}
+
+# Resolves option combinations and sets the caller's exact test path, if requested.
+function bashunit::main::reconcile_test_options() {
   # Decided after the loop, not in the `--seed` branch: the order flag may be
   # typed on either side of the seed, and only the finished argv says whether
   # one was given at all.
@@ -666,7 +705,10 @@ function bashunit::main::cmd_test() {
     args_count=1
     _BASHUNIT_MAIN_PATHS_GIVEN=true
   fi
+}
 
+# Updates the caller's test paths, inline filter and original rerun scope.
+function bashunit::main::expand_test_paths() {
   # Expand positional arguments and extract inline filters
   # Skip filter parsing for assert mode - args are not file paths
   local inline_filter=""
@@ -681,7 +723,7 @@ function bashunit::main::cmd_test() {
       _BASHUNIT_MAIN_PATHS_GIVEN=true
       # No `< <(...)` in this loop: Bash 3.x keeps each process substitution's
       # descriptor until the function returns, and Apple's Bash 3.2 corrupts
-      # its heap near 256 of them (#1461).
+      # its heap near 256 of them.
       local arg
       for arg in "${raw_args[@]+"${raw_args[@]}"}"; do
         local parsed_path parsed_filter
@@ -696,7 +738,7 @@ function bashunit::main::cmd_test() {
         fi
 
         # Checked on the stripped path, so `tsets/a_test.sh::test_x` names the
-        # file rather than the whole argument (#1263). Shared with `bench`.
+        # file rather than the whole argument. Shared with `bench`.
         bashunit::main::require_existing_path_or_exit "$parsed_path"
 
         local file files
@@ -734,14 +776,15 @@ function bashunit::main::cmd_test() {
     fi
   fi
 
-  local _rerun_explicit_scope=""
   if [ "$raw_args_count" -eq 1 ]; then
     case "${raw_args[0]}" in
     /*) _rerun_explicit_scope="${raw_args[0]}" ;;
     *) _rerun_explicit_scope="$PWD/${raw_args[0]}" ;;
     esac
   fi
+}
 
+function bashunit::main::require_full_run_for_snapshots() {
   # A run that executes a subset resolves a subset of the snapshots, so every
   # snapshot the subset skipped would be reported as unused. Refusing beats
   # printing a list that invites deleting live files.
@@ -765,7 +808,10 @@ function bashunit::main::cmd_test() {
         "${_BASHUNIT_COLOR_DEFAULT}"
     fi
   fi
+}
 
+# Replaces the caller's test paths with those from the saved failing run.
+function bashunit::main::select_rerun_paths() {
   # --rerun-failed: restrict discovery to the files recorded as failing last
   # run. Function-level filtering happens in the runner; --filter/--tag still
   # apply on top. With no recorded failures, fall back to the full suite.
@@ -791,29 +837,22 @@ function bashunit::main::cmd_test() {
         "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}" >&"$notice_fd"
     fi
   fi
+}
 
-  _BASHUNIT_TEST_ARGUMENT_ERRORS=false
-
-  # Optional bootstrap. Absent is fine -- BASHUNIT_BOOTSTRAP defaults to
-  # tests/bootstrap.sh, which most projects do not have. Present but broken is
-  # not: `[ -f ] && source` swallowed the failure, so a bootstrap with a syntax
-  # error left the run with no tests, no summary and exit 0, and CI passed
-  # having executed nothing (#1179).
+function bashunit::main::load_test_bootstrap() {
+  # The default bootstrap may be absent, but a present broken file must fail.
   if [ -f "${BASHUNIT_BOOTSTRAP:-}" ]; then
-    # Two ways this never returns: a syntax error makes `source` return
-    # non-zero, which ends the shell because `set -e` is active here, and a
-    # bare `exit` in the file ends it regardless of `set -e`. Either way
-    # nothing after the call runs, and the run ended with no tests, no summary
-    # and exit 0 (#1179). Pre-validating with `bash -n` would cost an
-    # interpreter fork on every invocation, which the cold-start budget
-    # forbids, so leave a marker and let the EXIT trap notice it was never
-    # cleared.
+    # A source error under set -e or an explicit exit can prevent returning.
+    # Leave a marker for the EXIT trap rather than adding a bash -n process to
+    # every cold start.
     _BASHUNIT_LOADING_BOOTSTRAP="$BASHUNIT_BOOTSTRAP"
     # shellcheck disable=SC1090,SC2086
     source "$BASHUNIT_BOOTSTRAP" ${BASHUNIT_BOOTSTRAP_ARGS:-}
     _BASHUNIT_LOADING_BOOTSTRAP=""
   fi
+}
 
+function bashunit::main::dispatch_test_run() {
   local _rerun_scope=""
   if [ "$raw_args_count" -eq 0 ]; then
     _rerun_scope="${BASHUNIT_DEFAULT_PATH:-}"

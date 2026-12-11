@@ -33,6 +33,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 - `at <file>:<line>` in failure output points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
+- Runs that select no test files skip unused snapshot reporting and pruning, preserving snapshots in the current directory and its subdirectories (#1528)
 
 #### Suites
 

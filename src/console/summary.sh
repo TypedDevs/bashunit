@@ -2,14 +2,7 @@
 
 # Run totals, execution time and hook completion.
 
-##
-# Explains an empty selection that `--tag` caused, by naming the tags the run
-# actually saw.
-#
-# A tag is a user-defined string and nothing lists them, so a typo leaves the
-# reader with no way to find the right one -- worse off than a bad `--filter`,
-# where the test names are at least visible in a normal run (#1265).
-##
+# Name the tags seen by an empty selection so a typo can be corrected.
 function bashunit::console_results::print_tag_hint() {
   local tag_filter="${_BASHUNIT_ACTIVE_TAG_FILTER:-}"
   [ -n "$tag_filter" ] || return 0
@@ -273,12 +266,7 @@ function bashunit::console_results::print_execution_time() {
   # Strip decimal portion (integer truncation, Bash 3.0 compatible)
   time="${time%%.*}"
 
-  # No measurement is not a measurement of zero. Defaulting to 0 here rendered
-  # "Time taken: 0ms", which reads as a real instant run: #1271 had a broken
-  # pipe in the calculation report 0ms for a 3.4s suite while the run still
-  # exited 0, and the footer was the only thing that could have said otherwise.
-  # The clock can also be genuinely unavailable, and that deserves the same
-  # answer rather than a fabricated number.
+  # Missing or failed timing is unavailable, rather than a measured zero.
   local formatted="unknown"
   case "$time" in
   '' | *[!0-9-]*) ;;

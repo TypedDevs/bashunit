@@ -130,7 +130,7 @@ function bashunit::coverage::_branch_emit_loop() {
 # Same rules as extract_branches below, which stays the reference: the two are
 # diffed line by line over every shell file in the repo by
 # tests/unit/coverage/branches_differential_test.sh. This one exists so the
-# whole LCOV report can be emitted in one awk invocation (#1090); the Bash one
+# whole LCOV report can be emitted in one awk invocation; the Bash one
 # still serves the per-file API and the fallback path.
 #
 # Records land in br_dec/br_kind/br_arms rather than being printed, so the
@@ -309,7 +309,7 @@ function bashunit::coverage::extract_branches() {
 # The count is the FIRST executable line's, not the maximum across the arm.
 # Entering an arm executes its first line exactly once per entry, while a later
 # line can run more often (a loop) or fewer times (an early return), so the
-# first line is the one that answers "how often was this branch taken" (#1061).
+# first line is the one that answers "how often was this branch taken".
 #
 # Reads hit counts from the shared _BASHUNIT_COVERAGE_HITS_BY_LINE global (see
 # load_hits_by_line); the caller must have populated the src_lines array in

@@ -4,7 +4,7 @@
 #
 # The scan itself lives in bashunit::helper::build_provider_map: that pass
 # already walks every test file once, in the main shell, and the fork budget
-# allows no second awk per file (#773). This module owns the map it fills, the
+# allows no second awk per file. This module owns the map it fills, the
 # lookups over it and the validation of the values it carries.
 
 _BASHUNIT_ANNOT_MAP_FNS=()
@@ -92,15 +92,9 @@ function bashunit::helper::_annotations_is_count() {
   return 0
 }
 
-##
-# Returns non-zero when a marker carries a value the runner cannot honour.
-# Falling back to the default silently would run a different test than the one
-# the annotation asked for, the same reasoning as @revs=abc in #884.
-#
-# Reports rather than exits, so the caller can finish the file it is in before
-# aborting: exiting from here skipped tear_down_after_script (#1329).
-# Arguments: $1 - script the map was built from
-##
+# Reject invalid annotations instead of silently running different settings.
+# Return failure to the caller so the file's teardown runs before aborting.
+# Argument is the scanned script.
 function bashunit::helper::annotations_validate() {
   local script=$1
   local i=0
@@ -128,7 +122,7 @@ function bashunit::helper::annotations_validate() {
 
 # The rejection the validator last reported. The caller records it as a failed
 # test, and building the wording once here is what keeps that report entry and
-# the stderr line above from drifting apart (#1335).
+# the stderr line above from drifting apart.
 _BASHUNIT_ANNOT_REJECT_FN_OUT=""
 _BASHUNIT_ANNOT_REJECT_MSG_OUT=""
 

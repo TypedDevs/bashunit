@@ -3,13 +3,13 @@
 # @tag extraction and matching.
 
 # Every tag seen this run, comma separated. Accumulated as each file is scanned
-# so an empty --tag selection can name the tags that exist (#1265).
+# so an empty --tag selection can name the tags that exist.
 _BASHUNIT_SEEN_TAGS=""
 
 # Tags map for the most recently scanned script. Mirrors the provider map
 # (build_provider_map): scanning a file once and caching each test-function ->
 # comma-separated tags pair replaces a per-test grep/sed backward walk with a
-# pure-bash lookup on the hot path when `--tag`/`--exclude-tag` is used (#773).
+# pure-bash lookup on the hot path when `--tag`/`--exclude-tag` is used.
 _BASHUNIT_TAGS_MAP_SCRIPT=""
 _BASHUNIT_TAGS_MAP_FNS=()
 _BASHUNIT_TAGS_MAP_TAGS=()
@@ -22,7 +22,7 @@ _BASHUNIT_TAGS_OUT=""
 #
 function bashunit::helper::build_tags_map() {
   local script=$1
-  # Handle directory changes in set_up_before_script (issue #529)
+  # Handle directory changes in set_up_before_script
   if [ ! -f "$script" ] && [ -n "${BASHUNIT_WORKING_DIR:-}" ]; then
     script="$BASHUNIT_WORKING_DIR/$script"
   fi
@@ -46,24 +46,17 @@ function bashunit::helper::build_tags_map() {
 
   local count=0
   local fn tags
-  # Single awk pass emits "<fn>\t<tags>" for every function that carries at
-  # least one `# @tag <name>` comment in the contiguous comment block directly
-  # above its definition, mirroring the previous per-function backward walk.
-  # Tags accumulate nearest-to-the-function first (same order the old walk
-  # produced). A blank or non-comment line breaks the association; other
-  # comment lines keep the block open. Both `function test_x` and `test_x()`
-  # definition styles are recognised.
-  # Here-string, not `< <(awk …)`: the same per-file descriptor leak documented
-  # in helper/provider.sh applies here whenever --tag is used (#1271).
+  # Scan contiguous tag comments immediately above each function once. Tags
+  # accumulate nearest first. Blank or non-comment lines break the association.
+  # other comments keep it open. Recognize function test_x and test_x() forms.
+  # Use a here-string to avoid the per-file process-substitution descriptor leak
+  # documented in helper/provider.sh.
   while IFS=$'\t' read -r fn tags; do
     [ -z "$fn" ] && continue
     _BASHUNIT_TAGS_MAP_FNS[count]="$fn"
     _BASHUNIT_TAGS_MAP_TAGS[count]="$tags"
-    # Remember every tag the run has seen, so a --tag that selects nothing can
-    # name the ones that exist. The map itself is cached per script, so only
-    # the last file's would survive to the summary. Tags are user-defined
-    # strings with no other way to list them, which is what makes a typo a
-    # dead end (#1265). Per file, not per test: build_tags_map is cached.
+    # Preserve tags across cached per-file maps so an empty selection can list
+    # available values, including those from earlier files.
     local _seen_tag
     local _old_ifs=$IFS
     IFS=','

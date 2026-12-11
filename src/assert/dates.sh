@@ -111,37 +111,13 @@ function bashunit::date::to_epoch() {
 
 _BASHUNIT_DATE_EPOCH_OUT=""
 
-##
-# Resolves $1 to epoch seconds into _BASHUNIT_DATE_EPOCH_OUT. Fails the current
-# assertion and returns 1 if $1 is not a parseable date.
-#
-# bashunit::date::to_epoch already signals an unparseable date with `return 1`
-# (echoing the raw input back rather than a number), but every assert_date_*
-# below used to capture only that echoed value with a plain `x="$(...)"` and
-# drop the return code -- so the raw, non-numeric string flowed on into an
-# unguarded integer comparison or `$(( ))`. That either crashed with a raw
-# "integer expression expected" shell error, or silently coerced to 0 and
-# produced a wrong answer with no error at all: two equally-unparseable inputs
-# compared equal to each other, so `assert_date_within_delta "" "" "5"` passed.
-#
-# Uses a fixed return slot rather than an outvar name, per bash-style.md's
-# preference. All five callers live in this file and read the slot immediately,
-# so one slot cannot be clobbered by an interleaved call -- and it avoids the
-# `eval` form entirely, whose internal locals can be shadowed by a caller that
-# happens to name its outvar the same thing (the bug behind PR #672).
-#
-# Arguments: $1 - raw date string
-# Returns: 0 and sets the slot when parseable, 1 after failing the assertion
-#
-# Callers MUST chain `|| return 0`, not bare `|| return`: every other failure
-# path in this file ends in `fail_with; return`, which returns 0 (fail_with's
-# own last command succeeds), so the enclosing test function's exit status
-# stays 0 on an assertion failure. Propagating this function's `return 1`
-# unchanged would make the *test function* exit non-zero, which
-# runner/exec.sh's `[ "$test_exit_code" -ne 0 ]` check reads as a runtime error
-# independently of the fail_with already made here -- reporting the one cause
-# as both Failed and Error.
-##
+# Resolve a date into _BASHUNIT_DATE_EPOCH_OUT, failing the assertion and
+# returning 1 for invalid input. Check status before arithmetic, since invalid
+# raw text can trigger shell errors or compare equal after coercion to zero.
+# All callers read the dedicated slot immediately, avoiding named-outvar
+# collisions with dynamically scoped locals.
+# Callers use || return 0 so an assertion failure does not also become a
+# non-zero test-function exit reported as a runtime error.
 function bashunit::date::_epoch_or_fail() {
   local input=$1
   local epoch

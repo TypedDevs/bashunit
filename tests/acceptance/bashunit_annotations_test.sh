@@ -4,7 +4,6 @@
 # integration test needs 30s while the other 400 stay strict.
 
 function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
   FIXTURE="tests/acceptance/fixtures/test_bashunit_annotations.sh"
   BAD_TIMEOUT="tests/acceptance/fixtures/test_bashunit_annotations_bad_timeout.sh"
   BAD_RETRY="tests/acceptance/fixtures/test_bashunit_annotations_bad_retry.sh"
@@ -22,7 +21,7 @@ function tear_down() {
 
 function run_fixture() { # $1 = extra flags, $2 = filter
   # shellcheck disable=SC2086
-  NO_COLOR=1 ./bashunit --no-parallel --env "$TEST_ENV_FILE" $1 \
+  NO_COLOR=1 run_bashunit --no-parallel $1 \
     --filter "$2" "$FIXTURE" 2>&1 || true
 }
 
@@ -76,7 +75,7 @@ function test_a_blank_line_breaks_the_annotation_block() {
 
 function test_annotations_work_under_parallel() {
   local output
-  output=$(NO_COLOR=1 ./bashunit --parallel --env "$TEST_ENV_FILE" \
+  output=$(NO_COLOR=1 run_bashunit --parallel \
     --filter "test_annotated_skip_never_runs" "$FIXTURE" 2>&1 || true)
 
   assert_contains "1 skipped" "$output"
@@ -86,7 +85,7 @@ function test_annotations_work_under_parallel() {
 function test_a_malformed_timeout_fails_the_run() {
   local ec=0
   local output
-  output=$(NO_COLOR=1 ./bashunit --no-parallel --env "$TEST_ENV_FILE" "$BAD_TIMEOUT" 2>&1) || ec=$?
+  output=$(NO_COLOR=1 run_bashunit --no-parallel "$BAD_TIMEOUT" 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
   assert_contains "@timeout" "$output"
@@ -96,7 +95,7 @@ function test_a_malformed_timeout_fails_the_run() {
 function test_a_malformed_retry_fails_the_run() {
   local ec=0
   local output
-  output=$(NO_COLOR=1 ./bashunit --no-parallel --env "$TEST_ENV_FILE" "$BAD_RETRY" 2>&1) || ec=$?
+  output=$(NO_COLOR=1 run_bashunit --no-parallel "$BAD_RETRY" 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
   assert_contains "@retry" "$output"
@@ -131,7 +130,7 @@ function run_bad_annotation_fixture() { # $1 = annotation line, $2 = parallel fl
 
   BAD_ANNOTATION_EC=0
   BAD_ANNOTATION_OUTPUT=$(CLEANUP_MARKER="$BAD_ANNOTATION_MARKER" NO_COLOR=1 \
-    ./bashunit "$2" --env "$TEST_ENV_FILE" "$fixture" 2>&1) || BAD_ANNOTATION_EC=$?
+    run_bashunit "$2" "$fixture" 2>&1) || BAD_ANNOTATION_EC=$?
 }
 
 # A malformed annotation aborts from inside call_test_functions, which used to
@@ -189,7 +188,7 @@ function run_bad_annotation_alongside_a_passing_file() { # $1 = annotation line
   BAD_ANNOTATION_JUNIT="$(bashunit::temp_file)"
   BAD_ANNOTATION_EC=0
   BAD_ANNOTATION_OUTPUT=$(CLEANUP_MARKER="$BAD_ANNOTATION_MARKER" NO_COLOR=1 \
-    ./bashunit --parallel --env "$TEST_ENV_FILE" \
+    run_bashunit --parallel \
     --log-junit "$BAD_ANNOTATION_JUNIT" "$dir" 2>&1) || BAD_ANNOTATION_EC=$?
 }
 
@@ -265,7 +264,7 @@ function run_indexed_metadata_fixture() {
     'function test_indexed_excluded() { assert_same excluded selected; }' \
     >"$dir/second_test.sh"
 
-  output=$(METADATA_MARKERS="$dir" ./bashunit "$mode" --env "$TEST_ENV_FILE" \
+  output=$(METADATA_MARKERS="$dir" run_bashunit "$mode" \
     --random-order --seed 42 --filter indexed --exclude-filter indexed_excluded \
     "$dir/first_test.sh" "$dir/second_test.sh" 2>&1) || status=$?
 

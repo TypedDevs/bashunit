@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 function test_bashunit_when_tear_down_after_script_errors() {
   local test_file=./tests/acceptance/fixtures/test_bashunit_when_teardown_after_script_errors.sh
   local fixture=$test_file
@@ -17,7 +13,7 @@ function test_bashunit_when_tear_down_after_script_errors() {
 
   local actual_raw
   local exit_code=0
-  actual_raw="$(./bashunit --no-parallel --detailed --env "$TEST_ENV_FILE" "$test_file")" || exit_code=$?
+  actual_raw="$(run_bashunit --no-parallel --detailed "$test_file")" || exit_code=$?
 
   local actual
   actual="$(printf "%s" "$actual_raw" | strip_ansi)"
@@ -42,7 +38,7 @@ function test_bashunit_when_tear_down_after_script_with_failing_command() {
 
   local actual_raw
   local exit_code=0
-  actual_raw="$(./bashunit --no-parallel --detailed --env "$TEST_ENV_FILE" "$test_file")" || exit_code=$?
+  actual_raw="$(run_bashunit --no-parallel --detailed "$test_file")" || exit_code=$?
 
   local actual
   actual="$(printf "%s" "$actual_raw" | strip_ansi)"
@@ -69,7 +65,7 @@ test_bashunit_when_teardown_after_script_with_intermediate_failing_command.sh
 
   local actual_raw
   local exit_code=0
-  actual_raw="$(./bashunit --no-parallel --detailed --env "$TEST_ENV_FILE" "$test_file")" || exit_code=$?
+  actual_raw="$(run_bashunit --no-parallel --detailed "$test_file")" || exit_code=$?
 
   local actual
   actual="$(printf "%s" "$actual_raw" | strip_ansi)"
@@ -96,7 +92,7 @@ function test_bashunit_when_tear_down_after_script_errors_in_parallel() {
 
   local actual_raw
   local exit_code=0
-  actual_raw="$(./bashunit --parallel --detailed --env "$TEST_ENV_FILE" "$test_file")" || exit_code=$?
+  actual_raw="$(run_bashunit --parallel --detailed "$test_file")" || exit_code=$?
 
   local actual
   actual="$(printf "%s" "$actual_raw" | strip_ansi)"

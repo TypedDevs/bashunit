@@ -50,24 +50,11 @@ function bashunit::runner::parse_result_parallel() {
   printf '%s\n' "$result_line" >"$unique_test_result_file"
 }
 
-##
-# Publishes a file-scoped hook failure from a --parallel worker, so the parent's
-# summary counts it.
-#
-# tear_down_after_script runs inside the file's worker (#1320) and
-# record_file_hook_failure's counter lives in that subshell, so without this the
-# hook failed, said so on the terminal, and left the run green. The aggregator
-# reads one `.result` per test out of the file's suite dir, so the hook publishes
-# its own. A fixed basename: the per-test ordinals are scoped inside
-# call_test_functions, and the aggregator globs `*.result`.
-#
-# Written only on failure. A zero-assertion, exit-0 payload is what the
-# aggregator reads as a risky test, which would add a phantom risky test to every
-# file that defines the hook.
-#
-# Arguments: $1 - the hook's exit status, $2 - the test file,
-#            $3 - result basename (optional, default: tear_down_after_script)
-##
+# Publish parallel file-hook failures through a dedicated .result record,
+# since counters in the worker subshell cannot reach the parent summary.
+# Use a fixed basename outside per-test ordinals, and write only on failure
+# so zero assertions with exit 0 cannot add a phantom risky test.
+# Arguments are status, file and an optional result basename.
 function bashunit::runner::publish_file_hook_failure() {
   local status=$1
   local test_file=$2
@@ -96,21 +83,11 @@ function bashunit::runner::publish_file_hook_failure() {
   printf '%s\n' "$payload" >"$test_suite_dir/$slot.result"
 }
 
-##
-# Records a file the annotation validator rejected as one failed test.
-#
-# Two channels, because the report writers and the console summary read
-# different ones: add_test_failed spools the named entry the parent replays,
-# publish_file_hook_failure writes the counter payload the parent aggregates.
-# Both belong in this frame -- under --parallel it is the worker, whose own
-# counter dies with it, and recording either in the parent instead would land on
-# top of the other and count the failure twice (#1301, #1335).
-#
-# No console line, unlike report_unusable_provider: the validator already printed
-# the reason to stderr, and the parent replays a worker's stderr for the file, so
-# printing here would report the same problem twice in two shapes.
-# Arguments: $1 - the test file, $2 - its selected test functions
-##
+# Record an annotation rejection through both report rows and result payloads.
+# Both writes belong to the rejecting worker, which knows the failing function
+# and reason. Writing again in the parent would double-count the failure.
+# Stderr already carries the diagnostic, so do not print another console line.
+# Arguments are test file and selected function names.
 function bashunit::runner::report_annotation_abort() {
   local test_file=$1
   local _BASHUNIT_REPORTS_CURRENT_FUNCTION=""
@@ -189,9 +166,7 @@ function bashunit::runner::get_failure_source_context() {
   local file=$1
   local fn_line=$2
 
-  # Read the file once (a bash builtin loop) instead of forking `sed` to fetch
-  # each line and `grep` to test each line for the closing brace. The fork count
-  # no longer grows with the function length.
+  # One builtin read loop keeps process cost independent of function length.
   local line_text line_num=0 assert_lines="" stripped trimmed body
   while IFS= read -r line_text || [ -n "$line_text" ]; do
     line_num=$((line_num + 1))

@@ -76,10 +76,8 @@ function bashunit::main::exec_assert() {
     fi
   fi
 
-  # Every assertion needs at least one argument. Without this guard args_count is
-  # 0, so the last_index below is -1: Bash 3.x has no negative subscripts, so the
-  # expansion failed with a raw `bad array subscript` and the run still exited 0
-  # (#877).
+  # Require an argument before computing last_index, since Bash 3.x rejects
+  # the negative subscript produced by an empty array.
   if [ "$args_count" -lt 1 ]; then
     printf "%sError: assert %s requires at least one argument.%s\n" \
       "${_BASHUNIT_COLOR_FAILED}" "$original_assert_fn" "${_BASHUNIT_COLOR_DEFAULT}" >&2

@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-function set_up_before_script() {
-  TEST_ENV_FILE="tests/acceptance/fixtures/.env.default"
-}
-
 function set_up() {
   export BASHUNIT_SIMPLE_OUTPUT=false
   # These exercise the deprecated `-a` form itself, so silence its warning to
@@ -18,14 +14,14 @@ function test_bashunit_direct_fn_call_failure() {
   local actual="bar"
 
   assert_match_snapshot \
-    "$(./bashunit --no-parallel -a assert_same --env "$TEST_ENV_FILE" "$expected" $actual 2>&1)"
+    "$(run_bashunit --no-parallel -a assert_same "$expected" $actual 2>&1)"
   assert_general_error \
-    "$(./bashunit --no-parallel -a assert_same --env "$TEST_ENV_FILE" "$expected" $actual)"
+    "$(run_bashunit --no-parallel -a assert_same "$expected" $actual)"
 }
 
 function test_bashunit_direct_fn_call_non_existing_fn() {
-  assert_match_snapshot "$(./bashunit --no-parallel -a non_existing_fn --env "$TEST_ENV_FILE" 2>&1)"
-  assert_command_not_found "$(./bashunit --no-parallel -a non_existing_fn --env "$TEST_ENV_FILE")"
+  assert_match_snapshot "$(run_bashunit --no-parallel -a non_existing_fn 2>&1)"
+  assert_command_not_found "$(run_bashunit --no-parallel -a non_existing_fn)"
 }
 
 # shellcheck disable=SC2155
