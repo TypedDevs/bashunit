@@ -58,7 +58,7 @@ A parallel run now gives a test the same result as a sequential one in these cas
 
 #### Test files and hooks
 
-- A test file, `set_up_before_script` or `tear_down_after_script` that calls `exit`, directly or through a script it sources, stops the run with an error that names the file. It used to end the run without a word, often with exit code 0 and failing tests that never ran
+- A test file, `set_up_before_script` or `tear_down_after_script` that calls `exit`, directly or through a script it sources, stops the run with an error that names the file. It used to end the run without a word, often with exit code 0 and failing tests that never ran. In a parallel run, an `exit` in `tear_down_after_script` fails the hook and the run goes on
 - A test file that sources a script and prints something while loading runs again. It stopped the run with `syntax error in expression`
 - A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run. It ended with `All tests passed` and exit code 0
 - Ctrl-C, SIGTERM and SIGHUP during a file hook stop the run, after the file's `tear_down_after_script`. The hook only failed, and the next file started

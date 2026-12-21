@@ -273,6 +273,25 @@ function test_a_signal_during_the_file_teardown_lets_it_finish_once() {
   assert_contains "Caught SIGTERM" "$OUTPUT"
 }
 
+# The run waits for the files that are still running. The teardown that ended it is
+# over by then, so it must not hold back a signal.
+function test_a_signal_after_a_teardown_called_exit_stops_the_run() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  printf 'function %s() { local i=0; while [ "$i" -lt 60 ]; do sleep 0.05; i=$((i + 1)); done; : >"%s/survived"; }\n' \
+    test_slow "$DIR" >"$DIR/a_test.sh"
+  printf 'function %s() { false; }\nfunction %s() { : >"%s/started"; exit 0; }\nfunction %s() { :; }\n' \
+    set_up_before_script tear_down_after_script "$DIR" test_never_runs >"$DIR/b_test.sh"
+
+  _interrupt --parallel --skip-env-file --no-color "$DIR/a_test.sh" "$DIR/b_test.sh"
+  sleep 3
+
+  assert_same 1 "$STATUS"
+  assert_contains "Caught SIGTERM" "$OUTPUT"
+  assert_file_not_exists "$DIR/survived"
+}
+
 # A script that the hook sources can leave `set -e` on in the shell of the run.
 function test_strict_options_of_a_file_hook_do_not_end_the_run() {
   printf 'function %s() { set -euo pipefail; }\nfunction %s() { return 5; }\nfunction %s() { assert_same 1 1; }\n' \
