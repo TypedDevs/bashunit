@@ -235,7 +235,9 @@ function bashunit::spy() {
   fi
 
   bashunit::doubles::save_original "$command"
+  bashunit::doubles::internal_call_guard_to_slot "$command"
   eval "function $command() {
+    $_BASHUNIT_DOUBLES_GUARD_OUT
     bashunit::doubles::record_call '$params_file' '$times_file' \"\$@\"
     $body_suffix
   }"

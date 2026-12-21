@@ -602,9 +602,9 @@ function bashunit::runner::run_with_timeout() {
   # the run-wide value.
   local secs=$_BASHUNIT_RUNNER_TIMEOUT_SECS
 
-  # NOTE: these must NOT use bashunit::temp_file — that prefixes the current
-  # test id, and cleanup_on_exit (run inside the test subshell) would unlink
-  # them via cleanup_testcase_temp_files before we read them back here.
+  # NOTE: these must NOT use bashunit::temp_file. That prefixes the current test
+  # id, and a timed-out test removes everything with its prefix before we read
+  # these files back here.
   local tmp_dir="${BASHUNIT_TEMP_DIR:-${TMPDIR:-/tmp}}"
   local out_file marker_file
   out_file="$("$MKTEMP" "$tmp_dir/bashunit_timeout_out.XXXXXXX")"

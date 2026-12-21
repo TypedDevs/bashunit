@@ -117,6 +117,21 @@ function bashunit::doubles::refuse_unusable_name() {
 }
 
 
+_BASHUNIT_DOUBLES_GUARD_OUT=""
+
+# Start of the body of a double. A double of `read` steps aside when bashunit
+# itself reads, because the loops of bashunit would never reach the end of their
+# input. `builtin read` in all of those is three times slower on Bash 5.
+function bashunit::doubles::internal_call_guard_to_slot() {
+  _BASHUNIT_DOUBLES_GUARD_OUT=""
+  if [ "$1" = read ]; then
+    # shellcheck disable=SC2016 # expands when the double is called
+    _BASHUNIT_DOUBLES_GUARD_OUT='case "${FUNCNAME[1]-}" in
+      bashunit::* | assert_have_been_called*) builtin read "$@"; return ;;
+    esac;'
+  fi
+}
+
 function bashunit::mock() {
   local command=$1
   shift
@@ -126,10 +141,12 @@ function bashunit::mock() {
   fi
 
   bashunit::doubles::save_original "$command"
+  bashunit::doubles::internal_call_guard_to_slot "$command"
+  local guard=$_BASHUNIT_DOUBLES_GUARD_OUT
   if [ $# -eq 1 ] && bashunit::doubles::is_exit_code "$1"; then
-    eval "function $command() { return $1; }"
+    eval "function $command() { $guard return $1; }"
   elif [ $# -gt 0 ]; then
-    eval "function $command() { $* \"\$@\"; }"
+    eval "function $command() { $guard $* \"\$@\"; }"
   else
     # The text is data, kept in an exported variable so the double prints it
     # back instead of running its `$`, backticks and quotes as shell code.
@@ -139,7 +156,7 @@ function bashunit::mock() {
     _BASHUNIT_MOCK_OUTPUT_COMMANDS[_BASHUNIT_MOCK_OUTPUT_NEXT]=$command
     _BASHUNIT_MOCK_OUTPUT_NEXT=$((_BASHUNIT_MOCK_OUTPUT_NEXT + 1))
     export "$output_var=$($CAT)"
-    eval "function $command() { builtin printf '%s\\n' \"\$$output_var\"; }"
+    eval "function $command() { $guard builtin printf '%s\\n' \"\$$output_var\"; }"
   fi
 
   export -f "${command?}"
@@ -216,10 +233,12 @@ function bashunit::mock_sequence() {
   done
 
   bashunit::doubles::save_original "$command"
+  bashunit::doubles::internal_call_guard_to_slot "$command"
   eval "function $command() {
+    $_BASHUNIT_DOUBLES_GUARD_OUT
     $record
     local _step=1
-    read -r _step < '$step_file' 2>/dev/null || _step=1
+    builtin read -r _step < '$step_file' 2>/dev/null || _step=1
     case \"\$_step\" in '' | *[!0-9]*) _step=1 ;; esac
     if [ \"\$_step\" -lt $total ]; then
       builtin echo \"\$((_step + 1))\" > '$step_file'
