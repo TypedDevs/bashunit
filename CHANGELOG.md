@@ -40,6 +40,10 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 - Named suites keep their configured paths when options take values, including `--filter probe` and `--changed HEAD` (#1540)
 
+#### Test discovery
+
+- A byte that is not valid UTF-8 in a file, such as an accented name saved as Latin-1, no longer hides what comes after it. On macOS it disabled data providers, tags, `@skip` and other annotations, duplicate checks and benchmark settings, so `--exclude-tag` ran the excluded tests. In a changed source file it made `--coverage-diff` report 0/0 (100%). On Linux and macOS, `file:line` could run the wrong test
+
 ### Security
 
 - Without `TMPDIR`, each user gets a private `/tmp/bashunit-<uid>` instead of the shared `/tmp/bashunit`. Scratch directories that are symlinks, or owned or writable by another user, are rejected, including under a shared `TMPDIR` (#1471)
