@@ -258,9 +258,12 @@ function test_a_signal_during_the_file_teardown_lets_it_finish_once() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "Unix process signals" && return
   fi
-  printf 'function %s() {\n  echo releasing >>"%s/log"\n  : >"%s/started"\n  local i=0\n%s\n  echo released >>"%s/log"\n}\n' \
-    tear_down_after_script "$DIR" "$DIR" \
-    '  while [ "$i" -lt 10 ]; do sleep 0.05; i=$((i + 1)); done' "$DIR" >"$DIR/a_test.sh"
+  {
+    printf 'function %s() {\n  echo releasing >>"%s/log"\n  : >"%s/started"\n' \
+      tear_down_after_script "$DIR" "$DIR"
+    printf '%s\n' '  local i=0' '  while [ "$i" -lt 10 ]; do sleep 0.05; i=$((i + 1)); done'
+    printf '  echo released >>"%s/log"\n}\n' "$DIR"
+  } >"$DIR/a_test.sh"
   printf 'function %s() { assert_same 1 1; }\n' test_before_teardown >>"$DIR/a_test.sh"
 
   _interrupt "$1" --skip-env-file --no-color "$DIR/a_test.sh" "$DIR/z_later_test.sh"
