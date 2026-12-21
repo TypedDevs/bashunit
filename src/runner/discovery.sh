@@ -81,7 +81,7 @@ function bashunit::runner::load_test_files() {
     # Sourced here, not in a helper: a test file's top-level `declare` and its
     # view of "$@" are scoped to the function that sources it.
     if bashunit::env::is_list_enabled; then
-      bashunit::env::enter_file_code loading "$test_file" "$source_err_file" all
+      bashunit::env::enter_file_code loading "$test_file" "$source_err_file" files
       # shellcheck source=/dev/null
       source "$test_file" >"$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT" 2>"$source_err_file"
     else

@@ -413,3 +413,23 @@ function test_list_keeps_notices_and_settings_out_of_stdout() {
   document="$(cd "$dir" && "$LIST_BASHUNIT" --skip-env-file --list --list-format json --rerun-failed a.sh 2>/dev/null)"
   assert_same '{"count":1' "${document%%,*}"
 }
+
+# The second call runs with the descriptors 3 to 9 in use, which moves the streams
+# that the error has to find again.
+function test_list_reports_a_file_that_calls_exit_with_what_it_printed() {
+  local dir errors status
+  dir="$(bashunit::temp_dir)"
+  printf 'echo "printed first"\nexit 3\n' >"$dir/leaving.sh"
+
+  status=0
+  errors="$(./bashunit --skip-env-file --no-color --list "$dir/leaving.sh" 2>&1 >/dev/null)" || status=$?
+  assert_same 3 "$status"
+  assert_contains "the run stopped while loading '$dir/leaving.sh'" "$errors"
+  assert_contains "printed first" "$errors"
+
+  status=0
+  errors="$(./bashunit --skip-env-file --no-color --list "$dir/leaving.sh" 2>&1 >/dev/null \
+    3</dev/null 4</dev/null 5</dev/null 6</dev/null 7</dev/null 8</dev/null 9</dev/null)" || status=$?
+  assert_same 3 "$status"
+  assert_contains "the run stopped while loading '$dir/leaving.sh'" "$errors"
+}
