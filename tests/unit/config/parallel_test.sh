@@ -287,6 +287,22 @@ function test_aggregate_reads_the_last_nonempty_line_with_or_without_a_final_new
   assert_same 6 "$passed"
 }
 
+function test_aggregate_fails_a_test_that_went_on_after_an_error() {
+  local dir="$TEMP_DIR_PARALLEL_TEST_SUITE/file"
+  local payload='##ASSERTIONS_FAILED=0##ASSERTIONS_PASSED=1##TEST_EXIT_CODE=0##TEST_RETRIES=0##'
+  _create_result_file "$dir" 1.result "$payload"
+  _create_result_file "$dir" 2.result "${payload}TEST_RUNTIME_ERROR=0##"
+  _create_result_file "$dir" 3.result "${payload}TEST_RUNTIME_ERROR=1##"
+
+  local counts
+  counts=$(
+    _BASHUNIT_TESTS_PASSED=0 _BASHUNIT_TESTS_FAILED=0
+    bashunit::state::aggregate_parallel_results "$TEMP_DIR_PARALLEL_TEST_SUITE"
+    echo "$_BASHUNIT_TESTS_PASSED passed, $_BASHUNIT_TESTS_FAILED failed"
+  )
+  assert_same "2 passed, 1 failed" "$counts"
+}
+
 function test_aggregate_handles_no_result_files() {
   mkdir -p "$TEMP_DIR_PARALLEL_TEST_SUITE/script1"
 

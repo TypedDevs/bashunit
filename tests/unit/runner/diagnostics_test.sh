@@ -24,10 +24,19 @@ function test_detect_runtime_error_matches_syntax_error() {
   assert_same "-c: line 1: syntax error near unexpected token" "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
 }
 
-function test_detect_runtime_error_matches_killed() {
-  bashunit::runner::detect_runtime_error "process: killed"
+# Bash reports these with a capital letter and "file: line N:" in front, so the
+# plain words are the test's own output.
+# @data_provider provide_words_that_are_no_diagnostic
+function test_detect_runtime_error_ignores_plain_words() {
+  bashunit::runner::detect_runtime_error "$1"
 
-  assert_same "killed" "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+  assert_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+}
+
+function provide_words_that_are_no_diagnostic() {
+  bashunit::data_set "process: killed"
+  bashunit::data_set "expected a segmentation fault"
+  bashunit::data_set "cannot allocate memory is what the user sees"
 }
 
 # The message is one line because it is *one line of the capture* -- the

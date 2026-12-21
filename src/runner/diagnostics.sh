@@ -113,18 +113,7 @@ $usage_after"
     return
   fi
 
-  # Conditions the shell reports without a source-and-line prefix, because they
-  # come from job control rather than the parser. Matched anywhere in the
-  # capture, as before.
-  case "$runtime_output" in
-  *"killed"* | *"segmentation fault"* | *"cannot allocate memory"*)
-    local runtime_error="${runtime_output#*: }"
-    _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT="${runtime_error//$'\n'/}"
-    return
-    ;;
-  esac
-
-  # Everything else is a diagnostic bash emits with its source and line
+  # A diagnostic that bash emits with its source and line
   # ("file.sh: line 12: foo: command not found"). The cheap gate first: most
   # failing tests contain none of these phrases and pay one glob.
   case "$runtime_output" in

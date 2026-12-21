@@ -327,7 +327,7 @@ function test_src_has_no_temporary_locale_assignment_prefix() {
 # pipefail is on, so a check that runs one passes silently. Only code that tests
 # the version may turn it on. The help text quotes it in brackets.
 function bashunit::compat::pipefail_lines() {
-  grep -HE -- '-[a-zA-Z]*o[[:space:]]+pipefail([^)]|$)' "$@" |
+  grep -HE -- '-[a-zA-Z]*o[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*pipefail([^)]|$)' "$@" |
     grep -vE '^[^:]+:[[:space:]]*#' | sed 's/:[[:space:]]*/:/' | sort
 }
 
@@ -350,9 +350,10 @@ function test_the_pipefail_rule_sees_every_spelling() {
   local file
   file="$(bashunit::temp_dir)/spellings.sh"
   printf '%s\n' 'set -e -o pipefail' 'set -eu -o pipefail' 'set -o errexit -o pipefail' \
-    'shopt -so pipefail' 'true && set -o pipefail' 'if x; then set -euo pipefail; fi' >"$file"
+    'shopt -so pipefail' 'shopt -o -s pipefail' 'true && set -o pipefail' \
+    'if x; then set -euo pipefail; fi' >"$file"
 
-  assert_same 6 "$(bashunit::compat::pipefail_lines "$file" | grep -c .)"
+  assert_same 7 "$(bashunit::compat::pipefail_lines "$file" | grep -c .)"
 }
 
 # --- the gate mechanism itself --------------------------------------------
