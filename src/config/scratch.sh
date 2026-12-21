@@ -297,6 +297,10 @@ function bashunit::env::fail_ended_run() {
   fi
   bashunit::env::leave_file_code
 
+  # A signal that waited for the teardown ends the run now.
+  if [ -n "${_BASHUNIT_AFTER_FILE_TEARDOWN:-}" ]; then
+    eval "$_BASHUNIT_AFTER_FILE_TEARDOWN"
+  fi
   if bashunit::parallel::is_enabled; then
     # Files already running finish first, their hooks included.
     wait
