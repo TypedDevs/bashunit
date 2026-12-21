@@ -106,7 +106,7 @@ function bashunit::helper::git_changed_lines() {
     {
       git diff --unified=0 -M "$ref...HEAD" -- "$file" 2>/dev/null
       git diff --unified=0 -M HEAD -- "$file" 2>/dev/null
-    } | awk '
+    } | env LC_ALL=C awk '
       /^@@ / {
         # @@ -old,count +new,count @@
         plus = $3

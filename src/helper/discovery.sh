@@ -12,8 +12,7 @@ function bashunit::helper::check_duplicate_functions() {
 
   # Find duplicate definitions in one awk pass, including next-line braces.
   # Sort the usually small duplicate list inside awk for deterministic output.
-  local duplicates
-  duplicates=$(awk '
+  local awk_program='
     /^[[:space:]]*function[[:space:]]+test[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*(\(\)|\{|#|\(|$)/ ||
     /^[[:space:]]*test[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*\(\)/ {
       name = $0
@@ -46,7 +45,9 @@ function bashunit::helper::check_duplicate_functions() {
         print names[i] "\t" lines[names[i]]
       }
     }
-  ' "$script")
+  '
+  bashunit::helper::scan_script "$awk_program" "$script"
+  local duplicates=$_BASHUNIT_HELPER_SCAN_OUT
   if [ -n "$duplicates" ]; then
     # Split the "<name>\t<lines>" pairs into the bare names the state has
     # always exposed and the display form the summary prints. The list is one
@@ -462,7 +463,8 @@ function bashunit::helper::find_function_at_line() {
     return 1
   fi
 
-  # Find all test function definitions and their line numbers
+  # Find all test function definitions and their line numbers. In a UTF-8 locale,
+  # GNU grep and BSD sed reject a line with a byte that is not valid there.
   local best_match=""
   local best_line=0
 
@@ -471,13 +473,14 @@ function bashunit::helper::find_function_at_line() {
     # Extract function name from the line
     local fn_name=""
     local fn_pattern='^[[:space:]]*(function[[:space:]]+)?(test[a-zA-Z_][a-zA-Z0-9_]*)[[:space:]]*\(\).*'
-    fn_name=$(echo "$content" | sed -nE "s/$fn_pattern/\2/p")
+    fn_name=$(echo "$content" | env LC_ALL=C sed -nE "s/$fn_pattern/\2/p")
 
     if [ -n "$fn_name" ] && [ "$line_num" -le "$target_line" ] && [ "$line_num" -gt "$best_line" ]; then
       best_match="$fn_name"
       best_line="$line_num"
     fi
-  done < <(grep -n -E '^[[:space:]]*(function[[:space:]]+)?test[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*\(\)' "$file")
+  done < <(env LC_ALL=C grep -n -E \
+    '^[[:space:]]*(function[[:space:]]+)?test[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*\(\)' "$file")
 
   echo "$best_match"
 }

@@ -94,6 +94,18 @@ function test_singular_tag_is_still_function_scoped() {
     "$(tags_for "$FIXTURE_TAGS_MAP" "test_no_tags")"
 }
 
+# BSD awk stops at a byte that is invalid in the current locale.
+function test_tags_are_read_after_a_byte_outside_the_locale() {
+  local file fn=test_tagged_after_latin1
+  file="$(bashunit::temp_file)"
+  printf '# Author: Jos\351\n# @tag slow\nfunction %s() { :; }\n' "$fn" >"$file"
+
+  assert_same slow "$(
+    export LC_ALL=en_US.UTF-8 2>/dev/null
+    tags_for "$file" "$fn"
+  )"
+}
+
 function test_tag_applies_to_keyword_only_definition() {
   local file fn=test_keyword_only_tagged
   file="$(bashunit::temp_file)"

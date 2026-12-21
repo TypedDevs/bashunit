@@ -49,26 +49,7 @@ function bashunit::helper::build_tags_map() {
   # Scan contiguous tag comments immediately above each function once. Tags
   # accumulate nearest first. Blank or non-comment lines break the association.
   # other comments keep it open. Recognize function test_x and test_x() forms.
-  # Use a here-string to avoid the per-file process-substitution descriptor leak
-  # documented in helper/provider.sh.
-  while IFS=$'\t' read -r fn tags; do
-    [ -z "$fn" ] && continue
-    _BASHUNIT_TAGS_MAP_FNS[count]="$fn"
-    _BASHUNIT_TAGS_MAP_TAGS[count]="$tags"
-    # Preserve tags across cached per-file maps so an empty selection can list
-    # available values, including those from earlier files.
-    local _seen_tag
-    local _old_ifs=$IFS
-    IFS=','
-    for _seen_tag in $tags; do
-      case ",$_BASHUNIT_SEEN_TAGS," in
-      *",$_seen_tag,"*) ;;
-      *) _BASHUNIT_SEEN_TAGS="${_BASHUNIT_SEEN_TAGS:+$_BASHUNIT_SEEN_TAGS,}$_seen_tag" ;;
-      esac
-    done
-    IFS=$_old_ifs
-    count=$((count + 1))
-  done <<<"$(awk '
+  bashunit::helper::scan_script '
     # An uninitialised awk variable used as a subscript is the empty string,
     # not 0, so the first function would land in order[""] and be unreachable
     # from the numeric loop in END.
@@ -125,7 +106,26 @@ function bashunit::helper::build_tags_map() {
         if (out != "") { printf "%s\t%s\n", order[i], out }
       }
     }
-  ' "$script" 2>/dev/null)"
+  ' "$script"
+  # A here-string avoids the descriptor leak from process substitution on Bash 3.
+  while IFS=$'\t' read -r fn tags; do
+    [ -z "$fn" ] && continue
+    _BASHUNIT_TAGS_MAP_FNS[count]="$fn"
+    _BASHUNIT_TAGS_MAP_TAGS[count]="$tags"
+    # Preserve tags across cached per-file maps so an empty selection can list
+    # available values, including those from earlier files.
+    local _seen_tag
+    local _old_ifs=$IFS
+    IFS=','
+    for _seen_tag in $tags; do
+      case ",$_BASHUNIT_SEEN_TAGS," in
+      *",$_seen_tag,"*) ;;
+      *) _BASHUNIT_SEEN_TAGS="${_BASHUNIT_SEEN_TAGS:+$_BASHUNIT_SEEN_TAGS,}$_seen_tag" ;;
+      esac
+    done
+    IFS=$_old_ifs
+    count=$((count + 1))
+  done <<<"$_BASHUNIT_HELPER_SCAN_OUT"
 }
 
 

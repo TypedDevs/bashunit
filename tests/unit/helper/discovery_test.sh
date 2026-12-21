@@ -67,6 +67,22 @@ function test_check_duplicate_functions_with_a_comment_before_the_brace() {
   assert_contains "test_twice (lines 1, 5)" "$detail"
 }
 
+# BSD awk stops at a byte that is invalid in the current locale.
+function test_check_duplicate_functions_survives_a_byte_outside_the_locale() {
+  local file fn=test_duplicate_after_latin1
+  file="$(bashunit::temp_file)"
+  printf '# Author: Jos\351\nfunction %s() { :; }\nfunction %s() { :; }\n' "$fn" "$fn" >"$file"
+
+  local names
+  names="$(
+    export LC_ALL=en_US.UTF-8 2>/dev/null
+    bashunit::helper::check_duplicate_functions "$file" >/dev/null 2>&1 || true
+    bashunit::state::get_duplicated_function_names
+  )"
+
+  assert_same "$fn" "$names"
+}
+
 function test_check_duplicate_functions_without_duplicates() {
   local file
   file="$(bashunit::current_dir)/../fixtures/no_duplicate_functions.sh"
@@ -381,6 +397,17 @@ function test_find_function_at_line_exact_function_line() {
   file="$(bashunit::current_dir)/../fixtures/find_total_tests/simple_fixture.sh"
 
   assert_same "test_first" "$(bashunit::helper::find_function_at_line "$file" 3)"
+}
+
+function test_find_function_at_line_with_a_byte_outside_the_locale() {
+  local file fn=test_line_with_latin1
+  file="$(bashunit::temp_file)"
+  printf 'function %s_before() { :; }\nfunction %s() { echo "caf\351"; }\n' "$fn" "$fn" >"$file"
+
+  assert_same "$fn" "$(
+    export LC_ALL=en_US.UTF-8 2>/dev/null
+    bashunit::helper::find_function_at_line "$file" 2
+  )"
 }
 
 function test_find_function_at_line_before_any_function() {
