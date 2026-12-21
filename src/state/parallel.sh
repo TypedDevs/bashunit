@@ -110,12 +110,10 @@ function bashunit::state::aggregate_parallel_results() {
       total_incomplete=$((total_incomplete + incomplete))
       total_snapshot=$((total_snapshot + snapshot))
 
-      if [ "${failed:-0}" -gt 0 ]; then
-        bashunit::state::add_tests_failed
-        continue
-      fi
+      # A test can go on after an error that the shell reports, and end with 0.
+      case "$result_line" in *"##TEST_RUNTIME_ERROR=1##"*) exit_code=1 ;; esac
 
-      if [ "${exit_code:-0}" -ne 0 ]; then
+      if [ "${failed:-0}" -gt 0 ] || [ "${exit_code:-0}" -ne 0 ]; then
         bashunit::state::add_tests_failed
         continue
       fi

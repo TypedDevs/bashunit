@@ -60,6 +60,7 @@ function assert_modes_agree() { # $1 = name, $2 = body
   parallel="$(verdict --parallel "$fixture")"
 
   assert_same "$sequential" "$parallel"
+  PARITY_VERDICT="$parallel"
 }
 
 function test_a_failing_assertion_agrees() {
@@ -70,6 +71,19 @@ function test_good_1() { assert_same 1 1; }'
 function test_a_runtime_error_agrees() {
   assert_modes_agree runtime_error 'function test_boom() { no_such_command_xyz; }
 function test_good_2() { assert_same 1 1; }'
+}
+
+# These tests go on after the error and end with status 0, so the counters and the
+# status in the .result payload do not show it.
+function test_a_runtime_error_that_the_test_survives_agrees() {
+  assert_modes_agree survived_error 'function test_survivor() { no_such_command_xyz; assert_same 1 1; }
+function test_good_8() { assert_same 1 1; }'
+  assert_contains "exit=1 Tests: 1 passed, 1 failed, 2 total" "$PARITY_VERDICT"
+}
+
+function test_a_misused_assertion_agrees() {
+  assert_modes_agree misused_assertion 'function test_misuse() { assert_less_than abc 3; assert_same 1 1; }'
+  assert_contains "1 failed" "$PARITY_VERDICT"
 }
 
 function test_a_nonzero_exit_inside_a_test_agrees() {

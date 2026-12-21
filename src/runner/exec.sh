@@ -696,11 +696,13 @@ function bashunit::runner::run_test() {
   local attempt_display_output=$_BASHUNIT_RUNNER_ATTEMPT_DISPLAY_OUT
   start_time=$_BASHUNIT_RUNNER_ATTEMPT_START_OUT
 
-  # The retry count lives in this shell, not in the test subshell that built the
-  # payload, so it is appended here. Every decoder matches its key greedily and
-  # stops at the next `##`, which makes a trailing field additive-safe; without
-  # it the count never crosses the fork and --parallel could not see flakiness.
-  test_execution_result="$test_execution_result##TEST_RETRIES=$retries_used##"
+  # The retry count and the detected error live in this shell, not in the test
+  # subshell that built the payload, so they are appended here. Every decoder
+  # matches its key greedily and stops at the next `##`, which makes a trailing
+  # field additive-safe; without them --parallel could see neither.
+  local has_runtime_error=0
+  [ -z "$attempt_runtime_error" ] || has_runtime_error=1
+  test_execution_result="$test_execution_result##TEST_RETRIES=$retries_used##TEST_RUNTIME_ERROR=$has_runtime_error##"
 
   # Closes FD 3, which was used temporarily to hold the original stdout.
   exec 3>&-
