@@ -4,6 +4,19 @@
 # prints it. Empty for almost every file.
 _BASHUNIT_RUNNER_FILE_ERR_TRAP=""
 
+_BASHUNIT_RUNNER_SOURCE_STATUS_OUT=0
+
+# Arguments: $1 - the status that sourcing the file ended with,
+#            $2 - the file that took its stderr
+function bashunit::runner::finish_loading_file() {
+  _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=$1
+  bashunit::env::leave_file_code
+  if bashunit::env::file_code_failed_an_assertion; then
+    _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=1
+    printf "%s\n" "An assertion outside its functions failed." >>"$2"
+  fi
+}
+
 function bashunit::runner::load_test_files() {
   local filter=$1
   local tag_filter="${2:-}"
@@ -54,8 +67,8 @@ function bashunit::runner::load_test_files() {
     # view of "$@" are scoped to the function that sources it.
     # shellcheck source=/dev/null
     source "$test_file" 2>"$source_err_file"
-    source_status=$?
-    bashunit::env::leave_file_code
+    bashunit::runner::finish_loading_file $? "$source_err_file"
+    source_status=$_BASHUNIT_RUNNER_SOURCE_STATUS_OUT
     # With errtrace on, that trap would fire on the runner's own commands too.
     # execute_test_body sets it again for the test.
     _BASHUNIT_RUNNER_FILE_ERR_TRAP=""

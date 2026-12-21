@@ -195,6 +195,7 @@ _BASHUNIT_ENV_FILE_CODE_OUTPUT=""
 _BASHUNIT_ENV_FILE_CODE_STDOUT=""
 _BASHUNIT_ENV_FILE_CODE_STDERR=""
 _BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT=""
+_BASHUNIT_ENV_FILE_CODE_FAILED_BEFORE=0
 
 _BASHUNIT_ENV_FREE_FD_OUT=""
 
@@ -242,6 +243,16 @@ function bashunit::env::enter_file_code() {
   _BASHUNIT_ENV_FILE_CODE_FILE=$2
   _BASHUNIT_ENV_FILE_CODE_OUTPUT=$3
   _BASHUNIT_ENV_FILE_CODE=$1
+
+  _BASHUNIT_ENV_FILE_CODE_FAILED_BEFORE=$_BASHUNIT_ASSERTIONS_FAILED
+  # A failed assertion in the code of an earlier file would skip the ones in this.
+  _BASHUNIT_ASSERTION_FAILED_IN_TEST=0
+}
+
+# An assertion records its failure and returns, so the status of the code that
+# just ran does not show it.
+function bashunit::env::file_code_failed_an_assertion() {
+  [ "$_BASHUNIT_ASSERTIONS_FAILED" -gt "$_BASHUNIT_ENV_FILE_CODE_FAILED_BEFORE" ]
 }
 
 function bashunit::env::leave_file_code() {

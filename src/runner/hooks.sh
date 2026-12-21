@@ -112,7 +112,6 @@ function bashunit::runner::execute_file_hook() {
   bashunit::runner::hook_output_path "$hook_name"
   hook_output_file=$_BASHUNIT_RUNNER_HOOK_FILE
 
-  local failed_assertions=$_BASHUNIT_ASSERTIONS_FAILED
   bashunit::env::enter_file_code "running $hook_name in" "$test_file" "$hook_output_file" all
 
   # Enable errtrace to catch any failing command in the hook.
@@ -148,8 +147,7 @@ function bashunit::runner::execute_file_hook() {
   if [ "$status" -eq 0 ]; then
     status=$_BASHUNIT_HOOK_ERR_STATUS
   fi
-  # An assertion records its failure and returns, so the status does not show it.
-  if [ "$status" -eq 0 ] && [ "$_BASHUNIT_ASSERTIONS_FAILED" -gt "$failed_assertions" ]; then
+  if [ "$status" -eq 0 ] && bashunit::env::file_code_failed_an_assertion; then
     status=1
   fi
 

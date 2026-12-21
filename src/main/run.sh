@@ -438,7 +438,9 @@ function bashunit::main::cleanup() {
   local signal="${1:-INT}"
   # Reset handled signals before user teardown so a second signal can interrupt it.
   trap - INT TERM HUP
-  # The signal ended the file code, not an `exit` in it.
+  # In a file hook, this runs with its redirects and with an ERR trap that would
+  # return from here before the exit below.
+  bashunit::env::recover_from_file_code || true
   bashunit::env::leave_file_code
   if [ "$signal" = INT ]; then
     printf "%sCaught Ctrl-C, killing all child processes...%s\n" \

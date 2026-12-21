@@ -15,6 +15,11 @@ function _run() {
   OUTPUT=$(./bashunit --skip-env-file --no-color "$@" 2>&1) || STATUS=$?
 }
 
+function _run_bench() {
+  STATUS=0
+  OUTPUT=$(./bashunit bench --skip-env-file --no-color "$@" 2>&1) || STATUS=$?
+}
+
 function provide_modes() {
   bashunit::data_set --no-parallel
   bashunit::data_set --parallel
@@ -92,8 +97,9 @@ function test_an_exit_while_listing_or_benchmarking_fails_the_run() {
   assert_same 1 "$STATUS"
   assert_contains "the run stopped while loading '$DIR/a_test.sh'" "$OUTPUT"
 
-  _run bench "$DIR/a_bench.sh"
+  _run_bench "$DIR/a_bench.sh"
   assert_same 1 "$STATUS"
+  assert_contains "the run stopped while loading '$DIR/a_bench.sh'" "$OUTPUT"
 }
 
 function test_a_file_that_prints_while_loading_still_runs() {
@@ -122,25 +128,39 @@ function test_an_exit_is_reported_when_the_caller_holds_many_descriptors() {
   done
 }
 
-function test_a_signal_during_a_bench_hook_is_not_reported_as_an_exit() {
+# Bash runs a signal handler inside whatever it interrupted, here the hook.
+# @data_provider provide_commands_with_file_hooks
+function test_a_signal_during_a_file_hook_stops_the_run() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "Unix process signals" && return
   fi
-  printf 'function %s() { : >"%s/started"; sleep 5; }\nfunction %s() { :; }\n' \
-    set_up_before_script "$DIR" bench_signalled >"$DIR/a_bench.sh"
+  local command=$1 kind=$2 file status=0
+  for file in a b; do
+    printf 'function %s() {\n  echo %s >>"%s/started"\n  local i=0\n%s\n}\nfunction %s() { :; }\n' \
+      set_up_before_script "$file" "$DIR" \
+      '  while [ "$i" -lt 100 ]; do sleep 0.05; i=$((i + 1)); done' \
+      "${kind}_signalled" >"$DIR/${file}_$kind.sh"
+  done
 
-  ./bashunit bench --skip-env-file --no-color "$DIR/a_bench.sh" >"$DIR/output" 2>&1 &
+  ./bashunit "$command" --skip-env-file --no-color "$DIR/a_$kind.sh" "$DIR/b_$kind.sh" >"$DIR/output" 2>&1 &
   local pid=$! ticks=0
   while [ ! -f "$DIR/started" ] && [ "$ticks" -lt 200 ]; do
     sleep 0.05
     ticks=$((ticks + 1))
   done
   kill -TERM "$pid"
-  wait "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || status=$?
 
-  assert_file_exists "$DIR/started"
+  assert_same 1 "$status"
+  assert_same a "$(cat "$DIR/started")"
   assert_contains "Caught SIGTERM" "$(cat "$DIR/output")"
+  assert_not_contains "Set up before script" "$(cat "$DIR/output")"
   assert_not_contains "the run stopped" "$(cat "$DIR/output")"
+}
+
+function provide_commands_with_file_hooks() {
+  bashunit::data_set test test
+  bashunit::data_set bench bench
 }
 
 function test_an_ended_run_removes_the_coverage_data() {
@@ -168,6 +188,49 @@ function test_a_failed_assertion_in_a_file_hook_fails_the_run() {
     assert_contains "1 failed" "$OUTPUT"
     assert_contains "expected" "$OUTPUT"
   done
+}
+
+# @data_provider provide_modes
+function test_a_failed_assertion_outside_any_function_fails_the_run() {
+  printf 'assert_same expected_load actual\nfunction %s() { assert_same 1 1; }\n' test_a >"$DIR/a_test.sh"
+  printf 'assert_same expected_next actual\nfunction %s() { assert_same 1 1; }\n' test_b >"$DIR/b_test.sh"
+  printf 'assert_same 1 1\nfunction %s() { assert_same 1 1; }\n' test_c >"$DIR/c_test.sh"
+
+  _run "$1" "$DIR/a_test.sh" "$DIR/b_test.sh" "$DIR/c_test.sh"
+
+  assert_same 1 "$STATUS"
+  assert_contains "expected_load" "$OUTPUT"
+  assert_contains "expected_next" "$OUTPUT"
+  assert_contains "1 passed, 2 failed" "$OUTPUT"
+  assert_contains "An assertion outside its functions failed" "$OUTPUT"
+}
+
+function test_a_failed_assertion_while_loading_a_bench_file_fails_the_run() {
+  printf 'assert_same expected_load actual\nfunction %s() { :; }\n' bench_a >"$DIR/a_bench.sh"
+
+  _run_bench "$DIR/a_bench.sh"
+
+  assert_same 1 "$STATUS"
+  assert_contains "expected_load" "$OUTPUT"
+}
+
+# A failed assertion skips the ones after it, but only within the same hook.
+# @data_provider provide_modes
+function test_a_failed_assertion_in_a_file_hook_does_not_hide_the_next_file() {
+  local name
+  for name in a b; do
+    printf 'function %s() { assert_same expected_%s actual; }\nfunction %s() { assert_same 1 1; }\n' \
+      set_up_before_script "$name" "test_after_$name" >"$DIR/${name}_test.sh"
+  done
+  printf 'function %s() { assert_same expected_c actual; }\nfunction %s() { assert_same 1 1; }\n' \
+    tear_down_after_script test_before >"$DIR/c_test.sh"
+
+  _run "$1" "$DIR/a_test.sh" "$DIR/b_test.sh" "$DIR/c_test.sh"
+
+  assert_same 1 "$STATUS"
+  assert_contains "3 failed" "$OUTPUT"
+  assert_contains "expected_b" "$OUTPUT"
+  assert_contains "expected_c" "$OUTPUT"
 }
 
 # The runner must not keep a copy of stderr open while a hook runs: a server the
