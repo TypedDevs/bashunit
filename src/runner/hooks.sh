@@ -17,12 +17,18 @@ function bashunit::runner::end_test() {
 }
 
 # Runs tear_down and writes the result of the test, once.
+#
+# An EXIT trap of the test still runs after this and needs its mocks, so they are
+# not cleared, and what follows tear_down must bypass them with `builtin` or
+# `command`. The shell of the test ends here, and its mocks with it.
 function bashunit::runner::cleanup_on_exit() {
   [ "$_BASHUNIT_RUNNER_RESULT_WRITTEN" != true ] || return 0
+  local interrupted=false
   if [ -f "${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-}" ] ||
     [ -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ]; then
     # A late group TERM must not abort cleanup; the watchdog still bounds it with KILL.
     trap '' TERM
+    interrupted=true
   fi
 
   local test_file="$1"
@@ -70,12 +76,16 @@ function bashunit::runner::cleanup_on_exit() {
   else
     _BASHUNIT_RUNNER_TEAR_DOWN_STARTED=true
     _BASHUNIT_RUNNER_TEST_STATUS=$exit_code
+    # All that is left of the failure when tear_down ends the shell as well.
+    [ "$exit_code" -eq 0 ] || bashunit::state::leave_failure_marker
     # Don't use || here - it disables ERR trap in the entire call chain
     bashunit::runner::run_tear_down "$test_file"
     teardown_status=$?
   fi
-  bashunit::runner::clear_mocks
-  bashunit::cleanup_testcase_temp_files
+  # Otherwise the runner removes them after this shell has ended.
+  if [ "$interrupted" = true ]; then
+    bashunit::cleanup_testcase_temp_files
+  fi
 
   if [ "$teardown_status" -ne 0 ]; then
     bashunit::state::set_test_exit_code "$teardown_status"

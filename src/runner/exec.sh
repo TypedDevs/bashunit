@@ -328,13 +328,13 @@ function bashunit::runner::execute_test_body() {
   # shellcheck disable=SC2154 # assigned inside the trap body, read by cleanup_on_exit (runner/hooks.sh)
   trap 'exit_code=$? _BASHUNIT_RUNNER_CLEANING_UP=true
     bashunit::runner::cleanup_on_exit "$_BASHUNIT_RUNNER_EXIT_FILE" "$exit_code"' EXIT
-  # TERM must exit through the EXIT trap so timed-out tests run teardown.
+  # TERM must end the test like any other end, so timed-out tests run teardown.
   # Use 143 for SIGTERM. The watchdog's subsequent group SIGKILL still bounds
   # teardown time, since a stuck hook cannot outlive the timeout grace.
   trap 'if [ "$_BASHUNIT_RUNNER_CLEANING_UP" != true ] ||
       { [ ! -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ] &&
         [ ! -f "${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-}" ]; }; then
-      exit 143
+      bashunit::runner::end_test 143
     fi' TERM
   bashunit::state::initialize_assertions_count
 
@@ -929,10 +929,6 @@ _BASHUNIT_RUNNER_ATTEMPT_ERROR_OUT=""
 _BASHUNIT_RUNNER_ATTEMPT_DISPLAY_OUT=""
 _BASHUNIT_RUNNER_ATTEMPT_START_OUT=0
 
-# Runs one test under --repeat and --retry, writing the final attempt's result
-# and how it was reached into the _BASHUNIT_RUNNER_ATTEMPT_* slots.
-# Arguments: $1 retry max, $2 repeat max, $3 measure duration, $4 test file,
-#            $5 function name, rest the provider arguments
 _BASHUNIT_RUNNER_ATTEMPT_SEQ=0
 
 # The counter tells the attempts of one shell apart, the ordinals the shells.
@@ -942,6 +938,10 @@ function bashunit::runner::name_failure_marker() {
   _BASHUNIT_STATE_FAILURE_MARKER="$_BASHUNIT_RUN_OUTPUT_DIR/failed_$slot"
 }
 
+# Runs one test under --repeat and --retry, writing the final attempt's result
+# and how it was reached into the _BASHUNIT_RUNNER_ATTEMPT_* slots.
+# Arguments: $1 retry max, $2 repeat max, $3 measure duration, $4 test file,
+#            $5 function name, rest the provider arguments
 function bashunit::runner::run_test_attempts() {
   local retry_max=$1
   local repeat_max=$2
@@ -989,6 +989,9 @@ function bashunit::runner::run_test_attempts() {
         bashunit::runner::run_without_timeout "$test_file" "$fn_name" "$@"
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
       fi
+      # Not in the shell of the test: an EXIT trap that it set can still use them,
+      # and a killed test removes nothing.
+      bashunit::cleanup_testcase_temp_files
       local attempt_runtime_output="${test_execution_result%%##ASSERTIONS_*}"
       # Counts first: detect_runtime_error consults the exit code when the output
       # text is translated and matches nothing. extract_result_counts is a pure

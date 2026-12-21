@@ -40,6 +40,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 - A test keeps its result and runs `tear_down` when it sets its own `EXIT` trap, for example by calling a function that does. A failed assertion in such a test counted as risky, so the run ended with exit code 0
 - A failed assertion also counts when the test then calls `exec`, or when `tear_down` calls `exit`
+- A test that is killed no longer leaves its temporary files behind
 
 #### Parallel runs
 

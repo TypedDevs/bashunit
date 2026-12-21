@@ -85,7 +85,9 @@ function bashunit::cleanup_testcase_temp_files() {
     matches=("$BASHUNIT_TEMP_DIR/${BASHUNIT_CURRENT_TEST_ID}"_*)
     # The skip path must return success under set -e.
     if [ -e "${matches[0]:-}" ]; then
-      rm -rf "${matches[@]}"
+      # `exec` skips a mocked rm. `command rm` does too, but on Bash 3.2 it
+      # replaces the shell of a parallel worker.
+      (exec rm -rf "${matches[@]}")
     fi
   fi
 }

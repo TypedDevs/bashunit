@@ -107,13 +107,17 @@ function bashunit::state::get_assertions_failed() {
 }
 
 
-# File that a failed assertion of the running test creates, and the subshell depth
-# of that test. The counter is lost when the test ends without writing its result.
+# File that says the running test failed, and the subshell depth of that test. The
+# counters are lost when the test ends without writing its result.
 _BASHUNIT_STATE_FAILURE_MARKER=""
 _BASHUNIT_STATE_TEST_DEPTH=""
 
 function bashunit::state::add_assertions_failed() {
   ((_BASHUNIT_ASSERTIONS_FAILED++)) || true
+  bashunit::state::leave_failure_marker
+}
+
+function bashunit::state::leave_failure_marker() {
   if [ -n "$_BASHUNIT_STATE_FAILURE_MARKER" ] && [ "$BASH_SUBSHELL" = "$_BASHUNIT_STATE_TEST_DEPTH" ]; then
     : 2>/dev/null >"$_BASHUNIT_STATE_FAILURE_MARKER" || true
   fi

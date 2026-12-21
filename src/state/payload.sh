@@ -32,9 +32,9 @@ function bashunit::state::encode_field() {
   fi
   if [ "$_BASHUNIT_BASE64_WRAP_FLAG" = true ]; then
     # Alpine requires the -w 0 option to avoid wrapping
-    _BASHUNIT_STATE_ENCODED_OUT=$(echo -n "$value" | base64 -w 0)
+    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | command base64 -w 0)
   else
-    _BASHUNIT_STATE_ENCODED_OUT=$(echo -n "$value" | base64)
+    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | command base64)
   fi
 }
 
@@ -69,6 +69,6 @@ function bashunit::state::export_subshell_context() {
   if [ -n "${_BASHUNIT_TEST_FAILURE_LINE:-}" ]; then
     payload="$payload##TEST_FAILURE_LINE=$_BASHUNIT_TEST_FAILURE_LINE##"
   fi
-  printf '%s\n' "$payload"
+  builtin printf '%s\n' "$payload"
 }
 

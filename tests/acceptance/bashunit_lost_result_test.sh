@@ -108,3 +108,47 @@ function test_a_set_up_that_sets_an_exit_trap_and_fails_is_reported() {
   assert_same 1 "$STATUS"
   assert_contains "Error: Set up" "$OUTPUT"
 }
+
+# A script under test often removes or stops something in its trap. With that
+# command mocked, the real one must not run.
+# @data_provider provide_runs
+function test_an_exit_trap_of_the_test_still_has_its_mocks_and_temp_files() {
+  local body='bashunit::mock rm echo mocked rm; bashunit::mock base64 echo mocked base64'
+  body="$body; file=\$(bashunit::temp_file); echo content >\"\$file\""
+  body="$body; trap '{ rm x; cat \"\$file\"; } >$DIR/trapped' EXIT; bashunit::set_test_title Named; assert_same 1 1"
+
+  TMPDIR="$DIR" _run_body "$body" : "$@"
+
+  assert_same "0 Tests: 1 passed, 1 total" "$STATUS $TOTALS"
+  assert_contains "Named" "$OUTPUT"
+  assert_same $'mocked rm x\ncontent' "$(cat "$DIR/trapped")"
+  assert_empty "$(find "$DIR/bashunit" -type f)"
+}
+
+# @data_provider provide_runs
+function test_a_killed_test_leaves_no_temp_files() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  # shellcheck disable=SC2016 # expands in the fixture
+  TMPDIR="$DIR" _run_body 'bashunit::temp_file >/dev/null; kill -9 "$(exec sh -c '"'echo \$PPID'"')"' : "$@"
+
+  assert_same 1 "$STATUS"
+  assert_directory_exists "$DIR/bashunit/tmp"
+  assert_empty "$(find "$DIR/bashunit" -type f)"
+}
+
+# @data_provider provide_runs
+function test_a_failing_exit_counts_when_tear_down_exits_too() {
+  _run_body "assert_same 1 1; exit 4" "exit 0" "$@"
+
+  assert_same "1 Tests: 1 failed, 1 total" "$STATUS ${TOTALS/0 passed, /}"
+}
+
+function test_a_test_that_sets_an_exit_trap_and_times_out_runs_tear_down() {
+  _run_body "trap 'echo bye' EXIT; sleep 30" ": >$DIR/torn_down" --test-timeout 1
+
+  assert_same 1 "$STATUS"
+  assert_contains "timed out" "$OUTPUT"
+  assert_file_exists "$DIR/torn_down"
+}
