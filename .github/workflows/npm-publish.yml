@@ -42,7 +42,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          package-manager-cache: false
 
       # OIDC trusted publishing (tokenless) requires npm >= 11.5.1 and
       # Node >= 22.14. Node 22 (lts/jod) ships npm 10, so install a pinned
@@ -58,11 +57,15 @@ jobs:
           name: bashunit
           path: bin
 
+      # Release tags carry no "v" prefix: 0.53.0, not v0.53.0.
       - name: Verify package version matches the release tag
         if: github.event_name == 'release'
         run: |
           package_version="$(node -p "require('./package.json').version")"
-          test "v${package_version}" = "${GITHUB_REF_NAME}"
+          if [ "$package_version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::package.json is $package_version but the release tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
 
       # No token: npm authenticates via GitHub OIDC (trusted publishing).
       # The bashunit package on npmjs.com must name TypedDevs/bashunit and
