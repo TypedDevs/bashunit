@@ -286,6 +286,9 @@ function bashunit::env::recover_from_file_code() {
 function bashunit::env::fail_ended_run() {
   local status=$1
   bashunit::env::recover_from_file_code || return 0
+  # A file teardown that called exit is over, and no longer owed.
+  _BASHUNIT_FILE_TEARDOWN_RUNNING=false
+  _BASHUNIT_FILE_TEARDOWN_PENDING=""
 
   printf "%sError: the run stopped while %s '%s'.%s\n" "${_BASHUNIT_COLOR_FAILED}" \
     "$_BASHUNIT_ENV_FILE_CODE" "$_BASHUNIT_ENV_FILE_CODE_FILE" "${_BASHUNIT_COLOR_DEFAULT}" >&2
@@ -294,6 +297,10 @@ function bashunit::env::fail_ended_run() {
   fi
   bashunit::env::leave_file_code
 
+  # A signal that waited for the teardown ends the run now.
+  if [ -n "${_BASHUNIT_AFTER_FILE_TEARDOWN:-}" ]; then
+    eval "$_BASHUNIT_AFTER_FILE_TEARDOWN"
+  fi
   if bashunit::parallel::is_enabled; then
     # Files already running finish first, their hooks included.
     wait
