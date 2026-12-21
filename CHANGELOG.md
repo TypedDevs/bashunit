@@ -15,6 +15,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 - Test help opens with copyable commands for common workflows and groups options by task (#1492)
 - Parallel runs write smaller result files and collect totals faster on Bash 3 (#1488)
+- Suites with many test files run faster: the runner no longer checks every framework function for each file. 100 small files take about 40% less time sequentially and 50% less in parallel on Bash 3.2
 - `assert_true` and `assert_false` suggest the `eval ` prefix when a quoted argument with spaces is not a command (#1469)
 - The globals guide shows how to load files and run tests relative to the test file's directory (#1468)
 - The release script tests the standalone executable before tagging. npm publishes the verified Linux build only after the macOS check passes (#1498)
