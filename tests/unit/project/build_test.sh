@@ -58,10 +58,10 @@ function test_build_dependencies_include_benchmark() {
 
 function test_build_script_is_sourceable_without_running_a_build() {
   local output
-  output=$(cd "$ROOT_DIR" && bash -c 'source ./build.sh && declare -F build::verify' 2>&1)
+  # Not `declare -F`: Bash 3.0 rejects a name with "::" there.
+  output=$(cd "$ROOT_DIR" && bash -c 'source ./build.sh && type -t build::verify' 2>&1)
 
-  assert_not_contains "Generating" "$output"
-  assert_contains "build::verify" "$output"
+  assert_same function "$output"
 }
 
 function test_build_verify_exits_nonzero_when_suite_fails() {
