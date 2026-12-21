@@ -185,6 +185,10 @@ function bashunit::runner::run_set_up_before_script() {
   local test_file="$1"
   bashunit::internal_log "run_set_up_before_script"
 
+  # From here this shell owes the file's teardown: the hook can acquire something
+  # and then fail or be interrupted.
+  bashunit::runner::mark_file_teardown_pending "$test_file"
+
   # Check if hook exists first
   if ! declare -F "set_up_before_script" >/dev/null 2>&1; then
     return 0
@@ -427,6 +431,7 @@ function bashunit::runner::run_tear_down_after_script() {
   # Execute the hook
   bashunit::runner::execute_file_hook 'tear_down_after_script' "$test_file"
   local status=$?
+  _BASHUNIT_FILE_TEARDOWN_PENDING=""
 
   # Disable coverage trap after hook execution
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then

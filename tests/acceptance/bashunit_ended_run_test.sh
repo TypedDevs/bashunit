@@ -140,6 +140,8 @@ function test_a_signal_during_a_file_hook_stops_the_run() {
       set_up_before_script "$file" "$DIR" \
       '  while [ "$i" -lt 100 ]; do sleep 0.05; i=$((i + 1)); done' \
       "${kind}_signalled" >"$DIR/${file}_$kind.sh"
+    printf 'function %s() { echo %s >>"%s/released"; }\n' \
+      tear_down_after_script "$file" "$DIR" >>"$DIR/${file}_$kind.sh"
   done
 
   ./bashunit "$command" --skip-env-file --no-color "$DIR/a_$kind.sh" "$DIR/b_$kind.sh" >"$DIR/output" 2>&1 &
@@ -153,6 +155,7 @@ function test_a_signal_during_a_file_hook_stops_the_run() {
 
   assert_same 1 "$status"
   assert_same a "$(cat "$DIR/started")"
+  assert_same a "$(cat "$DIR/released" 2>/dev/null)"
   assert_contains "Caught SIGTERM" "$(cat "$DIR/output")"
   assert_not_contains "Set up before script" "$(cat "$DIR/output")"
   assert_not_contains "the run stopped" "$(cat "$DIR/output")"

@@ -318,10 +318,6 @@ function bashunit::runner::run_test_file() {
     bashunit::runner::restore_workdir
     return 0
   fi
-  # From here this shell owes the file's teardown until the loop runs it below.
-  # --stop-on-failure exits from inside call_test_functions and never reaches
-  # that line, so the exit path settles the debt instead.
-  bashunit::runner::mark_file_teardown_pending "$test_file"
   local _cached_fns="$functions_for_script"
   # Check duplicates before parallel dispatch so failures reach parent state.
   # State written inside the background worker cannot affect the summary.
