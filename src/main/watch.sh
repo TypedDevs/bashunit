@@ -52,6 +52,7 @@ function bashunit::main::watch_loop() {
         "${_BASHUNIT_COLOR_SKIPPED}" \
         "${_BASHUNIT_COLOR_DEFAULT}"
 
+      # Not `|| true`: a command that fails would no longer stop a hook.
       (
         # A subshell starts without the exit handler of the main shell.
         trap 'bashunit::env::fail_ended_run "$?"' EXIT
@@ -64,7 +65,7 @@ function bashunit::main::watch_loop() {
             "$filter" "$tag_filter" \
             "$exclude_tag_filter"
         fi
-      ) || true
+      )
 
       printf "\n%s[watch] Waiting for changes...%s\n" \
         "${_BASHUNIT_COLOR_SKIPPED}" \

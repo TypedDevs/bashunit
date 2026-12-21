@@ -273,6 +273,56 @@ function test_a_signal_during_the_file_teardown_lets_it_finish_once() {
   assert_contains "Caught SIGTERM" "$OUTPUT"
 }
 
+# A script that the hook sources can leave `set -e` on in the shell of the run.
+function test_strict_options_of_a_file_hook_do_not_end_the_run() {
+  printf 'function %s() { set -euo pipefail; }\nfunction %s() { return 5; }\nfunction %s() { assert_same 1 1; }\n' \
+    set_up_before_script test_a_ends_with_a_status test_b_runs_too >"$DIR/a_test.sh"
+
+  _run --no-parallel --strict "$DIR/a_test.sh"
+
+  assert_same 1 "$STATUS"
+  assert_contains "1 passed, 1 failed, 2 total" "$OUTPUT"
+}
+
+# @data_provider provide_modes
+function test_a_signal_runs_the_teardown_when_the_setup_turned_errexit_on() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  printf 'function %s() { set -e; }\nfunction %s() { : >"%s/released"; }\nfunction %s() {\n  : >"%s/started"\n%s\n}\n' \
+    set_up_before_script tear_down_after_script "$DIR" test_interrupted "$DIR" \
+    '  local i=0; while [ "$i" -lt 100 ]; do sleep 0.05; i=$((i + 1)); done' >"$DIR/a_test.sh"
+
+  _interrupt "$1" --skip-env-file --no-color "$DIR/a_test.sh"
+
+  assert_same 1 "$STATUS"
+  assert_file_exists "$DIR/released"
+}
+
+function test_a_failing_command_stops_the_hooks_under_watch() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  local hook
+  for hook in set_up_before_script set_up tear_down tear_down_after_script; do
+    printf 'function %s() { cd "%s/missing"; echo %s >>"%s/went_on"; }\n' "$hook" "$DIR" "$hook" "$DIR"
+  done >"$DIR/a_test.sh"
+  printf 'function %s() { :; }\n' test_watched >>"$DIR/a_test.sh"
+  : >"$DIR/went_on"
+
+  ./bashunit --skip-env-file --no-color --watch "$DIR/a_test.sh" >"$DIR/output" 2>&1 &
+  local pid=$! ticks=0
+  while ! grep -q "Waiting for changes" "$DIR/output" && [ "$ticks" -lt 200 ]; do
+    sleep 0.05
+    ticks=$((ticks + 1))
+  done
+  kill -TERM "$pid"
+  wait "$pid" 2>/dev/null || true
+
+  assert_contains "Waiting for changes" "$(cat "$DIR/output")"
+  assert_empty "$(cat "$DIR/went_on")"
+}
+
 function test_stopping_on_a_failure_runs_a_teardown_that_the_setup_defines() {
   printf 'function %s() { eval "%s() { echo released >\\"%s/log\\"; }"; }\nfunction %s() { assert_same 1 2; }\n' \
     set_up_before_script tear_down_after_script "$DIR" test_stops >"$DIR/a_test.sh"

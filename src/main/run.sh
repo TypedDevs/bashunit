@@ -438,6 +438,7 @@ function bashunit::main::cleanup() {
   local signal="${1:-INT}"
   # Reset handled signals before user teardown so a second signal can interrupt it.
   trap - INT TERM HUP
+  set +e
   if bashunit::runner::defer_until_file_teardown_ends "bashunit::main::cleanup $signal"; then
     return 0
   fi

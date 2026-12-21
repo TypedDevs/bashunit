@@ -154,7 +154,7 @@ function bashunit::runner::execute_file_hook() {
   # This hook's own trap replaced the file's.
   _BASHUNIT_RUNNER_FILE_ERR_TRAP=""
   trap - ERR
-  set +Eu +o pipefail
+  set +Eeu +o pipefail
 
   if [ -f "$hook_output_file" ]; then
     hook_output=""
@@ -451,8 +451,9 @@ function bashunit::runner::run_tear_down_after_script() {
   _BASHUNIT_FILE_TEARDOWN_RUNNING=true
   bashunit::runner::execute_file_hook 'tear_down_after_script' "$test_file"
   local status=$?
-  _BASHUNIT_FILE_TEARDOWN_RUNNING=false
+  # In this order: a signal between the two must not find the teardown still owed.
   _BASHUNIT_FILE_TEARDOWN_PENDING=""
+  _BASHUNIT_FILE_TEARDOWN_RUNNING=false
   if [ -n "$_BASHUNIT_AFTER_FILE_TEARDOWN" ]; then
     eval "$_BASHUNIT_AFTER_FILE_TEARDOWN"
   fi
