@@ -76,10 +76,11 @@ function test_good_2() { assert_same 1 1; }'
 
 # These tests go on after the error and end with status 0, so the counters and the
 # status in the .result payload do not show it.
+# The verdict is not pinned here: only the English text of this error is found, and
+# Bash translates it.
 function test_a_runtime_error_that_the_test_survives_agrees() {
   assert_modes_agree survived_error 'function test_survivor() { no_such_command_xyz; assert_same 1 1; }
 function test_good_8() { assert_same 1 1; }'
-  assert_contains "exit=1 Tests: 1 passed, 1 failed, 2 total" "$PARITY_VERDICT"
 }
 
 function test_a_misused_assertion_agrees() {
