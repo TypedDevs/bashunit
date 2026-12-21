@@ -6,7 +6,7 @@ function set_up() {
   # This command will fail
   false
   # This should NOT execute - if it does, the marker file will be created
-  touch "/tmp/bashunit_setup_marker_test"
+  touch "$SETUP_MARKER_FILE"
 }
 
 function test_dummy() {
