@@ -34,7 +34,7 @@ function bashunit::init::project() {
   if [ ! -f "$bootstrap_file" ]; then
     cat >"$bootstrap_file" <<'SH'
 #!/usr/bin/env bash
-set -euo pipefail
+set -eu
 # Place your common test setup here
 SH
     chmod +x "$bootstrap_file"

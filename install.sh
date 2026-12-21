@@ -4,7 +4,7 @@
 set -eu
 # Bash 3.0 reports a failing command as a success while pipefail is on.
 case "${BASH_VERSION:-}" in
-3.0*) ;;
+3.0*) set +o pipefail ;;
 *) set -o pipefail ;;
 esac
 

@@ -88,6 +88,8 @@ Most of it is ordinary dependency layering, but three points are genuinely load-
   `system/dependencies.sh` repeats them at module #2 — both before `api/` (#4) loads.
   The line is worth keeping for anything that sources `api/globals.sh` alone; moving
   `api/` would not turn strict mode off.
+  **Updated 2026-12-21: both lines are gone.** Only the entrypoint sets the options, after
+  it checks the version: on Bash 3.0, `pipefail` hides failing commands.
 * **`config/env.sh` and `config/scratch.sh` execute at source time**: `env.sh` loads
   `.bashunitrc` and `.env`, and `scratch.sh` creates the scratch dirs. They must come before
   `console/`, whose palette is built at file scope from the values they resolve.
@@ -107,7 +109,9 @@ invisible to it.
 2. build::process_file    for each: emit `# <repo-relative path>`, then the file body
                           (shebang stripped), THEN recurse into its own `source` lines
                           dedupe on the repo-relative path
-3.                        strip every `^source ` line from the result
+3.                        put the entrypoint around the modules: what stands above its first
+                          `source` (shell options, paths, early flags) goes before them,
+                          the rest after them; strip every `^source ` line from the result
 4. build::embed_docs      swap docs/assertions.md into a heredoc between the markers
                           in src/cli/doc.sh, so the binary needs no docs/ directory
 5. build::strip_comments  parse the assembled Bash and remove source comments, retaining
