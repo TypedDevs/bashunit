@@ -10,7 +10,7 @@ permissions:
 
 # Serialize publishes: two releases racing would publish out of order.
 concurrency:
-  group: npm-publish-${{ github.repository }}
+  group: npm-publish
   cancel-in-progress: false
 
 jobs:
@@ -49,6 +49,7 @@ jobs:
       - name: Install pinned npm for trusted publishing
         run: |
           npm install -g npm@11.21.3
+          echo "npm $(npm -v)"
           test "$(npm -v)" = "11.21.3"
 
       - name: Download verified binary
@@ -57,13 +58,14 @@ jobs:
           name: bashunit
           path: bin
 
-      # Release tags carry no "v" prefix: 0.53.0, not v0.53.0.
+      # Release tags carry no "v" prefix: 0.53.0, not v0.53.0. A manual run must
+      # start from the tag too, or it would publish commits the tag does not have:
+      #   gh workflow run npm-publish.yml --ref 0.53.0
       - name: Verify package version matches the release tag
-        if: github.event_name == 'release'
         run: |
           package_version="$(node -p "require('./package.json').version")"
-          if [ "$package_version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::package.json is $package_version but the release tag is $GITHUB_REF_NAME"
+          if [ "$GITHUB_REF_TYPE" != tag ] || [ "$package_version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::package.json is $package_version but this run is for $GITHUB_REF_TYPE $GITHUB_REF_NAME"
             exit 1
           fi
 
