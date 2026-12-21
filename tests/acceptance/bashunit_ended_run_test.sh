@@ -273,6 +273,42 @@ function test_a_signal_during_the_file_teardown_lets_it_finish_once() {
   assert_contains "Caught SIGTERM" "$OUTPUT"
 }
 
+# The run then waits for the files that are still running. A signal must end that
+# wait, whether it arrives while the teardown runs or after its `exit`.
+# @data_provider provide_moments
+function test_a_signal_stops_a_run_that_a_teardown_ended() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  local in_teardown=":" in_test=":"
+  if [ "$1" = during_teardown ]; then
+    in_teardown=": >\"$DIR/started\"; sleep 0.5"
+  else
+    in_test="if grep -q 'the run stopped' \"$DIR/output\"; then : >\"$DIR/started\"; fi"
+  fi
+  {
+    printf 'function %s() {\n  local i=0\n  while [ "$i" -lt 200 ]; do\n' test_slow
+    printf '    sleep 0.05; echo x >>"%s/beats"; %s; i=$((i + 1))\n  done\n}\n' "$DIR" "$in_test"
+  } >"$DIR/a_test.sh"
+  printf 'function %s() { false; }\nfunction %s() { %s; exit 0; }\nfunction %s() { :; }\n' \
+    set_up_before_script tear_down_after_script "$in_teardown" test_never_runs >"$DIR/b_test.sh"
+
+  _interrupt --parallel --skip-env-file --no-color "$DIR/a_test.sh" "$DIR/b_test.sh"
+  local beats
+  beats=$(wc -l <"$DIR/beats")
+  sleep 0.5
+
+  assert_file_exists "$DIR/started"
+  assert_same 1 "$STATUS"
+  assert_contains "Caught SIGTERM" "$OUTPUT"
+  assert_same "$beats" "$(wc -l <"$DIR/beats")"
+}
+
+function provide_moments() {
+  bashunit::data_set during_teardown
+  bashunit::data_set after_teardown
+}
+
 # A script that the hook sources can leave `set -e` on in the shell of the run.
 function test_strict_options_of_a_file_hook_do_not_end_the_run() {
   printf 'function %s() { set -euo pipefail; }\nfunction %s() { return 5; }\nfunction %s() { assert_same 1 1; }\n' \

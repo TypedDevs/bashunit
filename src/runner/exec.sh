@@ -322,16 +322,19 @@ function bashunit::runner::execute_test_body() {
   _BASHUNIT_RUNNER_EXIT_FILE=$test_file
   # Mark cleanup entry with the exit status before a delayed TERM can run.
   _BASHUNIT_RUNNER_CLEANING_UP=false
+  _BASHUNIT_RUNNER_TEAR_DOWN_STARTED=false
+  _BASHUNIT_RUNNER_RESULT_WRITTEN=false
+  _BASHUNIT_STATE_TEST_DEPTH=$BASH_SUBSHELL
   # shellcheck disable=SC2154 # assigned inside the trap body, read by cleanup_on_exit (runner/hooks.sh)
   trap 'exit_code=$? _BASHUNIT_RUNNER_CLEANING_UP=true
     bashunit::runner::cleanup_on_exit "$_BASHUNIT_RUNNER_EXIT_FILE" "$exit_code"' EXIT
-  # TERM must exit through the EXIT trap so timed-out tests run teardown.
+  # TERM must end the test like any other end, so timed-out tests run teardown.
   # Use 143 for SIGTERM. The watchdog's subsequent group SIGKILL still bounds
   # teardown time, since a stuck hook cannot outlive the timeout grace.
   trap 'if [ "$_BASHUNIT_RUNNER_CLEANING_UP" != true ] ||
       { [ ! -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ] &&
         [ ! -f "${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-}" ]; }; then
-      exit 143
+      bashunit::runner::end_test 143
     fi' TERM
   if [ -n "$_BASHUNIT_RUNNER_FILE_ERR_TRAP" ]; then
     set -E
@@ -373,7 +376,7 @@ function bashunit::runner::execute_test_body() {
   setup_exit_code=$?
   _BASHUNIT_SETUP_COMPLETED=true
   if [ $setup_exit_code -ne 0 ]; then
-    exit $setup_exit_code
+    bashunit::runner::end_test "$setup_exit_code"
   fi
 
   # Apply shell mode setting for test execution
@@ -387,6 +390,7 @@ function bashunit::runner::execute_test_body() {
   # 2>&1: Redirects the std-error (FD 2) to the std-output (FD 1).
   # points to the original std-output.
   "$fn_name" "$@" 2>&1
+  bashunit::runner::end_test $?
 }
 
 # Waiting on a background body lets the runner handle signals before that body returns.
@@ -437,32 +441,40 @@ function bashunit::runner::run_in_worker() {
   _BASHUNIT_RUNNER_EXEC_OUT=$(bashunit::runner::execute_test_body "$@")
   local status=$?
 
-  # The capture ends when every process that the test started has closed it, so
-  # output can follow the result. A sequential run does not wait for that output.
-  case "$_BASHUNIT_RUNNER_EXEC_OUT" in
-  *'##ASSERTIONS_FAILED='*$'\n'*)
-    local before=${_BASHUNIT_RUNNER_EXEC_OUT%'##ASSERTIONS_FAILED='*}
-    local result=${_BASHUNIT_RUNNER_EXEC_OUT:${#before}}
-    _BASHUNIT_RUNNER_EXEC_OUT=$before${result%%$'\n'*}
-    ;;
-  esac
   bashunit::runner::require_result "$status"
 }
 
-# A body that was killed wrote no result, and counting nothing would pass it.
+# Makes the captured output of a test body end with a result.
 # Arguments: $1 - the status that the body ended with
 function bashunit::runner::require_result() {
-  [ "$1" -ne 0 ] || return 0
-  case "$_BASHUNIT_RUNNER_EXEC_OUT" in
-  *'##ASSERTIONS_FAILED='*'##TEST_EXIT_CODE='*) ;;
-  *) bashunit::runner::capture_failure_to_slot 'Failed to capture test output: process returned no result.' ;;
+  local captured=$_BASHUNIT_RUNNER_EXEC_OUT
+  # A background process, or an EXIT trap that the test set, can print after it.
+  case "$captured" in
+  *'##ASSERTIONS_FAILED='*$'\n'*)
+    local before=${captured%'##ASSERTIONS_FAILED='*}
+    local result=${captured:${#before}}
+    _BASHUNIT_RUNNER_EXEC_OUT=$before${result%%$'\n'*}
+    return 0
+    ;;
+  *'##ASSERTIONS_FAILED='*'##TEST_EXIT_CODE='*) return 0 ;;
   esac
+
+  # Without a failure to report, nobody can tell how the test ended. Zero
+  # assertions make it risky.
+  local message=$captured exit_code=0
+  if [ "$1" -ne 0 ] || [ -f "$_BASHUNIT_STATE_FAILURE_MARKER" ]; then
+    message="$captured${captured:+$'\n'}The test ended without a result. It was killed, called exec,"
+    message="$message or called exit after it set its own EXIT trap."
+    exit_code=1
+  fi
+  bashunit::runner::capture_failure_to_slot "$message" "$exit_code"
 }
 
+# Arguments: $1 - the output, $2 - the exit code of the result, 1 by default
 function bashunit::runner::capture_failure_to_slot() {
   _BASHUNIT_RUNNER_EXEC_OUT="$1
 ##ASSERTIONS_FAILED=0##ASSERTIONS_PASSED=0##ASSERTIONS_SKIPPED=0\
-##ASSERTIONS_INCOMPLETE=0##ASSERTIONS_SNAPSHOT=0##TEST_EXIT_CODE=1\
+##ASSERTIONS_INCOMPLETE=0##ASSERTIONS_SNAPSHOT=0##TEST_EXIT_CODE=${2:-1}\
 ##TEST_HOOK_FAILURE=##TEST_HOOK_MESSAGE=##TEST_TITLE=##TEST_OUTPUT=##"
 }
 
@@ -921,6 +933,15 @@ _BASHUNIT_RUNNER_ATTEMPT_ERROR_OUT=""
 _BASHUNIT_RUNNER_ATTEMPT_DISPLAY_OUT=""
 _BASHUNIT_RUNNER_ATTEMPT_START_OUT=0
 
+_BASHUNIT_RUNNER_ATTEMPT_SEQ=0
+
+# The counter tells the attempts of one shell apart, the ordinals the shells.
+function bashunit::runner::name_failure_marker() {
+  _BASHUNIT_RUNNER_ATTEMPT_SEQ=$((_BASHUNIT_RUNNER_ATTEMPT_SEQ + 1))
+  local slot="${_BASHUNIT_RUNNER_FILE_SLOT}_${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}_$_BASHUNIT_RUNNER_ATTEMPT_SEQ"
+  _BASHUNIT_STATE_FAILURE_MARKER="$_BASHUNIT_RUN_OUTPUT_DIR/failed_$slot"
+}
+
 # Runs one test under --repeat and --retry, writing the final attempt's result
 # and how it was reached into the _BASHUNIT_RUNNER_ATTEMPT_* slots.
 # Arguments: $1 retry max, $2 repeat max, $3 measure duration, $4 test file,
@@ -960,6 +981,7 @@ function bashunit::runner::run_test_attempts() {
         bashunit::clock::now_to_slot
         start_time=$_BASHUNIT_CLOCK_NOW_OUT
       fi
+      bashunit::runner::name_failure_marker
       if [ "$_BASHUNIT_RUNNER_TIMEOUT_SECS" -gt 0 ]; then
         bashunit::runner::run_with_timeout "$test_file" "$fn_name" "$@"
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
@@ -971,6 +993,9 @@ function bashunit::runner::run_test_attempts() {
         bashunit::runner::run_without_timeout "$test_file" "$fn_name" "$@"
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
       fi
+      # Not in the shell of the test: an EXIT trap that it set can still use them,
+      # and a killed test removes nothing.
+      bashunit::cleanup_testcase_temp_files
       local attempt_runtime_output="${test_execution_result%%##ASSERTIONS_*}"
       # Counts first: detect_runtime_error consults the exit code when the output
       # text is translated and matches nothing. extract_result_counts is a pure

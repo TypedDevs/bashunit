@@ -32,10 +32,9 @@ function bashunit::skip::__mark_with_label() {
 # Marks the test skipped and ends it.
 #
 # A Bash 3.0 function cannot return on its caller's behalf, but the test body
-# runs inside the capture subshell (bashunit::runner::execute_test_body), whose
-# EXIT trap encodes the assertion counters and the captured output. Exiting
-# here therefore ends the test with its counters and reports intact, which is
-# what `bashunit::skip && return` did by hand at every call site.
+# runs inside the capture subshell (bashunit::runner::execute_test_body), and
+# end_test writes the assertion counters and the captured output before it exits.
+# This is what `bashunit::skip && return` did by hand at every call site.
 #
 # Called from inside a test's own `$(...)`, it ends that subshell only, as any
 # exit would.
@@ -43,7 +42,7 @@ function bashunit::skip::__mark_with_label() {
 ##
 function bashunit::skip::__mark_and_stop() {
   bashunit::skip::__mark "${1-}" 3
-  exit 0
+  bashunit::runner::end_test 0
 }
 
 function bashunit::skip() {
