@@ -316,8 +316,9 @@ function bashunit::helper::_count_tests_by_sourcing() {
   local filter=$2
 
   _BASHUNIT_HELPER_FILE_COUNT_OUT=$( (
+      # Only the count may reach stdout, whatever the file prints.
       # shellcheck source=/dev/null
-      source "$file"
+      source "$file" >/dev/null
       local all_fn_names
       all_fn_names=$(compgen -A function test_ || true)
       local filtered_functions
@@ -355,6 +356,8 @@ function bashunit::helper::_count_tests_by_sourcing() {
 
       echo "$count"
     ))
+  # Empty when the file ended the subshell, which the real load reports.
+  _BASHUNIT_HELPER_FILE_COUNT_OUT=${_BASHUNIT_HELPER_FILE_COUNT_OUT:-0}
 }
 
 

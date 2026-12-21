@@ -50,6 +50,18 @@ A parallel run now gives a test the same result as a sequential one in these cas
 
 - Named suites keep their configured paths when options take values, including `--filter probe` and `--changed HEAD` (#1540)
 
+#### Test files and hooks
+
+- A test file, `set_up_before_script` or `tear_down_after_script` that calls `exit`, directly or through a script it sources, stops the run with an error that names the file. It used to end the run without a word, often with exit code 0 and failing tests that never ran
+- A test file that sources a script and prints something while loading runs again. It stopped the run with `syntax error in expression`
+- A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run. It ended with `All tests passed` and exit code 0
+- Ctrl-C, SIGTERM and SIGHUP during a file hook stop the run, after the file's `tear_down_after_script`. The hook only failed, and the next file started
+- After Ctrl-C, SIGTERM or SIGHUP, a command that fails in `tear_down_after_script` ends the hook, as in a normal run. The hook went on, so a failed `cd` followed by `rm` could delete files in the wrong folder. With `--watch`, every hook but `tear_down` went on like this
+- `set -e` in a file hook, or in a script that it sources, no longer ends a `--strict` run without a summary or keeps Ctrl-C from running the teardown
+- A signal while `tear_down_after_script` runs lets it finish before the run stops
+- `bashunit bench` handles Ctrl-C, SIGTERM and SIGHUP like a test run, `tear_down_after_script` included
+- An `ERR` trap set by a test file no longer fires on bashunit's own commands or in the tests of other files. With `--test-timeout` it could end the run
+
 #### Bash 3.0
 
 Bash 3.0 reports a failing command as a success while `pipefail` is on, and bashunit turned it on at startup.

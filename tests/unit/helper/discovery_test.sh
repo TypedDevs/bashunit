@@ -554,3 +554,25 @@ function test_get_functions_to_run_to_slot_clears_the_previous_result_on_a_dupli
   assert_same 1 "$status"
   assert_empty "$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT"
 }
+
+function test_find_total_tests_ignores_what_a_file_prints_while_loading() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  printf 'echo "loading helpers"\n' >"$dir/lib.sh"
+  printf 'source "%s/lib.sh"\nfunction %s() { :; }\n' "$dir" test_after_output >"$dir/prints_test.sh"
+
+  bashunit::helper::find_total_tests after_output "$dir/prints_test.sh" >/dev/null
+
+  assert_same 1 "$_BASHUNIT_HELPER_TOTAL_TESTS_OUT"
+}
+
+function test_find_total_tests_counts_no_tests_in_a_file_that_exits_while_loading() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  echo 'exit 0' >"$dir/script.sh"
+  printf 'source "%s/script.sh"\nfunction %s() { :; }\n' "$dir" test_after_exit >"$dir/exits_test.sh"
+
+  bashunit::helper::find_total_tests "" "$dir/exits_test.sh" >/dev/null
+
+  assert_same 0 "$_BASHUNIT_HELPER_TOTAL_TESTS_OUT"
+}

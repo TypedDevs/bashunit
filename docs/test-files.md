@@ -131,7 +131,9 @@ Running tests/example_test.sh
 ✓ Passed: test_example                                                 12ms
 ```
 
-A failing command or non-zero function status makes `set_up_before_script` fail. bashunit reports the hook error, marks **every test in the file as failed** (they are included in the totals), and continues with the next test file. Watch out for a trailing `cmd && var=value` guard: when `cmd` fails, the guard is the hook's return value. The rest of the suite always runs, and the failure is attributed to the hook rather than surfacing as mysterious individual test errors. `tear_down_after_script` still runs, so it can release resources acquired before the setup failure. Because setup may be only partially complete, guard optional state in teardown, for example `[ -n "${RESOURCE:-}" ] && rm -f "$RESOURCE"`.
+A failing command, a failed assertion or a non-zero function status makes `set_up_before_script` fail. bashunit reports the hook error, marks **every test in the file as failed** (they are included in the totals), and continues with the next test file. Watch out for a trailing `cmd && var=value` guard: when `cmd` fails, the guard is the hook's return value. The rest of the suite always runs, and the failure is attributed to the hook rather than surfacing as mysterious individual test errors. `tear_down_after_script` still runs, so it can release resources acquired before the setup failure. Because setup may be only partially complete, guard optional state in teardown, for example `[ -n "${RESOURCE:-}" ] && rm -f "$RESOURCE"`.
+
+Calling `exit` is different, see [Scripts that call `exit`](#scripts-that-call-exit).
 
 If you want a missing optional dependency to skip tests instead of failing them, end the hook with an explicit success, for example `command -v jq >/dev/null 2>&1 && HAS_JQ=true; return 0`, then call `bashunit::skip` inside the tests.
 
@@ -142,6 +144,22 @@ function set_up_before_script() {
 }
 ```
 :::
+
+### Scripts that call `exit`
+
+A test file and its `set_up_before_script` run in the same shell as the rest of the suite, so an `exit` there ends the whole run. This also happens when the script you source calls `exit`. bashunit then stops, names the file and exits with an error, because the remaining tests never ran.
+
+Guard the script's entry point, so that sourcing it only defines its functions:
+
+```bash [src/deploy.sh]
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  main "$@"
+fi
+```
+
+To leave a test file early without an error, use `return`. The `bashunit::skip_*` helpers also call `exit`, so call them inside a test.
+
+`tear_down_after_script` does not run after an `exit` in `set_up_before_script`. Release what the hook acquired before you call it.
 
 ## `tear_down_after_script` function
 

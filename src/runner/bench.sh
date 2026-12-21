@@ -17,9 +17,11 @@ function bashunit::runner::load_bench_files() {
     local source_err_file source_err source_status
     source_err_file="$_BASHUNIT_RUN_OUTPUT_DIR/bench_source_err"
     : >"$source_err_file" 2>/dev/null || source_err_file=/dev/null
+    bashunit::env::enter_file_code loading "$bench_file" "$source_err_file" stderr
     # shellcheck source=/dev/null
     source "$bench_file" 2>"$source_err_file"
-    source_status=$?
+    bashunit::runner::finish_loading_file $? "$source_err_file"
+    source_status=$_BASHUNIT_RUNNER_SOURCE_STATUS_OUT
     # Reset the loop's shell-mode invariant; a bench file may set -euo at top
     # level and sourcing runs that in this shell (see the test loop).
     set +euo pipefail
