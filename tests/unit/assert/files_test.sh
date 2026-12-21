@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 
-# shellcheck disable=SC2155
 
 function set_up() {
   export BASHUNIT_SIMPLE_OUTPUT=false
@@ -69,12 +68,10 @@ function test_unsuccessful_assert_is_file_when_a_folder_is_given() {
 }
 
 function test_successful_assert_is_file_empty() {
-  local path="/tmp/a_random_file_$(date +%s)"
-  touch "$path"
+  local path
+  path="$(bashunit::temp_file empty)"
 
   assert_empty "$(assert_is_file_empty "$path")"
-
-  rm "$path"
 }
 
 function test_unsuccessful_assert_is_file_empty() {
@@ -86,10 +83,10 @@ function test_unsuccessful_assert_is_file_empty() {
     "$(assert_is_file_empty "$a_file")"
 }
 
-# shellcheck disable=SC2155
 function test_successful_assert_files_equals() {
-  local expected="/tmp/test_successful_assert_files_equals_1"
-  local actual="/tmp/test_successful_assert_files_equals_2"
+  local expected actual
+  expected="$(bashunit::temp_file expected)"
+  actual="$(bashunit::temp_file actual)"
 
   local file_content="My multiline file
   Special char: \$, \*, and \\
@@ -100,24 +97,18 @@ function test_successful_assert_files_equals() {
   echo "$file_content" >"$actual"
 
   assert_empty "$(assert_files_equals "$expected" "$actual")"
-
-  rm "$expected"
-  rm "$actual"
 }
 
-# shellcheck disable=SC2155
 function test_fails_assert_files_equals() {
-  local expected="/tmp/test_fails_assert_files_equals_1"
-  local actual="/tmp/test_fails_assert_files_equals_2"
+  local expected actual
+  expected="$(bashunit::temp_file expected)"
+  actual="$(bashunit::temp_file actual)"
 
   echo -e "same\noriginal content" >"$expected"
   echo -e "same\ndifferent content" >"$actual"
 
   assert_contains "Fails assert files equals" \
     "$(assert_files_equals "$expected" "$actual")"
-
-  rm "$expected"
-  rm "$actual"
 }
 
 function provide_missing_comparison_files() {
@@ -153,52 +144,45 @@ function test_file_comparison_fails_when_a_file_is_missing() {
 }
 
 function test_successful_assert_files_not_equals() {
-  local expected="/tmp/test_successful_assert_files_not_equals_1"
-  local actual="/tmp/test_successful_assert_files_not_equals_2"
+  local expected actual
+  expected="$(bashunit::temp_file expected)"
+  actual="$(bashunit::temp_file actual)"
 
   echo -e "same\noriginal content" >"$expected"
   echo -e "same\ndifferent content" >"$actual"
 
   assert_empty "$(assert_files_not_equals "$expected" "$actual")"
-
-  rm "$expected"
-  rm "$actual"
 }
 
-# shellcheck disable=SC2155
 function test_fails_assert_files_not_equals() {
-  local expected="/tmp/test_fails_assert_files_not_equals_1"
-  local actual="/tmp/test_fails_assert_files_not_equals_2"
+  local expected actual
+  expected="$(bashunit::temp_file expected)"
+  actual="$(bashunit::temp_file actual)"
 
   echo "same content" >"$expected"
   echo "same content" >"$actual"
 
   assert_contains "Files are equals" \
     "$(assert_files_not_equals "$expected" "$actual")"
-
-  rm "$expected"
-  rm "$actual"
 }
 
 function test_successful_assert_file_contains() {
-  local file="/tmp/test_successful_assert_file_contains"
+  local file
+  file="$(bashunit::temp_file contents)"
   echo -e "original content" >"$file"
 
   assert_successful_code "$(assert_file_contains "$file" "original content")"
-
-  rm "$file"
 }
 
 function test_fails_assert_file_contains() {
-  local file="/tmp/test_fail_assert_file_contains"
+  local file
+  file="$(bashunit::temp_file contents)"
   echo -e "original content" >"$file"
 
   assert_contains \
     "$(bashunit::console_results::print_failed_test "Fails assert file contains" \
     "${file}" "to contain" "non-existing-str")" \
     "$(assert_file_contains "$file" "non-existing-str")"
-
-  rm "$file"
 }
 
 # A pattern that starts with a dash is a pattern, not an option. grep read it
@@ -232,31 +216,29 @@ function test_assert_file_not_contains_treats_the_needle_as_a_literal() {
 }
 
 function test_successful_assert_file_not_contains() {
-  local file="/tmp/test_successful_assert_file_not_contains"
+  local file
+  file="$(bashunit::temp_file contents)"
   echo -e "original content" >"$file"
 
   assert_successful_code "$(assert_file_not_contains "$file" "non-existing-str")"
-
-  rm "$file"
 }
 
 function test_fails_assert_file_not_contains() {
-  local file="/tmp/test_fails_assert_file_not_contains"
+  local file
+  file="$(bashunit::temp_file contents)"
   echo -e "original content" >"$file"
 
   assert_contains \
     "$(bashunit::console_results::print_failed_test "Fails assert file not contains" \
     "${file}" "to not contain" "original content")" \
     "$(assert_file_not_contains "$file" "original content")"
-
-  rm "$file"
 }
 
-# shellcheck disable=SC2155
 function test_successful_assert_file_permissions() {
   bashunit::skip_on windows "Git Bash fakes POSIX permissions"
 
-  local file="/tmp/test_successful_assert_file_permissions_$$"
+  local file
+  file="$(bashunit::temp_file permissions)"
   touch "$file"
   chmod 600 "$file"
 
@@ -265,11 +247,11 @@ function test_successful_assert_file_permissions() {
   rm "$file"
 }
 
-# shellcheck disable=SC2155
 function test_successful_assert_file_permissions_accepts_leading_zero() {
   bashunit::skip_on windows "Git Bash fakes POSIX permissions"
 
-  local file="/tmp/test_assert_file_permissions_leading_zero_$$"
+  local file
+  file="$(bashunit::temp_file permissions)"
   touch "$file"
   chmod 755 "$file"
 
@@ -278,11 +260,11 @@ function test_successful_assert_file_permissions_accepts_leading_zero() {
   rm "$file"
 }
 
-# shellcheck disable=SC2155
 function test_unsuccessful_assert_file_permissions() {
   bashunit::skip_on windows "Git Bash fakes POSIX permissions"
 
-  local file="/tmp/test_unsuccessful_assert_file_permissions_$$"
+  local file
+  file="$(bashunit::temp_file permissions)"
   touch "$file"
   chmod 600 "$file"
 

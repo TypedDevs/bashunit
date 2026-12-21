@@ -85,17 +85,17 @@ function test_log_verbose_only_outputs_when_enabled() {
 ##########################
 
 function test_backup_init_creates_directory() {
-  local temp_dir
+  local temp_dir result
   temp_dir=$(mktemp -d)
 
-  (
+  result=$(
     cd "$temp_dir" || return
-    release::backup::init
+    release::backup::init 2>&1
     [[ -d "$BACKUP_DIR" ]] && echo "exists"
-  ) >/tmp/backup_test_result 2>&1
+  )
 
-  assert_contains "exists" "$(cat /tmp/backup_test_result)" || true
-  rm -rf "$temp_dir" /tmp/backup_test_result
+  assert_contains "exists" "$result" || true
+  rm -rf "$temp_dir"
   assert_successful_code
 }
 
