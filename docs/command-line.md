@@ -1065,7 +1065,7 @@ error a real run reports.
 
 Test files are still *sourced* (that is how their functions are discovered), but
 no test body and no lifecycle hook runs, and no report file is written. What a
-file prints while it is sourced goes to stderr.
+file prints to stdout while it is sourced goes to stderr.
 
 A file that cannot be loaded, for example because of a syntax error, is reported
 on stderr and the command exits with **1**. The list still holds the tests of the

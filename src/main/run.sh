@@ -20,17 +20,13 @@ function bashunit::main::exec_tests() {
   bashunit::main::narrow_test_files
   bashunit::main::prepare_run "$filter"
 
-  if bashunit::env::is_list_enabled; then
-    # Only the list goes to stdout, not what a test file prints while it loads.
-    exec 4>&1 1>&2
-  fi
   bashunit::runner::load_test_files "$filter" "$tag_filter" "$exclude_tag_filter" "${_BASHUNIT_MAIN_TEST_FILES[@]}"
 
   # Nothing ran, so there are no results to render, no reports to write and no
   # rerun cache to update. An empty selection is a valid answer to a query, so
   # this exits 0 where a real run would exit 1 with "No tests found".
   if bashunit::env::is_list_enabled; then
-    bashunit::runner::list_render_summary >&4
+    bashunit::runner::list_render_summary
     bashunit::env::cleanup_run_output_dir
     if [ "$_BASHUNIT_LIST_INCOMPLETE" = true ]; then
       exit 1
@@ -174,18 +170,28 @@ function bashunit::main::prepare_run() {
   fi
 
   if bashunit::env::is_verbose_enabled; then
-    if bashunit::env::is_simple_output_enabled; then
-      echo ""
+    if bashunit::env::is_list_enabled; then
+      bashunit::main::print_run_settings "$filter" >&2
+    else
+      bashunit::main::print_run_settings "$filter"
     fi
-    printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '#'
-    printf "%s\n" "Filter:      ${filter:-None}"
-    printf "%s\n" "Total files: ${#_BASHUNIT_MAIN_TEST_FILES[@]}"
-    printf "%s\n" "Test files:"
-    printf -- "- %s\n" "${_BASHUNIT_MAIN_TEST_FILES[@]}"
-    printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '.'
-    bashunit::env::print_verbose
-    printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '#'
   fi
+}
+
+function bashunit::main::print_run_settings() {
+  local filter=$1
+
+  if bashunit::env::is_simple_output_enabled; then
+    echo ""
+  fi
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '#'
+  printf "%s\n" "Filter:      ${filter:-None}"
+  printf "%s\n" "Total files: ${#_BASHUNIT_MAIN_TEST_FILES[@]}"
+  printf "%s\n" "Test files:"
+  printf -- "- %s\n" "${_BASHUNIT_MAIN_TEST_FILES[@]}"
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '.'
+  bashunit::env::print_verbose
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '#'
 }
 
 function bashunit::main::print_run_results() {

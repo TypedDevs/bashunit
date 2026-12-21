@@ -9,6 +9,7 @@ set -euo pipefail
 # tests/ is picked up by the real suite — so every run below passes explicit
 # file paths rather than the fixture directory.
 
+LIST_BASHUNIT="$PWD/bashunit"
 FIXTURES_PATH="./tests/acceptance/fixtures/list"
 ALPHA="$FIXTURES_PATH/alpha.sh"
 BETA="$FIXTURES_PATH/beta.sh"
@@ -335,7 +336,8 @@ function test_list_reports_a_broken_file_on_stderr_and_fails() {
   assert_same 1 "$STATUS"
   assert_same "$dir/good.sh::test_listed" "$STDOUT"
   assert_contains "cannot load '$dir/broken.sh'" "$STDERR"
-  assert_contains "syntax error" "$STDERR"
+  # The message of Bash itself, in any language.
+  assert_contains "$dir/broken.sh: " "$STDERR"
 }
 
 function test_json_list_reports_a_broken_file_on_stderr_and_fails() {
@@ -346,7 +348,7 @@ function test_json_list_reports_a_broken_file_on_stderr_and_fails() {
 
   assert_same 1 "$STATUS"
   assert_contains '{"count":1,"tests":[{' "$STDOUT"
-  assert_not_contains "syntax error" "$STDOUT"
+  assert_not_contains "broken.sh" "$STDOUT"
   assert_contains "cannot load '$dir/broken.sh'" "$STDERR"
 }
 
@@ -371,4 +373,43 @@ function test_list_keeps_what_a_file_prints_while_loading_out_of_stdout() {
 
   assert_same "$dir/loud.sh::test_talkative" "$output"
   assert_contains "loading fixtures" "$(cat "$dir/stderr")"
+}
+
+# A test file can use any descriptor and any stream while it loads.
+function test_list_survives_a_file_that_changes_its_descriptors() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  printf 'exec 3>&- 4>&- 5>&-\nexec 6>"%s/log"\nfunction %s() { assert_same 1 1; }\n' "$dir" test_closing >"$dir/a.sh"
+  printf 'function %s() { assert_same 1 1; }\n' test_next >"$dir/b.sh"
+
+  output="$(./bashunit --skip-env-file --list "$dir/a.sh" "$dir/b.sh" 2>/dev/null)"
+
+  assert_same "$dir/a.sh::test_closing"$'\n'"$dir/b.sh::test_next" "$output"
+  assert_empty "$(cat "$dir/log")"
+}
+
+# The process holds what the file had as stdout and stderr. A caller that reads
+# the list must not wait for it.
+function test_list_does_not_wait_for_a_process_that_a_file_starts() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  printf 'sleep 60 &\necho $! >"%s/pid"\nfunction %s() { assert_same 1 1; }\n' "$dir" test_serving >"$dir/a.sh"
+
+  output="$(./bashunit --skip-env-file --list "$dir/a.sh" 2>&1)"
+
+  assert_contains "$dir/a.sh::test_serving" "$output"
+  assert_successful_code "$(kill "$(cat "$dir/pid")")"
+}
+
+function test_list_keeps_notices_and_settings_out_of_stdout() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  printf 'function %s() { assert_same 1 1; }\n' test_plain >"$dir/a.sh"
+
+  assert_same "$dir/a.sh::test_plain" \
+    "$(./bashunit --skip-env-file --list --verbose "$dir/a.sh" 2>/dev/null)"
+
+  local document
+  document="$(cd "$dir" && "$LIST_BASHUNIT" --skip-env-file --list --list-format json --rerun-failed a.sh 2>/dev/null)"
+  assert_same '{"count":1' "${document%%,*}"
 }

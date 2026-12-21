@@ -19,10 +19,6 @@ function bashunit::runner::list_reset() {
   _BASHUNIT_LIST_COUNT=0
 }
 
-##
-# Emits one file's selected test functions in run order.
-# Arguments: $1 script path, $2 space-separated test function names
-##
 _BASHUNIT_LIST_INCOMPLETE=false
 
 # Arguments: $1 - a test file that cannot be loaded, $2 - the error
@@ -32,6 +28,10 @@ function bashunit::runner::list_load_failure() {
     "$_BASHUNIT_COLOR_FAILED" "$1" "$_BASHUNIT_COLOR_DEFAULT" "$2" >&2
 }
 
+##
+# Emits one file's selected test functions in run order.
+# Arguments: $1 script path, $2 space-separated test function names
+##
 function bashunit::runner::list_functions() {
   local script="$1"
   local fns="${2:-}"
@@ -64,7 +64,7 @@ function bashunit::runner::list_functions() {
     bashunit::helper::test_id_to_slot "$script" "$fn"
     local test_id=$_BASHUNIT_HELPER_TEST_ID_OUT
     if [ "$wants_json" = false ]; then
-      printf '%s\n' "$test_id" >&4
+      printf '%s\n' "$test_id"
       continue
     fi
 
