@@ -336,6 +336,10 @@ function bashunit::runner::execute_test_body() {
         [ ! -f "${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-}" ]; }; then
       bashunit::runner::end_test 143
     fi' TERM
+  if [ -n "$_BASHUNIT_RUNNER_FILE_ERR_TRAP" ]; then
+    set -E
+    eval "$_BASHUNIT_RUNNER_FILE_ERR_TRAP"
+  fi
   bashunit::state::initialize_assertions_count
 
   if bashunit::env::is_login_shell_enabled; then

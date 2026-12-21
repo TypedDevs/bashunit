@@ -60,6 +60,8 @@ function test_multiply() {
 ```
 :::
 
+If the script does more than define functions when it is sourced, [guard its entry point](/test-files#scripts-that-call-exit).
+
 ### Testing Complete Scripts
 
 When testing a script that executes commands directly, treat it as an executable:

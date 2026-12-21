@@ -1,5 +1,22 @@
 #!/usr/bin/env bash
 
+# The ERR trap the current file asked to extend into functions, as `trap -p`
+# prints it. Empty for almost every file.
+_BASHUNIT_RUNNER_FILE_ERR_TRAP=""
+
+_BASHUNIT_RUNNER_SOURCE_STATUS_OUT=0
+
+# Arguments: $1 - the status that sourcing the file ended with,
+#            $2 - the file that took its stderr
+function bashunit::runner::finish_loading_file() {
+  _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=$1
+  bashunit::env::leave_file_code
+  if bashunit::env::file_code_failed_an_assertion; then
+    _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=1
+    printf "%s\n" "An assertion outside its functions failed." >>"$2"
+  fi
+}
+
 function bashunit::runner::load_test_files() {
   local filter=$1
   local tag_filter="${2:-}"
@@ -25,6 +42,11 @@ function bashunit::runner::load_test_files() {
 
   bashunit::runner::init_coverage_for_files "${files[@]+"${files[@]}"}"
 
+  # A bootstrap's ERR trap applies to every file, a file's own only to itself. A
+  # file hook, and `set_up`, replace either one.
+  local bootstrap_err_trap=""
+  case "$-" in *E*) bootstrap_err_trap=$(trap -p ERR) ;; esac
+
   local test_file source_err_file source_status
   for test_file in "${files[@]+"${files[@]}"}"; do
     if [ "${_BASHUNIT_STOP_REQUESTED:-false}" = true ]; then
@@ -35,15 +57,26 @@ function bashunit::runner::load_test_files() {
     fi
     bashunit::runner::begin_test_file "$test_file"
     source_err_file=$_BASHUNIT_RUNNER_SOURCE_ERR_FILE_OUT
+    trap - ERR
+    if [ -n "$bootstrap_err_trap" ]; then
+      set -E
+      eval "$bootstrap_err_trap"
+    fi
+    bashunit::env::enter_file_code loading "$test_file" "$source_err_file" stderr
     # Sourced here, not in a helper: a test file's top-level `declare` and its
     # view of "$@" are scoped to the function that sources it.
     # shellcheck source=/dev/null
     source "$test_file" 2>"$source_err_file"
-    source_status=$?
+    bashunit::runner::finish_loading_file $? "$source_err_file"
+    source_status=$_BASHUNIT_RUNNER_SOURCE_STATUS_OUT
+    # With errtrace on, that trap would fire on the runner's own commands too.
+    # execute_test_body sets it again for the test.
+    _BASHUNIT_RUNNER_FILE_ERR_TRAP=""
+    case "$-" in *E*) _BASHUNIT_RUNNER_FILE_ERR_TRAP=$(trap -p ERR) ;; esac
     # A sourced test file can enable strict options in this shell. Reset the
     # runner's set +euo invariant so a later failure cannot abort the suite before
     # its summary. execute_test_body applies strictness per test.
-    set +euo pipefail
+    set +Eeuo pipefail
     bashunit::runner::run_test_file "$test_file" "$filter" "$tag_filter" "$exclude_tag_filter" \
       "$source_err_file" "$source_status"
   done
@@ -285,10 +318,6 @@ function bashunit::runner::run_test_file() {
     bashunit::runner::restore_workdir
     return 0
   fi
-  # From here this shell owes the file's teardown until the loop runs it below.
-  # --stop-on-failure exits from inside call_test_functions and never reaches
-  # that line, so the exit path settles the debt instead.
-  bashunit::runner::mark_file_teardown_pending "$test_file"
   local _cached_fns="$functions_for_script"
   # Check duplicates before parallel dispatch so failures reach parent state.
   # State written inside the background worker cannot affect the summary.
@@ -309,7 +338,7 @@ function bashunit::runner::run_test_file() {
     {
       # Ctrl-C reaches this frame as the SIGTERM main::cleanup pkills it with,
       # and this is the only frame holding this file's hook.
-      trap 'bashunit::runner::cleanup_worker_on_signal' TERM
+      bashunit::runner::set_file_worker_traps
       # A group per test, so the handler above can signal a body subshell
       # together with the command it is blocked on. Same reason and same idiom
       # as run_with_timeout's watchdog.

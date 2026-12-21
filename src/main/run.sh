@@ -110,12 +110,16 @@ function bashunit::main::narrow_test_files() {
   fi
 }
 
-function bashunit::main::prepare_run() {
-  local filter=$1
-
+function bashunit::main::trap_signals() {
   trap 'bashunit::main::cleanup INT' SIGINT
   trap 'bashunit::main::cleanup TERM' SIGTERM
   trap 'bashunit::main::cleanup HUP' SIGHUP
+}
+
+function bashunit::main::prepare_run() {
+  local filter=$1
+
+  bashunit::main::trap_signals
 
   # Resolve parallel mode once now that --parallel/--no-parallel are parsed, so
   # the per-test is_enabled reads a global instead of re-checking env + OS.
@@ -381,6 +385,7 @@ function bashunit::main::exec_benchmarks() {
     exit 1
   fi
 
+  bashunit::main::trap_signals
   bashunit::console_header::print_version_with_env "$filter" "${bench_files[@]}"
 
   bashunit::runner::load_bench_files "$filter" "${bench_files[@]}"
@@ -433,6 +438,14 @@ function bashunit::main::cleanup() {
   local signal="${1:-INT}"
   # Reset handled signals before user teardown so a second signal can interrupt it.
   trap - INT TERM HUP
+  set +e
+  if bashunit::runner::defer_until_file_teardown_ends "bashunit::main::cleanup $signal"; then
+    return 0
+  fi
+  # In a file hook, this runs with its redirects and with an ERR trap that would
+  # return from here before the exit below.
+  bashunit::env::recover_from_file_code || true
+  bashunit::env::leave_file_code
   if [ "$signal" = INT ]; then
     printf "%sCaught Ctrl-C, killing all child processes...%s\n" \
       "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
@@ -450,7 +463,8 @@ function bashunit::main::cleanup() {
   # After the kill, so the per-test tear_down that the test subshell's EXIT trap
   # runs comes first, as it does in a normal run. Before the temp-file sweep, so
   # a hook reading a bashunit::temp_file still finds it.
-  bashunit::runner::run_pending_file_teardown || true
+  # Not `|| true`: the hook would go on after a command that fails.
+  bashunit::runner::run_pending_file_teardown
   bashunit::cleanup_script_temp_files
   if bashunit::parallel::is_enabled; then
     bashunit::parallel::cleanup
