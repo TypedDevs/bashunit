@@ -8,13 +8,14 @@ function test_script_temp_files_are_cleaned_up_after_test_run() {
   local temp_root output
   temp_root="$(bashunit::temp_dir)"
 
-  output=$(TMPDIR="$temp_root" ./bashunit "$mode" \
+  output=$(TMPDIR="$temp_root" run_bashunit "$mode" \
     tests/acceptance/fixtures/script_with_setup_temp_file.sh 2>&1)
 
   assert_contains "All tests passed" "$output"
   assert_directory_exists "$temp_root/bashunit/tmp"
   assert_empty "$(find "$temp_root" -name "*script-setup*")"
-  assert_empty "$(find "$temp_root" -name "script_with_setup_temp_file*")"
+  # Empty directories stay, results of parallel workers must not.
+  assert_empty "$(find "$temp_root" -type f)"
 }
 
 function execution_modes() {

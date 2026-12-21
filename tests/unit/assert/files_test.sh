@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 
-# shellcheck disable=SC2155
 
 function set_up() {
   export BASHUNIT_SIMPLE_OUTPUT=false
@@ -84,7 +83,6 @@ function test_unsuccessful_assert_is_file_empty() {
     "$(assert_is_file_empty "$a_file")"
 }
 
-# shellcheck disable=SC2155
 function test_successful_assert_files_equals() {
   local expected actual
   expected="$(bashunit::temp_file expected)"
@@ -101,7 +99,6 @@ function test_successful_assert_files_equals() {
   assert_empty "$(assert_files_equals "$expected" "$actual")"
 }
 
-# shellcheck disable=SC2155
 function test_fails_assert_files_equals() {
   local expected actual
   expected="$(bashunit::temp_file expected)"
@@ -157,7 +154,6 @@ function test_successful_assert_files_not_equals() {
   assert_empty "$(assert_files_not_equals "$expected" "$actual")"
 }
 
-# shellcheck disable=SC2155
 function test_fails_assert_files_not_equals() {
   local expected actual
   expected="$(bashunit::temp_file expected)"
@@ -238,11 +234,11 @@ function test_fails_assert_file_not_contains() {
     "$(assert_file_not_contains "$file" "original content")"
 }
 
-# shellcheck disable=SC2155
 function test_successful_assert_file_permissions() {
   bashunit::skip_on windows "Git Bash fakes POSIX permissions"
 
-  local file="/tmp/test_successful_assert_file_permissions_$$"
+  local file
+  file="$(bashunit::temp_file permissions)"
   touch "$file"
   chmod 600 "$file"
 
@@ -251,11 +247,11 @@ function test_successful_assert_file_permissions() {
   rm "$file"
 }
 
-# shellcheck disable=SC2155
 function test_successful_assert_file_permissions_accepts_leading_zero() {
   bashunit::skip_on windows "Git Bash fakes POSIX permissions"
 
-  local file="/tmp/test_assert_file_permissions_leading_zero_$$"
+  local file
+  file="$(bashunit::temp_file permissions)"
   touch "$file"
   chmod 755 "$file"
 
@@ -264,11 +260,11 @@ function test_successful_assert_file_permissions_accepts_leading_zero() {
   rm "$file"
 }
 
-# shellcheck disable=SC2155
 function test_unsuccessful_assert_file_permissions() {
   bashunit::skip_on windows "Git Bash fakes POSIX permissions"
 
-  local file="/tmp/test_unsuccessful_assert_file_permissions_$$"
+  local file
+  file="$(bashunit::temp_file permissions)"
   touch "$file"
   chmod 600 "$file"
 
