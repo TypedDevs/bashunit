@@ -36,6 +36,10 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 - Runs that select no test files skip unused snapshot reporting and pruning, preserving snapshots in the current directory and its subdirectories (#1528)
 
+#### Parallel runs
+
+- `--parallel` fails a test that calls a missing command or misuses an assertion and then goes on. It printed the error but counted the test as passed, so the run ended with exit code 0
+
 #### Suites
 
 - Named suites keep their configured paths when options take values, including `--filter probe` and `--changed HEAD` (#1540)
