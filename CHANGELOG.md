@@ -40,6 +40,12 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 - Named suites keep their configured paths when options take values, including `--filter probe` and `--changed HEAD` (#1540)
 
+#### Test files and hooks
+
+- A test file, `set_up_before_script` or `tear_down_after_script` that calls `exit`, directly or through a script it sources, stops the run with an error that names the file. It used to end the run without a word, often with exit code 0 and failing tests that never ran
+- A test file that sources a script and prints something while loading runs again. It stopped the run with `syntax error in expression`
+- An `ERR` trap set by a test file no longer fires on bashunit's own commands or in the tests of other files. With `--test-timeout` it could end the run
+
 #### Bash 3.0
 
 Bash 3.0 reports a failing command as a success while `pipefail` is on, and bashunit turned it on at startup.

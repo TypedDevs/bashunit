@@ -186,7 +186,96 @@ function bashunit::env::report_unfinished_bootstrap() {
   fi
 }
 
-trap 'bashunit::env::report_unfinished_bootstrap; bashunit::env::cleanup_run_output_dir' EXIT
+# What this shell is running of a test file: its top level, or a file hook. An
+# `exit` there, or in a script it sources, ends the whole run and leaves this
+# set, which is the only trace. Empty the rest of the time.
+_BASHUNIT_ENV_FILE_CODE=""
+_BASHUNIT_ENV_FILE_CODE_FILE=""
+_BASHUNIT_ENV_FILE_CODE_OUTPUT=""
+_BASHUNIT_ENV_FILE_CODE_STDOUT=""
+_BASHUNIT_ENV_FILE_CODE_STDERR=""
+
+##
+# Call before running test file code whose output goes to a file.
+#
+# An exit handler runs with that redirect still in place, so note where the real
+# streams are: Bash moves each one to the first free descriptor from 10 up, and
+# closes it on exec. A copy made here would stay open in a server the code
+# starts, and whoever reads our output would wait for that server.
+# Arguments: $1 - what is about to happen, to read before the file's name,
+#            $2 - the test file, $3 - the file taking the output,
+#            $4 - "all" when stdout is redirected too, "stderr" when it is not
+##
+function bashunit::env::enter_file_code() {
+  local fd=10 stdout_fd=""
+  while [ "$fd" -lt 64 ]; do
+    if [ ! -e "/dev/fd/$fd" ]; then
+      if [ "$4" = stderr ] || [ -n "$stdout_fd" ]; then
+        break
+      fi
+      stdout_fd=$fd
+    fi
+    fd=$((fd + 1))
+  done
+  _BASHUNIT_ENV_FILE_CODE_STDOUT=$stdout_fd
+  _BASHUNIT_ENV_FILE_CODE_STDERR=$fd
+  _BASHUNIT_ENV_FILE_CODE_FILE=$2
+  _BASHUNIT_ENV_FILE_CODE_OUTPUT=$3
+  _BASHUNIT_ENV_FILE_CODE=$1
+}
+
+function bashunit::env::leave_file_code() {
+  _BASHUNIT_ENV_FILE_CODE=""
+}
+
+##
+# For exit handlers: returns 1 when no test file code ended this shell. When some
+# did, points stdout and stderr back at the real ones and returns 0.
+##
+function bashunit::env::recover_from_file_code() {
+  [ -n "$_BASHUNIT_ENV_FILE_CODE" ] || return 1
+
+  # The code may have left strict options or an ERR trap behind.
+  set +Eeu
+  trap - ERR
+  if [ -n "$_BASHUNIT_ENV_FILE_CODE_STDOUT" ] && [ -e "/dev/fd/$_BASHUNIT_ENV_FILE_CODE_STDOUT" ]; then
+    exec >&"$_BASHUNIT_ENV_FILE_CODE_STDOUT"
+  fi
+  if [ -e "/dev/fd/$_BASHUNIT_ENV_FILE_CODE_STDERR" ]; then
+    exec 2>&"$_BASHUNIT_ENV_FILE_CODE_STDERR"
+  fi
+}
+
+# Arguments: $1 - the status this shell is exiting with
+function bashunit::env::fail_ended_run() {
+  local status=$1
+  bashunit::env::recover_from_file_code || return 0
+
+  printf "%sError: the run stopped while %s '%s'.%s\n" "${_BASHUNIT_COLOR_FAILED}" \
+    "$_BASHUNIT_ENV_FILE_CODE" "$_BASHUNIT_ENV_FILE_CODE_FILE" "${_BASHUNIT_COLOR_DEFAULT}" >&2
+  printf "%s\n" "The file, or a script it sources, called 'exit', failed under 'set -e' or has a syntax error." >&2
+  printf "%s\n" "No later test ran." >&2
+  if [ -s "$_BASHUNIT_ENV_FILE_CODE_OUTPUT" ]; then
+    "$CAT" "$_BASHUNIT_ENV_FILE_CODE_OUTPUT" >&2
+  fi
+  bashunit::env::leave_file_code
+
+  if bashunit::parallel::is_enabled; then
+    # Files already running finish first, their hooks included.
+    wait
+    bashunit::parallel::cleanup
+  fi
+  bashunit::cleanup_script_temp_files
+  bashunit::env::cleanup_run_output_dir
+  if [ "$status" -eq 0 ]; then
+    status=1
+  fi
+  exit "$status"
+}
+
+trap 'bashunit::env::fail_ended_run "$?"
+  bashunit::env::report_unfinished_bootstrap
+  bashunit::env::cleanup_run_output_dir' EXIT
 
 if bashunit::env::is_dev_mode_enabled; then
   bashunit::internal_log "info" "Dev log enabled" "file:$BASHUNIT_DEV_LOG"

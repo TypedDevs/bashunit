@@ -433,6 +433,8 @@ function bashunit::main::cleanup() {
   local signal="${1:-INT}"
   # Reset handled signals before user teardown so a second signal can interrupt it.
   trap - INT TERM HUP
+  # The signal ended the file code, not an `exit` in it.
+  bashunit::env::leave_file_code
   if [ "$signal" = INT ]; then
     printf "%sCaught Ctrl-C, killing all child processes...%s\n" \
       "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"

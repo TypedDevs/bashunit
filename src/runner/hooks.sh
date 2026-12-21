@@ -15,7 +15,7 @@ function bashunit::runner::cleanup_on_exit() {
     bashunit::coverage::disable_trap
   fi
 
-  set +e
+  set +Ee
 
   # Settle a bashunit::assert_once marker the test body left open, before
   # tear_down runs its own assertions and before the counters are exported.
@@ -112,6 +112,8 @@ function bashunit::runner::execute_file_hook() {
   bashunit::runner::hook_output_path "$hook_name"
   hook_output_file=$_BASHUNIT_RUNNER_HOOK_FILE
 
+  bashunit::env::enter_file_code "running $hook_name in" "$test_file" "$hook_output_file" all
+
   # Enable errtrace to catch any failing command in the hook.
   # Using -E (errtrace) without -e (errexit) prevents the main process from
   # exiting on source failures (Bash 3.2 doesn't trigger ERR trap with -eE).
@@ -141,10 +143,13 @@ function bashunit::runner::execute_file_hook() {
   # Read $? as well as trap state. A failing cmd && var=x returns non-zero
   # without firing ERR, since && lists are exempt.
   status=$?
+  bashunit::env::leave_file_code
   if [ "$status" -eq 0 ]; then
     status=$_BASHUNIT_HOOK_ERR_STATUS
   fi
 
+  # This hook's own trap replaced the file's.
+  _BASHUNIT_RUNNER_FILE_ERR_TRAP=""
   trap - ERR
   set +Eu +o pipefail
 
@@ -358,9 +363,30 @@ function bashunit::runner::run_pending_file_teardown() {
 # below, which is the only frame that can reach them.
 _BASHUNIT_WORKER_TEST_PIDS=""
 
+# Exit handler of a file worker. A file teardown that calls `exit` ends the
+# worker before it can publish a status, so record the hook as failed here.
+function bashunit::runner::fail_ended_file_hook() {
+  bashunit::env::recover_from_file_code || return 0
+
+  local test_file=$_BASHUNIT_ENV_FILE_CODE_FILE
+  local output="The hook, or a script it sources, called 'exit'." line
+  while IFS= read -r line; do
+    output="$output"$'\n'"$line"
+  done <"$_BASHUNIT_ENV_FILE_CODE_OUTPUT"
+  bashunit::env::leave_file_code
+
+  bashunit::runner::record_file_hook_failure 'tear_down_after_script' "$test_file" "$output" 1
+  bashunit::runner::publish_file_hook_failure 1 "$test_file"
+}
+
+function bashunit::runner::set_file_worker_traps() {
+  trap 'bashunit::runner::cleanup_worker_on_signal' TERM
+  trap 'bashunit::runner::fail_ended_file_hook' EXIT
+}
+
 # File workers receive TERM because background jobs may inherit ignored SIGINT.
 function bashunit::runner::cleanup_worker_on_signal() {
-  trap - TERM
+  trap - TERM EXIT
   bashunit::runner::stop_active_test
   bashunit::runner::stop_test_processes tree "$_BASHUNIT_WORKER_TEST_PIDS"
   bashunit::runner::run_pending_file_teardown || true
