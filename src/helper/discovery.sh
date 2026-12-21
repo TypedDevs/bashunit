@@ -122,6 +122,15 @@ function bashunit::helper::name_matches_exclude_filter() {
 # Returns: eg: "[prefix_filter_fn3, ...]" The filtered functions with prefix
 #
 function bashunit::helper::get_functions_to_run() {
+  bashunit::helper::get_functions_to_run_to_slot "$@" || return $?
+  echo "$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT"
+}
+
+_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT=""
+
+# Fork-free form of get_functions_to_run. The slot is empty on a duplicate.
+function bashunit::helper::get_functions_to_run_to_slot() {
+  _BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT=""
   local prefix=$1
   local filter=${2#test_}
   local function_names=$3
@@ -151,7 +160,7 @@ function bashunit::helper::get_functions_to_run() {
     fi
   done
 
-  echo "${filtered_functions# }"
+  _BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT="${filtered_functions# }"
 }
 
 
@@ -232,9 +241,9 @@ function bashunit::helper::_count_tests_statically() {
   # Set before the call, not after: get_functions_to_run word-splits its third
   # argument with whatever IFS is current.
   local IFS=$' \t\n'
-  local filtered_functions
-  filtered_functions=$(bashunit::helper::get_functions_to_run \
-    "test" "$filter" "$_BASHUNIT_PROVIDER_MAP_TEST_FNS") || true
+  bashunit::helper::get_functions_to_run_to_slot \
+    "test" "$filter" "$_BASHUNIT_PROVIDER_MAP_TEST_FNS" || true
+  local filtered_functions=$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT
 
   local count=0
   local fn
@@ -309,7 +318,7 @@ function bashunit::helper::_count_tests_by_sourcing() {
       # shellcheck source=/dev/null
       source "$file"
       local all_fn_names
-      all_fn_names=$(compgen -A function)
+      all_fn_names=$(compgen -A function test_ || true)
       local filtered_functions
       filtered_functions=$(bashunit::helper::get_functions_to_run "test" "$filter" "$all_fn_names") || true
 

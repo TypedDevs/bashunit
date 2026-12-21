@@ -511,3 +511,14 @@ function test_duplicate_definitions_with_comments_and_subshell_bodies_are_report
   printf 'function %s () # a note\n{ :; }\n%s() ( : )\n' "$fn" "$fn" >"$file"
   assert_general_error "$(bashunit::helper::check_duplicate_functions "$file")"
 }
+
+function test_get_functions_to_run_to_slot_clears_the_previous_result_on_a_duplicate() {
+  bashunit::helper::get_functions_to_run_to_slot "test" "" "test_a test_b"
+  assert_same "test_a test_b" "$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT"
+
+  local status=0
+  bashunit::helper::get_functions_to_run_to_slot "test" "" "test_a test_a" || status=$?
+
+  assert_same 1 "$status"
+  assert_empty "$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT"
+}

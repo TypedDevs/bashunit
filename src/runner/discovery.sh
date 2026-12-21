@@ -209,13 +209,12 @@ function bashunit::runner::run_test_file() {
     bashunit::runner::restore_workdir
     return 0
   fi
-  # Update function cache after sourcing new test file (compgen is a builtin)
-  _BASHUNIT_CACHED_ALL_FUNCTIONS=$(compgen -A function)
+  # The prefix keeps the framework's own ~800 functions out of the shell loops below.
+  _BASHUNIT_CACHED_ALL_FUNCTIONS=$(compgen -A function test_ || true)
   # Check if any tests match the filter before rendering header or running hooks
-  local filtered_functions
-  filtered_functions=$(bashunit::helper::get_functions_to_run "test" "$filter" "$_BASHUNIT_CACHED_ALL_FUNCTIONS")
-  local functions_for_script
-  functions_for_script=$(bashunit::runner::functions_for_script "$test_file" "$filtered_functions")
+  bashunit::helper::get_functions_to_run_to_slot "test" "$filter" "$_BASHUNIT_CACHED_ALL_FUNCTIONS"
+  bashunit::runner::functions_for_script_to_slot "$test_file" "$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT"
+  local functions_for_script=$_BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT
   # Full pre-tag/rerun list: these are unset once the file has been
   # processed, whatever subset actually runs.
   local _script_fns_to_clean="$functions_for_script"
@@ -358,9 +357,24 @@ function bashunit::runner::run_test_file() {
   fi
 }
 
+_BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT=""
+
 function bashunit::runner::functions_for_script() {
+  bashunit::runner::functions_for_script_to_slot "$@"
+  if [ -n "$_BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT" ]; then
+    echo "$_BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT"
+  fi
+}
+
+function bashunit::runner::functions_for_script_to_slot() {
   local script="$1"
   local all_fn_names="$2"
+
+  _BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT=""
+  # Without names, `declare -F` lists every function in the shell.
+  if [ -z "$all_fn_names" ]; then
+    return 0
+  fi
 
   # Resolve <name> <line> <file> in a capture subshell to preserve tracing.
   # Disabling extdebug keeps tracing on Bash 3.0 through 4.3, but Bash 4.4+
@@ -394,9 +408,6 @@ function bashunit::runner::functions_for_script() {
 $declarations
 EOF
 
-  i=0
-  while [ "$i" -lt "$count" ]; do
-    echo "${fns[i]}"
-    i=$((i + 1))
-  done
+  local IFS=$'\n'
+  _BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT="${fns[*]:-}"
 }

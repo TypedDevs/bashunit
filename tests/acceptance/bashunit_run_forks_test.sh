@@ -700,3 +700,46 @@ function test_parallel_clock_probes_do_not_scale_with_the_test_count() {
   # the run resolves the clock once whatever the size.
   assert_same "$few_calls" "$many_calls"
 }
+
+# Trace lines, not timings: the runner once passed every framework function
+# through a shell loop for each file, which no PATH shim can see.
+function test_per_file_selection_does_not_scan_framework_functions() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Tracing is unreliable under Git Bash" && return
+  fi
+
+  local dir
+  dir="$(bashunit::temp_dir)"
+  local fixture="$dir/selection_scan_test.sh"
+  printf 'function test_only_case() { assert_same 1 1; }\n' >"$fixture"
+
+  local trace="$dir/trace"
+  PS4='+ ' "$BASH" -x ./bashunit --no-parallel --skip-env-file "$fixture" >/dev/null 2>"$trace"
+  assert_successful_code "$?"
+
+  local selected
+  selected=$(grep -cE '^\++ local _fn_match=false$' "$trace" || true)
+  assert_greater_than 0 "$selected"
+  assert_less_than 5 "$selected"
+}
+
+# The sourced file's ERR trap is live in the runner's shell, so a listing that
+# finds no test must not leave a failed command behind.
+function test_a_file_without_tests_does_not_fire_its_own_err_trap() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  printf '%s\n' 'set -E' "trap 'exit 1' ERR" 'function helper_only() { :; }' >"$dir/a_empty_test.sh"
+  printf '%s\n' 'function test_after_empty() { assert_same 1 1; }' >"$dir/b_good_test.sh"
+  printf '%s\n' 'set -E' "trap 'exit 1' ERR" 'function helper_only() { :; }' >"$dir/a_empty_bench.sh"
+  printf '%s\n' 'function bench_after_empty() { :; }' >"$dir/b_good_bench.sh"
+
+  local output status=0
+  output=$(./bashunit --no-parallel --skip-env-file "$dir/a_empty_test.sh" "$dir/b_good_test.sh" 2>&1) || status=$?
+  assert_same 0 "$status"
+  assert_contains "1 passed" "$output"
+
+  status=0
+  output=$(./bashunit bench --skip-env-file "$dir/a_empty_bench.sh" "$dir/b_good_bench.sh" 2>&1) || status=$?
+  assert_same 0 "$status"
+  assert_contains "bench_after_empty" "$output"
+}

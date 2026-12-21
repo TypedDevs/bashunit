@@ -51,7 +51,7 @@ function bashunit::runner::load_bench_files() {
       continue
     fi
     # Update function cache after sourcing new bench file (compgen is a builtin)
-    _BASHUNIT_CACHED_ALL_FUNCTIONS=$(compgen -A function)
+    _BASHUNIT_CACHED_ALL_FUNCTIONS=$(compgen -A function bench_ || true)
     # Call hook directly (not with `if !`) to preserve errexit behavior inside the hook
     bashunit::runner::run_set_up_before_script "$bench_file"
     local setup_before_script_status=$?
