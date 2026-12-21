@@ -48,6 +48,11 @@ Bash 3.0 reports a failing command as a success while `pipefail` is on, and bash
 - `--strict` fails a test when a command in one of its hooks fails. It let the hook pass, unlike the default mode
 - `install.sh` stops when the download fails. With checksum verification turned off, it installed the partial file
 - The Bash completion script loads. It used an array syntax that Bash 3.0 cannot read
+- `bashunit init` leaves `pipefail` out of the bootstrap file it writes, where it hid a failing command. bashunit already sets it on every other version
+
+#### Released binary
+
+- `--skip-env-file` and `--no-color` work in the released `bashunit` file. It read them after it had loaded `.env` and chosen the colors, so they did nothing. A checkout of the repository was not affected
 
 #### Test discovery
 
