@@ -20,14 +20,21 @@ function bashunit::main::exec_tests() {
   bashunit::main::narrow_test_files
   bashunit::main::prepare_run "$filter"
 
+  if bashunit::env::is_list_enabled; then
+    # Only the list goes to stdout, not what a test file prints while it loads.
+    exec 4>&1 1>&2
+  fi
   bashunit::runner::load_test_files "$filter" "$tag_filter" "$exclude_tag_filter" "${_BASHUNIT_MAIN_TEST_FILES[@]}"
 
   # Nothing ran, so there are no results to render, no reports to write and no
   # rerun cache to update. An empty selection is a valid answer to a query, so
   # this exits 0 where a real run would exit 1 with "No tests found".
   if bashunit::env::is_list_enabled; then
-    bashunit::runner::list_render_summary
+    bashunit::runner::list_render_summary >&4
     bashunit::env::cleanup_run_output_dir
+    if [ "$_BASHUNIT_LIST_INCOMPLETE" = true ]; then
+      exit 1
+    fi
     exit 0
   fi
 

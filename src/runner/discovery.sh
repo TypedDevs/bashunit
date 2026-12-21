@@ -232,8 +232,7 @@ function bashunit::runner::run_test_file() {
       fi
       message="Failed to source '$test_file' (exit $source_status, $source_bytes bytes, no stderr)"
     fi
-    bashunit::runner::record_file_hook_failure \
-      "source" "$test_file" "$message" 1 true
+    bashunit::runner::record_load_failure "$test_file" "$message"
     bashunit::runner::clean_set_up_and_tear_down_after_script
     # Unconditional, unlike the sweeps further down: the file dispatched no
     # worker, and --parallel --list never reaches the end-of-run sweep that

@@ -78,6 +78,8 @@ Bash 3.0 reports a failing command as a success while `pipefail` is on, and bash
 
 #### Test discovery
 
+- `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was part of the list, the JSON document left the file out without a word, and the exit code was 0
+- What a test file prints while it loads no longer ends up between the ids of `--list`
 - A byte that is not valid UTF-8 in a file, such as an accented name saved as Latin-1, no longer hides what comes after it. On macOS it disabled data providers, tags, `@skip` and other annotations, duplicate checks and benchmark settings, so `--exclude-tag` ran the excluded tests. In a changed source file it made `--coverage-diff` report 0/0 (100%). On Linux and macOS, `file:line` could run the wrong test
 
 ### Security

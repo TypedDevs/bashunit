@@ -306,3 +306,69 @@ function test_list_output_rejects_conflicting_explicit_formats_in_either_order()
   assert_empty "$output"
   assert_contains '--output' "$(cat "$errors")"
 }
+
+# Lists a readable file next to one with a syntax error, into STDOUT, STDERR and
+# STATUS.
+function _list_with_a_broken_file() {
+  local dir="$1"
+  shift
+  printf '# @tag slow\nfunction %s() { assert_same 1 1; }\n' test_listed >"$dir/good.sh"
+  printf 'function %s( {\n' test_broken >"$dir/broken.sh"
+
+  STATUS=0
+  STDOUT="$(./bashunit --skip-env-file --no-color "$@" "$dir/broken.sh" "$dir/good.sh" 2>"$dir/stderr")" || STATUS=$?
+  STDERR="$(cat "$dir/stderr")"
+}
+
+function provide_list_modes() {
+  bashunit::data_set --no-parallel
+  bashunit::data_set --parallel
+}
+
+# @data_provider provide_list_modes
+function test_list_reports_a_broken_file_on_stderr_and_fails() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+
+  _list_with_a_broken_file "$dir" "$1" --list
+
+  assert_same 1 "$STATUS"
+  assert_same "$dir/good.sh::test_listed" "$STDOUT"
+  assert_contains "cannot load '$dir/broken.sh'" "$STDERR"
+  assert_contains "syntax error" "$STDERR"
+}
+
+function test_json_list_reports_a_broken_file_on_stderr_and_fails() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+
+  _list_with_a_broken_file "$dir" --list --output json
+
+  assert_same 1 "$STATUS"
+  assert_contains '{"count":1,"tests":[{' "$STDOUT"
+  assert_not_contains "syntax error" "$STDOUT"
+  assert_contains "cannot load '$dir/broken.sh'" "$STDERR"
+}
+
+function test_list_tags_reports_a_broken_file_on_stderr_and_fails() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+
+  _list_with_a_broken_file "$dir" --list-tags
+
+  assert_same 1 "$STATUS"
+  assert_same slow "$STDOUT"
+  assert_contains "cannot load '$dir/broken.sh'" "$STDERR"
+}
+
+# Listing loads the files, so their own output must not mix with the ids.
+function test_list_keeps_what_a_file_prints_while_loading_out_of_stdout() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  printf 'echo "loading fixtures"\nfunction %s() { assert_same 1 1; }\n' test_talkative >"$dir/loud.sh"
+
+  output="$(./bashunit --skip-env-file --list "$dir/loud.sh" 2>"$dir/stderr")"
+
+  assert_same "$dir/loud.sh::test_talkative" "$output"
+  assert_contains "loading fixtures" "$(cat "$dir/stderr")"
+}
