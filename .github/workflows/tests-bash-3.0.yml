@@ -65,8 +65,12 @@ jobs:
               && make install \
               && rm -rf /tmp/bash-3.0*
 
+          # Tests start ./bashunit again, and its `env bash` shebang takes the first
+          # bash in PATH. Without this those runs use Debian's Bash 5.
+          ENV PATH=/opt/bash-3.0/bin:$PATH
+
           WORKDIR /bashunit
-          CMD ["/opt/bash-3.0/bin/bash", "--version"]
+          CMD ["bash", "--version"]
           EOF
 
           for attempt in 1 2 3; do
@@ -126,7 +130,7 @@ jobs:
         run: docker load --input /tmp/bashunit-bash3.tar
 
       - name: Verify Bash 3.0 version
-        run: docker run --rm bashunit-bash3 /opt/bash-3.0/bin/bash --version
+        run: docker run --rm bashunit-bash3 env bash --version | grep 'version 3\.00'
 
       - name: Run tests with Bash 3.0 (${{ matrix.name }})
         run: |
@@ -134,4 +138,4 @@ jobs:
             -v "$(pwd)":/bashunit \
             -w /bashunit \
             bashunit-bash3 \
-            /opt/bash-3.0/bin/bash ./bashunit ${{ matrix.flags }} tests/
+            bash ./bashunit ${{ matrix.flags }} tests/
