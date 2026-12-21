@@ -20,7 +20,8 @@ function test_package_json_declares_bin_entry() {
   local pkg
   pkg=$(cat "$PKG_FILE")
   assert_matches '"bin"[[:space:]]*:' "$pkg"
-  assert_matches '"bashunit"[[:space:]]*:[[:space:]]*"\./bin/bashunit"' "$pkg"
+  # Without a leading "./": npm rewrites that form and warns that it removed it.
+  assert_matches '"bashunit"[[:space:]]*:[[:space:]]*"bin/bashunit"' "$pkg"
 }
 
 function test_package_json_whitelists_publish_files() {
