@@ -206,15 +206,16 @@ function bashunit::sandbox::activate() {
 
 ##
 # Names the per-test violation file, before the test runs. The name needs no
-# fork: the parent's pid plus a counter is unique per test in both run modes,
-# and every worker inherits the value its parent set for it.
+# fork: the counter tells sequential tests apart, and the ordinals that the
+# dispatcher gave to the file and the test tell parallel ones apart.
 ##
 function bashunit::sandbox::begin_test() {
   bashunit::env::is_sandbox_enabled || return 0
   [ -n "$_BASHUNIT_SANDBOX_DIR" ] || return 0
 
   _BASHUNIT_SANDBOX_VIOLATION_SEQ=$((_BASHUNIT_SANDBOX_VIOLATION_SEQ + 1))
-  _BASHUNIT_SANDBOX_VIOLATION_FILE="$_BASHUNIT_SANDBOX_DIR/violation-$$-$_BASHUNIT_SANDBOX_VIOLATION_SEQ"
+  _BASHUNIT_SANDBOX_VIOLATION_FILE="$_BASHUNIT_SANDBOX_DIR/violation-$$-${_BASHUNIT_RUNNER_FILE_SLOT}\
+-${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}-$_BASHUNIT_SANDBOX_VIOLATION_SEQ"
   export _BASHUNIT_SANDBOX_VIOLATION_FILE
   rm -f "$_BASHUNIT_SANDBOX_VIOLATION_FILE" 2>/dev/null || true
 }

@@ -423,16 +423,36 @@ function bashunit::runner::run_without_timeout() {
   while [ "${_BASHUNIT_RUNNER_EXEC_OUT%$'\n'}" != "$_BASHUNIT_RUNNER_EXEC_OUT" ]; do
     _BASHUNIT_RUNNER_EXEC_OUT=${_BASHUNIT_RUNNER_EXEC_OUT%$'\n'}
   done
-  if [ "$status" -ne 0 ]; then
-    case "$_BASHUNIT_RUNNER_EXEC_OUT" in
-    *'##ASSERTIONS_FAILED='*'##TEST_EXIT_CODE='*) ;;
-    *)
-      bashunit::runner::capture_failure_to_slot 'Failed to capture test output: process returned no result.'
-      return 1
-      ;;
-    esac
-  fi
+  bashunit::runner::require_result "$status"
   return "$status"
+}
+
+# Runs a test body in a parallel worker.
+function bashunit::runner::run_in_worker() {
+  # `|| status=$?` would turn errexit off inside the whole body.
+  _BASHUNIT_RUNNER_EXEC_OUT=$(bashunit::runner::execute_test_body "$@")
+  local status=$?
+
+  # The capture ends when every process that the test started has closed it, so
+  # output can follow the result. A sequential run does not wait for that output.
+  case "$_BASHUNIT_RUNNER_EXEC_OUT" in
+  *'##ASSERTIONS_FAILED='*$'\n'*)
+    local before=${_BASHUNIT_RUNNER_EXEC_OUT%'##ASSERTIONS_FAILED='*}
+    local result=${_BASHUNIT_RUNNER_EXEC_OUT:${#before}}
+    _BASHUNIT_RUNNER_EXEC_OUT=$before${result%%$'\n'*}
+    ;;
+  esac
+  bashunit::runner::require_result "$status"
+}
+
+# A body that was killed wrote no result, and counting nothing would pass it.
+# Arguments: $1 - the status that the body ended with
+function bashunit::runner::require_result() {
+  [ "$1" -ne 0 ] || return 0
+  case "$_BASHUNIT_RUNNER_EXEC_OUT" in
+  *'##ASSERTIONS_FAILED='*'##TEST_EXIT_CODE='*) ;;
+  *) bashunit::runner::capture_failure_to_slot 'Failed to capture test output: process returned no result.' ;;
+  esac
 }
 
 function bashunit::runner::capture_failure_to_slot() {
@@ -633,6 +653,7 @@ function bashunit::runner::run_with_timeout() {
   set +m
 
   wait "$test_pid" 2>/dev/null
+  local status=$?
   _BASHUNIT_RUNNER_ACTIVE_TEST_PID=""
   # Stop the watchdog by its pid AND its group. `set -m` does not reliably make a
   # backgrounded subshell a group leader in a non-interactive shell, so the
@@ -650,6 +671,7 @@ function bashunit::runner::run_with_timeout() {
   else
     _BASHUNIT_RUNNER_TIMED_OUT="false"
     _BASHUNIT_RUNNER_EXEC_OUT="$(cat "$out_file" 2>/dev/null)"
+    bashunit::runner::require_result "$status"
   fi
 
   rm -f "$out_file" "$marker_file"
@@ -939,7 +961,8 @@ function bashunit::runner::run_test_attempts() {
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
         timed_out="$_BASHUNIT_RUNNER_TIMED_OUT"
       elif bashunit::parallel::is_enabled && [ "${allow_test_parallel:-true}" = true ]; then
-        test_execution_result=$(bashunit::runner::execute_test_body "$test_file" "$fn_name" "$@")
+        bashunit::runner::run_in_worker "$test_file" "$fn_name" "$@"
+        test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
       else
         bashunit::runner::run_without_timeout "$test_file" "$fn_name" "$@"
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"

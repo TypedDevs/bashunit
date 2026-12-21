@@ -38,7 +38,13 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 #### Parallel runs
 
-- `--parallel` fails a test that calls a missing command or misuses an assertion and then goes on. It printed the error but counted the test as passed, so the run ended with exit code 0
+A parallel run now gives a test the same result as a sequential one in these cases. Suites that only run with `--parallel` can fail on errors that were hidden before.
+
+- A test that calls a missing command or misuses an assertion and then goes on fails. It printed the error but passed, so the run ended with exit code 0
+- A test that is killed fails. It counted as risky. With `--test-timeout`, sequential runs did the same
+- A passing test that leaves a background process behind no longer fails when that process prints something late
+- With `--sandbox`, a blocked command only fails the test that called it
+- A test that prints the word `killed`, `segmentation fault` or `cannot allocate memory` no longer fails. This was wrong in sequential runs
 
 #### Suites
 

@@ -40,9 +40,9 @@ function parity_fixture() { # $1 = name, $2 = body
 # The run's verdict: the totals line plus the exit code, with the colouring and
 # the parallel spinner's carriage returns removed. Everything else (ordering,
 # per-test lines, timing) legitimately differs between the modes.
-function verdict() { # $1 = mode flag, $2 = fixture
+function verdict() { # $1 = mode flag, $2 = fixture, then more options
   local out code=0
-  out="$(run_bashunit "$1" "$2" 2>&1)" || code=$?
+  out="$(run_bashunit "$@" 2>&1)" || code=$?
 
   local totals
   totals="$(printf '%s' "$out" | strip_ansi | tr -d '\r' \
@@ -51,13 +51,14 @@ function verdict() { # $1 = mode flag, $2 = fixture
   printf 'exit=%s %s' "$code" "${totals# }"
 }
 
-function assert_modes_agree() { # $1 = name, $2 = body
+function assert_modes_agree() { # $1 = name, $2 = body, then more options
   local fixture
   fixture="$(parity_fixture "$1" "$2")"
+  shift 2
 
   local sequential parallel
-  sequential="$(verdict --no-parallel "$fixture")"
-  parallel="$(verdict --parallel "$fixture")"
+  sequential="$(verdict --no-parallel "$fixture" "$@")"
+  parallel="$(verdict --parallel "$fixture" "$@")"
 
   assert_same "$sequential" "$parallel"
   PARITY_VERDICT="$parallel"
@@ -84,6 +85,34 @@ function test_good_8() { assert_same 1 1; }'
 function test_a_misused_assertion_agrees() {
   assert_modes_agree misused_assertion 'function test_misuse() { assert_less_than abc 3; assert_same 1 1; }'
   assert_contains "1 failed" "$PARITY_VERDICT"
+}
+
+# A body that is killed cannot write its result.
+# @data_provider provide_time_limits
+function test_a_killed_test_agrees() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  assert_modes_agree killed 'function test_killed() { kill -9 "$(exec sh -c '"'echo \$PPID'"')"; }
+function test_good_9() { assert_same 1 1; }' "$@"
+  assert_contains "exit=1 Tests: 1 passed, 1 failed, 2 total" "$PARITY_VERDICT"
+}
+
+function provide_time_limits() {
+  bashunit::data_set --no-color
+  bashunit::data_set --test-timeout 30
+}
+
+# A worker reads a test's output until every process it started has closed it, so
+# text can arrive after the result.
+function test_late_output_of_a_background_process_agrees() {
+  assert_modes_agree late_output 'function test_leaves_a_process() { (sleep 0.3; echo late) & assert_same 1 1; }'
+  assert_contains "exit=0 Tests: 1 passed, 1 total" "$PARITY_VERDICT"
+}
+
+function test_output_that_mentions_a_kill_agrees() {
+  assert_modes_agree mentions_a_kill 'function test_says_killed() { echo "3 processes killed"; assert_same 1 1; }'
+  assert_contains "exit=0 Tests: 1 passed, 1 total" "$PARITY_VERDICT"
 }
 
 function test_a_nonzero_exit_inside_a_test_agrees() {
