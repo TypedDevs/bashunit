@@ -136,3 +136,21 @@ function test_an_absolute_path_bypasses_the_sandbox_as_documented() {
   assert_contains "1 passed" "$output"
   assert_contains "the real command ran" "$(cat "$PROBE_LOG")"
 }
+
+# Every parallel test forks with the same counter, so the counter alone named one
+# file for all of them and the blocked command of one test failed another.
+function test_each_parallel_test_has_its_own_violation_file() {
+  local names
+  names=$(
+    _BASHUNIT_SANDBOX_DIR="$(bashunit::temp_dir)"
+    for ordinal in 1 2; do
+      (
+        _BASHUNIT_RUNNER_RESULT_ORDINAL=$ordinal
+        BASHUNIT_SANDBOX=true bashunit::sandbox::begin_test
+        echo "$_BASHUNIT_SANDBOX_VIOLATION_FILE"
+      )
+    done
+  )
+
+  assert_same 2 "$(printf '%s\n' "$names" | sort -u | grep -c violation)"
+}

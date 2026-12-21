@@ -13,7 +13,6 @@ bashunit::main::validate_config_or_exit 166
 bashunit::reports::generate_report_html 178
 bashunit::reports::print_junit_xml 151
 bashunit::runner::call_test_functions 183
-bashunit::runner::detect_runtime_error 103
 bashunit::runner::parse_data_provider_args 134
 bashunit::runner::run_test_file 186
-bashunit::state::aggregate_parallel_results 153
+bashunit::state::aggregate_parallel_results 151
