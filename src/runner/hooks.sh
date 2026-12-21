@@ -1,6 +1,24 @@
 #!/usr/bin/env bash
 
+_BASHUNIT_RUNNER_TEAR_DOWN_STARTED=false
+_BASHUNIT_RUNNER_RESULT_WRITTEN=false
+_BASHUNIT_RUNNER_TEST_STATUS=0
+
+# Ends the running test without relying on the EXIT trap of its shell. The test
+# or set_up can have replaced it, which lost the result and skipped tear_down.
+# Called in a subshell of the test, it only ends that subshell.
+# Arguments: $1 - the status that the test ended with
+function bashunit::runner::end_test() {
+  if [ "$BASH_SUBSHELL" = "$_BASHUNIT_STATE_TEST_DEPTH" ]; then
+    _BASHUNIT_RUNNER_CLEANING_UP=true
+    bashunit::runner::cleanup_on_exit "$_BASHUNIT_RUNNER_EXIT_FILE" "$1"
+  fi
+  exit "$1"
+}
+
+# Runs tear_down and writes the result of the test, once.
 function bashunit::runner::cleanup_on_exit() {
+  [ "$_BASHUNIT_RUNNER_RESULT_WRITTEN" != true ] || return 0
   if [ -f "${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-}" ] ||
     [ -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ]; then
     # A late group TERM must not abort cleanup; the watchdog still bounds it with KILL.
@@ -39,13 +57,27 @@ function bashunit::runner::cleanup_on_exit() {
     fi
   fi
 
-  # Don't use || here - it disables ERR trap in the entire call chain
-  bashunit::runner::run_tear_down "$test_file"
-  local teardown_status=$?
+  local teardown_status
+  if [ "$_BASHUNIT_RUNNER_TEAR_DOWN_STARTED" = true ]; then
+    # tear_down called exit, with its output still redirected.
+    exec 1>&5
+    if [ "$exit_code" -ne 0 ]; then
+      bashunit::state::set_test_hook_failure "tear_down"
+      bashunit::state::set_test_hook_message "Hook 'tear_down' called exit with status $exit_code"
+    fi
+    teardown_status=$exit_code
+    exit_code=$_BASHUNIT_RUNNER_TEST_STATUS
+  else
+    _BASHUNIT_RUNNER_TEAR_DOWN_STARTED=true
+    _BASHUNIT_RUNNER_TEST_STATUS=$exit_code
+    # Don't use || here - it disables ERR trap in the entire call chain
+    bashunit::runner::run_tear_down "$test_file"
+    teardown_status=$?
+  fi
   bashunit::runner::clear_mocks
   bashunit::cleanup_testcase_temp_files
 
-  if [ $teardown_status -ne 0 ]; then
+  if [ "$teardown_status" -ne 0 ]; then
     bashunit::state::set_test_exit_code "$teardown_status"
   else
     bashunit::state::set_test_exit_code "$exit_code"
@@ -59,6 +91,7 @@ function bashunit::runner::cleanup_on_exit() {
   fi
 
   bashunit::state::export_subshell_context
+  _BASHUNIT_RUNNER_RESULT_WRITTEN=true
 }
 
 function bashunit::runner::record_file_hook_failure() {

@@ -36,6 +36,11 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 - Runs that select no test files skip unused snapshot reporting and pruning, preserving snapshots in the current directory and its subdirectories (#1528)
 
+#### Test results
+
+- A test keeps its result and runs `tear_down` when it sets its own `EXIT` trap, for example by calling a function that does. A failed assertion in such a test counted as risky, so the run ended with exit code 0
+- A failed assertion also counts when the test then calls `exec`, or when `tear_down` calls `exit`
+
 #### Parallel runs
 
 A parallel run now gives a test the same result as a sequential one in these cases. Suites that only run with `--parallel` can fail on errors that were hidden before.
