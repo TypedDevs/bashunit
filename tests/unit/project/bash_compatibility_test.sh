@@ -324,14 +324,35 @@ function test_src_has_no_temporary_locale_assignment_prefix() {
 
 
 # On Bash 3.0, a failing external command or subshell reports success while
-# pipefail is on, so a check that runs one passes silently. One helper tests the
-# version and turns it on. `init` writes it into a bootstrap file, as text.
-function test_only_the_version_checked_helper_turns_pipefail_on() {
-  local pattern='^[[:space:]]*set[[:space:]]+-[a-zA-Z]*o[[:space:]]+pipefail'
+# pipefail is on, so a check that runs one passes silently. Only code that tests
+# the version may turn it on. The help text quotes it in brackets.
+function bashunit::compat::pipefail_lines() {
+  grep -HE -- '-[a-zA-Z]*o[[:space:]]+pipefail([^)]|$)' "$@" |
+    grep -vE '^[^:]+:[[:space:]]*#' | sed 's/:[[:space:]]*/:/' | sort
+}
 
-  assert_same $'src/cli/init.sh\nsrc/runner/context.sh' \
-    "$(bashunit::compat::offenders "$pattern" | cut -d: -f1 | sort -u)"
-  assert_empty "$(grep -nE "$pattern" bashunit install.sh build.sh tools/*.sh)"
+function test_pipefail_is_only_turned_on_after_a_version_check() {
+  local files
+  files="$(find src -name '*.sh' -type f)"
+
+  # shellcheck disable=SC2086 # one path per word
+  assert_same "src/runner/context.sh:set -o pipefail" \
+    "$(bashunit::compat::pipefail_lines $files)"
+  # release.sh is left out: Bash 3.0 cannot parse it.
+  assert_same $'bashunit:*) set -o pipefail ;;
+build.sh:*) set -o pipefail ;;
+install.sh:*) set -o pipefail ;;
+tools/generate-cli.sh:*) set -o pipefail ;;' \
+    "$(bashunit::compat::pipefail_lines bashunit build.sh install.sh tools/*.sh)"
+}
+
+function test_the_pipefail_rule_sees_every_spelling() {
+  local file
+  file="$(bashunit::temp_dir)/spellings.sh"
+  printf '%s\n' 'set -e -o pipefail' 'set -eu -o pipefail' 'set -o errexit -o pipefail' \
+    'shopt -so pipefail' 'true && set -o pipefail' 'if x; then set -euo pipefail; fi' >"$file"
+
+  assert_same 6 "$(bashunit::compat::pipefail_lines "$file" | grep -c .)"
 }
 
 # --- the gate mechanism itself --------------------------------------------
