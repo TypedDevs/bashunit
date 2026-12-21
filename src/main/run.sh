@@ -438,6 +438,9 @@ function bashunit::main::cleanup() {
   local signal="${1:-INT}"
   # Reset handled signals before user teardown so a second signal can interrupt it.
   trap - INT TERM HUP
+  if bashunit::runner::defer_until_file_teardown_ends "bashunit::main::cleanup $signal"; then
+    return 0
+  fi
   # In a file hook, this runs with its redirects and with an ERR trap that would
   # return from here before the exit below.
   bashunit::env::recover_from_file_code || true
@@ -459,7 +462,8 @@ function bashunit::main::cleanup() {
   # After the kill, so the per-test tear_down that the test subshell's EXIT trap
   # runs comes first, as it does in a normal run. Before the temp-file sweep, so
   # a hook reading a bashunit::temp_file still finds it.
-  bashunit::runner::run_pending_file_teardown || true
+  # Not `|| true`: the hook would go on after a command that fails.
+  bashunit::runner::run_pending_file_teardown
   bashunit::cleanup_script_temp_files
   if bashunit::parallel::is_enabled; then
     bashunit::parallel::cleanup

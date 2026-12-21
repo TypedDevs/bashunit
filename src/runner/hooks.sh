@@ -206,6 +206,8 @@ function bashunit::runner::run_set_up_before_script() {
   # Execute the hook (render_header=false since header is already rendered)
   bashunit::runner::execute_file_hook 'set_up_before_script' "$test_file" false
   local status=$?
+  # The hook can also define the teardown.
+  bashunit::runner::mark_file_teardown_pending "$test_file"
 
   # Disable coverage trap after hook execution
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then
@@ -365,6 +367,18 @@ function bashunit::runner::run_pending_file_teardown() {
   bashunit::runner::run_tear_down_after_script "$test_file"
 }
 
+_BASHUNIT_FILE_TEARDOWN_RUNNING=false
+_BASHUNIT_AFTER_FILE_TEARDOWN=""
+
+# For signal handlers: a file teardown that is already running finishes first and
+# then calls the handler again. Starting it over would repeat its first commands.
+# Returns 1 when none is running.
+# Arguments: $1 - the handler, with its arguments
+function bashunit::runner::defer_until_file_teardown_ends() {
+  [ "$_BASHUNIT_FILE_TEARDOWN_RUNNING" = true ] || return 1
+  _BASHUNIT_AFTER_FILE_TEARDOWN=$1
+}
+
 # The process groups of the tests this worker still has in flight, empty when it
 # has none. Written by call_test_functions as it dispatches, read by the handler
 # below, which is the only frame that can reach them.
@@ -393,10 +407,15 @@ function bashunit::runner::set_file_worker_traps() {
 
 # File workers receive TERM because background jobs may inherit ignored SIGINT.
 function bashunit::runner::cleanup_worker_on_signal() {
-  trap - TERM EXIT
+  trap - TERM
+  if bashunit::runner::defer_until_file_teardown_ends bashunit::runner::cleanup_worker_on_signal; then
+    return 0
+  fi
+  trap - EXIT
   bashunit::runner::stop_active_test
   bashunit::runner::stop_test_processes tree "$_BASHUNIT_WORKER_TEST_PIDS"
-  bashunit::runner::run_pending_file_teardown || true
+  # Not `|| true`: the hook would go on after a command that fails.
+  bashunit::runner::run_pending_file_teardown
   exit 143
 }
 
@@ -429,9 +448,14 @@ function bashunit::runner::run_tear_down_after_script() {
   fi
 
   # Execute the hook
+  _BASHUNIT_FILE_TEARDOWN_RUNNING=true
   bashunit::runner::execute_file_hook 'tear_down_after_script' "$test_file"
   local status=$?
+  _BASHUNIT_FILE_TEARDOWN_RUNNING=false
   _BASHUNIT_FILE_TEARDOWN_PENDING=""
+  if [ -n "$_BASHUNIT_AFTER_FILE_TEARDOWN" ]; then
+    eval "$_BASHUNIT_AFTER_FILE_TEARDOWN"
+  fi
 
   # Disable coverage trap after hook execution
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then

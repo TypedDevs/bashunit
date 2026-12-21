@@ -20,6 +20,20 @@ function _run_bench() {
   OUTPUT=$(./bashunit bench --skip-env-file --no-color "$@" 2>&1) || STATUS=$?
 }
 
+# Sends SIGTERM once the fixture has created $DIR/started.
+function _interrupt() {
+  STATUS=0
+  ./bashunit "$@" >"$DIR/output" 2>&1 &
+  local pid=$! ticks=0
+  while [ ! -f "$DIR/started" ] && [ "$ticks" -lt 200 ]; do
+    sleep 0.05
+    ticks=$((ticks + 1))
+  done
+  kill -TERM "$pid"
+  wait "$pid" 2>/dev/null || STATUS=$?
+  OUTPUT=$(cat "$DIR/output")
+}
+
 function provide_modes() {
   bashunit::data_set --no-parallel
   bashunit::data_set --parallel
@@ -134,7 +148,7 @@ function test_a_signal_during_a_file_hook_stops_the_run() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "Unix process signals" && return
   fi
-  local command=$1 kind=$2 file status=0
+  local command=$1 kind=$2 file
   for file in a b; do
     printf 'function %s() {\n  echo %s >>"%s/started"\n  local i=0\n%s\n}\nfunction %s() { :; }\n' \
       set_up_before_script "$file" "$DIR" \
@@ -144,21 +158,14 @@ function test_a_signal_during_a_file_hook_stops_the_run() {
       tear_down_after_script "$file" "$DIR" >>"$DIR/${file}_$kind.sh"
   done
 
-  ./bashunit "$command" --skip-env-file --no-color "$DIR/a_$kind.sh" "$DIR/b_$kind.sh" >"$DIR/output" 2>&1 &
-  local pid=$! ticks=0
-  while [ ! -f "$DIR/started" ] && [ "$ticks" -lt 200 ]; do
-    sleep 0.05
-    ticks=$((ticks + 1))
-  done
-  kill -TERM "$pid"
-  wait "$pid" 2>/dev/null || status=$?
+  _interrupt "$command" --skip-env-file --no-color "$DIR/a_$kind.sh" "$DIR/b_$kind.sh"
 
-  assert_same 1 "$status"
+  assert_same 1 "$STATUS"
   assert_same a "$(cat "$DIR/started")"
   assert_same a "$(cat "$DIR/released" 2>/dev/null)"
-  assert_contains "Caught SIGTERM" "$(cat "$DIR/output")"
-  assert_not_contains "Set up before script" "$(cat "$DIR/output")"
-  assert_not_contains "the run stopped" "$(cat "$DIR/output")"
+  assert_contains "Caught SIGTERM" "$OUTPUT"
+  assert_not_contains "Set up before script" "$OUTPUT"
+  assert_not_contains "the run stopped" "$OUTPUT"
 }
 
 function provide_commands_with_file_hooks() {
@@ -215,6 +222,62 @@ function test_a_failed_assertion_while_loading_a_bench_file_fails_the_run() {
 
   assert_same 1 "$STATUS"
   assert_contains "expected_load" "$OUTPUT"
+}
+
+# Setup was interrupted before it created the folder. Going on after the failed
+# `cd` would run the rest of the teardown, such as an `rm`, in the wrong one.
+# @data_provider provide_interrupted_phases
+function test_an_interrupted_run_stops_the_teardown_at_a_failing_command() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  local mode=$1 hook=$2
+  printf 'function %s() { cd "%s/missing"; : >"%s/unsafe"; }\n' \
+    tear_down_after_script "$DIR" "$DIR" >"$DIR/a_test.sh"
+  printf 'function %s() {\n  : >"%s/started"\n  local i=0\n%s\n}\n' "$hook" "$DIR" \
+    '  while [ "$i" -lt 100 ]; do sleep 0.05; i=$((i + 1)); done' >>"$DIR/a_test.sh"
+  if [ "$hook" = set_up_before_script ]; then
+    printf 'function %s() { :; }\n' test_never_started >>"$DIR/a_test.sh"
+  fi
+
+  _interrupt "$mode" --skip-env-file --no-color "$DIR/a_test.sh"
+
+  assert_not_same 0 "$STATUS"
+  assert_file_exists "$DIR/started"
+  assert_file_not_exists "$DIR/unsafe"
+}
+
+function provide_interrupted_phases() {
+  bashunit::data_set --no-parallel set_up_before_script
+  bashunit::data_set --no-parallel test_interrupted
+  bashunit::data_set --parallel test_interrupted
+}
+
+# @data_provider provide_modes
+function test_a_signal_during_the_file_teardown_lets_it_finish_once() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  printf 'function %s() {\n  echo releasing >>"%s/log"\n  : >"%s/started"\n  local i=0\n%s\n  echo released >>"%s/log"\n}\n' \
+    tear_down_after_script "$DIR" "$DIR" \
+    '  while [ "$i" -lt 10 ]; do sleep 0.05; i=$((i + 1)); done' "$DIR" >"$DIR/a_test.sh"
+  printf 'function %s() { assert_same 1 1; }\n' test_before_teardown >>"$DIR/a_test.sh"
+
+  _interrupt "$1" --skip-env-file --no-color "$DIR/a_test.sh" "$DIR/z_later_test.sh"
+
+  assert_same 1 "$STATUS"
+  assert_same $'releasing\nreleased' "$(cat "$DIR/log")"
+  assert_contains "Caught SIGTERM" "$OUTPUT"
+}
+
+function test_stopping_on_a_failure_runs_a_teardown_that_the_setup_defines() {
+  printf 'function %s() { eval "%s() { echo released >\\"%s/log\\"; }"; }\nfunction %s() { assert_same 1 2; }\n' \
+    set_up_before_script tear_down_after_script "$DIR" test_stops >"$DIR/a_test.sh"
+
+  _run --no-parallel --stop-on-failure "$DIR/a_test.sh"
+
+  assert_same 1 "$STATUS"
+  assert_same released "$(cat "$DIR/log" 2>/dev/null)"
 }
 
 # A failed assertion skips the ones after it, but only within the same hook.
