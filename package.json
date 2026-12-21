@@ -15,7 +15,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "bashunit": "./bin/bashunit"
+    "bashunit": "bin/bashunit"
   },
   "files": [
     "bin/bashunit",
