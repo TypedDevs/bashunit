@@ -122,7 +122,8 @@ function bashunit::runner::execute_file_hook() {
   _BASHUNIT_HOOK_ERR_STATUS=0
   set -E
   if bashunit::env::is_strict_mode_enabled; then
-    set -uo pipefail
+    set -u
+    bashunit::runner::set_reliable_pipefail
   fi
   # Return from the failing hook frame, but not this executor. Bash 4+ also
   # invokes ERR here after a non-zero hook return, and this frame must still
@@ -239,7 +240,8 @@ function bashunit::runner::execute_test_hook() {
   _BASHUNIT_HOOK_ERR_STATUS=0
   set -E
   if bashunit::env::is_strict_mode_enabled; then
-    set -uo pipefail
+    set -u
+    bashunit::runner::set_reliable_pipefail
   fi
   # See the twin comment in execute_file_hook: conditional return keeps the
   # early-exit semantics for intermediate failures without silently returning

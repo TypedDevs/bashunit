@@ -116,9 +116,9 @@ _bashunit_completions() {
 
   # First word: subcommands (plus flags, since `test` is the default command).
   if [ "$COMP_CWORD" -eq 1 ] && [ "${cur#-}" = "$cur" ]; then
-    COMPREPLY=($(compgen -W "$_BASHUNIT_COMPLETIONS_SUBCOMMANDS" -- "$cur"))
     # Also offer test files/dirs, as `bashunit tests/` is the common shorthand.
-    COMPREPLY+=($(compgen -f -- "$cur"))
+    # One assignment: Bash 3.0 cannot parse an array append.
+    COMPREPLY=($(compgen -W "$_BASHUNIT_COMPLETIONS_SUBCOMMANDS" -- "$cur") $(compgen -f -- "$cur"))
     return 0
   fi
 

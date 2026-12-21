@@ -59,3 +59,19 @@ function test_cli_flag_overrides_env_var() {
 
   assert_contains "failed" "$output"
 }
+
+# On Bash 3.0, --strict turned on a pipefail that hid the failing command, so
+# strict mode passed a hook that the default mode fails.
+function test_strict_mode_fails_on_a_failing_command_in_a_hook() {
+  local dir hook output status
+  dir="$(bashunit::temp_dir)"
+
+  for hook in set_up set_up_before_script; do
+    printf 'function %s() { ls "%s/missing"; }\nfunction test_after_the_hook() { assert_same 1 1; }\n' \
+      "$hook" "$dir" >"$dir/${hook}_test.sh"
+    status=0
+    output=$(./bashunit --no-parallel --simple --skip-env-file --strict "$dir/${hook}_test.sh" 2>&1) || status=$?
+    assert_same "$hook exits 1" "$hook exits $status"
+    assert_contains "1 failed" "$output"
+  done
+}

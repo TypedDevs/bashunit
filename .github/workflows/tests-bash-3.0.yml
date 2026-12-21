@@ -33,44 +33,8 @@ jobs:
           # unrelated PR (#1127); the curl retries inside the build (#1107) do
           # not help, because the base-image pull happens before them. Three
           # attempts, backing off, and the last one still fails the job.
-          cat >/tmp/bash3.Dockerfile <<'EOF'
-          FROM debian:bookworm-slim
-
-          RUN apt-get update && apt-get install -y \
-              build-essential \
-              curl \
-              ca-certificates \
-              bison \
-              git \
-              procps \
-              && rm -rf /var/lib/apt/lists/*
-
-          WORKDIR /tmp
-          # ftp.gnu.org times out often enough to have failed two unrelated PRs
-          # in one afternoon (curl exit 28). Retry, and fall back to a GNU
-          # mirror before giving up, so a red tick means the code is red.
-          RUN (curl -fsSL --retry 5 --retry-delay 3 --retry-connrefused --connect-timeout 20 \
-                    -o bash-3.0.tar.gz https://ftp.gnu.org/gnu/bash/bash-3.0.tar.gz \
-                || curl -fsSL --retry 5 --retry-delay 3 --retry-connrefused --connect-timeout 20 \
-                    -o bash-3.0.tar.gz https://mirrors.kernel.org/gnu/bash/bash-3.0.tar.gz) \
-              && tar xzf bash-3.0.tar.gz \
-              && cd bash-3.0 \
-              && curl -fsSL --retry 5 --retry-delay 3 --retry-connrefused --connect-timeout 20 \
-                    -o support/config.guess 'https://raw.githubusercontent.com/gcc-mirror/gcc/master/config.guess' \
-              && curl -fsSL --retry 5 --retry-delay 3 --retry-connrefused --connect-timeout 20 \
-                    -o support/config.sub 'https://raw.githubusercontent.com/gcc-mirror/gcc/master/config.sub' \
-              && chmod +x support/config.guess support/config.sub \
-              && ./configure --prefix=/opt/bash-3.0 \
-              && make \
-              && make install \
-              && rm -rf /tmp/bash-3.0*
-
-          WORKDIR /bashunit
-          CMD ["/opt/bash-3.0/bin/bash", "--version"]
-          EOF
-
           for attempt in 1 2 3; do
-            if docker build -t bashunit-bash3 -f /tmp/bash3.Dockerfile .; then
+            if docker build -t bashunit-bash3 -f tools/bash-3.0.Dockerfile .; then
               exit 0
             fi
             echo "docker build failed (attempt $attempt/3)" >&2
@@ -126,7 +90,7 @@ jobs:
         run: docker load --input /tmp/bashunit-bash3.tar
 
       - name: Verify Bash 3.0 version
-        run: docker run --rm bashunit-bash3 /opt/bash-3.0/bin/bash --version
+        run: docker run --rm bashunit-bash3 env bash --version | grep 'version 3\.00'
 
       - name: Run tests with Bash 3.0 (${{ matrix.name }})
         run: |
@@ -134,4 +98,4 @@ jobs:
             -v "$(pwd)":/bashunit \
             -w /bashunit \
             bashunit-bash3 \
-            /opt/bash-3.0/bin/bash ./bashunit ${{ matrix.flags }} tests/
+            bash ./bashunit ${{ matrix.flags }} tests/

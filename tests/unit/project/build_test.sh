@@ -58,10 +58,10 @@ function test_build_dependencies_include_benchmark() {
 
 function test_build_script_is_sourceable_without_running_a_build() {
   local output
-  output=$(cd "$ROOT_DIR" && bash -c 'source ./build.sh && declare -F build::verify' 2>&1)
+  # Not `declare -F`: Bash 3.0 rejects a name with "::" there.
+  output=$(cd "$ROOT_DIR" && bash -c 'source ./build.sh && type -t build::verify' 2>&1)
 
-  assert_not_contains "Generating" "$output"
-  assert_contains "build::verify" "$output"
+  assert_same function "$output"
 }
 
 function test_build_verify_exits_nonzero_when_suite_fails() {
@@ -316,6 +316,33 @@ function test_build_process_file_embeds_same_basename_from_two_module_dirs() {
 # The distributable is one flat script: every `source` line is stripped, so a
 # surviving one would try to read a src/ tree the installed binary does not ship
 # with (regressions: bench #0.31.0, watch #735).
+# The entrypoint sets its options and reads these flags before it loads a module.
+# The build has to keep that order, or the released binary ignores them.
+function test_built_binary_reads_the_early_flags_before_loading_modules() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  echo 'echo ENV_LOADED' >"$dir/.env"
+  printf 'function %s() { assert_same 1 1; }\n' test_early_flags >"$dir/a_test.sh"
+
+  output=$(cd "$dir" && "$SHARED_BUILD_DIR/bashunit" --skip-env-file --no-color a_test.sh 2>&1)
+
+  assert_contains "1 passed" "$output"
+  assert_not_contains "ENV_LOADED" "$output"
+  assert_not_contains $'\x1b' "$output"
+}
+
+function test_built_binary_stops_on_a_broken_env_file() {
+  local dir output status=0
+  dir="$(bashunit::temp_dir)"
+  echo 'BROKEN=$NOT_DEFINED_ANYWHERE' >"$dir/.env"
+  printf 'function %s() { assert_same 1 1; }\n' test_never_reached >"$dir/a_test.sh"
+
+  output=$(cd "$dir" && "$SHARED_BUILD_DIR/bashunit" a_test.sh 2>&1) || status=$?
+
+  assert_not_equals 0 "$status"
+  assert_contains "NOT_DEFINED_ANYWHERE" "$output"
+}
+
 function test_built_binary_contains_no_source_lines() {
   local build_dir=$SHARED_BUILD_DIR
 

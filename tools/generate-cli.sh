@@ -2,7 +2,12 @@
 # Writes the `bashunit test` flag lists that are generated from tools/cli-flags.tsv.
 # Usage: tools/generate-cli.sh [--check]
 #   --check  write nothing; exit 1 and name every file that is out of date
-set -euo pipefail
+set -eu
+# Bash 3.0 reports a failing command as a success while pipefail is on.
+case "${BASH_VERSION:-}" in
+3.0*) set +o pipefail ;;
+*) set -o pipefail ;;
+esac
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FLAGS_FILE="$ROOT_DIR/tools/cli-flags.tsv"

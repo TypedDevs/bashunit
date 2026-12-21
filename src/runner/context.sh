@@ -23,9 +23,9 @@ function bashunit::runner::restore_workdir() {
 }
 
 ##
-# Whether the running Bash has a reliable `set -o pipefail`. Bash 3.0 shipped a
-# broken pipefail (a failing pipeline can wrongly report success), which makes
-# `--strict` unsound; on 3.0 we fall back to `set -eu` without pipefail.
+# Whether the running Bash has a reliable `set -o pipefail`. While it is on,
+# Bash 3.0 reports any failing external command or subshell as a success, which
+# makes `--strict` unsound; on 3.0 we fall back to `set -eu` without pipefail.
 # Returns: 0 when pipefail is reliable (Bash >= 3.1), 1 otherwise.
 ##
 function bashunit::runner::_supports_reliable_pipefail() {
@@ -33,6 +33,15 @@ function bashunit::runner::_supports_reliable_pipefail() {
     return 0
   fi
   [ "${BASH_VERSINFO[0]:-0}" -eq 3 ] && [ "${BASH_VERSINFO[1]:-0}" -ge 1 ]
+}
+
+# Turns pipefail on where it can be trusted, and off where it cannot.
+function bashunit::runner::set_reliable_pipefail() {
+  if bashunit::runner::_supports_reliable_pipefail; then
+    set -o pipefail
+  else
+    set +o pipefail
+  fi
 }
 
 # Caches BASHUNIT_COVERAGE into _BASHUNIT_COVERAGE_ON ("1"|"0") so hot-path checks

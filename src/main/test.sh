@@ -158,6 +158,8 @@ function bashunit::main::parse_test_options() {
       source "$boot_file" ${BASHUNIT_BOOTSTRAP_ARGS:-}
       _BASHUNIT_LOADING_BOOTSTRAP=""
       set +o allexport
+      # The options are validated next, and the bootstrap may have set pipefail.
+      bashunit::runner::_supports_reliable_pipefail || set +o pipefail
       _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
       ;;
     -*)

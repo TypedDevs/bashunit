@@ -160,6 +160,36 @@ function test_changed_fails_outside_a_git_work_tree() {
   assert_contains "git work tree" "$output"
 }
 
+# A caller can export pipefail, or start bash with it.
+function test_changed_fails_on_an_unknown_ref_when_the_caller_sets_pipefail() {
+  local repo
+  repo="$(_changed_repo)"
+
+  local ec=0
+  local output
+  output=$(cd "$repo" && bash -o pipefail "$BASHUNIT_BIN" --skip-env-file --list \
+    --changed no_such_ref . 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "no_such_ref" "$output"
+}
+
+# `bashunit init` used to write pipefail into the bootstrap, and --env loads that
+# file before the ref is checked.
+function test_changed_fails_on_an_unknown_ref_after_a_bootstrap_sets_pipefail() {
+  local repo
+  repo="$(_changed_repo)"
+  echo 'set -euo pipefail' >"$repo/bootstrap.sh"
+
+  local ec=0
+  local output
+  output=$(cd "$repo" && "$BASHUNIT_BIN" --skip-env-file --list --env bootstrap.sh \
+    --changed no_such_ref . 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "no_such_ref" "$output"
+}
+
 function test_changed_fails_when_the_ref_does_not_resolve() {
   local repo
   repo="$(_changed_repo)"

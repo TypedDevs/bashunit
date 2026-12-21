@@ -32,7 +32,8 @@ function test_sequential_body_can_read_its_controlling_terminal() {
     printf '%s\n' '  local actual' '  IFS= read -r actual </dev/tty' '  assert_same entered "$actual"' '}'
   } >"$fixture"
 
-  output=$(python3 - "$PWD/bashunit" "$fixture" "$dir/body" <<'PY'
+  # Bash 3.0 cannot parse a here-document with quotes inside $( ).
+  cat >"$dir/terminal.py" <<'PY'
 import errno
 import os
 import pty
@@ -121,7 +122,7 @@ if os.WIFEXITED(status):
     sys.exit(os.WEXITSTATUS(status))
 sys.exit(128 + os.WTERMSIG(status))
 PY
-  ) || status=$?
+  output=$(python3 "$dir/terminal.py" "$PWD/bashunit" "$fixture" "$dir/body") || status=$?
 
   if [ "$status" -ne 0 ]; then printf '%s\n' "$output" >&2; fi
   assert_successful_code "" "" "$status"

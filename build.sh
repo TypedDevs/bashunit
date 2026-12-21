@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -eu
+# Bash 3.0 reports a failing command as a success while pipefail is on.
+case "${BASH_VERSION:-}" in
+3.0*) set +o pipefail ;;
+*) set -o pipefail ;;
+esac
 
 source src/system/check_os.sh
 bashunit::check_os::init
@@ -46,15 +51,18 @@ function build::generate_bin() {
   local temp
   temp="$(dirname "$out")/temp.$$.sh"
 
-  echo '#!/usr/bin/env bash' >"$temp"
   echo "Generating bashunit in the '$(dirname "$out")' folder..."
+
+  # Loading the modules depends on the shell options and the flags that the
+  # entrypoint handles above its first `source` line.
+  sed -n '/^source /q;p' bashunit >"$temp"
 
   local file
   for file in $(build::dependencies); do
     build::process_file "$file" "$temp"
   done
 
-  cat bashunit >>"$temp"
+  sed -n '/^source /,$p' bashunit >>"$temp"
   grep -v '^source ' "$temp" >"$out"
   rm "$temp"
   chmod u+x "$out"

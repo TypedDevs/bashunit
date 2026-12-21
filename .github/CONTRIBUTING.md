@@ -267,23 +267,23 @@ nix-shell --pure --run "make sa && make lint"
 
 ### Testing with Bash 3.0
 
-bashunit supports Bash 3.0+. A dedicated Dockerfile is provided at `local/Dockerfile.bash3` to compile Bash 3.0 from source for compatibility testing. This is the same setup used in CI.
+bashunit supports Bash 3.0+. `tools/bash-3.0.Dockerfile` compiles Bash 3.0 from source, and CI uses the same image. It puts Bash 3.0 first in `PATH`, so the runs that a test starts use it too.
 
 ```bash
 # Build the Bash 3.0 image
-docker build -t bashunit-bash3 -f local/Dockerfile.bash3 .
+docker build -t bashunit-bash3 -f tools/bash-3.0.Dockerfile .
 
 # Run all tests under Bash 3.0
 docker run --rm -v "$(pwd)":/bashunit -w /bashunit bashunit-bash3 \
-  /opt/bash-3.0/bin/bash ./bashunit tests/
+  bash ./bashunit tests/
 
 # Run tests in parallel
 docker run --rm -v "$(pwd)":/bashunit -w /bashunit bashunit-bash3 \
-  /opt/bash-3.0/bin/bash ./bashunit --parallel tests/
+  bash ./bashunit --parallel tests/
 
 # Open an interactive Bash 3.0 shell for debugging
 docker run --rm -it -v "$(pwd)":/bashunit -w /bashunit bashunit-bash3 \
-  /opt/bash-3.0/bin/bash
+  bash
 ```
 
 ### Writing Tests

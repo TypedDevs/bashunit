@@ -375,12 +375,7 @@ function bashunit::runner::execute_test_body() {
   # Apply shell mode setting for test execution
   if bashunit::env::is_strict_mode_enabled; then
     set -eu
-    # Bash 3.0 ships a broken pipefail; only enable it where it is reliable.
-    if bashunit::runner::_supports_reliable_pipefail; then
-      set -o pipefail
-    else
-      set +o pipefail
-    fi
+    bashunit::runner::set_reliable_pipefail
   else
     set +euo pipefail
   fi
