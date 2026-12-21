@@ -67,6 +67,11 @@ function test_check_duplicate_functions_with_a_comment_before_the_brace() {
   assert_contains "test_twice (lines 1, 5)" "$detail"
 }
 
+# Call inside $( ), so the locale does not reach the other tests.
+function _use_utf8_locale() {
+  export LC_ALL=en_US.UTF-8 2>/dev/null
+}
+
 # BSD awk stops at a byte that is invalid in the current locale.
 function test_check_duplicate_functions_survives_a_byte_outside_the_locale() {
   local file fn=test_duplicate_after_latin1
@@ -75,7 +80,7 @@ function test_check_duplicate_functions_survives_a_byte_outside_the_locale() {
 
   local names
   names="$(
-    export LC_ALL=en_US.UTF-8 2>/dev/null
+    _use_utf8_locale
     bashunit::helper::check_duplicate_functions "$file" >/dev/null 2>&1 || true
     bashunit::state::get_duplicated_function_names
   )"
@@ -405,7 +410,7 @@ function test_find_function_at_line_with_a_byte_outside_the_locale() {
   printf 'function %s_before() { :; }\nfunction %s() { echo "caf\351"; }\n' "$fn" "$fn" >"$file"
 
   assert_same "$fn" "$(
-    export LC_ALL=en_US.UTF-8 2>/dev/null
+    _use_utf8_locale
     bashunit::helper::find_function_at_line "$file" 2
   )"
 }
