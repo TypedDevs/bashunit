@@ -323,6 +323,17 @@ function test_src_has_no_temporary_locale_assignment_prefix() {
 }
 
 
+# On Bash 3.0, a failing external command or subshell reports success while
+# pipefail is on, so a check that runs one passes silently. One helper tests the
+# version and turns it on. `init` writes it into a bootstrap file, as text.
+function test_only_the_version_checked_helper_turns_pipefail_on() {
+  local pattern='^[[:space:]]*set[[:space:]]+-[a-zA-Z]*o[[:space:]]+pipefail'
+
+  assert_same $'src/cli/init.sh\nsrc/runner/context.sh' \
+    "$(bashunit::compat::offenders "$pattern" | cut -d: -f1 | sort -u)"
+  assert_empty "$(grep -nE "$pattern" bashunit install.sh build.sh tools/*.sh)"
+}
+
 # --- the gate mechanism itself --------------------------------------------
 #
 # Everything above trusts bashunit::compat::ungated_offenders to allow a

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-set -euo pipefail
 
 function bashunit::dependencies::has_perl() {
   command -v perl >/dev/null 2>&1

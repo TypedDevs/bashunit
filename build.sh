@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -eu
+# Bash 3.0 reports a failing command as a success while pipefail is on.
+case "${BASH_VERSION:-}" in
+3.0*) ;;
+*) set -o pipefail ;;
+esac
 
 source src/system/check_os.sh
 bashunit::check_os::init

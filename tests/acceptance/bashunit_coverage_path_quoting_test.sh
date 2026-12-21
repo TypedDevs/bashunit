@@ -30,7 +30,8 @@ function _project_with_dir() { # $1 = directory name
   {
     printf '%s\n' '#!/usr/bin/env bash'
     printf '%s\n' "source \"./\$COVERAGE_DIR/lib.sh\""
-    printf '%s\n' 'function test_add() { assert_same 3 "$(add 1 2)"; }'
+    # Called outside $( ) too: Bash 3.0 does not trace a subshell.
+    printf '%s\n' 'function test_add() { add 1 2; assert_same 3 "$(add 1 2)"; }'
   } >"$dir/t_test.sh"
   printf '%s' "$dir"
 }
