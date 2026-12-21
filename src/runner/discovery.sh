@@ -29,7 +29,8 @@ function bashunit::runner::load_test_files() {
 
   bashunit::runner::init_coverage_for_files "${files[@]+"${files[@]}"}"
 
-  # A bootstrap's ERR trap covers every file. A file's own trap ends with it.
+  # A bootstrap's ERR trap applies to every file, a file's own only to itself. A
+  # file hook, and `set_up`, replace either one.
   local bootstrap_err_trap=""
   case "$-" in *E*) bootstrap_err_trap=$(trap -p ERR) ;; esac
 

@@ -106,6 +106,70 @@ function test_a_file_that_prints_while_loading_still_runs() {
   assert_contains "1 passed, 1 total" "$OUTPUT"
 }
 
+# With 3 to 9 in use, Bash moves the streams to other descriptors than usual.
+function test_an_exit_is_reported_when_the_caller_holds_many_descriptors() {
+  printf 'source "%s/deploy.sh"\n' "$DIR" >"$DIR/load_test.sh"
+  printf 'function %s() { source "%s/deploy.sh"; }\nfunction %s() { assert_same 1 1; }\n' \
+    set_up_before_script "$DIR" test_hooked >"$DIR/hook_test.sh"
+
+  local kind stderr status
+  for kind in load hook; do
+    status=0
+    stderr=$(./bashunit --skip-env-file --no-color --no-parallel "$DIR/${kind}_test.sh" 2>&1 >/dev/null \
+      3</dev/null 4</dev/null 5</dev/null 6</dev/null 7</dev/null 8</dev/null 9</dev/null) || status=$?
+    assert_same "$kind 1" "$kind $status"
+    assert_contains "the run stopped while" "$stderr"
+  done
+}
+
+function test_a_signal_during_a_bench_hook_is_not_reported_as_an_exit() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  printf 'function %s() { : >"%s/started"; sleep 5; }\nfunction %s() { :; }\n' \
+    set_up_before_script "$DIR" bench_signalled >"$DIR/a_bench.sh"
+
+  ./bashunit bench --skip-env-file --no-color "$DIR/a_bench.sh" >"$DIR/output" 2>&1 &
+  local pid=$! ticks=0
+  while [ ! -f "$DIR/started" ] && [ "$ticks" -lt 200 ]; do
+    sleep 0.05
+    ticks=$((ticks + 1))
+  done
+  kill -TERM "$pid"
+  wait "$pid" 2>/dev/null || true
+
+  assert_file_exists "$DIR/started"
+  assert_contains "Caught SIGTERM" "$(cat "$DIR/output")"
+  assert_not_contains "the run stopped" "$(cat "$DIR/output")"
+}
+
+function test_an_ended_run_removes_the_coverage_data() {
+  printf 'function %s() { exit 3; }\nfunction %s() { assert_same 1 1; }\n' \
+    set_up_before_script test_covered >"$DIR/a_test.sh"
+  mkdir "$DIR/tmp"
+
+  TMPDIR="$DIR/tmp" _run --no-parallel --coverage --coverage-paths "$DIR" "$DIR/a_test.sh"
+
+  assert_same 3 "$STATUS"
+  assert_directory_exists "$DIR/tmp/bashunit/tmp"
+  assert_empty "$(find "$DIR/tmp" -name 'bashunit-coverage*')"
+}
+
+# @data_provider provide_modes
+function test_a_failed_assertion_in_a_file_hook_fails_the_run() {
+  local hook
+  for hook in set_up_before_script tear_down_after_script; do
+    printf 'function %s() { assert_same expected actual; }\nfunction %s() { assert_same 1 1; }\n' \
+      "$hook" test_asserted >"$DIR/a_test.sh"
+
+    _run "$1" "$DIR/a_test.sh"
+
+    assert_same "$hook 1" "$hook $STATUS"
+    assert_contains "1 failed" "$OUTPUT"
+    assert_contains "expected" "$OUTPUT"
+  done
+}
+
 # The runner must not keep a copy of stderr open while a hook runs: a server the
 # hook starts would inherit it, and a caller reading that pipe would wait.
 function test_a_process_left_by_a_file_hook_does_not_hold_the_output_open() {

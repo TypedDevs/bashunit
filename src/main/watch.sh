@@ -53,6 +53,8 @@ function bashunit::main::watch_loop() {
         "${_BASHUNIT_COLOR_DEFAULT}"
 
       (
+        # A subshell starts without the exit handler of the main shell.
+        trap 'bashunit::env::fail_ended_run "$?"' EXIT
         if [ $# -gt 0 ]; then
           bashunit::main::exec_tests \
             "$filter" "$tag_filter" \

@@ -194,6 +194,18 @@ _BASHUNIT_ENV_FILE_CODE_FILE=""
 _BASHUNIT_ENV_FILE_CODE_OUTPUT=""
 _BASHUNIT_ENV_FILE_CODE_STDOUT=""
 _BASHUNIT_ENV_FILE_CODE_STDERR=""
+_BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT=""
+
+_BASHUNIT_ENV_FREE_FD_OUT=""
+
+# First descriptor from $1 up that this shell has not opened.
+function bashunit::env::find_free_fd() {
+  local fd=$1
+  while [ "$fd" -lt 64 ] && [ -e "/dev/fd/$fd" ]; do
+    fd=$((fd + 1))
+  done
+  _BASHUNIT_ENV_FREE_FD_OUT=$fd
+}
 
 ##
 # Call before running test file code whose output goes to a file.
@@ -207,18 +219,26 @@ _BASHUNIT_ENV_FILE_CODE_STDERR=""
 #            $4 - "all" when stdout is redirected too, "stderr" when it is not
 ##
 function bashunit::env::enter_file_code() {
-  local fd=10 stdout_fd=""
-  while [ "$fd" -lt 64 ]; do
-    if [ ! -e "/dev/fd/$fd" ]; then
-      if [ "$4" = stderr ] || [ -n "$stdout_fd" ]; then
-        break
-      fi
-      stdout_fd=$fd
-    fi
-    fd=$((fd + 1))
-  done
-  _BASHUNIT_ENV_FILE_CODE_STDOUT=$stdout_fd
-  _BASHUNIT_ENV_FILE_CODE_STDERR=$fd
+  bashunit::env::find_free_fd 3
+  local file_fd=$_BASHUNIT_ENV_FREE_FD_OUT
+  bashunit::env::find_free_fd 10
+  local first=$_BASHUNIT_ENV_FREE_FD_OUT
+  bashunit::env::find_free_fd $((first + 1))
+  local second=$_BASHUNIT_ENV_FREE_FD_OUT
+
+  # Bash opens the file on the first free descriptor from 3. With 3 to 9 taken,
+  # that is $first, which is free again once the first stream has moved.
+  if [ "$file_fd" -ge 10 ]; then
+    local swap=$first
+    first=$second
+    second=$swap
+  fi
+  if [ "$4" = stderr ]; then
+    second=$first
+    first=""
+  fi
+  _BASHUNIT_ENV_FILE_CODE_STDOUT=$first
+  _BASHUNIT_ENV_FILE_CODE_STDERR=$second
   _BASHUNIT_ENV_FILE_CODE_FILE=$2
   _BASHUNIT_ENV_FILE_CODE_OUTPUT=$3
   _BASHUNIT_ENV_FILE_CODE=$1
@@ -230,7 +250,8 @@ function bashunit::env::leave_file_code() {
 
 ##
 # For exit handlers: returns 1 when no test file code ended this shell. When some
-# did, points stdout and stderr back at the real ones and returns 0.
+# did, points stdout and stderr back at the real ones, puts what the code printed
+# in _BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT and returns 0.
 ##
 function bashunit::env::recover_from_file_code() {
   [ -n "$_BASHUNIT_ENV_FILE_CODE" ] || return 1
@@ -244,6 +265,10 @@ function bashunit::env::recover_from_file_code() {
   if [ -e "/dev/fd/$_BASHUNIT_ENV_FILE_CODE_STDERR" ]; then
     exec 2>&"$_BASHUNIT_ENV_FILE_CODE_STDERR"
   fi
+
+  # Read it all before anything is printed: where a stream could not be pointed
+  # back, it still leads to this same file.
+  _BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT=$("$CAT" "$_BASHUNIT_ENV_FILE_CODE_OUTPUT" 2>/dev/null) || true
 }
 
 # Arguments: $1 - the status this shell is exiting with
@@ -253,10 +278,8 @@ function bashunit::env::fail_ended_run() {
 
   printf "%sError: the run stopped while %s '%s'.%s\n" "${_BASHUNIT_COLOR_FAILED}" \
     "$_BASHUNIT_ENV_FILE_CODE" "$_BASHUNIT_ENV_FILE_CODE_FILE" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-  printf "%s\n" "The file, or a script it sources, called 'exit', failed under 'set -e' or has a syntax error." >&2
-  printf "%s\n" "No later test ran." >&2
-  if [ -s "$_BASHUNIT_ENV_FILE_CODE_OUTPUT" ]; then
-    "$CAT" "$_BASHUNIT_ENV_FILE_CODE_OUTPUT" >&2
+  if [ -n "$_BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT" ]; then
+    printf "%s\n" "$_BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT" >&2
   fi
   bashunit::env::leave_file_code
 
@@ -264,6 +287,11 @@ function bashunit::env::fail_ended_run() {
     # Files already running finish first, their hooks included.
     wait
     bashunit::parallel::cleanup
+  fi
+  printf "%s\n" "The file, or a script it sources, called 'exit', failed under 'set -e' or has a syntax error." >&2
+  printf "%s\n" "The tests after it did not run." >&2
+  if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then
+    bashunit::coverage::cleanup
   fi
   bashunit::cleanup_script_temp_files
   bashunit::env::cleanup_run_output_dir

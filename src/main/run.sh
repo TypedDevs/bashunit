@@ -110,12 +110,16 @@ function bashunit::main::narrow_test_files() {
   fi
 }
 
-function bashunit::main::prepare_run() {
-  local filter=$1
-
+function bashunit::main::trap_signals() {
   trap 'bashunit::main::cleanup INT' SIGINT
   trap 'bashunit::main::cleanup TERM' SIGTERM
   trap 'bashunit::main::cleanup HUP' SIGHUP
+}
+
+function bashunit::main::prepare_run() {
+  local filter=$1
+
+  bashunit::main::trap_signals
 
   # Resolve parallel mode once now that --parallel/--no-parallel are parsed, so
   # the per-test is_enabled reads a global instead of re-checking env + OS.
@@ -381,6 +385,7 @@ function bashunit::main::exec_benchmarks() {
     exit 1
   fi
 
+  bashunit::main::trap_signals
   bashunit::console_header::print_version_with_env "$filter" "${bench_files[@]}"
 
   bashunit::runner::load_bench_files "$filter" "${bench_files[@]}"

@@ -112,6 +112,7 @@ function bashunit::runner::execute_file_hook() {
   bashunit::runner::hook_output_path "$hook_name"
   hook_output_file=$_BASHUNIT_RUNNER_HOOK_FILE
 
+  local failed_assertions=$_BASHUNIT_ASSERTIONS_FAILED
   bashunit::env::enter_file_code "running $hook_name in" "$test_file" "$hook_output_file" all
 
   # Enable errtrace to catch any failing command in the hook.
@@ -146,6 +147,10 @@ function bashunit::runner::execute_file_hook() {
   bashunit::env::leave_file_code
   if [ "$status" -eq 0 ]; then
     status=$_BASHUNIT_HOOK_ERR_STATUS
+  fi
+  # An assertion records its failure and returns, so the status does not show it.
+  if [ "$status" -eq 0 ] && [ "$_BASHUNIT_ASSERTIONS_FAILED" -gt "$failed_assertions" ]; then
+    status=1
   fi
 
   # This hook's own trap replaced the file's.
@@ -369,10 +374,10 @@ function bashunit::runner::fail_ended_file_hook() {
   bashunit::env::recover_from_file_code || return 0
 
   local test_file=$_BASHUNIT_ENV_FILE_CODE_FILE
-  local output="The hook, or a script it sources, called 'exit'." line
-  while IFS= read -r line; do
-    output="$output"$'\n'"$line"
-  done <"$_BASHUNIT_ENV_FILE_CODE_OUTPUT"
+  local output="The hook, or a script it sources, called 'exit'."
+  if [ -n "$_BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT" ]; then
+    output="$output"$'\n'"$_BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT"
+  fi
   bashunit::env::leave_file_code
 
   bashunit::runner::record_file_hook_failure 'tear_down_after_script' "$test_file" "$output" 1

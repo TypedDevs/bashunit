@@ -131,7 +131,7 @@ Running tests/example_test.sh
 ✓ Passed: test_example                                                 12ms
 ```
 
-A failing command or non-zero function status makes `set_up_before_script` fail. bashunit reports the hook error, marks **every test in the file as failed** (they are included in the totals), and continues with the next test file. Watch out for a trailing `cmd && var=value` guard: when `cmd` fails, the guard is the hook's return value. The rest of the suite always runs, and the failure is attributed to the hook rather than surfacing as mysterious individual test errors. `tear_down_after_script` still runs, so it can release resources acquired before the setup failure. Because setup may be only partially complete, guard optional state in teardown, for example `[ -n "${RESOURCE:-}" ] && rm -f "$RESOURCE"`.
+A failing command, a failed assertion or a non-zero function status makes `set_up_before_script` fail. bashunit reports the hook error, marks **every test in the file as failed** (they are included in the totals), and continues with the next test file. Watch out for a trailing `cmd && var=value` guard: when `cmd` fails, the guard is the hook's return value. The rest of the suite always runs, and the failure is attributed to the hook rather than surfacing as mysterious individual test errors. `tear_down_after_script` still runs, so it can release resources acquired before the setup failure. Because setup may be only partially complete, guard optional state in teardown, for example `[ -n "${RESOURCE:-}" ] && rm -f "$RESOURCE"`.
 
 Calling `exit` is different, see [Scripts that call `exit`](#scripts-that-call-exit).
 
@@ -157,7 +157,9 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
 fi
 ```
 
-To leave a test file early without an error, use `return`.
+To leave a test file early without an error, use `return`. The `bashunit::skip_*` helpers also call `exit`, so call them inside a test.
+
+`tear_down_after_script` does not run after an `exit` in `set_up_before_script`. Release what the hook acquired before you call it.
 
 ## `tear_down_after_script` function
 

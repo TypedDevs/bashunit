@@ -44,6 +44,8 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 - A test file, `set_up_before_script` or `tear_down_after_script` that calls `exit`, directly or through a script it sources, stops the run with an error that names the file. It used to end the run without a word, often with exit code 0 and failing tests that never ran
 - A test file that sources a script and prints something while loading runs again. It stopped the run with `syntax error in expression`
+- A failed assertion in `set_up_before_script` or `tear_down_after_script` fails the run. It ended with `All tests passed` and exit code 0
+- `bashunit bench` handles Ctrl-C, SIGTERM and SIGHUP like a test run: it stops its child processes and runs the file's teardown
 - An `ERR` trap set by a test file no longer fires on bashunit's own commands or in the tests of other files. With `--test-timeout` it could end the run
 
 #### Bash 3.0
