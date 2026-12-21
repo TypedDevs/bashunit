@@ -48,6 +48,21 @@ function test_changed_lines_reports_added_lines_at_the_end() {
   assert_same "6" "$(cd "$repo" && bashunit::helper::git_changed_lines base lib.sh)"
 }
 
+# BSD awk stops at a byte that is invalid in the current locale. No changed line
+# was reported then, so a --coverage-diff gate passed on 0/0.
+function test_changed_lines_are_read_past_a_byte_outside_the_locale() {
+  local repo
+  repo="$(_lines_repo)"
+  printf 'one\ncaf\351\nthree\nfour\nFIVE\n' >"$repo/lib.sh"
+
+  assert_same "\
+2
+5" "$(
+    export LC_ALL=en_US.UTF-8 2>/dev/null
+    cd "$repo" && bashunit::helper::git_changed_lines base lib.sh
+  )"
+}
+
 # A pure deletion has no added lines, so there is nothing to hold coverage
 # against — the hunk header reads "+N,0".
 function test_changed_lines_ignores_a_pure_deletion() {

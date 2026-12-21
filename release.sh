@@ -405,14 +405,14 @@ function release::sandbox::create() {
   else
     # Fallback: traditional cp + rm for maximum portability
     # Use || true since cp may fail on transient files during parallel execution
-    cp -r . "$SANDBOX_DIR/" 2>/dev/null || true
+    cp -R . "$SANDBOX_DIR/" 2>/dev/null || true
     rm -rf "$SANDBOX_DIR/.git" "$SANDBOX_DIR/.release-state" \
       "$SANDBOX_DIR/node_modules" "$SANDBOX_DIR/.tasks" "$SANDBOX_DIR/tmp"
     release::log_verbose "Copied project files to sandbox (cp)"
   fi
 
   # Neither copy method reports a conclusive exit code (the tar pipe silences
-  # its own stderr, and `cp -r` may trip over transient files), so assert the
+  # its own stderr, and `cp -R` may trip over transient files), so assert the
   # postcondition explicitly. A sandbox rehearsal on an empty directory would
   # otherwise "pass" every step it never actually ran.
   if [ ! -f "$SANDBOX_DIR/bashunit" ]; then

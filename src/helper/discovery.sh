@@ -12,8 +12,7 @@ function bashunit::helper::check_duplicate_functions() {
 
   # Find duplicate definitions in one awk pass, including next-line braces.
   # Sort the usually small duplicate list inside awk for deterministic output.
-  local duplicates
-  duplicates=$(awk '
+  local awk_program='
     /^[[:space:]]*function[[:space:]]+test[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*(\(\)|\{|#|\(|$)/ ||
     /^[[:space:]]*test[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*\(\)/ {
       name = $0
@@ -46,7 +45,9 @@ function bashunit::helper::check_duplicate_functions() {
         print names[i] "\t" lines[names[i]]
       }
     }
-  ' "$script")
+  '
+  bashunit::helper::scan_script "$awk_program" "$script"
+  local duplicates=$_BASHUNIT_HELPER_SCAN_OUT
   if [ -n "$duplicates" ]; then
     # Split the "<name>\t<lines>" pairs into the bare names the state has
     # always exposed and the display form the summary prints. The list is one
@@ -122,6 +123,15 @@ function bashunit::helper::name_matches_exclude_filter() {
 # Returns: eg: "[prefix_filter_fn3, ...]" The filtered functions with prefix
 #
 function bashunit::helper::get_functions_to_run() {
+  bashunit::helper::get_functions_to_run_to_slot "$@" || return $?
+  echo "$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT"
+}
+
+_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT=""
+
+# Fork-free form of get_functions_to_run. The slot is empty on a duplicate.
+function bashunit::helper::get_functions_to_run_to_slot() {
+  _BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT=""
   local prefix=$1
   local filter=${2#test_}
   local function_names=$3
@@ -151,7 +161,7 @@ function bashunit::helper::get_functions_to_run() {
     fi
   done
 
-  echo "${filtered_functions# }"
+  _BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT="${filtered_functions# }"
 }
 
 
@@ -232,9 +242,9 @@ function bashunit::helper::_count_tests_statically() {
   # Set before the call, not after: get_functions_to_run word-splits its third
   # argument with whatever IFS is current.
   local IFS=$' \t\n'
-  local filtered_functions
-  filtered_functions=$(bashunit::helper::get_functions_to_run \
-    "test" "$filter" "$_BASHUNIT_PROVIDER_MAP_TEST_FNS") || true
+  bashunit::helper::get_functions_to_run_to_slot \
+    "test" "$filter" "$_BASHUNIT_PROVIDER_MAP_TEST_FNS" || true
+  local filtered_functions=$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT
 
   local count=0
   local fn
@@ -309,7 +319,7 @@ function bashunit::helper::_count_tests_by_sourcing() {
       # shellcheck source=/dev/null
       source "$file"
       local all_fn_names
-      all_fn_names=$(compgen -A function)
+      all_fn_names=$(compgen -A function test_ || true)
       local filtered_functions
       filtered_functions=$(bashunit::helper::get_functions_to_run "test" "$filter" "$all_fn_names") || true
 
@@ -462,7 +472,8 @@ function bashunit::helper::find_function_at_line() {
     return 1
   fi
 
-  # Find all test function definitions and their line numbers
+  # Find all test function definitions and their line numbers. In a UTF-8 locale,
+  # GNU grep and BSD sed reject a line with a byte that is not valid there.
   local best_match=""
   local best_line=0
 
@@ -471,13 +482,14 @@ function bashunit::helper::find_function_at_line() {
     # Extract function name from the line
     local fn_name=""
     local fn_pattern='^[[:space:]]*(function[[:space:]]+)?(test[a-zA-Z_][a-zA-Z0-9_]*)[[:space:]]*\(\).*'
-    fn_name=$(echo "$content" | sed -nE "s/$fn_pattern/\2/p")
+    fn_name=$(echo "$content" | env LC_ALL=C sed -nE "s/$fn_pattern/\2/p")
 
     if [ -n "$fn_name" ] && [ "$line_num" -le "$target_line" ] && [ "$line_num" -gt "$best_line" ]; then
       best_match="$fn_name"
       best_line="$line_num"
     fi
-  done < <(grep -n -E '^[[:space:]]*(function[[:space:]]+)?test[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*\(\)' "$file")
+  done < <(env LC_ALL=C grep -n -E \
+    '^[[:space:]]*(function[[:space:]]+)?test[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*\(\)' "$file")
 
   echo "$best_match"
 }

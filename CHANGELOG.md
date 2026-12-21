@@ -15,6 +15,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 - Test help opens with copyable commands for common workflows and groups options by task (#1492)
 - Parallel runs write smaller result files and collect totals faster on Bash 3 (#1488)
+- Suites with many test files run faster: the runner no longer checks every framework function for each file. 100 small files take about 40% less time sequentially and 50% less in parallel on Bash 3.2
 - `assert_true` and `assert_false` suggest the `eval ` prefix when a quoted argument with spaces is not a command (#1469)
 - The globals guide shows how to load files and run tests relative to the test file's directory (#1468)
 - The release script tests the standalone executable before tagging. npm publishes the verified Linux build only after the macOS check passes (#1498)
@@ -38,6 +39,10 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 #### Suites
 
 - Named suites keep their configured paths when options take values, including `--filter probe` and `--changed HEAD` (#1540)
+
+#### Test discovery
+
+- A byte that is not valid UTF-8 in a file, such as an accented name saved as Latin-1, no longer hides what comes after it. On macOS it disabled data providers, tags, `@skip` and other annotations, duplicate checks and benchmark settings, so `--exclude-tag` ran the excluded tests. In a changed source file it made `--coverage-diff` report 0/0 (100%). On Linux and macOS, `file:line` could run the wrong test
 
 ### Security
 

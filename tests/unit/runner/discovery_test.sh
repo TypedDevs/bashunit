@@ -50,3 +50,10 @@ function test_functions_for_script_preserves_caller_extdebug_state() {
 
   assert_same "on" "$state"
 }
+
+function test_functions_for_script_is_empty_without_candidates() {
+  bashunit::runner::functions_for_script_to_slot "${BASH_SOURCE[0]}" ""
+
+  assert_empty "$_BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT"
+  assert_empty "$(bashunit::runner::functions_for_script "${BASH_SOURCE[0]}" "")"
+}

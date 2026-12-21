@@ -358,3 +358,32 @@ function test_provider_scan_parallel_header_count_does_not_seed_metadata_cache_o
   assert_file_not_exists "$reads"
   assert_same '4' "$(wc -l <"$scans" | tr -d ' ')"
 }
+
+function test_provider_scan_survives_a_byte_outside_the_locale() {
+  local dir small large
+  dir="$(bashunit::temp_dir)"
+  small="$dir/small_test.sh"
+  large="$dir/large_test.sh"
+  {
+    printf '# Author: Jos\351\n# @data_provider provide_rows\nfunction test_rows() { :; }\n'
+    printf '# @skip not ready\nfunction test_later() { :; }\n'
+  } >"$small"
+  {
+    cat "$small"
+    printf '#%*s\n' 600 ''
+  } >"$large"
+
+  local actual
+  actual="$(
+    export LC_ALL=en_US.UTF-8 2>/dev/null
+    bashunit::helper::find_total_tests "" "$small" "$large" >/dev/null 2>&1
+    for file in "$small" "$large"; do
+      bashunit::helper::build_provider_map "$file"
+      bashunit::helper::provider_for_function test_rows
+      bashunit::helper::annotations_for_function test_later
+      printf '%s:%s\n' "$_BASHUNIT_PROVIDER_FN_OUT" "$_BASHUNIT_ANNOT_SKIP_OUT"
+    done
+  )"
+
+  assert_same $'provide_rows:true\nprovide_rows:true' "$actual"
+}

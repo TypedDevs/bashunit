@@ -28,15 +28,16 @@ function bashunit::benchmark::parse_annotations() {
   local its=1
   local max_ms=""
 
-  local annotation
-  annotation=$(awk "/function[[:space:]]+${fn_name}[[:space:]]*\(/ {print prev; exit} {prev=\$0}" "$script")
+  bashunit::helper::scan_script \
+    "/function[[:space:]]+${fn_name}[[:space:]]*\(/ {print prev; exit} {prev=\$0}" "$script"
+  local annotation=$_BASHUNIT_HELPER_SCAN_OUT
 
   local _extracted
-  _extracted=$(echo "$annotation" | sed -n 's/.*@revs=\([0-9][0-9]*\).*/\1/p')
+  _extracted=$(echo "$annotation" | env LC_ALL=C sed -n 's/.*@revs=\([0-9][0-9]*\).*/\1/p')
   if [ -n "$_extracted" ]; then
     revs="$_extracted"
   else
-    _extracted=$(echo "$annotation" | sed -n 's/.*@revolutions=\([0-9][0-9]*\).*/\1/p')
+    _extracted=$(echo "$annotation" | env LC_ALL=C sed -n 's/.*@revolutions=\([0-9][0-9]*\).*/\1/p')
     if [ -n "$_extracted" ]; then
       revs="$_extracted"
     fi
@@ -44,11 +45,11 @@ function bashunit::benchmark::parse_annotations() {
   bashunit::benchmark::reject_malformed_marker "$annotation" "revs" "$_extracted" || return 1
   bashunit::benchmark::reject_malformed_marker "$annotation" "revolutions" "$_extracted" || return 1
 
-  _extracted=$(echo "$annotation" | sed -n 's/.*@its=\([0-9][0-9]*\).*/\1/p')
+  _extracted=$(echo "$annotation" | env LC_ALL=C sed -n 's/.*@its=\([0-9][0-9]*\).*/\1/p')
   if [ -n "$_extracted" ]; then
     its="$_extracted"
   else
-    _extracted=$(echo "$annotation" | sed -n 's/.*@iterations=\([0-9][0-9]*\).*/\1/p')
+    _extracted=$(echo "$annotation" | env LC_ALL=C sed -n 's/.*@iterations=\([0-9][0-9]*\).*/\1/p')
     if [ -n "$_extracted" ]; then
       its="$_extracted"
     fi
@@ -56,7 +57,7 @@ function bashunit::benchmark::parse_annotations() {
   bashunit::benchmark::reject_malformed_marker "$annotation" "its" "$_extracted" || return 1
   bashunit::benchmark::reject_malformed_marker "$annotation" "iterations" "$_extracted" || return 1
 
-  _extracted=$(echo "$annotation" | sed -n 's/.*@max_ms=\([0-9.][0-9.]*\).*/\1/p')
+  _extracted=$(echo "$annotation" | env LC_ALL=C sed -n 's/.*@max_ms=\([0-9.][0-9.]*\).*/\1/p')
   if [ -n "$_extracted" ]; then
     max_ms="$_extracted"
   fi

@@ -67,6 +67,27 @@ function test_check_duplicate_functions_with_a_comment_before_the_brace() {
   assert_contains "test_twice (lines 1, 5)" "$detail"
 }
 
+# Call inside $( ), so the locale does not reach the other tests.
+function _use_utf8_locale() {
+  export LC_ALL=en_US.UTF-8 2>/dev/null
+}
+
+# BSD awk stops at a byte that is invalid in the current locale.
+function test_check_duplicate_functions_survives_a_byte_outside_the_locale() {
+  local file fn=test_duplicate_after_latin1
+  file="$(bashunit::temp_file)"
+  printf '# Author: Jos\351\nfunction %s() { :; }\nfunction %s() { :; }\n' "$fn" "$fn" >"$file"
+
+  local names
+  names="$(
+    _use_utf8_locale
+    bashunit::helper::check_duplicate_functions "$file" >/dev/null 2>&1 || true
+    bashunit::state::get_duplicated_function_names
+  )"
+
+  assert_same "$fn" "$names"
+}
+
 function test_check_duplicate_functions_without_duplicates() {
   local file
   file="$(bashunit::current_dir)/../fixtures/no_duplicate_functions.sh"
@@ -383,6 +404,17 @@ function test_find_function_at_line_exact_function_line() {
   assert_same "test_first" "$(bashunit::helper::find_function_at_line "$file" 3)"
 }
 
+function test_find_function_at_line_with_a_byte_outside_the_locale() {
+  local file fn=test_line_with_latin1
+  file="$(bashunit::temp_file)"
+  printf 'function %s_before() { :; }\nfunction %s() { echo "caf\351"; }\n' "$fn" "$fn" >"$file"
+
+  assert_same "$fn" "$(
+    _use_utf8_locale
+    bashunit::helper::find_function_at_line "$file" 2
+  )"
+}
+
 function test_find_function_at_line_before_any_function() {
   local file
   file="$(bashunit::current_dir)/../fixtures/find_total_tests/simple_fixture.sh"
@@ -510,4 +542,15 @@ function test_duplicate_definitions_with_comments_and_subshell_bodies_are_report
   file="$(bashunit::temp_file)"
   printf 'function %s () # a note\n{ :; }\n%s() ( : )\n' "$fn" "$fn" >"$file"
   assert_general_error "$(bashunit::helper::check_duplicate_functions "$file")"
+}
+
+function test_get_functions_to_run_to_slot_clears_the_previous_result_on_a_duplicate() {
+  bashunit::helper::get_functions_to_run_to_slot "test" "" "test_a test_b"
+  assert_same "test_a test_b" "$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT"
+
+  local status=0
+  bashunit::helper::get_functions_to_run_to_slot "test" "" "test_a test_a" || status=$?
+
+  assert_same 1 "$status"
+  assert_empty "$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT"
 }

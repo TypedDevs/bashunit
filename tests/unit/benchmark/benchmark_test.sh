@@ -36,6 +36,18 @@ function test_parse_annotations_returns_defaults_when_no_annotations() {
   assert_same "1 1" "$(bashunit::benchmark::parse_annotations bench_no_annotations "$SCRIPT")"
 }
 
+# The marker line holds the byte too: BSD sed rejects it as BSD awk does.
+function test_parse_annotations_with_bytes_outside_the_locale() {
+  local file
+  file="$(bashunit::temp_file)"
+  printf '# Author: Jos\351\n# @revs=3 @its=2 @max_ms=50 caf\351\nfunction bench_latin1() { :; }\n' >"$file"
+
+  assert_same "3 2 50" "$(
+    export LC_ALL=en_US.UTF-8 2>/dev/null
+    bashunit::benchmark::parse_annotations bench_latin1 "$file"
+  )"
+}
+
 function test_parse_annotations_with_only_revs() {
   assert_same "10 1" "$(bashunit::benchmark::parse_annotations bench_only_revs "$SCRIPT")"
 }

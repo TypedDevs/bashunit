@@ -56,3 +56,13 @@ function bashunit::helper::metadata_index_build() {
   done
   return 0
 }
+
+_BASHUNIT_HELPER_SCAN_OUT=""
+
+# Runs an awk program over a test file, into _BASHUNIT_HELPER_SCAN_OUT. BSD awk
+# stops at a byte that is invalid in the current locale; the C locale takes any.
+# Arguments: $1 - awk program, $2 - path to the test script
+function bashunit::helper::scan_script() {
+  _BASHUNIT_HELPER_SCAN_OUT=$(awk "$1" "$2" 2>/dev/null) ||
+    _BASHUNIT_HELPER_SCAN_OUT=$(env LC_ALL=C awk "$1" "$2" 2>/dev/null) || true
+}
