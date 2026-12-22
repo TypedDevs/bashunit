@@ -205,13 +205,14 @@ function bashunit::coverage::_ends_with_continuation() {
 # The state is a stack of open contexts, innermost last, one character each:
 #
 #   S  a single-quoted string      D  a double-quoted string
+#   E  a string in $'..', where a backslash escapes the quote
 #   A  an array literal `name=(`   C  a command/process substitution
 #   R  an arithmetic parenthesis  P  any other parenthesis
 #   Q  a case awaiting its subject H  a case header after its subject
 #   K  a case expecting a pattern B  a case arm body
 #
 # plus a pending heredoc delimiter. A line is *open* -- the statement continues
-# onto the next line -- when the stack holds an S, D or A, when a heredoc is
+# onto the next line -- when the stack holds an S, E, D or A, when a heredoc is
 # pending, or when it ends with a backslash continuation.
 #
 # C, R and P deliberately do NOT open a span. The lines inside a multi-line `$( )`
@@ -336,27 +337,25 @@ function bashunit::coverage::scan_line() {
     esac
   fi
 
-  # A local copy, written back once: the global's name is longer than most of
-  # the statements that touch it.
   local rest="$line" prev="" head tail char top words token
   while [ -n "$rest" ]; do
     top="${stack#"${stack%?}"}"
     case "$top" in
     'S') head="${rest%%[\']*}" ;;
+    'E') head="${rest%%[\'\\]*}" ;;
     'D') head="${rest%%[\"\\$]*}" ;;
     *) head="${rest%%[\'\"\\#()<;&|]*}" ;;
     esac
 
-    # `prev` is what sits immediately left of the character we stopped on: it is
-    # the last character of the skipped text, or -- when nothing was skipped --
-    # the character the previous iteration stopped on.
+    # `prev` is the character on the left: the last one of the skipped text, or
+    # the one where the previous iteration stopped.
     [ -n "$head" ] && prev="${head#"${head%?}"}"
 
     # Reserved words only have meaning at a shell command boundary. Consume
     # just enough ordinary text to find case/in/esac in source order; quoted
     # words and comments never reach this branch. Keeping case phases on the
     # syntax stack prevents an arm delimiter from closing a C below it.
-    if [ "$command_start" -eq 1 ] && [ "$top" != 'S' ] &&
+    if [ "$command_start" -eq 1 ] && [ "$top" != 'S' ] && [ "$top" != 'E' ] &&
       [ "$top" != 'D' ] && [ "$top" != 'A' ] && [ "$top" != 'R' ]; then
       words="$head"
       while [ "$command_start" -eq 1 ] && [ -n "$words" ]; do
@@ -405,8 +404,9 @@ function bashunit::coverage::scan_line() {
     rest="${tail#?}"
     top="${stack#"${stack%?}"}"
 
-    # Nothing but the closing quote is reported inside `'..'`.
-    if [ "$top" = 'S' ]; then
+    # Inside `'..'` only the closing quote is reported, inside `$'..'` also an escape.
+    if [ "$top" = 'E' ] && [ "$char" != "'" ]; then rest="${rest#?}" && continue; fi
+    if [ "$top" = 'S' ] || [ "$top" = 'E' ]; then
       stack="${stack%?}"
       case "${stack#"${stack%?}"}" in
       'Q') stack="${stack%?}H"; command_start=1 ;;
@@ -416,13 +416,12 @@ function bashunit::coverage::scan_line() {
       continue
     fi
 
-    # A backslash escapes the next character in both remaining contexts. Inside
-    # `'..'` it is literal, and the branch above has already taken that case.
+    # A backslash makes the next character an ordinary one: `\$'` opens a plain string.
     case "$char" in
     [\\])
       [ -z "$rest" ] && _BASHUNIT_COVERAGE_SCAN_CONTINUES=1
       [ -n "$rest" ] && command_start=0
-      prev="${rest%"${rest#?}"}"
+      prev="$char"
       rest="${rest#?}"
       continue
       ;;
@@ -464,7 +463,8 @@ function bashunit::coverage::scan_line() {
 
     case "$char" in
     "'")
-      stack="${stack}S"
+      head="${head##*[!\$]}"
+      if [ $((${#head} % 2)) -eq 1 ]; then stack="${stack}E"; else stack="${stack}S"; fi
       case "$top" in A | Q | H) : ;; *) command_start=0 ;; esac
       ;;
     '"')
@@ -573,13 +573,13 @@ function bashunit::coverage::scan_is_open() {
   # A substitution starts a new command context even inside a quote or array.
   # Only literals opened INSIDE the innermost substitution may propagate hits.
   case "${_BASHUNIT_COVERAGE_SCAN_STACK##*C}" in
-  *[SDA]*) return 0 ;;
+  *[SEDA]*) return 0 ;;
   esac
   return 1
 }
 
 # Describes the literal spans held by a scanner stack. A command substitution
-# starts a new command depth; S, D and A contexts belong to the depth at which
+# starts a new command depth; S, E, D and A contexts belong to the depth at which
 # they opened. A parent literal can therefore stay alive while child commands
 # at a deeper depth remain outside its line membership.
 _BASHUNIT_COVERAGE_SCAN_COMMAND_DEPTH=0
@@ -592,7 +592,7 @@ function bashunit::coverage::_scan_span_state() { # $1 = stack, $2 = continuatio
     stack="${stack#?}"
     case "$char" in
     C) depth=$((depth + 1)) ;;
-    S | D | A)
+    S | E | D | A)
       case " $spans " in
       *" $depth "*) : ;;
       *) spans="${spans:+$spans }$depth" ;;

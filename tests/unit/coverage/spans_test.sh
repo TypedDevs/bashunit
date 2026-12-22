@@ -130,6 +130,33 @@ function test_a_multi_line_single_quoted_string_stays_open() {
   assert_same "110" "$(open_flags "x='{" '  "a": 1' "}'")"
 }
 
+# In `$'..'`, a backslash escapes the quote, which it does not in `'..'`.
+# @data_provider provide_escaped_quotes
+function test_an_escaped_quote_ends_only_a_plain_string() {
+  local expected=$1 stack=$2 file
+  shift 2
+  file="$(bashunit::temp_file spans)"
+  printf '%s\n' "$@" >"$file"
+
+  assert_same "$expected" "$(open_flags "$@")"
+  assert_same "$stack" "$(stack_for_file "$file")"
+  assert_same "$stack" "$(awk_stack_for_file "$file")"
+}
+
+function provide_escaped_quotes() {
+  bashunit::data_set 00 "" "x=\$'it\\'s'" ":"
+  bashunit::data_set 1 E "x=\$'it\\'"
+  bashunit::data_set 110 "" "x=\$'one" "it\\'s" "three'"
+  bashunit::data_set 00 "" "x=\$'a\\\\'" ":"
+  bashunit::data_set 00 "" "x='it\\'" ":"
+  bashunit::data_set 00 "" "x=\\\$'it\\'" ":"
+  bashunit::data_set 00 "" "x=\"\$'\"" ":"
+  # Two dollar signs are the number of the process.
+  bashunit::data_set 00 "" "x=\$\$'it\\'" ":"
+  bashunit::data_set 00 "" "x=\$\$\$'it\\'s'" ":"
+  bashunit::data_set 00 "" "x=\\\$\$'it\\'s'" ":"
+}
+
 function test_a_multi_line_double_quoted_string_stays_open() {
   assert_same "10" "$(open_flags 'x="one' 'two"')"
 }
