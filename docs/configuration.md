@@ -979,15 +979,16 @@ BASHUNIT_NO_PROGRESS=true
 Display captured stdout/stderr output when tests fail with runtime errors or assertion failures. `true` by default.
 
 When a test fails due to a runtime error (command not found, unbound variable, etc.) or
-a failed assertion after the test printed diagnostics, bashunit displays the test's output
-in an "Output:" section to help debug the failure.
+a failed assertion after the test printed diagnostics, bashunit displays what else the test
+printed in an "Output:" section to help debug the failure.
 
 Similar as using `--show-output` or `--no-output-on-failure` options on the [command line](/command-line#show-output-on-failure).
 
 ::: code-group
 ```[Output example]
 ✗ Error: My test function
-    command not found
+    my_command: command not found
+    at tests/example_test.sh:5
     Output:
       Debug: Setting up test
       Running command: my_command

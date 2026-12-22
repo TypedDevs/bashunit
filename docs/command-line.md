@@ -747,7 +747,7 @@ The `--report-json` flag writes machine-readable results for scripts, dashboards
 
 On a completed run, `outcome` is `passed`, `tests_failed`, or `no_tests_selected`. A failed coverage threshold also produces `tests_failed`, even when every test passed. An empty selection exits 1 by default and exits 0 with `--pass-with-no-tests`. The stdout and file reports use the same fields.
 
-A failed row’s `failure_location` gives the test file and the line of the first failed assertion. For a helper, the line points to the call in the test body. The value is `null` when no assertion line is available.
+A failed row’s `failure_location` gives the test file and the line of the first failed assertion or of the shell error. For a helper, the line points to the call in the test body. The value is `null` when the line is unknown or in another file. The `message` of a shell error ends with its file and line, for example `kubectl: command not found (src/deploy.sh:14)`.
 
 If execution arguments are invalid, `--output json` writes an `invalid_arguments` outcome and a `diagnostic` string to stdout. The command also prints the diagnostic to stderr and exits 1.
 
@@ -762,8 +762,8 @@ Control whether test output (stdout/stderr) is displayed when tests fail with ru
 
 By default (`--show-output`), when a test fails due to a runtime error (command not found,
 unbound variable, permission denied, etc.) or a failed assertion after the test printed
-diagnostics, bashunit displays the captured output in an "Output:" section to help debug
-the failure.
+diagnostics, bashunit displays what else the test printed in an "Output:" section to help
+debug the failure.
 
 Use `--no-output-on-failure` to suppress this output.
 
@@ -773,11 +773,11 @@ bashunit test tests/ --no-output-on-failure
 ```
 ```[Output with --show-output (default)]
 ✗ Error: My test function
-    command not found
+    my_command: command not found
+    at tests/example_test.sh:5
     Output:
       Debug: Setting up test
       Running command: my_command
-      /path/to/test.sh: line 5: my_command: command not found
 ```
 :::
 

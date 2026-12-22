@@ -200,7 +200,15 @@ The `at <file>:<line>` line under a failure names the line in the test body that
     in check_logged_in at tests/helpers.sh:4
 ```
 
-A custom assertion whose name starts with `assert` counts as the assertion, not as a helper. The `1) <file>:<line>` header in the failure summary, and the `line` field in reports and annotations, keep the line where the test function is defined. Hook errors and runtime errors also point at that line.
+A custom assertion whose name starts with `assert` counts as the assertion, not as a helper. The `1) <file>:<line>` header in the failure summary, and the `line` field in reports and annotations, keep the line where the test function is defined.
+
+A [shell error](#shell-errors-in-a-test) names the line that caused it, which can be in a hook or in a script that the test calls:
+
+```[Output]
+✗ Error: Deploy
+    kubectl: command not found
+    at src/deploy.sh:14
+```
 
 With `bashunit::assert_once`, the footer names the first failure the custom assertion absorbed.
 
@@ -240,9 +248,11 @@ summary, and the suite exits with a non-zero status.
 
 ```
 Running tests/example_test.sh
-✗ Error: Source
-    tests/example_test.sh: line 10: syntax error near unexpected token `fi'
-    tests/example_test.sh: line 10: `  fi'
+✗ Error: Cannot load the file
+    syntax error near unexpected token `fi'
+    at tests/example_test.sh:10
+    Output:
+      tests/example_test.sh: line 10: `  fi'
 
 Tests:      1 failed, 1 total
 Some tests failed

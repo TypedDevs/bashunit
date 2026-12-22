@@ -32,7 +32,19 @@ function bashunit::assert::usage_error_detail() {
   local assertion=$1
   local detail=$2
 
+  bashunit::assert::_mark_usage_line
   printf 'bashunit: assertion usage error: %s %s\n' "$assertion" "$detail" >&2
+}
+
+_BASHUNIT_ASSERT_USAGE_MARKED=false
+
+# The first wrong use is what the test reports, so its line wins over an earlier
+# failure, and a later one changes nothing.
+function bashunit::assert::_mark_usage_line() {
+  [ "$_BASHUNIT_ASSERT_USAGE_MARKED" = false ] || return 0
+  _BASHUNIT_ASSERT_USAGE_MARKED=true
+  _BASHUNIT_TEST_FAILURE_LINE=""
+  bashunit::console_results::test_location_to_slot
 }
 
 function bashunit::assert::usage_error() {
@@ -41,6 +53,7 @@ function bashunit::assert::usage_error() {
   local signature=$3
   local supplied=$4
 
+  bashunit::assert::_mark_usage_line
   printf 'bashunit: assertion usage error: %s expects %s arguments (%s), got %s\n' \
     "$assertion" "$required" "$signature" "$supplied" >&2
 }

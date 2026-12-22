@@ -114,7 +114,7 @@ function test_failure_location_names_a_helper_that_calls_bashunit_fail() {
   assert_contains "    in check_ready at $file:2" "$output"
 }
 
-function test_failure_location_falls_back_to_the_definition_for_runtime_errors() {
+function test_failure_location_names_the_line_of_a_runtime_error() {
   local dir file output
   dir="$(bashunit::temp_dir)"
   file="$dir/runtime.sh"
@@ -126,7 +126,8 @@ function test_failure_location_falls_back_to_the_definition_for_runtime_errors()
   output="$(./bashunit --skip-env-file --no-parallel --no-color "$file" 2>&1 || true)"
 
   assert_contains "✗ Error" "$output"
-  assert_contains "    at $file:1" "$output"
+  assert_contains "    at $file:2" "$output"
+  assert_contains "1) $file:1" "$output"
 }
 
 function test_failure_location_of_assert_once_names_the_failing_call_not_the_flush() {

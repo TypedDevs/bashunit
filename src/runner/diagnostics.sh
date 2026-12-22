@@ -14,6 +14,8 @@ function bashunit::runner::record_profile() {
 }
 
 _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=""
+# Whether that error is the wrong use of an assertion.
+_BASHUNIT_RUNNER_USAGE_ERROR_OUT=false
 # How Bash writes the line number in front of an error in the language of the run:
 # "file:<word>12: " in general, and "file: <before>12<after>" for its builtins.
 _BASHUNIT_RUNNER_LINE_WORD=" line "
@@ -86,6 +88,8 @@ EOF
 function bashunit::runner::has_shell_error_prefix() {
   case "$1" in
   *": line "[0-9]*": "* | *":$_BASHUNIT_RUNNER_LINE_WORD"[0-9]*": "*) return 0 ;;
+  # The one error without a line, for a script whose interpreter is missing.
+  *": bad interpreter: "*) return 0 ;;
   esac
   [ "${#_BASHUNIT_RUNNER_TRANSLATED_ERRORS[@]}" -gt 0 ] || return 1
 
@@ -147,6 +151,179 @@ $1
 EOF
 }
 
+_BASHUNIT_RUNNER_ERROR_TEXT_OUT=""
+_BASHUNIT_RUNNER_ERROR_LOCATION_OUT=""
+_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT=""
+_BASHUNIT_RUNNER_ERROR_LEAD_OUT=""
+
+# Splits an error of the shell into what went wrong and where. For
+# "deploy.sh: line 3: kubectl: command not found" that is "kubectl: command not
+# found" and "deploy.sh:3". The place stays empty when the error names none.
+# Arguments: $1 - the error, as detect_runtime_error found it, $2 - the output that
+#            holds it, $3 - the test file
+function bashunit::runner::locate_error() {
+  local error=$1
+  _BASHUNIT_RUNNER_ERROR_TEXT_OUT=$error
+  _BASHUNIT_RUNNER_ERROR_LOCATION_OUT=""
+  _BASHUNIT_RUNNER_ERROR_LEAD_OUT=""
+
+  local line count=0 position="" lines
+  lines=()
+  while IFS= read -r line; do
+    if [ -z "$position" ] && [ "$line" != "$error" ] && [ "${line#*: }" = "$error" ]; then
+      position=$count
+    fi
+    lines[count]=$line
+    count=$((count + 1))
+  done <<EOF
+$2
+EOF
+  if [ -n "$position" ]; then
+    bashunit::runner::_split_diagnostic "${lines[position]}" "$3"
+    if bashunit::runner::is_simple_progress_output "$_BASHUNIT_RUNNER_ERROR_LEAD_OUT" ||
+      [ -z "$_BASHUNIT_RUNNER_ERROR_LEAD_OUT" ]; then
+      unset "lines[position]"
+    else
+      lines[position]=$_BASHUNIT_RUNNER_ERROR_LEAD_OUT
+    fi
+  fi
+
+  # Joined once: appending the lines one by one is slow on Bash 3.
+  local IFS=$'\n'
+  _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT="${lines[*]-}"
+  while :; do
+    case "$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT" in
+    *$'\n') _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT=${_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT%$'\n'} ;;
+    *) break ;;
+    esac
+  done
+}
+
+# Splits one line, "<lead><file>: <context: >line <n>: <text>". The lead is what the
+# test printed before without ending the line.
+# Arguments: $1 - the line, $2 - the test file
+function bashunit::runner::_split_diagnostic() {
+  local line=$1 far_lead=""
+  if [ "${#line}" -gt 4096 ]; then
+    far_lead=${line:0:${#line}-4096}
+    line=${line:${#line}-4096}
+  fi
+
+  local word head="" number="" text=""
+  for word in "line " "${_BASHUNIT_RUNNER_LINE_WORD# }" "$_BASHUNIT_RUNNER_LINE_BEFORE"; do
+    [ -n "$word" ] || continue
+    head=${line%%": $word"[0-9]*}
+    [ "$head" != "$line" ] || continue
+    text=${line#"$head: $word"}
+    number=${text%%[!0-9]*}
+    text=${text#"$number"}
+    text=${text#"$_BASHUNIT_RUNNER_LINE_AFTER"}
+    text=${text#: }
+    break
+  done
+  if [ -z "$number" ]; then
+    head=${line%%: *}
+    text=${line#"$head: "}
+  fi
+
+  local context=""
+  case "$head" in
+  *": eval" | *": command substitution" | *": -c")
+    context="${head##*: }: "
+    head=${head%: *}
+    ;;
+  esac
+
+  local file=$head
+  while [ -n "$file" ]; do
+    if bashunit::runner::is_own_source "$file"; then
+      file=""
+    elif [ "$file" = "$2" ] || [ -f "$file" ] || [ -f "${BASHUNIT_WORKING_DIR:-.}/$file" ]; then
+      break
+    else
+      file=${file#?}
+    fi
+  done
+  if [ -z "$file" ]; then
+    _BASHUNIT_RUNNER_ERROR_TEXT_OUT=$1
+    return 0
+  fi
+  if [ -n "$number" ] && [ "$file" != "$2" ] && ! bashunit::runner::_line_can_cause "$file:$number" "$text"; then
+    _BASHUNIT_RUNNER_ERROR_TEXT_OUT="${line#"${head%"$file"}"}"
+  else
+    _BASHUNIT_RUNNER_ERROR_TEXT_OUT="$context$text"
+    _BASHUNIT_RUNNER_ERROR_LOCATION_OUT=${number:+$file:$number}
+  fi
+  _BASHUNIT_RUNNER_ERROR_LEAD_OUT="$far_lead${head%"$file"}"
+}
+
+# An error can only point into bashunit itself: one built file, or src/.
+function bashunit::runner::is_own_source() {
+  local own=${BASH_SOURCE[0]%/runner/diagnostics.sh}
+  case "$1" in
+  "$own" | "$own"/* | "$0") return 0 ;;
+  esac
+  return 1
+}
+
+# The path of an error is relative to the folder of that moment, so the same name
+# can be another file here. Then its line hardly names what failed.
+# Arguments: $1 - "<file>:<line>", $2 - the text of the error
+function bashunit::runner::_line_can_cause() {
+  case "$2" in
+  *": command not found") ;;
+  *) return 0 ;;
+  esac
+  bashunit::runner::source_line_to_slot "$1"
+  case "$_BASHUNIT_RUNNER_SOURCE_LINE_OUT" in
+  *"${2%%: *}"* | *[\$\`\\]*) return 0 ;;
+  esac
+  return 1
+}
+
+# Like locate_error, for a hook or a file that cannot be loaded: the error is the
+# one in what it printed, or everything it printed.
+# Arguments: $1 - its output, $2 - the output that includes it, $3 - the test file
+function bashunit::runner::locate_hook_error() {
+  _BASHUNIT_RUNNER_USAGE_ERROR_OUT=false
+  if bashunit::runner::_split_usage_error "$1"; then
+    bashunit::runner::locate_error "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" "$_BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT" "$3"
+    return 0
+  fi
+
+  # A syntax error stops the file, so an error before it is not the cause.
+  _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=""
+  case "$1" in
+  *": syntax error"* | *": unexpected EOF"*)
+    local line
+    while IFS= read -r line; do
+      case "$line" in
+      *": syntax error"* | *": unexpected EOF"*)
+        bashunit::runner::_scan_diagnostic_lines "$line"
+        break
+        ;;
+      esac
+    done <<EOF
+$1
+EOF
+    ;;
+  esac
+  if [ -z "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" ]; then
+    bashunit::runner::_scan_diagnostic_lines "$1"
+  fi
+  if [ -n "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" ]; then
+    bashunit::runner::locate_error "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" "$2" "$3"
+    return 0
+  fi
+
+  _BASHUNIT_RUNNER_ERROR_TEXT_OUT=$1
+  _BASHUNIT_RUNNER_ERROR_LOCATION_OUT=""
+  _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT=${2%"$1"}
+  case "$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT" in
+  *$'\n') _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT=${_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT%$'\n'} ;;
+  esac
+}
+
 ##
 function bashunit::runner::halt_if_stop_on_failure() {
   bashunit::env::is_stop_on_failure_enabled || return 0
@@ -155,6 +332,42 @@ function bashunit::runner::halt_if_stop_on_failure() {
     bashunit::parallel::mark_stop_on_failure
   else
     _BASHUNIT_STOP_REQUESTED=true
+  fi
+}
+
+# Takes the wrong use of an assertion out of an output, into the slots of
+# detect_runtime_error. Returns 1 when there is none.
+function bashunit::runner::_split_usage_error() {
+  local runtime_output=$1
+  local usage_prefix="bashunit: assertion usage error: "
+  local usage_marker=$'\n'"$usage_prefix"
+  local usage_before=""
+  local usage_rest
+  case "$runtime_output" in
+  "$usage_prefix"*)
+    usage_rest=${runtime_output#"$usage_prefix"}
+    ;;
+  *"$usage_marker"*)
+    usage_before=${runtime_output%%"$usage_marker"*}
+    usage_rest=${runtime_output#*"$usage_marker"}
+    ;;
+  *) return 1 ;;
+  esac
+
+  local usage_error=${usage_rest%%$'\n'*}
+  local usage_after=""
+  if [ "$usage_rest" != "$usage_error" ]; then
+    usage_after=${usage_rest#*$'\n'}
+  fi
+  _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=$usage_error
+  _BASHUNIT_RUNNER_USAGE_ERROR_OUT=true
+  if [ -n "$usage_before" ] && [ -n "$usage_after" ]; then
+    _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT="$usage_before
+$usage_after"
+  elif [ -n "$usage_before" ]; then
+    _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT=$usage_before
+  else
+    _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT=$usage_after
   fi
 }
 
@@ -168,39 +381,9 @@ function bashunit::runner::detect_runtime_error() {
   local exit_code=${2:-0}
   _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=""
   _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT=$runtime_output
+  _BASHUNIT_RUNNER_USAGE_ERROR_OUT=false
 
-  local usage_prefix="bashunit: assertion usage error: "
-  local usage_marker=$'\n'"$usage_prefix"
-  local usage_before=""
-  local usage_rest=""
-  local usage_found=false
-  case "$runtime_output" in
-  "$usage_prefix"*)
-    usage_rest=${runtime_output#"$usage_prefix"}
-    usage_found=true
-    ;;
-  *"$usage_marker"*)
-    usage_before=${runtime_output%%"$usage_marker"*}
-    usage_rest=${runtime_output#*"$usage_marker"}
-    usage_found=true
-    ;;
-  esac
-
-  if [ "$usage_found" = true ]; then
-    local usage_error=${usage_rest%%$'\n'*}
-    local usage_after=""
-    if [ "$usage_rest" != "$usage_error" ]; then
-      usage_after=${usage_rest#*$'\n'}
-    fi
-    _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=$usage_error
-    if [ -n "$usage_before" ] && [ -n "$usage_after" ]; then
-      _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT="$usage_before
-$usage_after"
-    elif [ -n "$usage_before" ]; then
-      _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT=$usage_before
-    else
-      _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT=$usage_after
-    fi
+  if bashunit::runner::_split_usage_error "$runtime_output"; then
     return
   fi
 
@@ -235,6 +418,23 @@ $usage_after"
     _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT="$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT or run with"
     _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT="$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT --sandbox-allow $blocked."
   fi
+}
+
+# Like detect_runtime_error for one attempt of a test, but without an error that
+# only a failed assertion quotes: a test can capture it on purpose and compare it.
+# Arguments: $1 - the encoded result, $2 - the output of the test, $3 - its exit code
+function bashunit::runner::detect_attempt_error() {
+  bashunit::runner::detect_runtime_error "$2" "$3"
+  if [ -z "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" ] || [ "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT" -eq 0 ]; then
+    return 0
+  fi
+
+  local display_output=$_BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT unquoted
+  bashunit::runner::decode_subshell_output "$1"
+  bashunit::runner::format_subshell_output "$_BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT"
+  unquoted="$(bashunit::runner::extract_assertion_runtime_output "$2" "$_BASHUNIT_RUNNER_OUTPUT_OUT")"
+  bashunit::runner::detect_runtime_error "$unquoted" "$3"
+  _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT=$display_output
 }
 
 ##
