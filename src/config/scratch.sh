@@ -288,6 +288,22 @@ function bashunit::env::recover_from_file_code() {
   _BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT=$("$CAT" "$_BASHUNIT_ENV_FILE_CODE_OUTPUT" 2>/dev/null) || true
 }
 
+_BASHUNIT_ENV_EXIT_DEPTH=0
+
+# Runs "$@" for an EXIT trap, but only in the shell that called own_exit_trap. Bash
+# 5.2 and newer run the trap in a child as well, when a signal stops the child right
+# after its start. The first command of the trap always succeeds there, even `false`,
+# so this has to be a `case`.
+function bashunit::env::on_own_exit() {
+  case "$BASH_SUBSHELL" in
+  "$_BASHUNIT_ENV_EXIT_DEPTH") "$@" ;;
+  esac
+}
+
+function bashunit::env::own_exit_trap() {
+  _BASHUNIT_ENV_EXIT_DEPTH=$BASH_SUBSHELL
+}
+
 # Arguments: $1 - the status this shell is exiting with
 function bashunit::env::fail_ended_run() {
   local status=$1
@@ -328,9 +344,14 @@ function bashunit::env::fail_ended_run() {
   exit "$status"
 }
 
-trap 'bashunit::env::fail_ended_run "$?"
+function bashunit::env::end_run() {
+  bashunit::env::fail_ended_run "$1"
   bashunit::env::report_unfinished_bootstrap
-  bashunit::env::cleanup_run_output_dir' EXIT
+  bashunit::env::cleanup_run_output_dir
+}
+
+bashunit::env::own_exit_trap
+trap 'bashunit::env::on_own_exit bashunit::env::end_run "$?"' EXIT
 
 if bashunit::env::is_dev_mode_enabled; then
   bashunit::internal_log "info" "Dev log enabled" "file:$BASHUNIT_DEV_LOG"

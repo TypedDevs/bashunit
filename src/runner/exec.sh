@@ -325,9 +325,10 @@ function bashunit::runner::execute_test_body() {
   _BASHUNIT_RUNNER_TEAR_DOWN_STARTED=false
   _BASHUNIT_RUNNER_RESULT_WRITTEN=false
   _BASHUNIT_STATE_TEST_DEPTH=$BASH_SUBSHELL
+  bashunit::env::own_exit_trap
   # shellcheck disable=SC2154 # assigned inside the trap body, read by cleanup_on_exit (runner/hooks.sh)
   trap 'exit_code=$? _BASHUNIT_RUNNER_CLEANING_UP=true
-    bashunit::runner::cleanup_on_exit "$_BASHUNIT_RUNNER_EXIT_FILE" "$exit_code"' EXIT
+    bashunit::env::on_own_exit bashunit::runner::cleanup_on_exit "$_BASHUNIT_RUNNER_EXIT_FILE" "$exit_code"' EXIT
   # TERM must end the test like any other end, so timed-out tests run teardown.
   # Use 143 for SIGTERM. The watchdog's subsequent group SIGKILL still bounds
   # teardown time, since a stuck hook cannot outlive the timeout grace.
