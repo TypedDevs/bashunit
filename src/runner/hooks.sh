@@ -444,7 +444,8 @@ function bashunit::runner::fail_ended_file_hook() {
 
 function bashunit::runner::set_file_worker_traps() {
   trap 'bashunit::runner::cleanup_worker_on_signal' TERM
-  trap 'bashunit::runner::fail_ended_file_hook' EXIT
+  bashunit::env::own_exit_trap
+  trap 'bashunit::env::on_own_exit bashunit::runner::fail_ended_file_hook' EXIT
 }
 
 # File workers receive TERM because background jobs may inherit ignored SIGINT.

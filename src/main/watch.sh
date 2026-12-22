@@ -55,7 +55,8 @@ function bashunit::main::watch_loop() {
       # Not `|| true`: a command that fails would no longer stop a hook.
       (
         # A subshell starts without the exit handler of the main shell.
-        trap 'bashunit::env::fail_ended_run "$?"' EXIT
+        bashunit::env::own_exit_trap
+        trap 'bashunit::env::on_own_exit bashunit::env::fail_ended_run "$?"' EXIT
         if [ $# -gt 0 ]; then
           bashunit::main::exec_tests \
             "$filter" "$tag_filter" \
