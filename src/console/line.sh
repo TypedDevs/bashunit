@@ -87,13 +87,10 @@ function bashunit::console_results::print_tap_line() {
     local detail_line
     printf "  ---\n"
     while IFS= read -r detail_line; do
-      detail_line=$(printf "%s" "$detail_line" | sed 's/\x1B\[[0-9;]*[mK]//g')
-      if [ -n "$detail_line" ] \
-        && [ "$(echo "$detail_line" | "$GREP" -cF "Failed:" || true)" -eq 0 ] \
-        && [ "$(echo "$detail_line" | "$GREP" -cF "Error:" || true)" -eq 0 ]; then
-        local trimmed="${detail_line#"${detail_line%%[![:space:]]*}"}"
-        printf "  %s\n" "$trimmed"
-      fi
+      case "$detail_line" in
+      '' | *"Failed:"* | *"Error:"*) continue ;;
+      esac
+      printf "  %s\n" "${detail_line#"${detail_line%%[![:space:]]*}"}"
     done <<< "$clean_line"
     printf "  ...\n"
     ;;

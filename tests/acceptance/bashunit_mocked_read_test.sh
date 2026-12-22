@@ -67,6 +67,10 @@ function test_read_as_the_command_of_an_assertion() {
   assert_duration_less_than "read -r x" 5000
   assert_have_been_called_times 3 read
 }
+function test_assertion_that_reads_lines() {
+  bashunit::mock read answer_yes
+  assert_line_count 3 $'a\nb\nc'
+}
 function test_run_started_by_a_test() {
   bashunit::mock read 1
   assert_same 0 "$("$NESTED_BASHUNIT" --version >/dev/null 2>&1; echo $?)"
@@ -88,7 +92,7 @@ SH
   _run "$1"
 
   assert_same 1 "$STATUS"
-  assert_contains "5 passed, 1 failed, 6 total" "$(printf '%s' "$OUTPUT" | tr -s ' ')"
+  assert_contains "6 passed, 1 failed, 7 total" "$(printf '%s' "$OUTPUT" | tr -s ' ')"
 }
 
 # @data_provider provide_modes

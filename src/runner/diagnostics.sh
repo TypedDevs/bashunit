@@ -453,7 +453,8 @@ function bashunit::runner::print_verbose_test_summary() {
   local test_file=$1
   local fn_name=$2
   local duration=$3
-  local test_execution_result=$4
+  local raw_text=$4
+  local test_execution_result=$5
 
   if bashunit::env::is_simple_output_enabled; then
     echo ""
@@ -463,9 +464,8 @@ function bashunit::runner::print_verbose_test_summary() {
   printf "%s\n" "File:     $test_file"
   printf "%s\n" "Function: $fn_name"
   printf "%s\n" "Duration: $duration ms"
-  local raw_text=${test_execution_result%%##ASSERTIONS_*}
   [ -n "$raw_text" ] && printf "%s" "Raw text: $raw_text"
-  printf "%s\n" "##ASSERTIONS_${test_execution_result#*##ASSERTIONS_}"
+  printf "%s\n" "$test_execution_result"
   printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '-'
 }
 

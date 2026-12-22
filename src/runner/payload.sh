@@ -89,28 +89,37 @@ function bashunit::runner::extract_subshell_type() {
 function bashunit::runner::format_subshell_output() {
   local subshell_output=$1
   local line="${subshell_output#*]}"
-  line=${line//\[failed\]/$'\n'}
-  line=${line//\[failure\]/$'\n'}
-  line=${line//\[failed_snapshot\]/$'\n'}
-  line=${line//\[skipped\]/$'\n'}
-  line=${line//\[incomplete\]/$'\n'}
+  local type
+  for type in failed failure failed_snapshot skipped incomplete; do
+    # On Bash 3 the replacement takes seconds for a long text, even without a match.
+    case "$line" in
+    *"[$type]"*) line=${line//"[$type]"/$'\n'} ;;
+    esac
+  done
   _BASHUNIT_RUNNER_OUTPUT_OUT=$line
 }
 
+_BASHUNIT_RUNNER_TEXT_OUT=""
+
+# Writes the text of an encoded field into the slot. The empty case (a passing test
+# with no captured output) needs no process.
+# Arguments: $1 - base64, or "@" and the name of a file of the run
+function bashunit::runner::decode_text_to_slot() {
+  case "$1" in
+  '' | "$_BASHUNIT_BASE64_EMPTY_SENTINEL") _BASHUNIT_RUNNER_TEXT_OUT="" ;;
+  @*) _BASHUNIT_RUNNER_TEXT_OUT="$("$CAT" "$_BASHUNIT_RUN_OUTPUT_DIR/${1#@}" 2>/dev/null)" ;;
+  *) _BASHUNIT_RUNNER_TEXT_OUT="$(bashunit::helper::decode_base64 "$1")" ;;
+  esac
+}
+
 # Writes the decoded subshell output into _BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT.
-# The empty case (a passing test with no captured output) short-circuits with
-# no subshell at all; only the non-empty path pays the base64 fork.
 # Arguments: $1 test_execution_result
 function bashunit::runner::decode_subshell_output() {
   local test_execution_result="$1"
 
-  local test_output_base64="${test_execution_result##*##TEST_OUTPUT=}"
-  test_output_base64="${test_output_base64%%##*}"
-  if [ -z "$test_output_base64" ] || [ "$test_output_base64" = "$_BASHUNIT_BASE64_EMPTY_SENTINEL" ]; then
-    _BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT=""
-    return
-  fi
-  _BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT="$(bashunit::helper::decode_base64 "$test_output_base64")"
+  local encoded_output="${test_execution_result##*##TEST_OUTPUT=}"
+  bashunit::runner::decode_text_to_slot "${encoded_output%%##*}"
+  _BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT=$_BASHUNIT_RUNNER_TEXT_OUT
 }
 
 # Whether a line only holds the characters that --simple prints for tests.

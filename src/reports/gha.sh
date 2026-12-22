@@ -5,12 +5,17 @@
 function bashunit::reports::__gha_encode() {
   local text="$1"
   text=$(bashunit::reports::__strip_ansi "$text")
-  # Encode % before adding escape sequences. Bash 3.0 needs [%] after // because
-  # a bare % is the anchor-to-end syntax rather than a literal pattern.
-  text="${text//[%]/%25}"
-  text="${text//$'\r'/%0D}"
-  text="${text//$'\n'/%0A}"
-  printf '%s' "$text"
+  # Line by line, because on Bash 3 replacing in a long text takes minutes.
+  local line separator=""
+  while IFS= read -r line; do
+    # Encode % before adding escape sequences. Bash 3.0 needs [%] after // because
+    # a bare % is the anchor-to-end syntax rather than a literal pattern.
+    line="${line//[%]/%25}"
+    printf '%s' "$separator${line//$'\r'/%0D}"
+    separator=%0A
+  done <<EOF
+$text
+EOF
 }
 
 # Properties also reserve commas, colons and equals signs. Build on the message

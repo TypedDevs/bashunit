@@ -454,8 +454,11 @@ function bashunit::runner::run_without_timeout() {
   done
   _BASHUNIT_RUNNER_EXEC_OUT="$_BASHUNIT_RUNNER_EXEC_OUT$capture_chunk"
   eval "exec $capture_fd<&-"
-  while [ "${_BASHUNIT_RUNNER_EXEC_OUT%$'\n'}" != "$_BASHUNIT_RUNNER_EXEC_OUT" ]; do
-    _BASHUNIT_RUNNER_EXEC_OUT=${_BASHUNIT_RUNNER_EXEC_OUT%$'\n'}
+  while :; do
+    case "$_BASHUNIT_RUNNER_EXEC_OUT" in
+    *$'\n') _BASHUNIT_RUNNER_EXEC_OUT=${_BASHUNIT_RUNNER_EXEC_OUT%$'\n'} ;;
+    *) break ;;
+    esac
   done
   bashunit::runner::require_result "$status"
   return "$status"
@@ -470,6 +473,19 @@ function bashunit::runner::run_in_worker() {
   bashunit::runner::require_result "$status"
 }
 
+_BASHUNIT_RUNNER_RESULT_OUT=""
+
+# Writes the result in a captured output into the slot. Bash 3.0 counts bytes that
+# are no valid UTF-8 differently when it cuts, so then it has to be searched.
+# Arguments: $1 - the captured output, $2 - the part of it before the result
+function bashunit::runner::result_to_slot() {
+  _BASHUNIT_RUNNER_RESULT_OUT=${1:${#2}}
+  case "$_BASHUNIT_RUNNER_RESULT_OUT" in
+  '##ASSERTIONS_FAILED='*) ;;
+  *) _BASHUNIT_RUNNER_RESULT_OUT="##ASSERTIONS_FAILED=${1##*'##ASSERTIONS_FAILED='}" ;;
+  esac
+}
+
 # Makes the captured output of a test body end with a result.
 # Arguments: $1 - the status that the body ended with
 function bashunit::runner::require_result() {
@@ -478,8 +494,8 @@ function bashunit::runner::require_result() {
   case "$captured" in
   *'##ASSERTIONS_FAILED='*$'\n'*)
     local before=${captured%'##ASSERTIONS_FAILED='*}
-    local result=${captured:${#before}}
-    _BASHUNIT_RUNNER_EXEC_OUT=$before${result%%$'\n'*}
+    bashunit::runner::result_to_slot "$captured" "$before"
+    _BASHUNIT_RUNNER_EXEC_OUT=$before${_BASHUNIT_RUNNER_RESULT_OUT%%$'\n'*}
     return 0
     ;;
   *'##ASSERTIONS_FAILED='*'##TEST_EXIT_CODE='*) return 0 ;;
@@ -785,7 +801,7 @@ function bashunit::runner::run_test() {
 
   if bashunit::env::is_verbose_enabled; then
     bashunit::runner::print_verbose_test_summary \
-      "$test_file" "$fn_name" "$duration" "$test_execution_result"
+      "$test_file" "$fn_name" "$duration" "$attempt_display_output" "$test_execution_result"
   fi
 
   bashunit::runner::decode_subshell_output "$test_execution_result"
@@ -836,12 +852,11 @@ function bashunit::runner::record_test_result() {
   bashunit::runner::extract_encoded_field "$test_execution_result" "TEST_HOOK_FAILURE"
   local hook_failure=$_BASHUNIT_RUNNER_FIELD_OUT
   bashunit::runner::extract_encoded_field "$test_execution_result" "TEST_HOOK_MESSAGE"
-  local encoded_hook_message=$_BASHUNIT_RUNNER_FIELD_OUT
+  bashunit::runner::decode_text_to_slot "$_BASHUNIT_RUNNER_FIELD_OUT"
+  local hook_message=$_BASHUNIT_RUNNER_TEXT_OUT
 
   local test_title=""
   [ -n "$encoded_test_title" ] && test_title="$(bashunit::helper::decode_base64 "$encoded_test_title")"
-  local hook_message=""
-  [ -n "$encoded_hook_message" ] && hook_message="$(bashunit::helper::decode_base64 "$encoded_hook_message")"
 
   bashunit::set_test_title "$test_title"
   bashunit::helper::normalize_test_function_name_to_slot "$fn_name" "$interpolated_fn_name"
@@ -1025,7 +1040,11 @@ function bashunit::runner::run_test_attempts() {
       # Not in the shell of the test: an EXIT trap that it set can still use them,
       # and a killed test removes nothing.
       bashunit::cleanup_testcase_temp_files
-      local attempt_runtime_output="${test_execution_result%%##ASSERTIONS_*}"
+      # The result is at the end. Every search through a long output takes seconds
+      # on Bash 3, so from here on only the result itself is searched.
+      local attempt_runtime_output="${test_execution_result%'##ASSERTIONS_FAILED='*}"
+      bashunit::runner::result_to_slot "$test_execution_result" "$attempt_runtime_output"
+      test_execution_result=$_BASHUNIT_RUNNER_RESULT_OUT
       # Counts first: detect_runtime_error consults the exit code when the output
       # text is translated and matches nothing. extract_result_counts is a pure
       # read, so moving it ahead commits nothing.

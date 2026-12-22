@@ -3,6 +3,16 @@
 # Machine-readable JSON report writer.
 
 _BASHUNIT_REPORTS_JSON_ESCAPE_OUT=""
+
+function bashunit::reports::__json_escape_line_to_slot() {
+  local text="$1"
+  # Backslash first so escapes added below are not doubled.
+  text="${text//\\/\\\\}"
+  text="${text//\"/\\\"}"
+  text="${text//$'\t'/\\t}"
+  _BASHUNIT_REPORTS_JSON_ESCAPE_OUT="${text//$'\r'/\\r}"
+}
+
 function bashunit::reports::__json_escape_to_slot() {
   local text="$1"
   local preserve_controls="${2:-false}"
@@ -11,12 +21,26 @@ function bashunit::reports::__json_escape_to_slot() {
     *[[:cntrl:]]*) text=$(bashunit::reports::__strip_ansi "$text" | tr -d '\000-\010\013\014\016-\037') ;;
     esac
   fi
-  # Backslash first so escapes added below are not doubled.
-  text="${text//\\/\\\\}"
-  text="${text//\"/\\\"}"
-  text="${text//$'\t'/\\t}"
-  text="${text//$'\r'/\\r}"
-  text="${text//$'\n'/\\n}"
+  case "$text" in
+  *$'\n'*)
+    # Line by line, because on Bash 3 replacing in a long text takes minutes.
+    local line count=0 lines
+    lines=()
+    while IFS= read -r line; do
+      bashunit::reports::__json_escape_line_to_slot "$line"
+      lines[count]="${lines[0]+\\n}$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
+      count=$((count + 1))
+    done <<EOF
+$text
+EOF
+    local IFS=
+    text="${lines[*]}"
+    ;;
+  *)
+    bashunit::reports::__json_escape_line_to_slot "$text"
+    text=$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT
+    ;;
+  esac
   if [ "$preserve_controls" = true ]; then
     case "$text" in
     *[[:cntrl:]]*)
