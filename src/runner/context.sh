@@ -102,6 +102,21 @@ function bashunit::runner::ensure_test_location() {
     "${_BASHUNIT_TEST_LOCATION_FILE:-}" "$_BASHUNIT_TEST_LOCATION_FN"
 }
 
+_BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT=""
+
+# Writes "<file>:<line>" of a function into _BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT.
+# Arguments: $1 - function, $2 - file to name when there is no such function
+function bashunit::runner::function_location_to_slot() {
+  # In the subshell only, see resolve_test_location.
+  local definition
+  definition="$(shopt -s extdebug; declare -F "$1" 2>/dev/null)" || true
+  definition=${definition#* }
+  _BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT=$2
+  case "$definition" in
+  [0-9]*' '*) _BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT="${definition#* }:${definition%% *}" ;;
+  esac
+}
+
 ##
 # Resolves "<test_file>:<line>" for a test function and writes it into the
 # global _BASHUNIT_TEST_LOCATION, using `declare -F` under `extdebug` to read

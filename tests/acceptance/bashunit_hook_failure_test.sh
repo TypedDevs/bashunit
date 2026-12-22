@@ -21,9 +21,8 @@ function test_hook_failure_is_attributed_and_suite_continues() {
     "$FIXTURES/plain_hook.sh" "$FIXTURES/guard_hook.sh" "$FIXTURES/later.sh" 2>&1) || exit_code=$?
 
   assert_general_error "" "" "$exit_code"
-  # One attributed error line per failing file (the message repeats in the
-  # deferred failure blocks, so count the normalized progress lines).
-  assert_equals "2" "$(printf '%s\n' "$output" | grep -c "Set up before script")"
+  # One attributed error line per failing file. The summary repeats them behind a "|".
+  assert_equals "2" "$(printf '%s\n' "$output" | grep -v '^|' | grep -c "Set up before script")"
   assert_contains "Later file still runs" "$output"
   assert_contains "1 passed" "$output"
   assert_contains "4 failed" "$output"

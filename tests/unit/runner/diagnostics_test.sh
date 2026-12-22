@@ -181,6 +181,24 @@ function provide_translated_errors() {
   bashunit::data_set " ligne " "ligne " " : " "$fr" "x.sh: ligne 1 : foo : $fr"
 }
 
+# This error names no line, so only its words tell that it comes from the shell.
+# @data_provider provide_missing_interpreters
+function test_detect_runtime_error_matches_a_translated_missing_interpreter() {
+  local _BASHUNIT_RUNNER_BAD_INTERPRETER=$1 _BASHUNIT_RUNNER_TRANSLATED_ERRORS
+  _BASHUNIT_RUNNER_TRANSLATED_ERRORS=("$2")
+
+  bashunit::runner::detect_runtime_error "x.sh: ./run.sh: /no/such$1: $2"
+  assert_same "./run.sh: /no/such$1: $2" "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+
+  bashunit::runner::detect_runtime_error "x.sh: ./run.sh: $2"
+  assert_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+}
+
+function provide_missing_interpreters() {
+  bashunit::data_set ": interpretador incorreto" "Arquivo ou diretório inexistente"
+  bashunit::data_set " : mauvais interpréteur" "Aucun fichier ou dossier de ce type"
+}
+
 # On old Bash versions, a pattern that starts with the number looked at the rest of
 # the output again for every number in it.
 function test_detect_runtime_error_is_fast_for_a_large_output() {
@@ -206,4 +224,55 @@ function test_detect_runtime_error_ignores_only_the_warning_about_a_language() {
 
   bashunit::runner::detect_runtime_error "setlocale_test.sh: line 3: /locale/es/LC_MESSAGES/app.mo: $missing"
   assert_not_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+}
+
+# @data_provider provide_errors_with_a_place
+function test_locate_error_splits_the_text_from_the_place() {
+  local diagnostic=$1 text=$2 location=$3
+  bashunit::runner::locate_error "${diagnostic#*: }" $'before\n'"$diagnostic"$'\nafter' "a_test.sh"
+
+  assert_same "$text" "$_BASHUNIT_RUNNER_ERROR_TEXT_OUT"
+  assert_same "$location" "$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT"
+  assert_same $'before\nafter' "$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT"
+}
+
+function provide_errors_with_a_place() {
+  bashunit::data_set "a_test.sh: line 3: foo: command not found" "foo: command not found" "a_test.sh:3"
+  bashunit::data_set "release.sh: line 12: x: unbound variable" "x: unbound variable" "release.sh:12"
+  bashunit::data_set "a_test.sh: eval: line 7: syntax error near line 9" "eval: syntax error near line 9" "a_test.sh:7"
+  # Without a line, and in a file that is not there from here.
+  bashunit::data_set "a_test.sh: ./x: /no: bad interpreter: none" "./x: /no: bad interpreter: none" ""
+  bashunit::data_set "./gone.sh: line 3: foo: command not found" "./gone.sh: line 3: foo: command not found" ""
+  # Only progress of --simple in front, and a line that cannot hold the command.
+  bashunit::data_set "F.Fa_test.sh: line 3: foo: command not found" "foo: command not found" "a_test.sh:3"
+  bashunit::data_set "release.sh: line 1: foo: command not found" "release.sh: line 1: foo: command not found" ""
+}
+
+# An assertion can run into an error of the shell in bashunit itself.
+function test_locate_error_does_not_point_into_bashunit() {
+  # The runner called this test: a file in src/, or the built file.
+  local own="${BASH_SOURCE[1]}: line 40: x: unbound variable"
+  bashunit::runner::locate_error "${own#*: }" "$own" "a_test.sh"
+
+  assert_same "$own" "$_BASHUNIT_RUNNER_ERROR_TEXT_OUT"
+  assert_empty "$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT"
+}
+
+function test_locate_error_keeps_an_error_that_the_output_does_not_hold() {
+  bashunit::runner::locate_error "Test timed out after 5s" $'one\ntwo\n\n' "a_test.sh"
+
+  assert_same "Test timed out after 5s" "$_BASHUNIT_RUNNER_ERROR_TEXT_OUT"
+  assert_empty "$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT"
+  assert_same $'one\ntwo' "$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT"
+}
+
+function test_locate_error_reads_a_line_number_in_another_language() {
+  local word=$_BASHUNIT_RUNNER_LINE_WORD
+  _BASHUNIT_RUNNER_LINE_WORD=" línea "
+  bashunit::runner::locate_error "línea 3: foo: orden no encontrada" \
+    "a_test.sh: línea 3: foo: orden no encontrada" "a_test.sh"
+  _BASHUNIT_RUNNER_LINE_WORD=$word
+
+  assert_same "foo: orden no encontrada" "$_BASHUNIT_RUNNER_ERROR_TEXT_OUT"
+  assert_same "a_test.sh:3" "$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT"
 }

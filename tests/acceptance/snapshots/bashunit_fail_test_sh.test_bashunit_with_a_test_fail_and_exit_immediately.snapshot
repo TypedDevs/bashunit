@@ -1,12 +1,14 @@
 [1mRunning ./tests/acceptance/fixtures/test_bashunit_when_exit_immediately_after_execution_error.sh[0m
 [31m✗ Error[0m: Error
-    [90mcommand not found (exit code 127)[0m
+    [1mcommand not found (exit code 127)[0m
     [90mat ./tests/acceptance/fixtures/test_bashunit_when_exit_immediately_after_execution_error.sh:3[0m
 
 [1mThere was 1 failure:[0m
 
 |1) ./tests/acceptance/fixtures/test_bashunit_when_exit_immediately_after_execution_error.sh:3
-|command not found (exit code 127)
+|[31m✗ Error[0m: Error
+|    [1mcommand not found (exit code 127)[0m
+|    [90mat ./tests/acceptance/fixtures/test_bashunit_when_exit_immediately_after_execution_error.sh:3[0m
 |    Rerun: ./bashunit test --id ./tests/acceptance/fixtures/test_bashunit_when_exit_immediately_after_execution_error.sh::test_error
 
 [90mTests:     [0m [31m1 failed[0m, 1 total

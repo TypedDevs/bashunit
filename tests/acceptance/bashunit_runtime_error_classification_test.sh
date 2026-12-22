@@ -43,9 +43,31 @@ function test_an_assertion_failure_does_not_leak_into_the_error_message() {
   output=$(LC_ALL=C NO_COLOR=1 ./bashunit --no-parallel --skip-env-file "$fixture" 2>&1) || exit_code=$?
 
   assert_same 1 "$exit_code"
-  assert_contains "line 8: no_such_command_from_a_fixture: command not found" "$output"
+  assert_contains $'    no_such_command_from_a_fixture: command not found\n    at '"$fixture:8" "$output"
   # The failure text must not appear inside the error message line.
   assert_not_contains "but got  'b'    at" "$output"
+}
+
+# A test of a script compares what it printed, which can be an error of the shell.
+# @data_provider provide_quoted_errors
+function test_an_error_that_a_failed_assertion_quotes_is_not_an_error_of_the_test() {
+  local dir output status=0
+  dir="$(bashunit::temp_dir)"
+  printf '%s\n' 'echo "Deploying"' 'no_such_command' >"$dir/deploy.sh"
+  printf '%s\n' 'function test_quoting() {' "  local output; output=\"\$(bash '$dir/deploy.sh' 2>&1)\"" \
+    "  $1" '}' >"$dir/quote_test.sh"
+
+  output="$(./bashunit --skip-env-file --no-color "$dir/quote_test.sh" 2>&1)" || status=$?
+
+  assert_same 1 "$status"
+  assert_contains "✗ Failed: Quoting" "$output"
+  assert_not_contains "✗ Error" "$output"
+}
+
+function provide_quoted_errors() {
+  bashunit::data_set 'assert_contains "Deployed" "$output"'
+  bashunit::data_set 'assert_same "Deployed" "$output"'
+  bashunit::data_set 'assert_empty "${output#*$'"'\\n'"'}"'
 }
 
 # Every command makes the shell itself report an error. The words differ between
@@ -55,6 +77,8 @@ function test_a_shell_error_fails_a_test_that_goes_on() {
   local dir command="$1" output status mode
   dir="$(bashunit::temp_dir)"
   : >"$dir/not_executable"
+  printf '#!/no/such/interpreter\n' >"$dir/missing_interpreter"
+  chmod +x "$dir/missing_interpreter"
   printf '%s\n' "function test_goes_on() {" "  cd '$dir'" "  $command" "  assert_same 1 1" "}" >"$dir/error_test.sh"
 
   for mode in --no-parallel --parallel; do
@@ -70,6 +94,7 @@ function provide_shell_errors() {
   bashunit::data_set 'no_such_command'
   if ! bashunit::check_os::is_windows; then
     bashunit::data_set './not_executable'
+    bashunit::data_set './missing_interpreter'
   fi
   bashunit::data_set './no_such_file'
   bashunit::data_set 'read -r _ <no_such_file'

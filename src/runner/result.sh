@@ -127,15 +127,24 @@ function bashunit::runner::parse_result_sync() {
     "exit_code:$_BASHUNIT_RUNNER_COUNTS_EXIT_CODE_OUT"
 }
 
+# Arguments: $1 - test file, $2 - function, or empty for the file, $3 - message, $4 - output,
+#            $5 - function to rerun, $6 - for an error, "<file>:<line>" of its cause
+#            or "unknown", $7 - failed assertions of a test with an error
 function bashunit::runner::write_failure_result_output() {
   local test_file=$1
   local fn_name=$2
   local error_msg=$3
   local raw_output="${4:-}"
   local rerun_function=${5-$fn_name}
+  local error_location=${6:-}
+  local failed_assertions=${7:-}
 
-  local line_number
-  line_number=$(bashunit::helper::get_function_line_number "$fn_name")
+  local line_number=""
+  if [ -n "$fn_name" ]; then
+    line_number=$(bashunit::helper::get_function_line_number "$fn_name")
+  elif [ "${error_location%:*}" = "$test_file" ]; then
+    line_number=${error_location##*:}
+  fi
 
   local test_nr="*"
   if ! bashunit::parallel::is_enabled; then
@@ -144,22 +153,61 @@ function bashunit::runner::write_failure_result_output() {
 
   local output_section=""
   if [ -n "$raw_output" ] && bashunit::env::is_show_output_on_failure_enabled; then
-    output_section=$'\n    Output:\n'"$raw_output"
+    bashunit::console_results::indent_output_to_slot "$raw_output"
+    output_section=$'\n'"$_BASHUNIT_CONSOLE_INDENTED_OUT"
   fi
 
   local source_context=""
-  if [ -n "$line_number" ] && [ -f "$test_file" ]; then
+  if [ -n "$error_location" ]; then
+    source_context=$(bashunit::runner::get_error_source_context "$error_location")
+  elif [ -n "$line_number" ] && [ -f "$test_file" ]; then
     source_context=$(bashunit::runner::get_failure_source_context \
       "$test_file" "$line_number")
   fi
 
-  local failure_block="$test_nr) $test_file:$line_number"$'\n'"$error_msg$output_section$source_context"
+  local failure_block="$test_nr) $test_file${line_number:+:$line_number}"$'\n'"$error_msg"
+  failure_block="$failure_block$output_section$source_context"
+  [ -z "$failed_assertions" ] || failure_block="$failure_block"$'\n'"$failed_assertions"
   if [ -n "$rerun_function" ]; then
     bashunit::helper::test_id_to_slot "$test_file" "$rerun_function"
     printf '%s\n    Rerun: %q test --id %q\n' "$failure_block" "$0" "$_BASHUNIT_HELPER_TEST_ID_OUT"
   else
     printf '%s\n' "$failure_block"
   fi >>"$FAILURES_OUTPUT_PATH"
+}
+
+_BASHUNIT_RUNNER_SOURCE_LINE_OUT=""
+
+# Writes one line of code without its indentation into the slot, empty when there
+# is no such line.
+# Arguments: $1 - "<file>:<line>"
+function bashunit::runner::source_line_to_slot() {
+  local file=${1%:*}
+  local wanted=${1##*:}
+  _BASHUNIT_RUNNER_SOURCE_LINE_OUT=""
+  [ -f "$file" ] || file="${BASHUNIT_WORKING_DIR:-.}/$file"
+  case "$wanted" in
+  '' | *[!0-9]*) return 0 ;;
+  esac
+  [ -f "$file" ] || return 0
+
+  local line_text line_num=0
+  while IFS= read -r line_text || [ -n "$line_text" ]; do
+    line_num=$((line_num + 1))
+    if [ "$line_num" -eq "$wanted" ]; then
+      _BASHUNIT_RUNNER_SOURCE_LINE_OUT="${line_text#"${line_text%%[![:space:]]*}"}"
+      return 0
+    fi
+  done <"$file"
+}
+
+# Prints the line of code that an error names.
+# Arguments: $1 - "<file>:<line>"
+function bashunit::runner::get_error_source_context() {
+  bashunit::runner::source_line_to_slot "$1"
+  [ -n "$_BASHUNIT_RUNNER_SOURCE_LINE_OUT" ] || return 0
+  printf '\n    %sSource:%s\n    %s%s:%s %s\n' "$_BASHUNIT_COLOR_FAINT" "$_BASHUNIT_COLOR_DEFAULT" \
+    "$_BASHUNIT_COLOR_FAINT" "${1##*:}" "$_BASHUNIT_COLOR_DEFAULT" "$_BASHUNIT_RUNNER_SOURCE_LINE_OUT"
 }
 
 function bashunit::runner::get_failure_source_context() {

@@ -272,3 +272,17 @@ function test_lpad_does_not_truncate_a_value_wider_than_the_field() {
 
   assert_same "abcdef" "$_BASHUNIT_STR_LPAD_OUT"
 }
+
+# @data_provider provide_texts_with_newlines
+function test_trim_newlines_to_slot_removes_only_those_at_the_end() {
+  bashunit::str::trim_newlines_to_slot "$1"
+
+  assert_same "$2" "$_BASHUNIT_STR_TRIMMED_OUT"
+}
+
+function provide_texts_with_newlines() {
+  bashunit::data_set "" ""
+  bashunit::data_set $'\n\n' ""
+  bashunit::data_set "one" "one"
+  bashunit::data_set $'\none\n\ntwo \n\n' $'\none\n\ntwo '
+}

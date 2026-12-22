@@ -12,7 +12,7 @@ A suite that passed with 0.53.0 can fail after this upgrade. bashunit now report
 
 These problems were already there, but the run could end with exit code 0.
 
-- A test fails when the shell reports `Permission denied`, `No such file or directory`, `Is a directory`, `Not a directory`, `Bad file descriptor`, `Argument list too long`, `unary operator expected` or ``missing `]'``. `cannot execute` (Bash 5.2 and newer) and `integer expected` (Bash 5.3) count too. This includes `set_up`, `tear_down` and the scripts that a test calls. To test such an error on purpose, [capture or silence it](https://bashunit.com/test-files#shell-errors-in-a-test) (#1559)
+- A test fails when the shell reports `Permission denied`, `No such file or directory`, `Is a directory`, `Not a directory`, `Bad file descriptor`, `Argument list too long`, `unary operator expected`, ``missing `]'`` or `integer expected` (Bash 5.3), or cannot run a script because its interpreter is missing. This includes `set_up`, `tear_down` and the scripts that a test calls. To test such an error on purpose, [capture or silence it](https://bashunit.com/test-files#shell-errors-in-a-test) (#1559, #1565)
 - The common shell errors count in every language. In languages other than English, only an error in the last command of a test did (#1559)
 - A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run (#1551)
 - A failed assertion also fails the test when the test sets its own `EXIT` trap, when it calls `exec` afterwards, or when `tear_down` calls `exit`. Sequential runs reported such a test as risky (#1553)
@@ -45,6 +45,7 @@ These problems were already there, but the run could end with exit code 0.
 
 ### Changed
 
+- A shell error says what went wrong and where, and the summary shows that line of code, for example `kubectl: command not found` at `src/deploy.sh:14`. It named the line of the test function and showed the assertions of the test instead (#1565)
 - Suites with many test files run faster. On Bash 3.2, 100 files with one or two tests each take about 30% less time sequentially and 45% less in parallel. Files with more tests gain less (#1488, #1546)
 - Test help opens with commands to copy for common workflows and groups options by task (#1492)
 - zsh completion describes each `bashunit test` flag with the text of `--help`, and no longer requires a value after `--coverage-report`. Completions, help and the options table in the docs come from one list, `tools/cli-flags.tsv` (#1501)
@@ -70,6 +71,7 @@ These problems were already there, but the run could end with exit code 0.
 
 #### Hooks and signals
 
+- The message of a failed hook is shown when it does not end with a newline, for example from `printf`. Only `Hook 'set_up' failed with exit code 1` was left of it (#1565)
 - Ctrl-C, SIGTERM and SIGHUP during a file hook stop the run, after the file's `tear_down_after_script`. The hook only failed, and the next file started (#1551)
 - After such a signal, a command that fails in `tear_down_after_script` ends the hook, as in a normal run. The hook went on, so a failed `cd` followed by `rm` could delete files in the wrong folder. With `--watch`, every hook but `tear_down` went on like this (#1551)
 - A signal while `tear_down_after_script` runs lets it finish before the run stops (#1551)
@@ -79,6 +81,10 @@ These problems were already there, but the run could end with exit code 0.
 
 #### Reports, lists and suites
 
+- An error prints its output line by line, and what `set_up` prints stays on its own line. It was one long line that held the error twice (#1565)
+- A failed assertion that quotes a shell error, such as the captured output of a script, is no longer reported as an error too (#1565)
+- A test that only ends with a non-zero exit code says so. The reason was empty (#1565)
+- An error in `set_up_before_script` or `tear_down_after_script` no longer points to a test of another file, and a test file with a syntax error says `Cannot load the file` instead of `Source` (#1565)
 - `at <file>:<line>` under a failure points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 - `--snapshot-prune` no longer deletes the snapshots under the current directory when the run selects no test files (#1528)

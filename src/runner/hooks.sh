@@ -111,21 +111,44 @@ function bashunit::runner::record_file_hook_failure() {
   local hook_output="$3"
   local status="$4"
   local render_header="${5:-false}"
+  local reason="${6:-}"
 
   if [ "$render_header" = true ]; then
     bashunit::runner::render_running_file_header "$test_file" true
   fi
 
-  if [ -z "$hook_output" ]; then
+  if [ -z "$hook_output$reason" ]; then
     hook_output="Hook '$hook_name' failed with exit code $status"
   fi
 
   bashunit::state::add_tests_failed
-  bashunit::console_results::print_error_test "$hook_name" "$hook_output"
-  local _normalized_hook
-  _normalized_hook="$(bashunit::helper::normalize_test_function_name "$hook_name")"
-  bashunit::reports::add_test_failed "$test_file" "$_normalized_hook" 0 0 "$hook_output"
-  bashunit::runner::write_failure_result_output "$test_file" "$hook_name" "$hook_output" "" ""
+  local error=$reason location="" other_output=$hook_output
+  if [ -z "$reason" ]; then
+    bashunit::runner::locate_hook_error "$hook_output" "$hook_output" "$test_file"
+    error=$_BASHUNIT_RUNNER_ERROR_TEXT_OUT
+    location=$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT
+    other_output=$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT
+  fi
+  # The first two are no functions, although a test file can define some with that name.
+  local label function_location=$test_file
+  case "$hook_name" in
+  source) label="Cannot load the file" hook_name="" ;;
+  worker) label="Cannot finish the file" hook_name="" ;;
+  *)
+    bashunit::helper::normalize_test_function_name_to_slot "$hook_name"
+    label=$_BASHUNIT_HELPER_NORMALIZED_OUT
+    bashunit::runner::function_location_to_slot "$hook_name" "$test_file"
+    function_location=$_BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT
+    ;;
+  esac
+  local message="$error${location:+ ($location)}" _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=""
+  [ -z "$other_output" ] || message="$message"$'\n'"$other_output"
+  [ "${location%:*}" != "$test_file" ] || _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=${location##*:}
+  bashunit::reports::add_test_failed "$test_file" "$label" 0 0 "$message"
+  bashunit::console_results::print_error_test \
+    "$label" "$error" "$other_output" "${location:-$function_location}"
+  bashunit::runner::write_failure_result_output \
+    "$test_file" "$hook_name" "$_BASHUNIT_CONSOLE_ERROR_OUT" "$other_output" "" "${location:-unknown}"
 
   return "$status"
 }
@@ -152,6 +175,29 @@ function bashunit::runner::hook_output_path() {
   _BASHUNIT_RUNNER_HOOK_FILE="${_BASHUNIT_RUN_OUTPUT_DIR}/hook_${slot}"
 }
 
+_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT=""
+
+# Writes what a hook printed into the slot, without the blank lines around it.
+# Arguments: $1 - the file with the output
+function bashunit::runner::read_hook_output_to_slot() {
+  _BASHUNIT_RUNNER_HOOK_OUTPUT_OUT=""
+  [ -f "$1" ] || return 0
+
+  local line count=0 lines
+  lines=()
+  # `read` fails for a last line without a newline, but it has read the line.
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -n "$line" ] || [ "$count" -gt 0 ] || continue
+    lines[count]=$line
+    count=$((count + 1))
+  done <"$1"
+
+  # Joined once: appending the lines one by one is slow on Bash 3.
+  local IFS=$'\n'
+  bashunit::str::trim_newlines_to_slot "${lines[*]-}"
+  _BASHUNIT_RUNNER_HOOK_OUTPUT_OUT=$_BASHUNIT_STR_TRIMMED_OUT
+}
+
 function bashunit::runner::execute_file_hook() {
   local hook_name="$1"
   local test_file="$2"
@@ -159,9 +205,7 @@ function bashunit::runner::execute_file_hook() {
 
   declare -F "$hook_name" >/dev/null 2>&1 || return 0
 
-  local hook_output=""
-  local status=0
-  local hook_output_file
+  local hook_output status=0 hook_output_file
   bashunit::runner::hook_output_path "$hook_name"
   hook_output_file=$_BASHUNIT_RUNNER_HOOK_FILE
 
@@ -209,13 +253,8 @@ function bashunit::runner::execute_file_hook() {
   trap - ERR
   set +Eeu +o pipefail
 
-  if [ -f "$hook_output_file" ]; then
-    hook_output=""
-    local line
-    while IFS= read -r line; do
-      [ -z "$hook_output" ] && hook_output="$line" || hook_output="$hook_output"$'\n'"$line"
-    done <"$hook_output_file"
-  fi
+  bashunit::runner::read_hook_output_to_slot "$hook_output_file"
+  hook_output=$_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT
 
   if [ $status -ne 0 ]; then
     bashunit::runner::record_file_hook_failure "$hook_name" "$test_file" "$hook_output" "$status" "$render_header"
@@ -291,9 +330,7 @@ function bashunit::runner::execute_test_hook() {
 
   declare -F "$hook_name" >/dev/null 2>&1 || return 0
 
-  local hook_output=""
-  local status=0
-  local hook_output_file
+  local hook_output status=0 hook_output_file
   bashunit::runner::hook_output_path "$hook_name"
   hook_output_file=$_BASHUNIT_RUNNER_HOOK_FILE
 
@@ -333,18 +370,13 @@ function bashunit::runner::execute_test_hook() {
   trap - ERR
   set +Eu +o pipefail
 
-  if [ -f "$hook_output_file" ]; then
-    hook_output=""
-    local line
-    while IFS= read -r line; do
-      [ -z "$hook_output" ] && hook_output="$line" || hook_output="$hook_output"$'\n'"$line"
-    done <"$hook_output_file"
-  fi
+  bashunit::runner::read_hook_output_to_slot "$hook_output_file"
+  hook_output=$_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT
 
   if [ $status -ne 0 ]; then
     local message="$hook_output"
     if [ -n "$hook_output" ]; then
-      printf "%s" "$hook_output"
+      printf "%s\n" "$hook_output"
     else
       message="Hook '$hook_name' failed with exit code $status"
       printf "%s\n" "$message" >&2
@@ -354,7 +386,7 @@ function bashunit::runner::execute_test_hook() {
   fi
 
   if [ -n "$hook_output" ]; then
-    printf "%s" "$hook_output"
+    printf "%s\n" "$hook_output"
   fi
 
   return 0
@@ -444,13 +476,11 @@ function bashunit::runner::fail_ended_file_hook() {
   bashunit::env::recover_from_file_code || return 0
 
   local test_file=$_BASHUNIT_ENV_FILE_CODE_FILE
-  local output="The hook, or a script it sources, called 'exit'."
-  if [ -n "$_BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT" ]; then
-    output="$output"$'\n'"$_BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT"
-  fi
+  local output=$_BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT
   bashunit::env::leave_file_code
 
-  bashunit::runner::record_file_hook_failure 'tear_down_after_script' "$test_file" "$output" 1
+  bashunit::runner::record_file_hook_failure 'tear_down_after_script' "$test_file" "$output" 1 false \
+    "The hook, or a script it sources, called 'exit'."
   bashunit::runner::end_file_worker 1 "$test_file"
 }
 

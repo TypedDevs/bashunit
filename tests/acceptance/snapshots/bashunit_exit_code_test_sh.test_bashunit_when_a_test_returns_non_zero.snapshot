@@ -1,12 +1,14 @@
 [1mRunning tests/acceptance/fixtures/test_bashunit_when_a_test_returns_non_zero.sh[0m
 [31m✗ Error[0m: Returns non zero
-    [90m[0m
+    [1mThe last command of the test failed with exit code 1[0m
     [90mat tests/acceptance/fixtures/test_bashunit_when_a_test_returns_non_zero.sh:3[0m
 
 [1mThere was 1 failure:[0m
 
 |1) tests/acceptance/fixtures/test_bashunit_when_a_test_returns_non_zero.sh:3
-|
+|[31m✗ Error[0m: Returns non zero
+|    [1mThe last command of the test failed with exit code 1[0m
+|    [90mat tests/acceptance/fixtures/test_bashunit_when_a_test_returns_non_zero.sh:3[0m
 |    Rerun: ./bashunit test --id tests/acceptance/fixtures/test_bashunit_when_a_test_returns_non_zero.sh::test_returns_non_zero
 
 [90mTests:     [0m [31m1 failed[0m, 1 total

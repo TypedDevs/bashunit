@@ -90,6 +90,8 @@ function bashunit::runner::format_subshell_output() {
   local subshell_output=$1
   local line="${subshell_output#*]}"
   line=${line//\[failed\]/$'\n'}
+  line=${line//\[failure\]/$'\n'}
+  line=${line//\[failed_snapshot\]/$'\n'}
   line=${line//\[skipped\]/$'\n'}
   line=${line//\[incomplete\]/$'\n'}
   _BASHUNIT_RUNNER_OUTPUT_OUT=$line
@@ -111,76 +113,69 @@ function bashunit::runner::decode_subshell_output() {
   _BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT="$(bashunit::helper::decode_base64 "$test_output_base64")"
 }
 
+# Whether a line only holds the characters that --simple prints for tests.
 function bashunit::runner::is_simple_progress_output() {
   local output="$1"
 
-  [ -n "$output" ] || return 1
-
   local color
-  for color in \
-    "$_BASHUNIT_COLOR_DEFAULT" \
-    "$_BASHUNIT_COLOR_PASSED" \
-    "$_BASHUNIT_COLOR_FAILED" \
-    "$_BASHUNIT_COLOR_SKIPPED" \
-    "$_BASHUNIT_COLOR_INCOMPLETE" \
-    "$_BASHUNIT_COLOR_SNAPSHOT" \
-    "$_BASHUNIT_COLOR_RISKY"; do
-    [ -n "$color" ] && output="${output//"$color"/}"
-  done
+  case "$output" in
+  '') return 1 ;;
+  *$'\033'*)
+    for color in \
+      "$_BASHUNIT_COLOR_DEFAULT" \
+      "$_BASHUNIT_COLOR_PASSED" \
+      "$_BASHUNIT_COLOR_FAILED" \
+      "$_BASHUNIT_COLOR_SKIPPED" \
+      "$_BASHUNIT_COLOR_INCOMPLETE" \
+      "$_BASHUNIT_COLOR_SNAPSHOT" \
+      "$_BASHUNIT_COLOR_RISKY"; do
+      [ -n "$color" ] && output="${output//"$color"/}"
+    done
+    ;;
+  esac
 
-  local i
-  local char
-  for ((i = 0; i < ${#output}; i++)); do
-    char="${output:$i:1}"
-    case "$char" in
-    "." | "F" | "S" | "I" | "N" | "R" | "E" | "?") ;;
-    *) return 1 ;;
-    esac
-  done
-
+  case "$output" in
+  *[!.FSINRE?]*) return 1 ;;
+  esac
   return 0
 }
 
-function bashunit::runner::line_exists_in_output() {
-  local needle="$1"
-  local haystack="$2"
-  local line
-
-  while IFS= read -r line || [ -n "$line" ]; do
-    [ "$line" = "$needle" ] && return 0
-  done <<<"$haystack"
-
-  return 1
-}
-
+# Prints the output of a test without the assertion failures in it and without
+# blank lines at the end. Each line of a failure stands for one line of the output,
+# so an equal line that the test printed itself stays.
+# Arguments: $1 - the output, $2 - the failures as the console shows them, or the
+#            message of a hook that failed
 function bashunit::runner::extract_assertion_runtime_output() {
-  local runtime_output="$1"
-  local rendered_assertion_output="$2"
-  local filtered_output=""
-  local line
+  local line failures next=0 last=0
+  failures=()
+  while IFS= read -r line; do
+    failures[last]=${line#"${line%%[![:space:]]*}"}
+    last=$((last + 1))
+  done <<EOF
+$2
+EOF
 
-  while IFS= read -r line || [ -n "$line" ]; do
-    if bashunit::runner::line_exists_in_output "$line" "$rendered_assertion_output"; then
+  local lines count=0
+  lines=()
+  while IFS= read -r line; do
+    # Without the indentation, because TAP uses another one.
+    if [ "$next" -lt "$last" ] && [ "${line#"${line%%[![:space:]]*}"}" = "${failures[next]}" ]; then
+      next=$((next + 1))
       continue
     fi
     if bashunit::runner::is_simple_progress_output "$line"; then
       continue
     fi
+    lines[count]=$line
+    count=$((count + 1))
+  done <<EOF
+$1
+EOF
 
-    [ -n "$filtered_output" ] && filtered_output="$filtered_output"$'\n'
-    filtered_output="$filtered_output$line"
-  done <<<"$runtime_output"
-
-  runtime_output="$filtered_output"
-
-  while [ -n "$runtime_output" ]; do
-    case "$runtime_output" in
-    *$'\n') runtime_output="${runtime_output%$'\n'}" ;;
-    *) break ;;
-    esac
-  done
-
-  echo "$runtime_output"
+  # Joined once: appending the lines one by one is slow on Bash 3. The caller
+  # captures this, which drops the blank lines at the end.
+  local IFS=$'\n'
+  printf '%s\n' "${lines[*]-}"
 }
 
 ##

@@ -301,28 +301,51 @@ function bashunit::console_results::print_risky_test() {
 }
 
 
+_BASHUNIT_CONSOLE_INDENTED_OUT=""
+
+# Indents an output below its "Output:" label. It joins the lines once, because on
+# Bash 3 appending them one by one takes seconds for a long output.
+function bashunit::console_results::indent_output_to_slot() {
+  local output_line count=1 lines
+  lines=()
+  lines[0]="    ${_BASHUNIT_COLOR_FAINT}Output:${_BASHUNIT_COLOR_DEFAULT}"
+  while IFS= read -r output_line; do
+    lines[count]="      $output_line"
+    count=$((count + 1))
+  done <<EOF
+$1
+EOF
+  local IFS=$'\n'
+  _BASHUNIT_CONSOLE_INDENTED_OUT="${lines[*]}"
+}
+
+# The last error without its output, which is how the summary repeats it.
+_BASHUNIT_CONSOLE_ERROR_OUT=""
+
+# Arguments: $1 - name of the test or hook, $2 - error, $3 - what else it printed,
+#            $4 - "<file>:<line>" of the error, or the running test without it
 function bashunit::console_results::print_error_test() {
-  local function_name=$1
-  local error="$2"
-  local raw_output="${3:-}"
+  local test_name=$1
+  local error=$2
+  local raw_output=${3:-}
+  local location=${4:-}
 
-  local test_name
-  test_name=$(bashunit::helper::normalize_test_function_name "$function_name")
-
-  local line
-  line="$(printf "${_BASHUNIT_COLOR_FAILED}✗ Error${_BASHUNIT_COLOR_DEFAULT}: %s
-    ${_BASHUNIT_COLOR_FAINT}%s${_BASHUNIT_COLOR_DEFAULT}\n" "${test_name}" "${error}")"
-
-  if [ -n "$raw_output" ] && bashunit::env::is_show_output_on_failure_enabled; then
-    line="$line$(printf "    %sOutput:%s\n" "${_BASHUNIT_COLOR_FAINT}" "${_BASHUNIT_COLOR_DEFAULT}")"
-    local output_line
-    while IFS= read -r output_line; do
-      line="$line$(printf "      %s\n" "$output_line")"
-    done <<<"$raw_output"
+  if [ -n "$location" ]; then
+    location=$'\n'"    ${_BASHUNIT_COLOR_FAINT}at ${location}${_BASHUNIT_COLOR_DEFAULT}"
+  else
+    bashunit::console_results::test_location_to_slot
+    location=$_BASHUNIT_CONSOLE_LOCATION_OUT
   fi
 
-  bashunit::console_results::test_location_to_slot
-  line="$line$_BASHUNIT_CONSOLE_LOCATION_OUT"
+  local next_line=$'\n    '
+  local line="${_BASHUNIT_COLOR_FAILED}✗ Error${_BASHUNIT_COLOR_DEFAULT}: ${test_name}"
+  line="$line$next_line${_BASHUNIT_COLOR_BOLD}${error//$'\n'/$next_line}${_BASHUNIT_COLOR_DEFAULT}$location"
+  _BASHUNIT_CONSOLE_ERROR_OUT=$line
+
+  if [ -n "$raw_output" ] && bashunit::env::is_show_output_on_failure_enabled; then
+    bashunit::console_results::indent_output_to_slot "$raw_output"
+    line="$line"$'\n'"$_BASHUNIT_CONSOLE_INDENTED_OUT"
+  fi
 
   bashunit::console_results::print_line "error" "$line"
 }

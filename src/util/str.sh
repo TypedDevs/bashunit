@@ -16,6 +16,20 @@ function bashunit::random_str() {
   echo "$str"
 }
 
+_BASHUNIT_STR_TRIMMED_OUT=""
+
+# Writes $1 without the newlines at its end into the slot. Asked with `case`: on
+# Bash 3 the expansion takes seconds for a long text that does not end with one.
+function bashunit::str::trim_newlines_to_slot() {
+  _BASHUNIT_STR_TRIMMED_OUT=$1
+  while :; do
+    case "$_BASHUNIT_STR_TRIMMED_OUT" in
+    *$'\n') _BASHUNIT_STR_TRIMMED_OUT=${_BASHUNIT_STR_TRIMMED_OUT%$'\n'} ;;
+    *) return 0 ;;
+    esac
+  done
+}
+
 _BASHUNIT_STR_LPAD_OUT=""
 
 ##

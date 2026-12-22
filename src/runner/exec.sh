@@ -68,11 +68,13 @@ function bashunit::runner::report_provider_error() {
   local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$fn_name"
 
   bashunit::state::add_tests_failed
-  bashunit::console_results::print_error_test "$fn_name" "$reason"
-  local _normalized_fn
-  _normalized_fn="$(bashunit::helper::normalize_test_function_name "$fn_name")"
-  bashunit::reports::add_test_failed "$test_file" "$_normalized_fn" 0 0 "$reason"
-  bashunit::runner::write_failure_result_output "$test_file" "$fn_name" "$reason"
+  bashunit::helper::normalize_test_function_name_to_slot "$fn_name"
+  local label=$_BASHUNIT_HELPER_NORMALIZED_OUT
+  bashunit::runner::function_location_to_slot "$fn_name" "$test_file"
+  bashunit::console_results::print_error_test "$label" "$reason" "" "$_BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT"
+  bashunit::reports::add_test_failed "$test_file" "$label" 0 0 "$reason"
+  bashunit::runner::write_failure_result_output \
+    "$test_file" "$fn_name" "$_BASHUNIT_CONSOLE_ERROR_OUT" "" "$fn_name" unknown
 
   # Under --parallel the per-file loop is a background subshell, so the counter
   # above dies with it and only .result files reach the aggregate. Without this
@@ -329,6 +331,7 @@ _BASHUNIT_RUNNER_TIMEOUT_SECS=0
 ##
 function bashunit::runner::execute_test_body() {
   _BASHUNIT_TEST_FAILURE_LINE=""
+  _BASHUNIT_ASSERT_USAGE_MARKED=false
   local test_file=$1
   shift
   local fn_name=$1
@@ -486,7 +489,8 @@ function bashunit::runner::require_result() {
   # assertions make it risky.
   local message=$captured exit_code=0
   if [ "$1" -ne 0 ] || [ -f "$_BASHUNIT_STATE_FAILURE_MARKER" ]; then
-    message="$captured${captured:+$'\n'}The test ended with exit status $1 and without a result."
+    [ -z "$message" ] || message="$message"$'\n'
+    message="${message}The test ended with exit status $1 and without a result."
     message="$message It was killed, called exec, or called exit after it set its own EXIT trap."
     exit_code=1
   fi
@@ -859,9 +863,11 @@ function bashunit::runner::record_test_result() {
   fi
 
   if [ -n "$runtime_error" ] || [ "$exit_code_is_unexplained" = true ]; then
+    local failed_assertions=""
+    [ "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT" -eq 0 ] || failed_assertions=$subshell_output
     bashunit::runner::report_test_error "$test_file" "$fn_name" "$label" "$duration" \
       "$total_assertions" "$runtime_error" "$runtime_output" "$test_exit_code" \
-      "$hook_failure" "$hook_message" "$timed_out" "$repeat_note"
+      "$hook_failure" "$hook_message" "$timed_out" "$repeat_note" "$failed_assertions"
     return
   fi
 
@@ -1024,7 +1030,7 @@ function bashunit::runner::run_test_attempts() {
       # text is translated and matches nothing. extract_result_counts is a pure
       # read, so moving it ahead commits nothing.
       bashunit::runner::extract_result_counts "$test_execution_result"
-      bashunit::runner::detect_runtime_error "$attempt_runtime_output" \
+      bashunit::runner::detect_attempt_error "$test_execution_result" "$attempt_runtime_output" \
         "$_BASHUNIT_RUNNER_COUNTS_EXIT_CODE_OUT"
       local attempt_runtime_error=$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT
       local attempt_display_output=$_BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT
@@ -1078,6 +1084,7 @@ function bashunit::runner::report_test_error() {
   local hook_message=${10}
   local timed_out=${11}
   local repeat_note=${12}
+  local failed_assertions=${13}
 
   local failure_label="$label"
   local failure_function="$fn_name"
@@ -1089,11 +1096,21 @@ function bashunit::runner::report_test_error() {
 
   bashunit::state::add_tests_failed
   bashunit::rerun::record "$test_file" "$fn_name"
-  local error_message="$runtime_error"
-  if [ -n "$hook_failure" ] && [ -n "$hook_message" ]; then
-    error_message="$hook_message"
-  elif [ -z "$error_message" ] && [ -n "$hook_message" ]; then
-    error_message="$hook_message"
+  # The console has just shown them, and the summary repeats them below the error.
+  if [ -n "$failed_assertions" ]; then
+    runtime_output="$(bashunit::runner::extract_assertion_runtime_output "$runtime_output" "$failed_assertions")"
+  fi
+  if [ -n "$hook_message" ] && { [ -n "$hook_failure" ] || [ -z "$runtime_error" ]; }; then
+    bashunit::runner::locate_hook_error "$hook_message" "$runtime_output" "$test_file"
+  else
+    bashunit::runner::locate_error "$runtime_error" "$runtime_output" "$test_file"
+  fi
+  local error_message=$_BASHUNIT_RUNNER_ERROR_TEXT_OUT
+  local location=$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT
+  runtime_output=$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT
+  if [ "$_BASHUNIT_RUNNER_USAGE_ERROR_OUT" = true ] && [ -z "$hook_failure" ] &&
+    [ -n "$_BASHUNIT_REPORTS_CURRENT_FAILURE_LINE" ]; then
+    location="$test_file:$_BASHUNIT_REPORTS_CURRENT_FAILURE_LINE"
   fi
 
   # When the test was killed by a signal (or timed out), replace an empty or
@@ -1111,13 +1128,27 @@ function bashunit::runner::report_test_error() {
   # A test that exceeded BASHUNIT_TEST_TIMEOUT gets a clear, specific message.
   if [ "$timed_out" = "true" ]; then
     error_message="Test timed out after ${_BASHUNIT_RUNNER_TIMEOUT_SECS}s"
+    location=""
   fi
-
+  if [ -z "$error_message" ]; then
+    error_message="The last command of the test failed with exit code $test_exit_code"
+  fi
   error_message="$error_message$repeat_note"
-  bashunit::console_results::print_error_test "$failure_function" "$error_message" "$runtime_output"
-  bashunit::reports::add_test_failed "$test_file" "$failure_label" "$duration" "$total_assertions" "$error_message"
-  bashunit::runner::write_failure_result_output \
-    "$test_file" "$failure_function" "$error_message" "$runtime_output" "$fn_name"
+
+  if [ "${location%:*}" = "$test_file" ]; then
+    _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=${location##*:}
+  fi
+  bashunit::reports::add_test_failed "$test_file" "$failure_label" "$duration" "$total_assertions" \
+    "$error_message${location:+ ($location)}"
+
+  local shown_location=$location
+  if [ -z "$location" ] && [ -n "$hook_failure" ]; then
+    bashunit::runner::function_location_to_slot "$hook_failure" "$test_file"
+    shown_location=$_BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT
+  fi
+  bashunit::console_results::print_error_test "$failure_label" "$error_message" "$runtime_output" "$shown_location"
+  bashunit::runner::write_failure_result_output "$test_file" "$failure_function" \
+    "$_BASHUNIT_CONSOLE_ERROR_OUT" "$runtime_output" "$fn_name" "${location:-unknown}" "$failed_assertions"
   bashunit::internal_log "Test error" "$failure_label" "$error_message"
 
 
@@ -1166,9 +1197,10 @@ function bashunit::runner::report_risky_test() {
     local risky_msg="Test has no assertions (risky)"
     bashunit::state::add_tests_failed
     bashunit::rerun::record "$test_file" "$fn_name"
-    bashunit::console_results::print_error_test "$fn_name" "$risky_msg"
+    bashunit::console_results::print_error_test "$label" "$risky_msg"
     bashunit::reports::add_test_failed "$test_file" "$label" "$duration" "$total_assertions" "$risky_msg"
-    bashunit::runner::write_failure_result_output "$test_file" "$fn_name" "$risky_msg"
+    bashunit::runner::write_failure_result_output \
+      "$test_file" "$fn_name" "$_BASHUNIT_CONSOLE_ERROR_OUT" "" "$fn_name" unknown
     bashunit::internal_log "Test failed (risky)" "$label"
     bashunit::runner::halt_if_stop_on_failure
     return
