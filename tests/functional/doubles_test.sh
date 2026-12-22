@@ -513,3 +513,21 @@ function test_mock_accepts_names_bash_allows() {
   assert_same "two" "$(a.b)"
   assert_same "three" "$(a:b)"
 }
+
+# @data_provider provide_names_that_doubles_need
+function test_a_name_that_doubles_need_themselves_is_refused() {
+  local fn
+  for fn in bashunit::mock bashunit::mock_sequence bashunit::spy; do
+    assert_same \
+      "$(bashunit::console_results::print_failed_test "A name that doubles need themselves is refused" \
+        "$1" "is needed by bashunit itself and cannot be replaced with" "$fn")" \
+      "$("$fn" "$1" 0)"
+  done
+}
+
+function provide_names_that_doubles_need() {
+  bashunit::data_set "["
+  bashunit::data_set "builtin"
+  bashunit::data_set "local"
+  bashunit::data_set "return"
+}

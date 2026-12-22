@@ -98,6 +98,12 @@ function bashunit::doubles::refuse_unusable_name() {
     bashunit::assert::fail_with "" "$fn" "expects a command name, got" "nothing"
     return 0
     ;;
+  '[' | builtin | local | return)
+    # A double uses these itself, so it would call itself without end.
+    bashunit::assert::fail_with "" "$command" \
+      "is needed by bashunit itself and cannot be replaced with" "$fn"
+    return 0
+    ;;
   *[[:space:]\;\|\&\(\)\{\}\<\>\"\'\`]*)
     # Through fail_with, like an assertion: it labels the failure with the test
     # name and counts it, so the misuse is visible in a default run rather than

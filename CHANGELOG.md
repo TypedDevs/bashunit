@@ -49,6 +49,7 @@ These problems were already there, but the run ended with exit code 0.
 
 - `assert_less_than`, `assert_greater_than` and their `_or_equal_` forms compare decimals and reject non-numeric values with one usage error. `assert_array_length` and `assert_line_count` do the same for non-numeric expected values (#1473)
 - A test can mock `read` without hanging the run. The loops of bashunit called the mock too and never ended, for example in a file with a `tear_down`
+- `bashunit::mock` and `bashunit::spy` refuse `return`, `builtin`, `local` and `[` with a clear message. A double of `return` or `builtin` called itself and started processes without end
 
 #### Failure output and report paths
 
