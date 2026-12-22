@@ -12,15 +12,15 @@ A suite that passed with 0.53.0 can fail after this upgrade. bashunit now report
 
 These problems were already there, but the run ended with exit code 0.
 
-- With `--parallel`, a test fails when it calls a missing command, misuses a bashunit function, such as `assert_same` with one argument, or is killed. It could print the error and still count as passed. Sequential runs already failed, except for a killed test with `--test-timeout`
+- With `--parallel`, a test fails when it calls a missing command, misuses a bashunit function, such as `assert_same` with one argument, or is killed. It printed the error and counted as passed, or it counted as risky when it was killed. Sequential runs already failed, except for a killed test with `--test-timeout`
 - A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run. It ended with `All tests passed`
-- A failed assertion counts when the test sets its own `EXIT` trap or then calls `exec`, and when `tear_down` calls `exit`. Sequential runs reported such a test as risky
-- `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was part of the list, and the JSON document left the file out without a word
+- A failed assertion also fails the test when the test sets its own `EXIT` trap, when it calls `exec` afterwards, or when `tear_down` calls `exit`. Sequential runs reported such a test as risky
+- `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was part of the list, and `--list-format json` left the file out without a word
 - On Bash 3.0, `--strict` fails a test when a command in one of its hooks fails, and `--changed` and `--coverage-diff` reject a git ref that does not exist
 
 #### What you may need to change
 
-- `exit` in a test file, `set_up_before_script` or `tear_down_after_script`, directly or in a script it sources, is an error that names the file, also with `exit 0`. It ended the whole run without a word, so the remaining tests never ran. To skip a test file, use `return` at its top level. If no other file runs, call a `bashunit::skip_*` helper in each test instead, because a run without tests fails. In a parallel run, an `exit` in `tear_down_after_script` fails the hook and the run goes on
+- `exit` at the top level of a test file, in `set_up_before_script` or in `tear_down_after_script` still stops the run, but now with an error that names the file, also for `exit 0` and for an `exit` in a sourced script. Before, the run ended without a word, often with exit code 0, although the remaining tests did not run. To skip a test file, use `return` at its top level. If no other file runs, skip each test with `bashunit::skip` instead, because a run without tests fails. In a parallel run, an `exit` in `tear_down_after_script` fails the hook and the run goes on
 - `bashunit::mock` with a here-string or here-document returns the text literally, including `$`, backticks and quotes. Drop any `\"`, `\$` or `\\` workarounds. To expand `$1` or variables at call time, use `bashunit::mock <command> <implementation>` (#1470)
 - `assert_matches` and `assert_not_matches` treat an empty value as one empty line, so `^$` and `.*` match it. For example, `assert_not_matches '^$' ""` fails now (#1474)
 - `--skip-env-file` and `--no-color` work in the released `bashunit` file, where they did nothing. A run with `--skip-env-file` no longer gets settings from `.env`, so set them in the environment or pass flags. A checkout of the repository was not affected
@@ -58,7 +58,7 @@ These problems were already there, but the run ended with exit code 0.
 
 #### Test results
 
-- A test that sets its own `EXIT` trap, for example by calling a function that does, runs `tear_down`
+- A test keeps its result and runs `tear_down` when it sets its own `EXIT` trap, for example by calling a function that does. A passing test counted as risky, also when `tear_down` called `exit`
 - A test that is killed no longer leaves its temporary files behind
 
 #### Parallel runs
