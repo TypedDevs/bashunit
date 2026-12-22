@@ -221,7 +221,7 @@ Coverage:
 
 Environment and help:
   -e, --env, --boot <file>     Load an env/bootstrap file (supports arguments)
-  --skip-env-file              Skip .env loading, use the shell environment
+  --skip-env-file              Ignore the settings in .env and .bashunitrc
   -l, --login                  Run tests in a login shell
   -h, --help                   Show this help message
 
@@ -251,7 +251,7 @@ Options:
   -s, --simple                Simple output
   --detailed                  Detailed output (default)
   -vvv, --verbose             Show execution details
-  --skip-env-file             Skip .env loading, use shell environment only
+  --skip-env-file             Ignore the settings in .env and .bashunitrc
   -l, --login                 Run in login shell context
   --no-color                  Disable colored output (honors NO_COLOR env var)
   -h, --help                  Show this help message

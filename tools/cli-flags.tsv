@@ -68,7 +68,7 @@ Coverage	--coverage-min	<pct>	:percent:	Fail if coverage is below this percentag
 Coverage	--coverage-diff	<ref>	:ref:	Report coverage of lines changed since ref	-
 Coverage	--no-coverage-report	-	-	Disable file output, report to the console	-
 Environment and help	-e --env --boot	<file>	:file:_files	Load an env/bootstrap file (supports arguments)	-
-Environment and help	--skip-env-file	-	-	Skip .env loading, use the shell environment	-	Skip `.env` loading, use the shell environment
+Environment and help	--skip-env-file	-	-	Ignore the settings in .env and .bashunitrc	-	Ignore the settings in `.env` and `.bashunitrc`
 Environment and help	-l --login	-	-	Run tests in a login shell	-
 Environment and help	-h --help	-	-	Show this help message	-
 Deprecated	-a --assert	<fn> <args>	:function:	Run a standalone assertion	deprecated: use 'bashunit assert'	Run a standalone assert function (deprecated: use [`bashunit assert`](#assert))

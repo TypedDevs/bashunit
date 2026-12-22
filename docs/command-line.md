@@ -164,7 +164,7 @@ A missing literal path still fails with an error naming the path.
 | `--coverage-diff <ref>` | Report coverage of lines changed since ref |
 | `--no-coverage-report` | Disable file output, report to the console |
 | `-e, --env, --boot <file>` | Load an env/bootstrap file (supports arguments) |
-| `--skip-env-file` | Skip `.env` loading, use the shell environment |
+| `--skip-env-file` | Ignore the settings in `.env` and `.bashunitrc` |
 | `-l, --login` | Run tests in a login shell |
 | `-h, --help` | Show this help message |
 | `-a, --assert <fn> <args>` | Run a standalone assert function (deprecated: use [`bashunit assert`](#assert)) |
@@ -1401,7 +1401,7 @@ bashunit test tests/ --strict
 
 > `bashunit test --skip-env-file`
 
-Skip loading the `.env` file and use the current shell environment only.
+Ignore the settings in `.env` and `.bashunitrc` and use the current shell environment only. [Named suites](/configuration#named-suites) still work.
 
 By default, bashunit loads variables from `.env` which can override environment
 variables set in your shell. Use `--skip-env-file` when you want to:
@@ -1560,7 +1560,7 @@ bashunit bench --filter "parse"
 | `-s, --simple` | Simple output |
 | `--detailed` | Detailed output (default) |
 | `-vvv, --verbose` | Show execution details |
-| `--skip-env-file` | Skip `.env` loading, use shell environment only |
+| `--skip-env-file` | Ignore the settings in `.env` and `.bashunitrc` |
 | `-l, --login` | Run in login shell context |
 | `--no-color` | Disable colored output (honors `NO_COLOR`) |
 | `-h, --help` | Show the bench help |
