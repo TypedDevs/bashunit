@@ -1064,7 +1064,7 @@ BASHUNIT_STRICT_MODE=true
 
 > `BASHUNIT_SKIP_ENV_FILE=true|false`
 
-Skip loading the `.env` file and use the current shell environment only. `false` by default.
+Ignore the settings in `.env` and `.bashunitrc` and use the current shell environment only. [Named suites](#named-suites) still work. `false` by default.
 
 By default, bashunit loads variables from `.env` which can override environment
 variables set in your shell. Enable this option when running in CI/CD pipelines

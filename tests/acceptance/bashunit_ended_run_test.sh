@@ -310,11 +310,13 @@ function provide_moments() {
 }
 
 # A script that the hook sources can leave `set -e` on in the shell of the run.
+# A parallel run lost the failing test and passed.
+# @data_provider provide_modes
 function test_strict_options_of_a_file_hook_do_not_end_the_run() {
   printf 'function %s() { set -euo pipefail; }\nfunction %s() { return 5; }\nfunction %s() { assert_same 1 1; }\n' \
     set_up_before_script test_a_ends_with_a_status test_b_runs_too >"$DIR/a_test.sh"
 
-  _run --no-parallel --strict "$DIR/a_test.sh"
+  _run "$1" --strict "$DIR/a_test.sh"
 
   assert_same 1 "$STATUS"
   assert_contains "1 passed, 1 failed, 2 total" "$OUTPUT"

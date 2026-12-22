@@ -10,104 +10,95 @@ A suite that passed with 0.53.0 can fail after this upgrade. bashunit now report
 
 #### Failures that are no longer hidden
 
-These problems were already there, but the run ended with exit code 0.
+These problems were already there, but the run could end with exit code 0.
 
-- With `--parallel`, a test fails when the shell reports an error, such as a missing command, when it misuses a bashunit function, such as `assert_same` with one argument, or when it is killed. It printed the error and counted as passed, or it counted as risky when it was killed. Sequential runs already failed, except for a killed test with `--test-timeout`
-- With `--parallel`, the run fails when one of its worker processes is killed, for example because the system runs out of memory. The tests of that worker were missing from the totals, and the run ended with `All tests passed`
-- In every run, a test also fails when the shell reports `Permission denied`, `No such file or directory`, `Is a directory`, `Not a directory`, `Bad file descriptor`, `Argument list too long`, `unary operator expected` or ``missing `]'``, and `integer expected` on Bash 5.3. This includes `set_up`, `tear_down` and the scripts that a test calls. bashunit did not know some of these errors, and looked for others in a spelling that Bash does not use. To test such an error on purpose, capture or silence stderr
-- The common shell errors count in every language. Only English ones did
-- A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run. It ended with `All tests passed`
-- A failed assertion also fails the test when the test sets its own `EXIT` trap, when it calls `exec` afterwards, or when `tear_down` calls `exit`. Sequential runs reported such a test as risky
-- `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was part of the list, and `--list-format json` left the file out without a word
-- On Bash 3.0, `--strict` fails a test when a command in one of its hooks fails, and `--changed` and `--coverage-diff` reject a git ref that does not exist
+- A test fails when the shell reports `Permission denied`, `No such file or directory`, `Is a directory`, `Not a directory`, `Bad file descriptor`, `Argument list too long`, `unary operator expected` or ``missing `]'``. `cannot execute` (Bash 5.2 and newer) and `integer expected` (Bash 5.3) count too. This includes `set_up`, `tear_down` and the scripts that a test calls. To test such an error on purpose, [capture or silence it](https://bashunit.com/test-files#shell-errors-in-a-test) (#1559)
+- The common shell errors count in every language. In languages other than English, only an error in the last command of a test did (#1559)
+- A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run (#1551)
+- A failed assertion also fails the test when the test sets its own `EXIT` trap, when it calls `exec` afterwards, or when `tear_down` calls `exit`. Sequential runs reported such a test as risky (#1553)
+- Doubles of shell commands no longer hide failures. A double of `:`, `exit` or `wait` in `set_up_before_script` did, and one of `printf` made `assert_string_not_matches_format` and a few other assertions pass (#1560)
+- `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was printed into the list, which also broke the output of `--list-format json` (#1554)
+- On macOS, a byte that is not valid UTF-8, such as an accented name saved as Latin-1, no longer hides the rest of a file. Data providers, duplicate test names, tags, `@skip`, other annotations and benchmark settings after it were ignored, and `--coverage-diff` reported 0/0 (100%). On Linux too, `file:line` could run the wrong test (#1547)
+- On Bash 3.0, `--strict` fails a test when a command in one of its hooks fails, and `--coverage-diff` rejects a git ref that does not exist (#1549)
+
+#### Failures that parallel runs hid
+
+- A test fails when the shell reports an error, such as a missing command, when it misuses a bashunit function, such as `assert_same` with one argument, or when it is killed. It counted as passed, or as risky when it was killed. Sequential runs already failed, except for a killed test with `--test-timeout` (#1552)
+- A run no longer ends with `All tests passed` while tests are missing from the totals. They went missing when the system killed a worker process, for example because memory ran out, when `set_up_before_script` changed the folder with a relative `TMPDIR` (#1563), when a file hook used `set -e` with `--strict`, or when another file used `set -E` with an `ERR` trap that exits (#1551)
+- With `--sandbox`, a blocked command fails the test that called it. It could fail another test instead, or none (#1552)
 
 #### What you may need to change
 
-- `exit` at the top level of a test file, in `set_up_before_script` or in `tear_down_after_script` still stops the run, but now with an error that names the file, also for `exit 0` and for an `exit` in a sourced script. Before, the run ended without a word, often with exit code 0, although the remaining tests did not run. To skip a test file, use `return` at its top level. If no other file runs, skip each test with `bashunit::skip` instead, because a run without tests fails. In a parallel run, an `exit` in `tear_down_after_script` fails the hook and the run goes on
-- `bashunit::mock` with a here-string or here-document returns the text literally, including `$`, backticks and quotes. Drop any `\"`, `\$` or `\\` workarounds. To expand `$1` or variables at call time, use `bashunit::mock <command> <implementation>` (#1470)
+- `exit` at the top level of a test file, in `set_up_before_script` or in `tear_down_after_script` stops the run with an error that names the file, even `exit 0` or an `exit` in a sourced script. The run ended without a word, often with exit code 0, and the remaining tests did not run. To skip a test file, use `return` at its top level, or [skip each test](https://bashunit.com/test-files#scripts-that-call-exit) when no other file runs, because a run without tests fails. In a parallel run, an `exit` in `tear_down_after_script` fails the hook and the run goes on (#1551)
+- `bashunit::mock` with a here-string or here-document returns the text as written, including `$`, backticks and quotes. Remove any extra `\"`, `\$` or `\\` that worked around this. To use `$1` or variables at call time, write `bashunit::mock <command> <implementation>` (#1470)
+- `bashunit::mock`, `bashunit::mock_sequence` and `bashunit::spy` refuse `[`, `break`, `builtin`, `continue`, `local`, `return` and `shift`, because bashunit or the double itself needs them. Remove such doubles. One of `return` or `builtin` started processes without end (#1560)
 - `assert_matches` and `assert_not_matches` treat an empty value as one empty line, so `^$` and `.*` match it. For example, `assert_not_matches '^$' ""` fails now (#1474)
-- `--skip-env-file` and `--no-color` work in the released `bashunit` file, where they did nothing. A run with `--skip-env-file` no longer gets settings from `.env`, so set them in the environment or pass flags. A checkout of the repository was not affected
+- `--skip-env-file` and `--no-color` work in the released `bashunit` file, where they did nothing. A run with `--skip-env-file` no longer gets settings from `.env` or `.bashunitrc`, so set them in the environment or pass flags (#1549)
+- Only functions that start with lowercase `test_` run, even in a file that sets `shopt -s nocasematch`. There, `Test_login` ran too. It is now left out without a message, so rename it (#1546)
 
 ### Added
 
-- `--id path::function` reruns one test function. Failure summaries print a copyable rerun command, and JSON discovery and results include the ID. `bashunit watch --id` reruns it after each edit, even after a failure (#1489)
-- `--list --output json` and `--dry-run --output json` print test discovery as JSON (#1490)
-- JSON reports include the run outcome and the failing assertion's location. Invalid arguments include a diagnostic (#1491)
-- A `bashunit` hook for the pre-commit framework blocks commits when a test fails (#1467)
+- `--id path::function` runs one exact test function. Failure summaries print a rerun command to copy, and JSON discovery and results include the ID. `bashunit watch --id` reruns the test after each edit, even after a failure (#1489)
+- `--list` and `--dry-run` print JSON with `--output json` (#1490)
+- JSON reports include the run outcome and the failing assertion's location. Invalid arguments are reported as JSON too (#1491)
+- A `bashunit` hook for the [pre-commit](https://bashunit.com/installation#pre-commit) framework blocks a commit when a test fails (#1467)
 
 ### Changed
 
-- Test help opens with copyable commands for common workflows and groups options by task (#1492)
-- Parallel runs write smaller result files and collect totals faster on Bash 3 (#1488)
-- Suites with many test files run faster: the runner no longer checks every framework function for each file. On Bash 3.2, 100 files with one or two tests each take about 30% less time sequentially and 45% less in parallel. Files with more tests gain less
+- Suites with many test files run faster. On Bash 3.2, 100 files with one or two tests each take about 30% less time sequentially and 45% less in parallel. Files with more tests gain less (#1488, #1546)
+- Test help opens with commands to copy for common workflows and groups options by task (#1492)
+- zsh completion describes each `bashunit test` flag with the text of `--help`, and no longer requires a value after `--coverage-report`. Completions, help and the options table in the docs come from one list, `tools/cli-flags.tsv` (#1501)
 - `assert_true` and `assert_false` suggest the `eval ` prefix when a quoted argument with spaces is not a command (#1469)
-- The globals guide shows how to load files and run tests relative to the test file's directory (#1468)
-- The release script tests the standalone executable before tagging. npm publishes the verified Linux build only after the macOS check passes (#1498)
-- zsh completion describes each `bashunit test` flag with the same text as `--help`, and no longer requires a value after `--coverage-report`. Both completion scripts are generated from one flag table, `tools/cli-flags.tsv` (#1501)
-- `bashunit learn` no longer prints a removal notice. It was removed in 0.50.0 and is now treated as a test path like any other unknown argument
+- The [globals guide](https://bashunit.com/globals) shows how to load files and run tests relative to the test file's directory (#1468)
+- The release script tests the standalone file before tagging, and npm gets it only after it passed on Linux and macOS (#1498)
+- `bashunit learn`, removed in 0.50.0, no longer prints a notice and counts as a test path like any other unknown argument (#1499)
 
 ### Fixed
 
 #### Assertions and mocks
 
 - `assert_less_than`, `assert_greater_than` and their `_or_equal_` forms compare decimals and reject non-numeric values with one usage error. `assert_array_length` and `assert_line_count` do the same for non-numeric expected values (#1473)
-- A test can mock `read` without hanging the run. The loops of bashunit called the mock too and never ended, for example in a file with a `tear_down`
-- `bashunit::mock`, `bashunit::mock_sequence` and `bashunit::spy` refuse `[`, `break`, `builtin`, `continue`, `local`, `return` and `shift` with a clear message. A double of `return` or `builtin` called itself and started processes without end
-- A double from `set_up_before_script` no longer changes how bashunit itself works. One of `:` or `wait` lost failed assertions, and one of `exit` made a failing run end with exit code 0
-- A double of `printf` no longer makes `assert_string_not_matches_format` and a few other assertions pass when they should fail
-
-#### Failure output and report paths
-
-- Two runs that end at the same time in one folder no longer garble the list for `--rerun-failed`
-- `at <file>:<line>` in failure output points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
-- Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
-- Runs that select no test files skip unused snapshot reporting and pruning, preserving snapshots in the current directory and its subdirectories (#1528)
+- A test can mock `read` without hanging the run, for example in a file with a `tear_down` (#1555)
 
 #### Test results
 
-- A test keeps its result and runs `tear_down` when it sets its own `EXIT` trap, for example by calling a function that does. A passing test counted as risky, also when `tear_down` called `exit`
-- A test that is killed no longer leaves its temporary files behind
-- On Bash 5.2 and newer, `tear_down` no longer runs again for every process that a test stops right after starting it
+- A passing test that sets its own `EXIT` trap, also through a function that it calls, runs `tear_down` and counts as passed. It counted as risky, as did a passing test whose `tear_down` calls `exit` (#1553)
+- A passing test no longer fails in a sequential run because it prints `killed`, `segmentation fault` or `cannot allocate memory`, or in a parallel run because a background process that it leaves behind prints something late (#1552)
+- A killed test no longer leaves its temporary files behind (#1553)
+- On Bash 5.2 and newer, `tear_down` no longer runs again for every process that a test stops right after starting it (#1561)
+- A test file that sources a script and prints something while it loads no longer stops the run with `syntax error in expression` (#1551)
 
-#### Parallel runs
+#### Hooks and signals
 
-- With a relative `TMPDIR`, a test no longer goes missing when `set_up_before_script` changes the folder
-- A passing test that leaves a background process behind no longer fails when that process prints something late
-- With `--sandbox`, a blocked command only fails the test that called it
-- A test that prints the word `killed`, `segmentation fault` or `cannot allocate memory` no longer fails. This was wrong in sequential runs
+- Ctrl-C, SIGTERM and SIGHUP during a file hook stop the run, after the file's `tear_down_after_script`. The hook only failed, and the next file started (#1551)
+- After such a signal, a command that fails in `tear_down_after_script` ends the hook, as in a normal run. The hook went on, so a failed `cd` followed by `rm` could delete files in the wrong folder. With `--watch`, every hook but `tear_down` went on like this (#1551)
+- A signal while `tear_down_after_script` runs lets it finish before the run stops (#1551)
+- `bashunit bench` handles these signals like a test run, `tear_down_after_script` included (#1551)
+- `set -e` in a file hook, or in a script that it sources, no longer ends a `--strict` run without a summary or keeps Ctrl-C from running the teardown (#1551)
+- An `ERR` trap that a test file sets with `set -E` no longer fires on bashunit's own commands or in the tests of other files, where it could end the run (#1551)
 
-#### Suites
+#### Reports, lists and suites
 
-- Named suites keep their configured paths when options take values, including `--filter probe` and `--changed HEAD` (#1540)
-
-#### Test files and hooks
-
-- A test file that sources a script and prints something while loading runs again. It stopped the run with `syntax error in expression`
-- Ctrl-C, SIGTERM and SIGHUP during a file hook stop the run, after the file's `tear_down_after_script`. The hook only failed, and the next file started
-- After Ctrl-C, SIGTERM or SIGHUP, a command that fails in `tear_down_after_script` ends the hook, as in a normal run. The hook went on, so a failed `cd` followed by `rm` could delete files in the wrong folder. With `--watch`, every hook but `tear_down` went on like this
-- `set -e` in a file hook, or in a script that it sources, no longer ends a `--strict` run without a summary or keeps Ctrl-C from running the teardown
-- A signal while `tear_down_after_script` runs lets it finish before the run stops
-- `bashunit bench` handles Ctrl-C, SIGTERM and SIGHUP like a test run, `tear_down_after_script` included
-- An `ERR` trap set by a test file no longer fires on bashunit's own commands or in the tests of other files. With `--test-timeout` it could end the run
+- `at <file>:<line>` under a failure points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
+- Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
+- `--snapshot-prune` no longer deletes the snapshots under the current directory when the run selects no test files (#1528)
+- Two runs that end at the same time in one folder no longer garble the list for `--rerun-failed` (#1562)
+- Named suites keep their configured paths when another option takes a value, such as `--filter probe` or `--changed HEAD` (#1540)
+- `--list`, `--dry-run` and `--list-tags` print only the list to stdout. What a test file prints while it loads, the settings of `--verbose` and the notice of `--rerun-failed` go to stderr. A listing no longer waits for a process that a test file starts while it loads (#1554)
 
 #### Bash 3.0
 
-Bash 3.0 reports a failing command as a success while `pipefail` is on, and bashunit turned it on at startup.
+Bash 3.0 reports a failing command as a success while `pipefail` is on, and bashunit turned it on at startup (#1549).
 
 - `install.sh` stops when the download fails. With checksum verification turned off, it installed the partial file
-- The Bash completion script loads. It used an array syntax that Bash 3.0 cannot read
+- `--changed` names a git ref that does not exist. It said `No tests found`
 - `bashunit init` leaves `pipefail` out of the bootstrap file it writes, where it hid a failing command. bashunit already sets it on every other version
-
-#### Test discovery
-
-- Only the list goes to stdout with `--list`, `--dry-run` and `--list-tags`. What a test file prints while it loads, the settings of `--verbose` and the notice of `--rerun-failed` go to stderr
-- A listing no longer waits for a process that a test file starts while it loads
-- A byte that is not valid UTF-8 in a file, such as an accented name saved as Latin-1, no longer hides what comes after it. On macOS it disabled data providers, tags, `@skip` and other annotations, duplicate checks and benchmark settings, so `--exclude-tag` ran the excluded tests. In a changed source file it made `--coverage-diff` report 0/0 (100%). On Linux and macOS, `file:line` could run the wrong test
+- The Bash completion script loads without a syntax error
 
 ### Security
 
-- Each user gets a private scratch directory, `bashunit-<uid>` in `TMPDIR` or `/tmp`, instead of the shared `bashunit`, which you can delete. It is rejected when it is a symlink, or owned or writable by another user (#1471)
-- `upgrade` verifies the release checksum before replacing the binary, with the same `BASHUNIT_VERIFY_CHECKSUM` rules as `install.sh` (#1472)
+- Each user gets a private scratch directory, `bashunit-<uid>` in `TMPDIR` or `/tmp`. bashunit rejects it when it is a symlink, or when another user owns it or can write to it. You can delete the shared `bashunit` directory of older versions (#1471)
+- `bashunit upgrade` verifies the release checksum before it replaces the binary, with the same `BASHUNIT_VERIFY_CHECKSUM` rules as `install.sh` (#1472)
 
 ## [0.53.0](https://github.com/TypedDevs/bashunit/compare/0.52.0...0.53.0) - 2026-11-08
 
