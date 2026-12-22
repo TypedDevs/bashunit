@@ -56,6 +56,21 @@ function test_the_json_report_has_the_reasons() {
   assert_file_contains "$DIR/report.json" '"message": "on this system"'
 }
 
+# The output of a test had the text of the failure once more, or the progress characters.
+# @data_provider provide_modes
+function test_the_reports_keep_the_output_apart_from_the_result() {
+  local detail
+  printf '%s\n' 'function test_talks() { echo "one"; echo "two"; assert_same 1 2; }' >"$DIR/a_test.sh"
+
+  for detail in --detailed --simple; do
+    run_bashunit "$1" "$detail" --report-junit "$DIR/report.xml" --report-tap "$DIR/report.tap" "$DIR" \
+      >/dev/null 2>&1 || true
+
+    assert_file_contains "$DIR/report.xml" $'<system-out>one\ntwo</system-out>'
+    assert_file_contains "$DIR/report.tap" $'  output: |\n    one\n    two\n  ...'
+  done
+}
+
 function provide_modes() {
   bashunit::data_set --no-parallel
   bashunit::data_set --parallel

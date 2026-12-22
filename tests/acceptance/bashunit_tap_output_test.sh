@@ -71,7 +71,7 @@ function test_output_tap_keeps_a_number_at_the_end_of_a_name() {
     "$dir/number_test.sh" 2>&1)" || true
 
   assert_contains $'\nok 1 - Http 404\n' "$output"
-  assert_contains $'\nok 2 - Case 2 # RISKY no assertions\n' "$output"
+  assert_contains $'\nok 2 - Case 2 # SKIP risky (no assertions)\n' "$output"
   assert_contains $'\nok 3 - Later 3 # SKIP until    version 5\n' "$output"
   assert_contains $'\nnot ok 4 - Red 4\n' "$output"
   assert_contains $'\nok 5 - Plan 5 # TODO in    May\n' "$output"
@@ -98,6 +98,92 @@ function test_output_tap_of_a_parallel_run_is_one_valid_report() {
   assert_matches "ok [0-9] - Left out # SKIP needs jq" "$output"
   assert_matches "ok [0-9] - Planned # TODO in May" "$output"
   assert_matches "not ok [0-9] - Tear down after script" "$output"
+}
+
+# The lines came from the texts that a test prints, not from its result: a test that failed
+# after a bashunit::skip was "ok", and one with a failed assertion and an error was there
+# twice.
+# @data_provider provide_tap_options
+function test_output_tap_has_one_line_for_the_result_of_each_test() {
+  local dir stream report
+  dir="$(bashunit::temp_dir)"
+  _write_tests_with_several_results "$dir"
+
+  stream="$(run_bashunit --no-parallel --output tap "$@" "$dir" 2>/dev/null)" || true
+  report="$(run_bashunit --parallel --output tap "$@" "$dir" 2>/dev/null)" || true
+
+  assert_contains "ok 1 - Fine" "$stream"
+  assert_contains "not ok Skip and fail" "$(_tap_results "$stream")"
+  assert_same "$(_tap_results "$report")" "$(_tap_results "$stream")"
+  assert_same "$(_tap_count "$stream")" "$(printf '%s\n' "$stream" | sed -n 's/^1\.\.//p')"
+}
+
+function provide_tap_options() {
+  bashunit::data_set --run-all
+  bashunit::data_set --run-all --failures-only
+  bashunit::data_set --run-all --repeat 2
+  bashunit::data_set --run-all --retry 1
+  bashunit::data_set --run-all --strict
+  bashunit::data_set --run-all --simple
+  bashunit::data_set --run-all --fail-on-risky
+}
+
+function _write_tests_with_several_results() {
+  cat >"$1/results_test.sh" <<'EOF'
+function test_fine() { echo "ok 9 - not a result"; assert_same 1 1; }
+function test_skip_and_fail() { bashunit::skip "why"; assert_same 1 2; }
+function test_todo_and_error() { bashunit::todo "what"; command_that_does_not_exist; }
+function test_fail_and_error() { assert_same 1 2; command_that_does_not_exist; }
+function test_two_failures() { assert_same 1 2; assert_same 3 4 "with a label"; }
+function test_two_skips() { bashunit::skip "why"; bashunit::skip "and why"; }
+function test_odd_bytes() { bashunit::skip $'caf\351'; }
+function test_no_assertion() { echo "nothing"; }
+# @data_provider provide_numbers
+function test_number() { assert_same 1 "$1"; }
+function provide_numbers() { bashunit::data_set 1; bashunit::data_set 2; }
+function tear_down_after_script() { return 3; }
+EOF
+}
+
+# The results without their numbers, because in a parallel run, the order differs.
+function _tap_results() {
+  printf '%s\n' "$1" | sed -n -e 's/^ok [0-9]* - /ok /p' -e 's/^not ok [0-9]* - /not ok /p' | LC_ALL=C sort
+}
+
+function _tap_count() {
+  _tap_results "$1" | wc -l | tr -d ' '
+}
+
+# prove stops at the first block that its reader does not know, and misses all tests behind.
+function test_the_reader_of_perl_reads_every_result() {
+  if ! perl -MTAP::Parser -e 1 >/dev/null 2>&1; then
+    bashunit::skip "needs Perl with TAP::Parser" && return
+  fi
+  local dir output mode
+  dir="$(bashunit::temp_dir)"
+  _write_tests_with_several_results "$dir"
+  printf '%s\n' 'function test_blank_line() { printf "a\n\n  b\n"; assert_same "x: y" "- z"; }' \
+    'function test_indented() { printf "  a\nb\\\\n \"c\"\n"; assert_same 1 2; }' >"$dir/texts_test.sh"
+
+  for mode in --no-parallel --parallel; do
+    # The run ends with 1, and strict mode would stop there.
+    output="$({ run_bashunit "$mode" --output tap --run-all "$dir" 2>/dev/null || true; } | perl -MTAP::Parser -e '
+      my $parser = TAP::Parser->new({ tap => join "", <STDIN> });
+      my $tests = 0;
+      while (my $line = $parser->next) {
+        $tests++ if $line->is_test;
+        next unless $line->is_yaml;
+        print $line->data->{output} if ($line->data->{output} // "") =~ /b/;
+        print "no message\n" unless length $line->data->{message};
+      }
+      print "$tests tests, planned: ", $parser->tests_planned, ", errors: ", join(" ", $parser->parse_errors), "\n";
+    ')"
+
+    assert_contains $'a\n\n  b\n' "$output"
+    assert_contains $'  a\nb\\n "c"' "$output"
+    assert_contains "13 tests, planned: 13, errors: " "$output"
+    assert_not_contains "no message" "$output"
+  done
 }
 
 # @data_provider provide_formats

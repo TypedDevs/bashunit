@@ -32,8 +32,12 @@ _BASHUNIT_REPORTS_CONTROL_RECORD_ORDINAL=0
 _BASHUNIT_REPORTS_WORKER_RECORD_ORDINAL=0
 _BASHUNIT_REPORTS_RECORD_SCOPE=control
 
+# Arguments: $1 - what the test printed, $2 - the results in it, which the reports have apart
 function bashunit::reports::set_current_test_output() {
   _BASHUNIT_REPORTS_CURRENT_OUTPUT="$1"
+  if [ -n "${2-}" ] && bashunit::reports::is_enabled; then
+    _BASHUNIT_REPORTS_CURRENT_OUTPUT="$(bashunit::runner::extract_assertion_runtime_output "$1" "$2")"
+  fi
 }
 
 function bashunit::reports::add_test_snapshot() {
@@ -73,15 +77,20 @@ function bashunit::reports::add_test_flaky() {
 
 # Returns 0 when any report output is requested.
 function bashunit::reports::is_enabled() {
+  [ -n "${BASHUNIT_REPORT_TAP:-}" ] ||
+    bashunit::env::is_tap_output_enabled ||
+    bashunit::reports::needs_durations
+}
+
+# Returns 0 when a report is requested that says how long a test took: any but TAP.
+function bashunit::reports::needs_durations() {
   [ -n "${BASHUNIT_LOG_JUNIT:-}" ] ||
     [ -n "${BASHUNIT_REPORT_HTML:-}" ] ||
     [ -n "${BASHUNIT_LOG_GHA:-}" ] ||
-    [ -n "${BASHUNIT_REPORT_TAP:-}" ] ||
     [ -n "${BASHUNIT_REPORT_JSON:-}" ] ||
     [ -n "${BASHUNIT_REPORT_MD:-}" ] ||
     bashunit::env::is_json_output_enabled ||
     bashunit::env::is_junit_output_enabled ||
-    { bashunit::env::is_tap_output_enabled && bashunit::parallel::is_enabled; } ||
     bashunit::env::should_append_step_summary ||
     bashunit::env::should_print_gha_annotations
 }
@@ -171,6 +180,10 @@ function bashunit::reports::add_test() {
   _BASHUNIT_REPORTS_TEST_LINES[${#_BASHUNIT_REPORTS_TEST_LINES[@]}]="$line"
   _BASHUNIT_REPORTS_TEST_RETRIES[${#_BASHUNIT_REPORTS_TEST_RETRIES[@]}]="$retries"
   _BASHUNIT_REPORTS_TEST_OUTPUTS[${#_BASHUNIT_REPORTS_TEST_OUTPUTS[@]}]="$test_output"
+
+  if bashunit::env::is_tap_stream_enabled; then
+    bashunit::reports::print_tap_result $((${#_BASHUNIT_REPORTS_TEST_NAMES[@]} - 1))
+  fi
 }
 
 ##

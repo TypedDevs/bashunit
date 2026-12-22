@@ -424,11 +424,13 @@ bashunit tests/ --output json --report-json report.json | jq '.summary'
 :::
 
 For `tap`, the `TAP version 13` header comes first, each test file is announced via a
-`# <path>` diagnostic line, each test emits an `ok <n> - <name>` or
-`not ok <n> - <name>` line (failures include a YAML `--- ... ...` block with
-expected/actual), and the `1..N` plan line closes the report. In a
-[parallel](#parallel) run, the tests end in any order, so the report comes at the
-end of the run. It is the same that `--report-tap` writes.
+`# <path>` diagnostic line, each test emits one `ok <n> - <name>` or
+`not ok <n> - <name>` line when it ends, and the `1..N` plan line closes the report. A
+failed test adds a YAML block with the `message` and, if it printed something, the
+`output`. In a [parallel](#parallel) run, the tests end in any order, so the report comes
+at the end of the run. It is the same that `--report-tap` writes. With
+[`prove`](https://perldoc.perl.org/prove), it looks like this:
+`prove -e 'bashunit --output tap' tests/*_test.sh`.
 
 ::: code-group
 ```bash [Example]
@@ -440,8 +442,10 @@ TAP version 13
 ok 1 - Should validate input
 not ok 2 - Should handle errors
   ---
-  Expected 'foo'
-  but got  'bar'
+  message: |
+    Expected 'foo'
+    but got  'bar'
+    at tests/example_test.sh:9
   ...
 
 1..2

@@ -183,8 +183,51 @@ function test_generate_report_tap_marks_a_flaky_test_as_todo() {
   assert_contains "ok 1 - test_flaky # TODO flaky (retried 2/" "$content"
 }
 
-function test_tap_description_folds_line_breaks_to_spaces() {
-  local description=$'line one\nline two\rline three'
-  assert_same 'line one line two line three' \
-    "$(bashunit::reports::__tap_description "$description")"
+function test_tap_name_folds_line_breaks_to_spaces() {
+  bashunit::reports::__tap_name_to_slot $'line one\nline two\rline three'
+
+  assert_same 'line one line two line three' "$_BASHUNIT_REPORTS_TAP_NAME_OUT"
+}
+
+# Arguments: $1 - status, $2 - text, $3 - what the test printed
+function _tap_result() {
+  _BASHUNIT_REPORTS_TEST_NAMES=("Adds ('2', '3')")
+  _BASHUNIT_REPORTS_TEST_STATUSES=("$1")
+  _BASHUNIT_REPORTS_TEST_FAILURES=("$2")
+  _BASHUNIT_REPORTS_TEST_OUTPUTS=("${3-}")
+  bashunit::reports::print_tap_result 0
+}
+
+function test_tap_shows_the_lines_of_a_failure() {
+  local text expected
+  text=$'\033[31m✗ Failed\033[0m: Adds (\'2\', \'3\')\n    Expected\n      a\n      b\n'
+  text=$text$'\n    to contain \'c\'\n    at a_test.sh:4'
+  expected=$'not ok 1 - Adds (\'2\', \'3\')\n  ---\n  message: |\n    Expected\n      a\n      b\n'
+  expected=$expected$'    \n    to contain \'c\'\n    at a_test.sh:4\n  output: |\n    ✗ Failed: a\n        text\n  ...'
+
+  assert_same "$expected" "$(_tap_result failed "$text" $'✗ Failed: a\n    text')"
+}
+
+function test_tap_shows_the_label_of_a_failed_assertion() {
+  assert_same $'not ok 1 - Adds (\'2\', \'3\')\n  ---\n  message: |\n    is ready\n    Expected 1\n  ...' \
+    "$(_tap_result failed $'✗ Failed: is ready\n    Expected 1')"
+}
+
+# YAML refuses control characters. Perl, which reads TAP for prove, needs a line without spaces
+# at the start of a block, and spaces on an empty line.
+function test_tap_writes_odd_texts_as_valid_yaml() {
+  assert_same $'not ok 1 - Adds (\'2\', \'3\')\n  ---\n  message: |\n    one\ttab\n    \n      end\n  ...' \
+    "$(_tap_result failed $'\none\ttab\r\n\n  end\b\302\205')"
+  assert_same $'not ok 1 - Adds (\'2\', \'3\')\n  ---\n  message: "  a \\"b\\"\\n\\tC:\\\\x"\n  ...' \
+    "$(_tap_result failed $'      a "b"\n\tC:\\x')"
+  assert_same $'not ok 1 - Adds (\'2\', \'3\')\n  ---\n  ...' "$(_tap_result failed "")"
+}
+
+function test_tap_shows_other_results_on_one_line() {
+  assert_same "ok 1 - Adds ('2', '3')" "$(_tap_result passed "")"
+  assert_same "ok 1 - Adds ('2', '3')" "$(_tap_result snapshot "")"
+  assert_same "ok 1 - Adds ('2', '3') # SKIP" "$(_tap_result skipped "")"
+  assert_same "ok 1 - Adds ('2', '3') # SKIP needs    jq 1.6" "$(_tap_result skipped $'needs    jq\n1.6')"
+  assert_same "ok 1 - Adds ('2', '3') # TODO in May" "$(_tap_result incomplete "in May")"
+  assert_same "ok 1 - Adds ('2', '3') # SKIP risky (no assertions)" "$(_tap_result risky "")"
 }

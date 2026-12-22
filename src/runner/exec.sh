@@ -892,7 +892,7 @@ function bashunit::runner::run_test() {
   local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$fn_name"
   bashunit::runner::extract_encoded_field "$test_execution_result" TEST_FAILURE_LINE
   local _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=$_BASHUNIT_RUNNER_FIELD_OUT
-  bashunit::reports::set_current_test_output "$runtime_output"
+  bashunit::reports::set_current_test_output "$runtime_output" "$subshell_output"
 
   bashunit::runner::record_test_result "$@"
 }

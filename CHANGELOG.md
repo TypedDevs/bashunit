@@ -34,6 +34,7 @@ These problems were already there, but the run could end with exit code 0.
 - Several paths with a test name or a line, such as `a_test.sh::test_one b_test.sh:12`, each select from their own file. Only the last one counted, and for every file, so other tests ran than the ones you asked for. A name that matches no test now fails the run (#1568)
 - On Bash 3.0, `--strict` fails a test when a command in one of its hooks fails, and `--coverage-diff` rejects a git ref that does not exist (#1549)
 - On Bash 3.0, tests with `::1::` in their name run. They were left out without a message (#1567)
+- With `--output tap`, a test that fails after `bashunit::skip` is `not ok`. It was `ok` with `# SKIP`, so a TAP reader took it for a skipped test (#1581)
 - `--output tap` ends with exit code 1 when no test ran, and with `--fail-on-flaky` when a test was flaky, like the other formats. It ended with 0 (#1581)
 
 #### Failures that parallel runs hid
@@ -134,6 +135,8 @@ These problems were already there, but the run could end with exit code 0.
 - `--output tap` keeps a number at the end of a name. `test_http_404` was printed as `Http` (#1570)
 - `--output tap` shows the reason of `bashunit::todo` behind `# TODO`. It was a part of the name (#1576)
 - `--output tap` prints one valid report in a parallel run. Every test had the number 1, the plan was `1..0`, and the lines of two failures could mix (#1581)
+- `--output tap` has one line for each test. A test with a failed assertion and an error was there twice, `--repeat` added a line for each failed test, and `--failures-only` left out all tests (#1581)
+- `prove` and other TAP readers understand the reports. `--output tap` wrote the text of a failure as invalid YAML, where `prove` stopped reading, and `--report-tap` as one long line. Now it stands there line by line, together with what the test printed (#1581)
 - `--pass-with-no-tests` also works with `--output junit` (#1581)
 - The lists of skipped and incomplete tests show backslashes as they are, for example in `C:\new` (#1570)
 - `bashunit watch` reacts to changes for `a_test.sh::test_one` and `a_test.sh:12`, for every path when there are several, and for `src/`, like `bashunit test --watch`. It ran once and then missed them (#1574)

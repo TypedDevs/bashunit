@@ -57,7 +57,7 @@ function test_reports_of_a_test_with_other_bytes_are_complete() {
   assert_contains 'message="Expected &apos;caf�&apos; but got &apos;cafe&apos;"' "$(cat "$dir/r.xml")"
   assert_contains $'from the test\ncaf�' "$(cat "$dir/r.xml")"
   assert_contains "Expected 'caf�'" "$(cat "$dir/r.json")"
-  assert_contains "Expected ''caf�''" "$(cat "$dir/r.tap")"
+  assert_contains "    Expected 'caf�'" "$(cat "$dir/r.tap")"
   assert_contains "caf�" "$(cat "$dir/r.md")"
   assert_contains "caf�" "$(cat "$dir/r.html")"
   assert_not_contains "sed: " "$(cat "$dir/out.txt")"

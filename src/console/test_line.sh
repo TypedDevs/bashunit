@@ -31,7 +31,7 @@ function bashunit::console_results::print_successful_test() {
   line="${line}${_BASHUNIT_RETRY_NOTE:-}"
 
   local full_line=$line
-  if bashunit::env::is_show_execution_time_enabled && ! bashunit::env::is_tap_output_enabled; then
+  if bashunit::env::is_show_execution_time_enabled; then
     bashunit::console_results::format_duration_to_slot "$duration"
     bashunit::str::rpad_to_slot "$line" "$_BASHUNIT_CONSOLE_DURATION_OUT"
     full_line=$_BASHUNIT_STR_RPAD_OUT
@@ -354,10 +354,6 @@ function bashunit::console_results::reason_to_slot() {
   _BASHUNIT_CONSOLE_REASON_OUT=""
   [ -n "$1" ] || return 0
   _BASHUNIT_CONSOLE_REASON_OUT="${_BASHUNIT_COLOR_FAINT}    $1${_BASHUNIT_COLOR_DEFAULT}"
-  # print_tap_line has to tell the reason from the name.
-  if bashunit::env::is_tap_output_enabled; then
-    _BASHUNIT_CONSOLE_REASON_OUT=$'\n'"$_BASHUNIT_CONSOLE_REASON_OUT"
-  fi
 }
 
 function bashunit::console_results::print_skipped_test() {
@@ -404,7 +400,7 @@ function bashunit::console_results::print_risky_test() {
   line="${_BASHUNIT_COLOR_RISKY}⚠ Risky${_BASHUNIT_COLOR_DEFAULT}: $test_name${_BASHUNIT_TEST_ROW:-}"
 
   local full_line=$line
-  if bashunit::env::is_show_execution_time_enabled && ! bashunit::env::is_tap_output_enabled; then
+  if bashunit::env::is_show_execution_time_enabled; then
     bashunit::console_results::format_duration_to_slot "$duration"
     bashunit::str::rpad_to_slot "$line" "$_BASHUNIT_CONSOLE_DURATION_OUT"
     full_line=$_BASHUNIT_STR_RPAD_OUT

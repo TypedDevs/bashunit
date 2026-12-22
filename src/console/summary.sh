@@ -152,7 +152,7 @@ function bashunit::console_results::render_result() {
   fi
 
   if bashunit::env::is_tap_stream_enabled; then
-    printf "1..%d\n" "$_BASHUNIT_TOTAL_TESTS_COUNT"
+    printf "1..%d\n" "${#_BASHUNIT_REPORTS_TEST_NAMES[@]}"
   fi
 
   # The totals live in the document that the run prints, so this only resolves

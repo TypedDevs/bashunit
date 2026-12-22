@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# The output primitive every result line goes through, and its TAP variant.
+# The output primitive every result line goes through.
 
 _BASHUNIT_TOTAL_TESTS_COUNT=0
 
@@ -17,7 +17,7 @@ function bashunit::console_results::print_in_one_piece() {
   printf '%s\n' "$1"
 }
 
-# Emit one progress entry in verbose, simple or TAP mode. Rendering stays in
+# Emit one progress entry in verbose or simple mode. Rendering stays in
 # console code so state owns counters and payloads without a parallel call cycle.
 # Arguments are the test type and an already formatted line.
 function bashunit::console_results::print_line() {
@@ -29,11 +29,6 @@ function bashunit::console_results::print_line() {
   bashunit::state::add_test_output "$type" "$line"
 
   if bashunit::env::is_no_progress_enabled; then
-    return
-  fi
-
-  if bashunit::env::is_tap_stream_enabled; then
-    bashunit::console_results::print_tap_line "$type" "$line"
     return
   fi
 
@@ -71,62 +66,4 @@ function bashunit::console_results::print_line() {
       printf "%s" "$char"
     fi
   fi
-}
-
-
-function bashunit::console_results::print_tap_line() {
-  local type=$1
-  local line=$2
-
-  local clean_line
-  clean_line=$(printf "%s" "$line" | sed 's/\x1B\[[0-9;]*[mK]//g')
-  local test_name="${clean_line#*: }"
-  test_name="${test_name%%$'\n'*}"
-
-  # Escape # in TAP descriptions so a test title cannot introduce SKIP or TODO.
-  # The directives appended below are intentional.
-  local tap_name
-  tap_name=$(bashunit::reports::__tap_description "$test_name")
-
-  case "$type" in
-  successful)
-    printf "ok %d - %s\n" "$_BASHUNIT_TOTAL_TESTS_COUNT" "$tap_name"
-    ;;
-  failure | failed | failed_snapshot | error)
-    printf "not ok %d - %s\n" "$_BASHUNIT_TOTAL_TESTS_COUNT" "$tap_name"
-    local detail_line
-    printf "  ---\n"
-    while IFS= read -r detail_line; do
-      case "$detail_line" in
-      '' | *"Failed:"* | *"Error:"*) continue ;;
-      esac
-      printf "  %s\n" "${detail_line#    }"
-    done <<< "$clean_line"
-    printf "  ...\n"
-    ;;
-  skipped | incomplete)
-    local reason="" directive=SKIP
-    if [ "${clean_line#*$'\n'}" != "$clean_line" ]; then
-      reason=${clean_line#*$'\n'    }
-      reason=${reason//$'\n'/ }
-    fi
-    if [ "$type" = incomplete ]; then
-      directive=TODO reason=${reason:-incomplete}
-    fi
-    printf "ok %d - %s # %s%s\n" \
-      "$_BASHUNIT_TOTAL_TESTS_COUNT" "$tap_name" "$directive" "${reason:+ $reason}"
-    ;;
-  snapshot)
-    printf "ok %d - %s # snapshot\n" \
-      "$_BASHUNIT_TOTAL_TESTS_COUNT" "$tap_name"
-    ;;
-  risky)
-    printf "ok %d - %s # RISKY no assertions\n" \
-      "$_BASHUNIT_TOTAL_TESTS_COUNT" "$tap_name"
-    ;;
-  *)
-    printf "not ok %d - %s\n" \
-      "$_BASHUNIT_TOTAL_TESTS_COUNT" "$tap_name"
-    ;;
-  esac
 }
