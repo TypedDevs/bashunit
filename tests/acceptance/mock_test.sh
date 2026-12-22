@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-#
-# Make sure that the `bashunit::runner::clear_mocks()` is being called,
-# removing the mocks and spies from the first test
-#
+# The mocks and spies of the first test must be gone in the second.
 function test_runner_clear_mocks_first() {
   bashunit::mock ls echo foo
   assert_same "foo" "$(ls)"

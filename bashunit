@@ -24,8 +24,9 @@ function _check_bash_version() {
   # Compare against the declared minimum, minor included: comparing only the
   # major would accept any 3.x whatever the floor says.
   local major minor min_major min_minor
-  IFS=. read -r major minor <<<"$current_version"
-  IFS=. read -r min_major min_minor <<<"$BASHUNIT_MIN_BASH_VERSION"
+  # `builtin`: a test that mocks `read` can start another bashunit.
+  IFS=. builtin read -r major minor <<<"$current_version"
+  IFS=. builtin read -r min_major min_minor <<<"$BASHUNIT_MIN_BASH_VERSION"
   # Keep leading digits only, so a suffixed version (3.2.57(1)-release) compares.
   major=${major%%[!0-9]*}
   minor=${minor%%[!0-9]*}

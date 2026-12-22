@@ -13,7 +13,8 @@ function bashunit::runner::end_test() {
     _BASHUNIT_RUNNER_CLEANING_UP=true
     bashunit::runner::cleanup_on_exit "$_BASHUNIT_RUNNER_EXIT_FILE" "$1"
   fi
-  exit "$1"
+  # A test can mock `exit` as well.
+  builtin exit "$1"
 }
 
 # Runs tear_down and writes the result of the test, once.
@@ -372,17 +373,6 @@ function bashunit::runner::record_test_hook_failure() {
   bashunit::state::set_test_hook_message "$hook_message"
 
   return "$status"
-}
-
-function bashunit::runner::clear_mocks() {
-  if [ "${#_BASHUNIT_MOCKED_FUNCTIONS[@]}" -eq 0 ]; then
-    return
-  fi
-
-  local i
-  for i in "${!_BASHUNIT_MOCKED_FUNCTIONS[@]}"; do
-    bashunit::unmock "${_BASHUNIT_MOCKED_FUNCTIONS[$i]:-}"
-  done
 }
 
 # File teardown stays pending until its dispatcher finishes or is interrupted.

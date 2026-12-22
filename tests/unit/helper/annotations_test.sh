@@ -283,7 +283,9 @@ function metadata_index_read_failure() {
 }
 
 function test_index_setup_failure_keeps_metadata_available_and_cleans_partial_entries() {
-  bashunit::mock read metadata_index_read_failure
+  # Not bashunit::mock: its double leaves the reads of bashunit alone.
+  # shellcheck disable=SC2329 # called by the functions under test
+  function read() { metadata_index_read_failure "$@"; }
   build_indexed_map "# @timeout 3
 # @data_provider first_rows
 ${FN}() { :; }"

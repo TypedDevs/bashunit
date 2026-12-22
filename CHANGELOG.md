@@ -29,6 +29,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - `assert_matches` and `assert_not_matches` treat an empty value as one empty line, so `^$` and `.*` match it (#1474)
 - `assert_less_than`, `assert_greater_than` and their `_or_equal_` forms compare decimals and reject non-numeric values with one usage error. `assert_array_length` and `assert_line_count` do the same for non-numeric expected values (#1473)
 - `bashunit::mock` with a here-string or here-document returns the text literally, including `$`, backticks and quotes. Drop any `\"`, `\$` or `\\` workarounds. To expand `$1` or variables at call time, use `bashunit::mock <command> <implementation>` (#1470)
+- A test can mock `read` without hanging the run. The loops of bashunit called the mock too and never ended, for example in a file with a `tear_down`
 
 #### Failure output and report paths
 
