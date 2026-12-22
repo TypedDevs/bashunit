@@ -221,6 +221,24 @@ With `bashunit::assert_once`, the footer names the first failure the custom asse
 
 For an assertion split over several lines with `\`, Bash 3 names one of its later lines and Bash 4 and newer name the first one. Keep an assertion on one line when a snapshot records its failure.
 
+## Assertions in a loop or a subshell
+
+Bash runs the loop behind a pipe in a subshell, a copy of the shell that ends with the loop. The assertions of a test or a hook also count in there, in `( ... )` and in a background job that the test waits for:
+
+```bash
+function test_every_script_is_executable() {
+  find bin -type f | while read -r file; do
+    assert_is_file_executable "$file"
+  done
+}
+```
+
+After a failure in a subshell, the test goes on with the assertions behind it.
+
+An assertion does not count when something takes its output, as in `$(assert_same 1 2)`, `( ... ) >log.txt` or `{ ...; } | sort`. This way a test can look at the text of a failure. For your own assertions, use [`assert_assertion_fails`](/custom-asserts#testing-your-custom-assertions).
+
+A subshell cannot change the variables of the test. When the lines behind the loop need them, redirect the input and leave out the pipe: `while read -r file; do ...; done < <(find bin -type f)`.
+
 ## Shell errors in a test
 
 A test fails when the shell reports an error while it runs, such as a missing command or file. It does so even when the test goes on and its assertions pass:

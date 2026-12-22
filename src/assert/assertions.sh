@@ -12,6 +12,9 @@ _BASHUNIT_ASSERT_INNER_PASSED_OUT=0
 # assert on what an assertion did *not* say, which no assertion can express.
 _BASHUNIT_ASSERT_INNER_OUTPUT_OUT=""
 
+# Tells the files of several captures apart.
+_BASHUNIT_ASSERT_CAPTURES=0
+
 ##
 # Runs an assertion in isolation and reports what it did, without letting it
 # touch the calling test.
@@ -33,6 +36,11 @@ _BASHUNIT_ASSERT_INNER_OUTPUT_OUT=""
 # Arguments: $1.. - the assertion and its arguments
 ##
 function bashunit::assert::_capture() {
+  _BASHUNIT_ASSERT_CAPTURES=$((_BASHUNIT_ASSERT_CAPTURES + 1))
+  # The assertion can use a pipe as well.
+  local _BASHUNIT_STATE_SUBSHELL_SEEN=0 _BASHUNIT_STATE_SUBSHELL_DEPTH=$BASH_SUBSHELL
+  local _BASHUNIT_STATE_SUBSHELL_FILE="${_BASHUNIT_STATE_SUBSHELL_FILE}_${BASH_SUBSHELL}_$_BASHUNIT_ASSERT_CAPTURES"
+  local _BASHUNIT_STATE_OUTPUT=/dev/null
   local _BASHUNIT_TEST_FAILURE_LINE=""
   local before_passed=$_BASHUNIT_ASSERTIONS_PASSED
   local before_failed=$_BASHUNIT_ASSERTIONS_FAILED
@@ -46,6 +54,7 @@ function bashunit::assert::_capture() {
   local before_once_active=$_BASHUNIT_ASSERT_ONCE_ACTIVE
   local before_once_frame=$_BASHUNIT_ASSERT_ONCE_FRAME
   local before_once_abs=$_BASHUNIT_ASSERT_ONCE_ABS
+  local before_once_depth=$_BASHUNIT_ASSERT_ONCE_DEPTH
   local before_once_label=$_BASHUNIT_ASSERT_ONCE_LABEL
   local before_once_actual=$_BASHUNIT_ASSERT_ONCE_ACTUAL
   local before_once_failed=$_BASHUNIT_ASSERT_ONCE_FAILED
@@ -65,6 +74,7 @@ function bashunit::assert::_capture() {
   # Settle a marker the captured assertion opened, so its single verdict is
   # visible in the counters read below.
   bashunit::assert::once_flush >/dev/null 2>&1
+  bashunit::state::collect_from_subshells
 
   bashunit::state::plain_output_to_slot "$_BASHUNIT_TEST_OUTPUT"
   bashunit::str::strip_ansi_to_slot "$_BASHUNIT_STATE_PLAIN_OUTPUT_OUT"
@@ -92,6 +102,7 @@ function bashunit::assert::_capture() {
 
   _BASHUNIT_ASSERT_ONCE_FRAME=$before_once_frame
   _BASHUNIT_ASSERT_ONCE_ABS=$before_once_abs
+  _BASHUNIT_ASSERT_ONCE_DEPTH=$before_once_depth
   _BASHUNIT_ASSERT_ONCE_LABEL=$before_once_label
   _BASHUNIT_ASSERT_ONCE_ACTUAL=$before_once_actual
   _BASHUNIT_ASSERT_ONCE_FAILED=$before_once_failed

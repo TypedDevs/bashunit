@@ -20,21 +20,6 @@ function bashunit::assert::should_skip() {
   bashunit::env::is_stop_on_assertion_failure_enabled && ((_BASHUNIT_ASSERTION_FAILED_IN_TEST))
 }
 
-# The file that takes the errors of the running hook, or of the test file while it
-# loads, or "test" in a test, which keeps its output open as descriptor 5.
-_BASHUNIT_ASSERT_OUTPUT=""
-
-# Whether an error message ends up in the output of the test or hook, and not in
-# something that captures it. Compares descriptors: on macOS, a path and a descriptor
-# of the same file are on different devices.
-function bashunit::assert::prints_to_output() {
-  case "$_BASHUNIT_ASSERT_OUTPUT" in
-  "") return 1 ;;
-  test) [ /dev/fd/2 -ef /dev/fd/5 ] ;;
-  *) [ /dev/fd/2 -ef /dev/fd/6 ] 6<"$_BASHUNIT_ASSERT_OUTPUT" ;;
-  esac
-}
-
 _BASHUNIT_ASSERT_USAGE_MARKED=false
 
 # Emits a machine-detectable assertion usage error for an argument of the wrong
@@ -53,7 +38,7 @@ function bashunit::assert::usage_error_detail() {
   # at the start of a line: elsewhere, a text quotes it. What captures the message
   # gets it as it is.
   local line_end=""
-  if bashunit::assert::prints_to_output; then
+  if bashunit::state::prints_to_output 2; then
     line_end=$'\n'
   fi
   printf '%sbashunit: assertion usage error: %s %s\n' "$line_end" "$1" "$2" >&2

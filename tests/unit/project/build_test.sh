@@ -350,9 +350,9 @@ function test_built_binary_contains_no_source_lines() {
   assert_equals "0" "$(grep -c '^source ' "$build_dir/bashunit")"
 }
 
-# The branch before errors suggested the name that was meant (#1571) built to 747260
-# bytes, 6404 under the 736 KiB step; keep the 32 KiB growth steps.
-function test_built_binary_stays_below_768_kib() {
+# The branch before assertions in a subshell counted (#1578) built to 781831 bytes,
+# 4601 under the 768 KiB step; keep the 32 KiB growth steps.
+function test_built_binary_stays_below_800_kib() {
   if ! build_optimizer_is_available; then
     bashunit::skip "shfmt and jq are required for standalone optimization"
     return
@@ -365,7 +365,7 @@ function test_built_binary_stays_below_768_kib() {
 
   local bytes
   bytes=$(wc -c <"$build_dir/bashunit" | tr -d ' ')
-  assert_less_or_equal_than 786432 "$bytes"
+  assert_less_or_equal_than 819200 "$bytes"
 }
 
 function test_build_assert_valid_syntax_rejects_broken_file() {
