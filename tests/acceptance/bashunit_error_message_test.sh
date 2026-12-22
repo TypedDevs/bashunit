@@ -138,6 +138,25 @@ function provide_unfinished_lines() {
   bashunit::data_set 'printf "Step 1: go "' "Step 1: go "
 }
 
+# @data_provider provide_unfinished_lines
+function test_text_in_front_of_a_failure_does_not_repeat_the_failure() {
+  _file a_test.sh 'function test_unfinished_failure() {' "  $1" '  assert_same 1 2' '}'
+
+  _run --no-parallel a_test.sh
+
+  assert_contains $'|    at a_test.sh:3\n|    Output:\n|      '"$2"$'\n|    Source:\n' "$OUTPUT"
+}
+
+# These words also mark the results in the output of a test.
+function test_a_failure_keeps_a_text_with_the_words_of_a_result() {
+  _file a_test.sh 'function test_words() { assert_same "[failed] a [skipped] b [incomplete] c" "x"; }'
+
+  _run --no-parallel a_test.sh
+
+  assert_contains "    Expected '[failed] a [skipped] b [incomplete] c'"$'\n' "$OUTPUT"
+  assert_not_contains "Output:" "$OUTPUT"
+}
+
 function test_the_progress_of_simple_mode_does_not_hide_the_place() {
   _file a_test.sh 'function test_simple_error() {' '  assert_same 1 2' '  nope_after' '}'
 
@@ -169,6 +188,33 @@ function test_a_real_error_counts_next_to_an_equal_quoted_one() {
   assert_contains "✗ Failed: Quoted and real" "$OUTPUT"
   _assert_error "Quoted and real" "nope_same: command not found" "at ./lib.sh:2"
   assert_not_contains "Output:" "$OUTPUT"
+}
+
+function test_the_same_wrong_use_twice_shows_once_as_the_error() {
+  _file a_test.sh 'function test_wrong_in_a_loop() {' '  for i in 1 2; do assert_same 1; done' '}'
+
+  _run --no-parallel a_test.sh
+
+  _assert_error "Wrong in a loop" "assert_same expects 2 arguments (expected, actual), got 1" "at a_test.sh:2" \
+    "Output:" "  bashunit: assertion usage error: assert_same expects 2 arguments (expected, actual), got 1"
+}
+
+function test_a_line_that_ends_with_a_colon_is_not_the_error() {
+  _file a_test.sh 'function test_prompt() {' "  printf 'Password: '" '  return 5' '}'
+
+  _run --no-parallel a_test.sh
+
+  _assert_error "Prompt" "The last command of the test failed with exit code 5" "at a_test.sh:1" "Output:" \
+    "  Password: "
+}
+
+function test_a_failed_check_of_an_assertion_shows_its_message_without_internals() {
+  _file a_test.sh 'function test_check() { assert_assertion_fails_with "nope" assert_same 1 2; }'
+
+  _run --no-parallel a_test.sh
+
+  assert_contains $'✗ Failed: Check\n    Expected \x27✗ Failed: Check' "$OUTPUT"
+  assert_not_contains "[failed]" "$OUTPUT"
 }
 
 # @data_provider provide_exits

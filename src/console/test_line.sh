@@ -303,20 +303,27 @@ function bashunit::console_results::print_risky_test() {
 
 _BASHUNIT_CONSOLE_INDENTED_OUT=""
 
-# Indents an output below its "Output:" label. It joins the lines once, because on
-# Bash 3 appending them one by one takes seconds for a long output.
-function bashunit::console_results::indent_output_to_slot() {
-  local output_line count=1 lines
+# Indents every line of a text. It joins the lines once, because on Bash 3
+# appending them one by one takes seconds for a long text.
+# Arguments: $1 - the text, $2 - the indentation
+function bashunit::console_results::indent_to_slot() {
+  local line count=0 lines
   lines=()
-  lines[0]="    ${_BASHUNIT_COLOR_FAINT}Output:${_BASHUNIT_COLOR_DEFAULT}"
-  while IFS= read -r output_line; do
-    lines[count]="      $output_line"
+  while IFS= read -r line; do
+    lines[count]="$2$line"
     count=$((count + 1))
   done <<EOF
 $1
 EOF
   local IFS=$'\n'
   _BASHUNIT_CONSOLE_INDENTED_OUT="${lines[*]}"
+}
+
+# Indents an output below its "Output:" label.
+function bashunit::console_results::indent_output_to_slot() {
+  local label="    ${_BASHUNIT_COLOR_FAINT}Output:${_BASHUNIT_COLOR_DEFAULT}"
+  bashunit::console_results::indent_to_slot "$1" "      "
+  _BASHUNIT_CONSOLE_INDENTED_OUT="$label"$'\n'"$_BASHUNIT_CONSOLE_INDENTED_OUT"
 }
 
 # The last error without its output, which is how the summary repeats it.
@@ -337,9 +344,9 @@ function bashunit::console_results::print_error_test() {
     location=$_BASHUNIT_CONSOLE_LOCATION_OUT
   fi
 
-  local next_line=$'\n    '
   local line="${_BASHUNIT_COLOR_FAILED}✗ Error${_BASHUNIT_COLOR_DEFAULT}: ${test_name}"
-  line="$line$next_line${_BASHUNIT_COLOR_BOLD}${error//$'\n'/$next_line}${_BASHUNIT_COLOR_DEFAULT}$location"
+  bashunit::console_results::indent_to_slot "${_BASHUNIT_COLOR_BOLD}$error${_BASHUNIT_COLOR_DEFAULT}" "    "
+  line="$line"$'\n'"$_BASHUNIT_CONSOLE_INDENTED_OUT$location"
   _BASHUNIT_CONSOLE_ERROR_OUT=$line
 
   if [ -n "$raw_output" ] && bashunit::env::is_show_output_on_failure_enabled; then

@@ -15,6 +15,19 @@ function run_bashunit() {
   ./bashunit --env "$TEST_ENV_FILE" "$@"
 }
 
+# Runs a command and writes the CPU seconds that it took into CPU_SECONDS. For time
+# limits: in a parallel run of the whole suite, a test mostly waits for its turn, so
+# the time on the clock says little about its speed.
+function measure_cpu() {
+  local TIMEFORMAT=%U file status=0
+  file="$(bashunit::temp_file cpu_seconds)"
+  { time "$@" 2>&9 9>&-; } 9>&2 2>"$file" || status=$?
+  CPU_SECONDS="$(cat "$file")"
+  # In some languages it has a decimal comma.
+  CPU_SECONDS="${CPU_SECONDS/,/.}"
+  return "$status"
+}
+
 function mock_non_existing_fn() {
   return 127
 }

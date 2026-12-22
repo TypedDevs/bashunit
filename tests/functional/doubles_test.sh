@@ -11,6 +11,17 @@ function provide_multiline_spy_arguments() {
   bashunit::data_set $'\nfirst\nsecond\n'
 }
 
+# Bash 3.0 doubled this byte when it split a text.
+function test_spy_keeps_a_control_byte_next_to_an_escape() {
+  local text=$'5%\001b\n\001c'
+  bashunit::spy control_byte_spy
+
+  control_byte_spy "$text"
+
+  assert_have_been_called_with control_byte_spy "$text"
+  assert_have_been_called_with_any control_byte_spy "$text"
+}
+
 # @data_provider provide_multiline_spy_arguments
 function test_spy_preserves_a_multiline_argument_as_one_call() {
   bashunit::spy multiline_argument_spy
@@ -68,6 +79,36 @@ function test_spy_commands_called_when_executing_a_script() {
   assert_have_been_called ps
   assert_have_been_called awk
   assert_have_been_called head
+}
+
+function test_spy_records_every_line_of_an_argument_of_a_script() {
+  if [[ "${BASH_VERSINFO[0]}" -eq 3 ]]; then
+    bashunit::skip "Spies do not reach external scripts on Bash 3.x"
+    return
+  fi
+  local text=$'one\n\n100% two\n'
+  bashunit::spy ps
+
+  bash -c 'ps "$1" b' _ "$text"
+
+  assert_have_been_called_with ps "$text b"
+  assert_have_been_called_with_args ps "$text" b
+}
+
+# On Bash 3, recording such a call took minutes.
+function test_spy_with_a_long_argument_is_fast() {
+  local text i
+  text="$(for ((i = 1; i <= 2000; i++)); do echo "$i: 100% of a text"; done)"
+  bashunit::spy curl
+
+  measure_cpu curl -d "$text"
+  assert_less_than 5 "$CPU_SECONDS"
+
+  measure_cpu assert_have_been_called_with curl "-d $text"
+  assert_less_than 5 "$CPU_SECONDS"
+  assert_have_been_called_with_any curl "-d $text"
+  assert_have_been_called_nth_with 1 curl "-d $text"
+  assert_have_been_called_with_args curl -d "$text"
 }
 
 function test_spy_commands_called_when_executing_a_sourced_function() {

@@ -396,3 +396,21 @@ function test_successful_assert_exec_interactive_prompt_flow() {
     --stdout-not-contains "Delphi" \
     --exit 0)"
 }
+
+# On Bash 3 a text of this size took minutes.
+function test_assertions_are_fast_for_a_long_text() {
+  local text="one line of a long text that a command printed" _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    text="$text"$'\n'"$text"
+  done
+
+  measure_cpu assert_contains "a long text" "$text"
+  assert_less_than 5 "$CPU_SECONDS"
+
+  measure_cpu assert_line_count 4096 "$text"
+  assert_less_than 5 "$CPU_SECONDS"
+}
+
+function test_assert_line_count_counts_escaped_and_blank_lines() {
+  assert_empty "$(assert_line_count 6 $'one\\ntwo\n\n\\n\nlast')"
+}

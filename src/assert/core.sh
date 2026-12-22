@@ -116,8 +116,13 @@ _BASHUNIT_ASSERT_JOINED_OUT=""
 function bashunit::assert::join_to_slot() {
   local IFS=$'\n'
   local joined="$*"
-  while [ "$joined" != "${joined%$'\n'}" ]; do
-    joined="${joined%$'\n'}"
+  # Asked with `case`: on Bash 3 the expansion takes seconds for a long text that
+  # does not end with a newline.
+  while :; do
+    case "$joined" in
+    *$'\n') joined="${joined%$'\n'}" ;;
+    *) break ;;
+    esac
   done
   _BASHUNIT_ASSERT_JOINED_OUT=$joined
 }
@@ -1376,6 +1381,29 @@ function assert_within_delta() {
   bashunit::state::add_assertions_passed
 }
 
+_BASHUNIT_ASSERT_LINE_COUNT_OUT=0
+
+# Counts each line, plus each literal "\n" (backslash-n) escape in it, which counts
+# as an extra line break. Not in the assertion, where a mocked `read` would answer.
+function bashunit::assert::_count_lines_to_slot() {
+  local line count=0
+  while IFS= read -r line; do
+    count=$((count + 1))
+    while :; do
+      case "$line" in
+      *\\n*)
+        line="${line#*\\n}"
+        count=$((count + 1))
+        ;;
+      *) break ;;
+      esac
+    done
+  done <<EOF
+$1
+EOF
+  _BASHUNIT_ASSERT_LINE_COUNT_OUT=$count
+}
+
 function assert_line_count() {
   bashunit::assert::should_skip && return 0
   if [ "$#" -lt 2 ]; then
@@ -1402,22 +1430,10 @@ function assert_line_count() {
   local input_str
   input_str=$(builtin printf '%s\n' ${input_arr+"${input_arr[@]}"})
 
-  if [ -z "$input_str" ]; then
-    local actual=0
-  else
-    # Count lines without forking: one line plus each real newline, plus each
-    # literal "\n" (backslash-n) escape, which counts as an extra line break.
-    local actual=1
-    local _rest="$input_str"
-    while [ "$_rest" != "${_rest#*$'\n'}" ]; do
-      _rest="${_rest#*$'\n'}"
-      actual=$((actual + 1))
-    done
-    _rest="$input_str"
-    while [ "$_rest" != "${_rest#*\\n}" ]; do
-      _rest="${_rest#*\\n}"
-      actual=$((actual + 1))
-    done
+  local actual=0
+  if [ -n "$input_str" ]; then
+    bashunit::assert::_count_lines_to_slot "$input_str"
+    actual=$_BASHUNIT_ASSERT_LINE_COUNT_OUT
   fi
 
   if [ "$expected" != "$actual" ]; then

@@ -6,8 +6,11 @@
 # drops trailing newlines) without the two forks. Result in _snapshot_normalized.
 function bashunit::snapshot::normalize_actual() {
   local normalized="${1//$'\r'/}"
-  while [ "${normalized%$'\n'}" != "$normalized" ]; do
-    normalized="${normalized%$'\n'}"
+  while :; do
+    case "$normalized" in
+    *$'\n') normalized="${normalized%$'\n'}" ;;
+    *) break ;;
+    esac
   done
   _snapshot_normalized=$normalized
 }

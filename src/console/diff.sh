@@ -36,13 +36,10 @@ function bashunit::console_results::render_diff() {
 # lines. Used to keep the inline quoted value on one line when a diff follows.
 ##
 function bashunit::console_results::first_line_ellipsis() {
-  local text=$1
-  local first="${text%%$'\n'*}"
-  if [ "$first" != "$text" ]; then
-    printf '%s…' "$first"
-  else
-    printf '%s' "$text"
-  fi
+  case "$1" in
+  *$'\n'*) printf '%s…' "${1%%$'\n'*}" ;;
+  *) printf '%s' "$1" ;;
+  esac
 }
 
 

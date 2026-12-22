@@ -146,26 +146,20 @@ function test_extract_subshell_type_strips_brackets_into_slot() {
   assert_same "failed" "$_BASHUNIT_RUNNER_TYPE_OUT"
 }
 
-function test_format_subshell_output_strips_type_and_expands_markers() {
-  bashunit::runner::format_subshell_output "[failed] line1[skipped]line2[incomplete]line3"
+function test_extract_assertion_runtime_output_keeps_the_text_in_front_of_a_failure() {
+  local newline=$'\n' actual
+  local failure="✗ Failed: Example${newline}    Expected '1'${newline}    but got  '2'"
 
-  local expected
-  expected=$' line1\nline2\nline3'
-  assert_same "$expected" "$_BASHUNIT_RUNNER_OUTPUT_OUT"
+  actual="$(bashunit::runner::extract_assertion_runtime_output \
+    "Loading${newline}Deploying... ${failure}${newline}end" "$failure")"
+
+  assert_same "Loading${newline}Deploying... ${newline}end" "$actual"
 }
 
 # Regression for #674: caller-named locals must not be silently corrupted by
 # the helpers. With the global-slot return pattern the helper never touches
 # caller-named variables, so a caller can freely use natural names (e.g.
 # `subshell_output`, `test_execution_result`) without any shadowing risk.
-function test_format_subshell_output_does_not_touch_caller_locals() {
-  local subshell_output="raw"
-  bashunit::runner::format_subshell_output "[failed] formatted"
-
-  assert_same " formatted" "$_BASHUNIT_RUNNER_OUTPUT_OUT"
-  assert_same "raw" "$subshell_output"
-}
-
 function test_extract_subshell_type_does_not_touch_caller_locals() {
   local subshell_output="[failed] payload"
   bashunit::runner::extract_subshell_type "$subshell_output"

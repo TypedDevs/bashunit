@@ -135,6 +135,21 @@ function bashunit::runner::has_shell_error_text() {
   return 1
 }
 
+_BASHUNIT_RUNNER_ERROR_LINE_OUT=""
+_BASHUNIT_RUNNER_ERROR_LEAD_OUT=""
+
+# A test can print a long text and not end the line before the error. On Bash 3,
+# searching such a line takes seconds, so its start is split off.
+# Arguments: $1 - the line of the error
+function bashunit::runner::_split_long_lead() {
+  _BASHUNIT_RUNNER_ERROR_LINE_OUT=$1
+  _BASHUNIT_RUNNER_ERROR_LEAD_OUT=""
+  if [ "${#1}" -gt 4096 ] && bashunit::runner::has_shell_error_prefix "${1:${#1}-4096}"; then
+    _BASHUNIT_RUNNER_ERROR_LINE_OUT=${1:${#1}-4096}
+    _BASHUNIT_RUNNER_ERROR_LEAD_OUT=${1:0:${#1}-4096}
+  fi
+}
+
 # Sets _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT to the first line of $1 that is an error
 # of the shell. Extracted from that line, not from the whole capture: a test can
 # fail an assertion as well, and that text stands before the error.
@@ -151,7 +166,8 @@ function bashunit::runner::_scan_diagnostic_lines() {
     esac
     if bashunit::runner::has_shell_error_prefix "$line" &&
       bashunit::runner::has_shell_error_text "$line"; then
-      _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT="${line#*: }"
+      bashunit::runner::_split_long_lead "$line"
+      _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT="${_BASHUNIT_RUNNER_ERROR_LINE_OUT#*: }"
       [ "${2:-}" = last ] || return 0
     fi
   done <<EOF
@@ -162,7 +178,6 @@ EOF
 _BASHUNIT_RUNNER_ERROR_TEXT_OUT=""
 _BASHUNIT_RUNNER_ERROR_LOCATION_OUT=""
 _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT=""
-_BASHUNIT_RUNNER_ERROR_LEAD_OUT=""
 
 # Splits an error of the shell into what went wrong and where. For
 # "deploy.sh: line 3: kubectl: command not found" that is "kubectl: command not
@@ -175,12 +190,18 @@ function bashunit::runner::locate_error() {
   _BASHUNIT_RUNNER_ERROR_LOCATION_OUT=""
   _BASHUNIT_RUNNER_ERROR_LEAD_OUT=""
 
+  # The wrong use of an assertion names no place, and its line is already gone.
+  local searching=true
+  if [ -z "$error" ] || [ "$_BASHUNIT_RUNNER_USAGE_ERROR_OUT" = true ]; then
+    searching=false
+  fi
+
   local line count=0 position="" lines
   lines=()
   while IFS= read -r line; do
-    if [ -z "$position" ] && [ "$line" != "$error" ] && [ "${line#*: }" = "$error" ]; then
-      position=$count
-    fi
+    case "$searching $line" in
+    "true "*": $error") position=$count searching=false ;;
+    esac
     lines[count]=$line
     count=$((count + 1))
   done <<EOF
@@ -206,11 +227,9 @@ EOF
 # test printed before without ending the line.
 # Arguments: $1 - the line, $2 - the test file
 function bashunit::runner::_split_diagnostic() {
-  local line=$1 far_lead=""
-  if [ "${#line}" -gt 4096 ]; then
-    far_lead=${line:0:${#line}-4096}
-    line=${line:${#line}-4096}
-  fi
+  bashunit::runner::_split_long_lead "$1"
+  local line=$_BASHUNIT_RUNNER_ERROR_LINE_OUT far_lead=$_BASHUNIT_RUNNER_ERROR_LEAD_OUT
+  _BASHUNIT_RUNNER_ERROR_LEAD_OUT=""
 
   local word head="" number="" text=""
   for word in "line " "${_BASHUNIT_RUNNER_LINE_WORD# }" "$_BASHUNIT_RUNNER_LINE_BEFORE"; do
@@ -324,37 +343,31 @@ function bashunit::runner::halt_if_stop_on_failure() {
 # Takes the wrong use of an assertion out of an output, into the slots of
 # detect_runtime_error. Returns 1 when there is none.
 function bashunit::runner::_split_usage_error() {
-  local runtime_output=$1
   local usage_prefix="bashunit: assertion usage error: "
-  local usage_marker=$'\n'"$usage_prefix"
-  local usage_before=""
-  local usage_rest
-  case "$runtime_output" in
-  "$usage_prefix"*)
-    usage_rest=${runtime_output#"$usage_prefix"}
-    ;;
-  *"$usage_marker"*)
-    usage_before=${runtime_output%%"$usage_marker"*}
-    usage_rest=${runtime_output#*"$usage_marker"}
-    ;;
+  case $'\n'"$1" in
+  *$'\n'"$usage_prefix"*) ;;
   *) return 1 ;;
   esac
 
-  local usage_error=${usage_rest%%$'\n'*}
-  local usage_after=""
-  if [ "$usage_rest" != "$usage_error" ]; then
-    usage_after=${usage_rest#*$'\n'}
-  fi
-  _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=$usage_error
-  _BASHUNIT_RUNNER_USAGE_ERROR_OUT=true
-  if [ -n "$usage_before" ] && [ -n "$usage_after" ]; then
-    _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT="$usage_before
-$usage_after"
-  elif [ -n "$usage_before" ]; then
-    _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT=$usage_before
-  else
-    _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT=$usage_after
-  fi
+  _BASHUNIT_RUNNER_USAGE_ERROR_OUT=false
+  local line count=0 lines
+  lines=()
+  while IFS= read -r line; do
+    case "$_BASHUNIT_RUNNER_USAGE_ERROR_OUT $line" in
+    "false $usage_prefix"*)
+      _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=${line#"$usage_prefix"}
+      _BASHUNIT_RUNNER_USAGE_ERROR_OUT=true
+      ;;
+    *)
+      lines[count]=$line
+      count=$((count + 1))
+      ;;
+    esac
+  done <<EOF
+$1
+EOF
+  local IFS=$'\n'
+  _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT="${lines[*]-}"
 }
 
 # Writes the detected runtime-error message (empty when none) into
@@ -417,8 +430,8 @@ function bashunit::runner::detect_attempt_error() {
 
   local display_output=$_BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT unquoted
   bashunit::runner::decode_subshell_output "$1"
-  bashunit::runner::format_subshell_output "$_BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT"
-  unquoted="$(bashunit::runner::extract_assertion_runtime_output "$2" "$_BASHUNIT_RUNNER_OUTPUT_OUT")"
+  bashunit::state::plain_output_to_slot "$_BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT"
+  unquoted="$(bashunit::runner::extract_assertion_runtime_output "$2" "$_BASHUNIT_STATE_PLAIN_OUTPUT_OUT")"
   bashunit::runner::detect_runtime_error "$unquoted" "$3"
   _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT=$display_output
 }
@@ -453,7 +466,8 @@ function bashunit::runner::print_verbose_test_summary() {
   local test_file=$1
   local fn_name=$2
   local duration=$3
-  local test_execution_result=$4
+  local raw_text=$4
+  local test_execution_result=$5
 
   if bashunit::env::is_simple_output_enabled; then
     echo ""
@@ -463,9 +477,8 @@ function bashunit::runner::print_verbose_test_summary() {
   printf "%s\n" "File:     $test_file"
   printf "%s\n" "Function: $fn_name"
   printf "%s\n" "Duration: $duration ms"
-  local raw_text=${test_execution_result%%##ASSERTIONS_*}
   [ -n "$raw_text" ] && printf "%s" "Raw text: $raw_text"
-  printf "%s\n" "##ASSERTIONS_${test_execution_result#*##ASSERTIONS_}"
+  printf "%s\n" "$test_execution_result"
   printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '-'
 }
 

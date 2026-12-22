@@ -39,16 +39,31 @@ function bashunit::state::encode_field() {
 }
 
 
+# Like encode_field for a text that can be long. A long one goes to a file of the
+# run and only its name into the result, because reading a long result takes
+# minutes on Bash 3. "@" is no character of base64.
+# Arguments: $1 - the text, $2 - the extension of the file
+function bashunit::state::encode_text() {
+  local marker=${_BASHUNIT_STATE_FAILURE_MARKER:-}
+  # Not readable after a `umask` of the test.
+  if [ "${#1}" -gt 4096 ] && [ -n "$marker" ] &&
+    { builtin printf '%s' "$1" >"$marker.$2"; } 2>/dev/null && [ -r "$marker.$2" ]; then
+    _BASHUNIT_STATE_ENCODED_OUT="@${marker##*/}.$2"
+    return
+  fi
+  bashunit::state::encode_field "$1"
+}
+
 function bashunit::state::export_subshell_context() {
   local encoded_test_output
   local encoded_test_title
   local encoded_test_hook_message
 
-  bashunit::state::encode_field "$_BASHUNIT_TEST_OUTPUT"
+  bashunit::state::encode_text "$_BASHUNIT_TEST_OUTPUT" output
   encoded_test_output=$_BASHUNIT_STATE_ENCODED_OUT
   bashunit::state::encode_field "$_BASHUNIT_TEST_TITLE"
   encoded_test_title=$_BASHUNIT_STATE_ENCODED_OUT
-  bashunit::state::encode_field "$_BASHUNIT_TEST_HOOK_MESSAGE"
+  bashunit::state::encode_text "$_BASHUNIT_TEST_HOOK_MESSAGE" hook
   encoded_test_hook_message=$_BASHUNIT_STATE_ENCODED_OUT
 
   # Emit the encoded result payload with `printf` (a builtin) instead of a

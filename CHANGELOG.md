@@ -47,6 +47,7 @@ These problems were already there, but the run could end with exit code 0.
 
 - A shell error says what went wrong and where, and the summary shows that line of code, for example `kubectl: command not found` at `src/deploy.sh:14`. It named the line of the test function and showed the assertions of the test instead (#1565)
 - Suites with many test files run faster. On Bash 3.2, 100 files with one or two tests each take about 30% less time sequentially and 45% less in parallel. Files with more tests gain less (#1488, #1546)
+- Long texts are fast on Bash 3, which every Mac ships: a test or a hook that prints a lot, a failure with a long text, its reports, and a spy that gets a long argument. There, a passing test that prints 2,000 lines took about 15 seconds of CPU time and now takes 0.2 (#1566)
 - Test help opens with commands to copy for common workflows and groups options by task (#1492)
 - zsh completion describes each `bashunit test` flag with the text of `--help`, and no longer requires a value after `--coverage-report`. Completions, help and the options table in the docs come from one list, `tools/cli-flags.tsv` (#1501)
 - `assert_true` and `assert_false` suggest the `eval ` prefix when a quoted argument with spaces is not a command (#1469)
@@ -84,6 +85,7 @@ These problems were already there, but the run could end with exit code 0.
 - An error prints its output line by line, and what `set_up` prints stays on its own line. It was one long line that held the error twice (#1565)
 - A failed assertion that quotes a shell error, such as the captured output of a script, is no longer reported as an error too (#1565)
 - A test that only ends with a non-zero exit code says so. The reason was empty (#1565)
+- A failure shows a text that contains `[failed]`, `[skipped]` or `[incomplete]` as it is. These words were replaced by a line break (#1566)
 - An error in `set_up_before_script` or `tear_down_after_script` no longer points to a test of another file, and a test file with a syntax error says `Cannot load the file` instead of `Source` (#1565)
 - `at <file>:<line>` under a failure points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
