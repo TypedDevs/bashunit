@@ -156,7 +156,7 @@ function test_successful_assert_empty() {
 
 function test_unsuccessful_assert_empty() {
   assert_same \
-    "$(bashunit::console_results::print_failed_test "Unsuccessful assert empty" "to be empty" "but got " "1")" \
+    "$(bashunit::console_results::print_failed_test "Unsuccessful assert empty" "1" "to be empty")" \
     "$(assert_empty "1")"
 }
 
@@ -168,13 +168,13 @@ function test_assert_same_with_custom_label() {
 
 function test_assert_empty_with_custom_label() {
   assert_same \
-    "$(bashunit::console_results::print_failed_test "my custom label" "to be empty" "but got " "foo")" \
+    "$(bashunit::console_results::print_failed_test "my custom label" "foo" "to be empty")" \
     "$(assert_empty "foo" "my custom label")"
 }
 
 function test_assert_not_empty_with_custom_label() {
   assert_same \
-    "$(bashunit::console_results::print_failed_test "my custom label" "to not be empty" "but got " "")" \
+    "$(bashunit::console_results::print_failed_test "my custom label" "" "to not be empty")" \
     "$(assert_not_empty "" "my custom label")"
 }
 

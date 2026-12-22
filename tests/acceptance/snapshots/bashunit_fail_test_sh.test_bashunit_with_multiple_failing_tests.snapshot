@@ -17,7 +17,7 @@
 |    [90mbut got [0m [1m'2'[0m
 |    [90mat ./tests/acceptance/fixtures/test_bashunit_with_multiple_failing_tests.sh:8[0m
 |    [90mSource:[0m
-|    [90m8:[0m assert_same 1 2
+|  [31m>[0m [90m8:[0m assert_same 1 2
 |    [90m9:[0m assert_same 3 4
 |    Rerun: ./bashunit test --id ./tests/acceptance/fixtures/test_bashunit_with_multiple_failing_tests.sh::test_assert_failing
 

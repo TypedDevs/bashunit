@@ -9,7 +9,7 @@ function test_successful_assert_not_empty() {
 
 function test_unsuccessful_assert_not_empty() {
   assert_same \
-    "$(bashunit::console_results::print_failed_test "Unsuccessful assert not empty" "to not be empty" "but got " "")" \
+    "$(bashunit::console_results::print_failed_test "Unsuccessful assert not empty" "" "to not be empty")" \
     "$(assert_not_empty "")"
 }
 
@@ -78,14 +78,14 @@ function test_unsuccessful_assert_command_available_names_command() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Unsuccessful assert command available names command" \
-      "$command_name" "to be available but was" "not found")" \
+      "$command_name" "to be available, but it was not found")" \
     "$(assert_command_available "$command_name")"
 }
 
 function test_unsuccessful_assert_command_available_with_custom_label() {
   assert_same \
     "$(bashunit::console_results::print_failed_test "my custom label" \
-      "bashunit_command_that_does_not_exist" "to be available but was" "not found")" \
+      "bashunit_command_that_does_not_exist" "to be available, but it was not found")" \
     "$(assert_command_available "bashunit_command_that_does_not_exist" "my custom label")"
 }
 
@@ -188,7 +188,7 @@ function test_unsuccessful_assert_array_length() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test \
-    "Unsuccessful assert array length" "Ubuntu 123 Linux Mint" "to have length 2" "but got 3")" \
+    "Unsuccessful assert array length" "Ubuntu 123 Linux Mint" "to have length 2, but it has 3")" \
     "$(assert_array_length 2 "${distros[@]}")"
 }
 
@@ -260,7 +260,7 @@ function test_successful_assert_line_count_multiline_with_new_lines() {
 function test_unsuccessful_assert_line_count() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
-    "Unsuccessful assert line count" "one_line_string" "to contain number of lines equal to" "10" "but found" "1")" \
+    "Unsuccessful assert line count" "one_line_string" "to have a line count of 10, but it has 1")" \
     "$(assert_line_count 10 "one_line_string")"
 }
 

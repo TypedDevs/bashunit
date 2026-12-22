@@ -162,7 +162,7 @@ function bashunit::runner::write_failure_result_output() {
     source_context=$(bashunit::runner::get_error_source_context "$error_location")
   elif [ -n "$line_number" ] && [ -f "$test_file" ]; then
     source_context=$(bashunit::runner::get_failure_source_context \
-      "$test_file" "$line_number")
+      "$test_file" "$line_number" "$error_msg")
   fi
 
   local failure_block="$test_nr) $test_file${line_number:+:$line_number}"$'\n'"$error_msg"
@@ -210,65 +210,89 @@ function bashunit::runner::get_error_source_context() {
     "$_BASHUNIT_COLOR_FAINT" "${1##*:}" "$_BASHUNIT_COLOR_DEFAULT" "$_BASHUNIT_RUNNER_SOURCE_LINE_OUT"
 }
 
+# Prints the lines of a test with an assertion, and marks the ones that failed. With such a
+# mark, only the two before and the two behind it.
+# Arguments: $1 - test file, $2 - the line where the test starts, $3 - its failures
 function bashunit::runner::get_failure_source_context() {
   local file=$1
   local fn_line=$2
+  local line_text line_num=0 stripped body failed=" " last_failed=0 number
 
-  # One builtin read loop keeps process cost independent of function length.
-  local line_text line_num=0 assert_lines="" stripped trimmed body
-  while IFS= read -r line_text || [ -n "$line_text" ]; do
-    line_num=$((line_num + 1))
-    # Skip everything before the function definition line.
-    if [ "$line_num" -lt "$fn_line" ]; then
-      continue
-    fi
-    # A one-line test closes on its own definition line, so the body lives
-    # there: take its assertion and stop before reaching the next function.
-    if [ "$line_num" -eq "$fn_line" ]; then
-      stripped="${line_text%"${line_text##*[![:space:]]}"}"
-      body="${stripped%\}}"
-      body="${body%"${body##*[![:space:]]}"}"
-      case "$stripped" in
-      *"}")
-        # A closing `}` follows `;` or `&`; one ending `${var}` leaves the body open.
-        case "$body" in
-        *";" | *"&") ;;
-        *) continue ;;
-        esac
-        case "$line_text" in
-        *assert_* | *assert\ *)
-          trimmed="${body#*\{}"
-          trimmed="${trimmed%;}"
-          trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
-          trimmed="${trimmed#"${trimmed%%[![:space:]]*}"}"
-          assert_lines=$'\n'"    ${_BASHUNIT_COLOR_FAINT}${line_num}:${_BASHUNIT_COLOR_DEFAULT} ${trimmed}"
-          ;;
-        esac
-        break
-        ;;
-      *)
-        continue
-        ;;
-      esac
-    fi
-    # Stop at the closing brace of the function (a line that is only `}`).
-    stripped="${line_text#"${line_text%%[![:space:]]*}"}"
-    stripped="${stripped%"${stripped##*[![:space:]]}"}"
-    if [ "$stripped" = "}" ]; then
-      break
-    fi
-    # Collect lines containing assert calls
+  while IFS= read -r line_text; do
     case "$line_text" in
-    *assert_* | *assert\ *)
-      trimmed="${line_text#"${line_text%%[![:space:]]*}"}"
-      assert_lines="$assert_lines"$'\n'"    ${_BASHUNIT_COLOR_FAINT}${line_num}:${_BASHUNIT_COLOR_DEFAULT} ${trimmed}"
+    "    ${_BASHUNIT_COLOR_FAINT}at $file:"[0-9]* | "    ${_BASHUNIT_COLOR_FAINT}in "*" at $file:"[0-9]*)
+      number=${line_text##*"at $file:"}
+      number=${number%%[!0-9]*}
+      failed="$failed$number "
+      # A line that starts with "in" can be in another function.
+      case "$line_text" in
+      "    ${_BASHUNIT_COLOR_FAINT}at "*) [ "$number" -le "$last_failed" ] || last_failed=$number ;;
+      esac
       ;;
     esac
-  done <"$file"
+  done <<EOF
+${3:-}
+EOF
 
-  if [ -n "$assert_lines" ]; then
-    printf '\n    %sSource:%s%s\n' "$_BASHUNIT_COLOR_FAINT" "$_BASHUNIT_COLOR_DEFAULT" "$assert_lines"
-  fi
+  # One builtin read loop keeps process cost independent of function length.
+  local lines marks count=0 indent fn_indent=""
+  lines=() marks=()
+  while IFS= read -r line_text || [ -n "$line_text" ]; do
+    line_num=$((line_num + 1))
+    [ "$line_num" -ge "$fn_line" ] || continue
+    indent="${line_text%%[![:space:]]*}"
+    stripped="${line_text#"$indent"}"
+    stripped="${stripped%"${stripped##*[![:space:]]}"}"
+    if [ "$line_num" -eq "$fn_line" ]; then
+      fn_indent=$indent
+      # A one-line test closes on its own definition line, so the body lives there. A
+      # closing `}` follows `;` or `&`; one ending `${var}` leaves the body open.
+      body="${stripped%\}}"
+      body="${body%"${body##*[![:space:]]}"}"
+      case "$stripped" in *"}") ;; *) continue ;; esac
+      case "$body" in *";" | *"&") ;; *) continue ;; esac
+      body="${body#*\{}"
+      body="${body%;}"
+      body="${body%"${body##*[![:space:]]}"}"
+      case "$stripped" in
+      *assert_* | *assert\ *) lines[0]="$line_num ${body#"${body%%[![:space:]]*}"}" count=1 ;;
+      esac
+      break
+    fi
+    # The closing brace of the function, not the one of a group or in a text.
+    if [ "$stripped" = "}" ] && [ "${#indent}" -le "${#fn_indent}" ] && [ "$line_num" -gt "$last_failed" ]; then
+      break
+    fi
+    case "$failed" in
+    *" $line_num "*) marks[count]=true ;;
+    *)
+      case "$stripped" in
+      *assert_* | *assert\ *) marks[count]="" ;;
+      *) continue ;;
+      esac
+      ;;
+    esac
+    lines[count]="$line_num $stripped"
+    count=$((count + 1))
+  done <"$file"
+  [ "$count" -gt 0 ] || return 0
+
+  local i near any_mark=""
+  for ((i = 0; i < count; i++)); do any_mark="$any_mark${marks[i]:-}"; done
+  printf '\n    %sSource:%s' "$_BASHUNIT_COLOR_FAINT" "$_BASHUNIT_COLOR_DEFAULT"
+  for ((i = 0; i < count; i++)); do
+    near=${marks[i]:-}${marks[i + 1]:-}${marks[i + 2]:-}
+    [ "$i" -lt 1 ] || near=$near${marks[i - 1]:-}
+    [ "$i" -lt 2 ] || near=$near${marks[i - 2]:-}
+    [ -n "$near" ] || [ -z "$any_mark" ] || continue
+    indent="    "
+    if [ -n "${marks[i]:-}" ] && [ "$count" -gt 1 ]; then
+      indent="  ${_BASHUNIT_COLOR_FAILED}>${_BASHUNIT_COLOR_DEFAULT} "
+    fi
+    printf '\n%s%s%s:%s %s' "$indent" "$_BASHUNIT_COLOR_FAINT" "${lines[i]%% *}" \
+      "$_BASHUNIT_COLOR_DEFAULT" "${lines[i]#* }"
+  done
+  printf '\n'
 }
 
 function bashunit::runner::write_skipped_result_output() {
@@ -303,9 +327,11 @@ function bashunit::runner::write_incomplete_result_output() {
   printf '%s) %s:%s\n%s\n' "$test_nr" "$test_file" "$line_number" "$output_msg" >>"$INCOMPLETE_OUTPUT_PATH"
 }
 
+# Arguments: $1 - test file, $2 - function, $3 - name of the test
 function bashunit::runner::write_risky_result_output() {
   local test_file=$1
   local fn_name=$2
+  local name=$3
 
   local line_number
   line_number=$(bashunit::helper::get_function_line_number "$fn_name" "$test_file")
@@ -315,5 +341,6 @@ function bashunit::runner::write_risky_result_output() {
     test_nr=$(bashunit::state::get_tests_risky)
   fi
 
-  echo -e "$test_nr) $test_file:$line_number\nTest has no assertions (risky)" >>"$RISKY_OUTPUT_PATH"
+  printf '%s) %s:%s\n%s⚠ Risky%s: %s\n    Test has no assertions\n' "$test_nr" "$test_file" "$line_number" \
+    "$_BASHUNIT_COLOR_RISKY" "$_BASHUNIT_COLOR_DEFAULT" "$name" >>"$RISKY_OUTPUT_PATH"
 }

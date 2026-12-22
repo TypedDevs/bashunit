@@ -66,7 +66,8 @@ function test_a_long_failure_keeps_its_text_after_a_umask() {
   _run_long_output 'umask 777; assert_empty "$(printf "%5000s" end)"' --no-parallel
 
   assert_same 1 "$STATUS"
-  assert_contains "✗ Failed: Long output"$'\n'"    Expected 'to be empty'"$'\n'"    but got  ' " "$OUTPUT"
+  assert_contains "✗ Failed: Long output"$'\n'"    Expected '  " "$OUTPUT"
+  assert_contains $' end\'\n    to be empty\n' "$OUTPUT"
 }
 
 function test_verbose_shows_the_wrong_use_of_an_assertion() {

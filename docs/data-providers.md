@@ -197,7 +197,7 @@ with more than 40 characters or several lines are cut.
 ✓ Passed: Directory exists ('/etc')
 ✗ Failed: Directory exists ('/nope')
     Expected '/nope'
-    to exist but 'do not exist'
+    to exist, but it does not
     at example_test.sh:5
 ```
 

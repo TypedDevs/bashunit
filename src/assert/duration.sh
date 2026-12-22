@@ -27,7 +27,7 @@ function assert_duration() {
   elapsed_ms=$(bashunit::duration::measure_ms "$command")
 
   if [ "$elapsed_ms" -gt "$threshold_ms" ]; then
-    bashunit::assert::fail_with "" "${threshold_ms}" "to complete within (ms)" "${command}"
+    bashunit::assert::fail_with "" "$command" "to take at most $threshold_ms ms, but it took $elapsed_ms ms"
     return
   fi
 
@@ -44,7 +44,7 @@ function assert_duration_less_than() {
   elapsed_ms=$(bashunit::duration::measure_ms "$command")
 
   if [ "$elapsed_ms" -ge "$threshold_ms" ]; then
-    bashunit::assert::fail_with "" "${threshold_ms}" "to complete within (ms)" "${command}"
+    bashunit::assert::fail_with "" "$command" "to take less than $threshold_ms ms, but it took $elapsed_ms ms"
     return
   fi
 
@@ -61,7 +61,7 @@ function assert_duration_greater_than() {
   elapsed_ms=$(bashunit::duration::measure_ms "$command")
 
   if [ "$elapsed_ms" -le "$threshold_ms" ]; then
-    bashunit::assert::fail_with "" "${threshold_ms}" "to take at least (ms)" "${command}"
+    bashunit::assert::fail_with "" "$command" "to take more than $threshold_ms ms, but it took $elapsed_ms ms"
     return
   fi
 

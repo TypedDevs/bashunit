@@ -176,6 +176,30 @@ ${_BASHUNIT_COLOR_DEFAULT}${entries}"
 }
 
 
+# Fails the calling assertion because of how often the spy was called, and lists the calls.
+# Arguments: $1 - test label, $2 - command, $3 - what was expected, $4 - number of calls
+function bashunit::spy::fail_with_count() {
+  local calls="called $4 times"
+  case "$4" in
+  0) calls="never called" ;;
+  1) calls="called once" ;;
+  esac
+  bashunit::state::add_assertions_failed
+  bashunit::spy::call_log_to_slot "$2"
+  bashunit::console_results::print_failed_test "$1" "$2" "$3, but it was $calls" \
+    "$_BASHUNIT_CONSOLE_NO_ACTUAL" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT"
+}
+
+# Fails the calling assertion about the arguments of a call that never came.
+# Arguments: $1 - test label, $2 - command, $3 - the expected arguments
+function bashunit::spy::fail_never_called_with() {
+  local expected=${3%%$'\n'*}
+  [ "$expected" = "$3" ] || expected="${expected}…"
+  bashunit::str::cut_to_slot "$expected" 80
+  bashunit::spy::fail_with_count "$1" "$2" \
+    "to have been called${expected:+ with '$_BASHUNIT_STR_CUT_OUT'}" 0
+}
+
 # Fails the calling assertion because $1 is not a registered spy. Reporting
 # "never called" for a name that was never spied — a typo, or a spy that was
 # unmocked — makes the assertion vacuous while still printing green.
@@ -183,7 +207,7 @@ ${_BASHUNIT_COLOR_DEFAULT}${entries}"
 function bashunit::spy::fail_unregistered() {
   bashunit::state::add_assertions_failed
   bashunit::console_results::print_failed_test "$2" "$1" \
-    "was never registered as a spy; call it first with" "bashunit::spy $1"
+    "to be a spy; create it first with" "bashunit::spy $1"
 }
 
 _BASHUNIT_SPY_SERIALIZED_OUT=""

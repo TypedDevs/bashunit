@@ -138,7 +138,7 @@ function test_unsuccessful_assert_json_key_not_exists_when_json_is_invalid() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Unsuccessful assert json key not exists when json is invalid" \
-      "$json" "to be valid JSON" "")" \
+      "$json" "to be valid JSON")" \
     "$(assert_json_key_not_exists ".password" "$json")"
 }
 
@@ -184,7 +184,7 @@ function test_unsuccessful_assert_json_length_when_json_is_invalid() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Unsuccessful assert json length when json is invalid" \
-      "$json" "to be valid JSON" "")" \
+      "$json" "to be valid JSON")" \
     "$(assert_json_length 0 ".items" "$json")"
 }
 

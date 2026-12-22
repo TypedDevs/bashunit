@@ -52,7 +52,7 @@ assertion, whatever it asserts internally. See
 | Parameter | Description |
 |-----------|-------------|
 | `label` | What the assertion expects, shown in the failure block. Omit it to report the innermost failure message instead |
-| `actual` | The actual value shown against that label |
+| `actual` | The actual value shown against that label. Without it, the failure says `but the check failed` |
 
 ### assertion_failed
 > `bashunit::assertion_failed <expected> <actual> <failure_condition_message?> <label?>`

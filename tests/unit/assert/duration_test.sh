@@ -18,7 +18,7 @@ function test_unsuccessful_assert_duration_exceeds_threshold() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Unsuccessful assert duration exceeds threshold" \
-      "1000" "to complete within (ms)" "fake_slow_command")" \
+      "fake_slow_command" "to take at most 1000 ms, but it took 2000 ms")" \
     "$(assert_duration "fake_slow_command" 1000)"
 }
 
@@ -32,7 +32,7 @@ function test_unsuccessful_assert_duration_less_than() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Unsuccessful assert duration less than" \
-      "100" "to complete within (ms)" "fake_slow_command")" \
+      "fake_slow_command" "to take less than 100 ms, but it took 2000 ms")" \
     "$(assert_duration_less_than "fake_slow_command" 100)"
 }
 
@@ -54,6 +54,6 @@ function test_unsuccessful_assert_duration_greater_than() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Unsuccessful assert duration greater than" \
-      "5000" "to take at least (ms)" "fake_fast_command")" \
+      "fake_fast_command" "to take more than 5000 ms, but it took 3 ms")" \
     "$(assert_duration_greater_than "fake_fast_command" 5000)"
 }

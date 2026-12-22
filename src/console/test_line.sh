@@ -156,7 +156,8 @@ _BASHUNIT_CONSOLE_VISIBLE_OUT=""
 # Writes a text into the slot the way a reader sees it: without colors and characters
 # that have no width, and with one space for all kinds and numbers of spaces.
 function bashunit::console_results::visible_text_to_slot() {
-  local text=$1 character
+  # First the tabs and line ends, which go together with the colors.
+  local text=${1//[$'\t\n']/ } character
   case "$text" in
   *$'\033'*)
     bashunit::str::strip_ansi_to_slot "$text"
@@ -170,7 +171,6 @@ function bashunit::console_results::visible_text_to_slot() {
   # Two kinds of no-break spaces.
   text=${text//$'\302\240'/ }
   text=${text//$'\342\200\257'/ }
-  text=${text//[$'\t\n']/ }
   text=${text//[[:cntrl:]]/}
   while :; do
     case "$text" in *"  "*) text=${text//  / } ;; *) break ;; esac
@@ -205,11 +205,38 @@ function bashunit::console_results::invisible_difference_to_slot() {
   _BASHUNIT_CONSOLE_INVISIBLE_OUT=$'\n'"    ${_BASHUNIT_COLOR_FAINT}$hint${_BASHUNIT_COLOR_DEFAULT} $spelled"
 }
 
+# The same for a text that seems to have another one in it.
+# Arguments: $1 - the text, $2 - what it should have, $3 - where: "to contain",
+#            "to start with" or "to end with"
+function bashunit::console_results::invisible_part_to_slot() {
+  _BASHUNIT_CONSOLE_INVISIBLE_OUT=""
+  if [ "${#1}" -gt 2000 ] || [ "${#2}" -gt 200 ]; then
+    return 0
+  fi
+  # A text that has the part would not fail: this is the path of a file.
+  case "$3:$1" in "to contain:"*"$2"*) return 0 ;; esac
+  bashunit::console_results::visible_text_to_slot "$2"
+  local part=$_BASHUNIT_CONSOLE_VISIBLE_OUT hint="Only colors, spaces or invisible characters differ."
+  [ -n "$part" ] || return 0
+  bashunit::console_results::visible_text_to_slot "$1"
+  case "$3:$_BASHUNIT_CONSOLE_VISIBLE_OUT" in
+  "to contain:"*"$part"* | "to start with:$part"* | "to end with:"*"$part")
+    _BASHUNIT_CONSOLE_INVISIBLE_OUT=$'\n'"    ${_BASHUNIT_COLOR_FAINT}$hint${_BASHUNIT_COLOR_DEFAULT}"
+    ;;
+  esac
+}
+
+# Instead of the actual value, when the condition already says everything.
+_BASHUNIT_CONSOLE_NO_ACTUAL=$'\001none'
+
+# Arguments: $1 - name of the test, $2 - expected, $3 - condition, $4 - actual, if the
+#            condition needs one, $5 and $6 - another label and value,
+#            $7 - lines to print below
 function bashunit::console_results::print_failed_test() {
   local function_name=$1
   local expected=$2
   local failure_condition_message=$3
-  local actual=$4
+  local actual=${4-$_BASHUNIT_CONSOLE_NO_ACTUAL}
   local extra_key=${5-}
   local extra_value=${6-}
   # Free-form block appended verbatim below the failure (already indented by the
@@ -230,10 +257,7 @@ function bashunit::console_results::print_failed_test() {
   # BASHUNIT_NO_DIFF). Between a text and what it should contain, it would only
   # mark everything as different.
   local compared=false show_diff=false
-  case "$failure_condition_message:$expected" in
-  "but got :to be empty" | "but got :to not be empty") ;;
-  "but got :"*) compared=true ;;
-  esac
+  [ "$failure_condition_message" != "but got " ] || compared=true
   case "$expected$actual" in
   *$'\n'*)
     if [ "$compared" = true ] && bashunit::env::is_diff_enabled && bashunit::dependencies::has_git; then
@@ -252,8 +276,12 @@ function bashunit::console_results::print_failed_test() {
   local line="${_BASHUNIT_COLOR_FAILED}✗ Failed${_BASHUNIT_COLOR_DEFAULT}: $function_name${_BASHUNIT_TEST_ROW:-}"
   bashunit::console_results::value_to_slot Expected "$display_expected"
   line="$line"$'\n'"$_BASHUNIT_CONSOLE_VALUE_OUT"
-  bashunit::console_results::value_to_slot "$failure_condition_message" "$display_actual"
-  line="$line"$'\n'"$_BASHUNIT_CONSOLE_VALUE_OUT"
+  if [ "$actual" = "$_BASHUNIT_CONSOLE_NO_ACTUAL" ]; then
+    line="$line"$'\n'"    ${_BASHUNIT_COLOR_FAINT}${failure_condition_message}${_BASHUNIT_COLOR_DEFAULT}"
+  else
+    bashunit::console_results::value_to_slot "$failure_condition_message" "$display_actual"
+    line="$line"$'\n'"$_BASHUNIT_CONSOLE_VALUE_OUT"
+  fi
 
   if [ "$show_diff" = true ]; then
     local _expected_file _actual_file
@@ -265,10 +293,11 @@ function bashunit::console_results::print_failed_test() {
 $(bashunit::console_results::render_diff "$_expected_file" "$_actual_file")"
     rm -f "$_expected_file" "$_actual_file"
   fi
-  if [ "$compared" = true ]; then
-    bashunit::console_results::invisible_difference_to_slot "$expected" "$actual"
-    line="$line$_BASHUNIT_CONSOLE_INVISIBLE_OUT"
-  fi
+  case "$failure_condition_message" in
+  "but got ") bashunit::console_results::invisible_difference_to_slot "$expected" "$actual" ;;
+  *) bashunit::console_results::invisible_part_to_slot "$expected" "$actual" "$failure_condition_message" ;;
+  esac
+  line="$line$_BASHUNIT_CONSOLE_INVISIBLE_OUT"
 
   if [ -n "$extra_key" ]; then
     bashunit::console_results::value_to_slot "$extra_key" "$extra_value"
@@ -317,6 +346,20 @@ $(bashunit::console_results::snapshot_line_diff \
 }
 
 
+_BASHUNIT_CONSOLE_REASON_OUT=""
+
+# Writes what follows the name of a skipped or incomplete test into the slot.
+# Arguments: $1 - the reason, if any
+function bashunit::console_results::reason_to_slot() {
+  _BASHUNIT_CONSOLE_REASON_OUT=""
+  [ -n "$1" ] || return 0
+  _BASHUNIT_CONSOLE_REASON_OUT="${_BASHUNIT_COLOR_FAINT}    $1${_BASHUNIT_COLOR_DEFAULT}"
+  # print_tap_line has to tell the reason from the name.
+  if bashunit::env::is_tap_output_enabled; then
+    _BASHUNIT_CONSOLE_REASON_OUT=$'\n'"$_BASHUNIT_CONSOLE_REASON_OUT"
+  fi
+}
+
 function bashunit::console_results::print_skipped_test() {
   local function_name=$1
   local reason=${2-}
@@ -324,15 +367,8 @@ function bashunit::console_results::print_skipped_test() {
   local line
   line="${_BASHUNIT_COLOR_SKIPPED}↷ Skipped${_BASHUNIT_COLOR_DEFAULT}: $function_name${_BASHUNIT_TEST_ROW:-}"
 
-  if [ -n "$reason" ]; then
-    # print_tap_line has to tell the reason from the name.
-    if bashunit::env::is_tap_output_enabled; then
-      line="$line"$'\n'
-    fi
-    line="$line${_BASHUNIT_COLOR_FAINT}    $reason${_BASHUNIT_COLOR_DEFAULT}"
-  fi
-
-  bashunit::console_results::print_line "skipped" "$line"
+  bashunit::console_results::reason_to_slot "$reason"
+  bashunit::console_results::print_line "skipped" "$line$_BASHUNIT_CONSOLE_REASON_OUT"
 }
 
 
@@ -343,11 +379,8 @@ function bashunit::console_results::print_incomplete_test() {
   local line
   line="${_BASHUNIT_COLOR_INCOMPLETE}✒ Incomplete${_BASHUNIT_COLOR_DEFAULT}: $function_name${_BASHUNIT_TEST_ROW:-}"
 
-  if [ -n "$pending" ]; then
-    line="$line$(printf "${_BASHUNIT_COLOR_FAINT}    %s${_BASHUNIT_COLOR_DEFAULT}\n" "${pending}")"
-  fi
-
-  bashunit::console_results::print_line "incomplete" "$line"
+  bashunit::console_results::reason_to_slot "$pending"
+  bashunit::console_results::print_line "incomplete" "$line$_BASHUNIT_CONSOLE_REASON_OUT"
 }
 
 

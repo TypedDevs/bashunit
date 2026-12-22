@@ -42,7 +42,8 @@ function test_unsuccessful_spy_called() {
   bashunit::spy ps
 
   assert_same \
-    "$(bashunit::console_results::print_failed_test "Unsuccessful spy called" "ps" "to have been called" "once")" \
+    "$(bashunit::console_results::print_failed_test "Unsuccessful spy called" "ps" \
+      "to have been called, but it was never called")" \
     "$(assert_have_been_called ps)"
 }
 
@@ -64,8 +65,8 @@ function test_unsuccessful_spy_called_times() {
   bashunit::spy::call_log_to_slot ps
 
   assert_same "$(bashunit::console_results::print_failed_test "Unsuccessful spy called times" "ps" \
-    "to have been called" "1 times" \
-    "actual" "2 times" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
+    "to have been called once, but it was called 2 times" \
+    "$_BASHUNIT_CONSOLE_NO_ACTUAL" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
     "$(assert_have_been_called_times 1 ps)"
 }
 
@@ -92,8 +93,8 @@ function test_unsuccessful_spy_with_source_function_have_been_called() {
   assert_same "$(bashunit::console_results::print_failed_test \
     "Unsuccessful spy with source function have been called" \
     "function_to_be_spied_on" \
-    "to have been called" "1 times" \
-    "actual" "2 times" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
+    "to have been called once, but it was called 2 times" \
+    "$_BASHUNIT_CONSOLE_NO_ACTUAL" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
     "$(assert_have_been_called_times 1 function_to_be_spied_on)"
 }
 
@@ -238,8 +239,8 @@ function test_spy_unsuccessful_not_called() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test "Spy unsuccessful not called" "ps" \
-      "to have been called" "0 times" \
-      "actual" "1 times" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
+      "to never have been called, but it was called once" \
+      "$_BASHUNIT_CONSOLE_NO_ACTUAL" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
     "$(assert_not_called ps)"
 }
 
@@ -295,8 +296,8 @@ function test_unsuccessful_spy_nth_called_with_invalid_index() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Unsuccessful spy nth called with invalid index" \
-      "expected call" "at index 5 but" "only called 1 times" \
-      "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
+      "ps" "to have a call number 5, but it was called once" \
+      "$_BASHUNIT_CONSOLE_NO_ACTUAL" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
     "$(assert_have_been_called_nth_with 5 ps "first")"
 }
 
@@ -389,8 +390,8 @@ function test_assert_have_never_been_called_fails_when_the_command_ran() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Assert have never been called fails when the command ran" \
-      "a_called_command" "to have never been called" "" \
-      "actual" "1 time" "$(expected_call_log a_called_command)")" \
+      "a_called_command" "to never have been called, but it was called once" \
+      "$_BASHUNIT_CONSOLE_NO_ACTUAL" "" "" "$(expected_call_log a_called_command)")" \
     "$(assert_have_never_been_called a_called_command)"
 }
 
@@ -401,7 +402,7 @@ function test_assert_have_never_been_called_fails_for_a_command_that_was_never_s
   assert_same "$(bashunit::console_results::print_failed_test \
     "Assert have never been called fails for a command that was never spied" \
     "a_command_nobody_spied" \
-    "was never registered as a spy; call it first with" \
+    "to be a spy; create it first with" \
     "bashunit::spy a_command_nobody_spied")" \
     "$(assert_have_never_been_called a_command_nobody_spied)"
 }

@@ -1306,7 +1306,7 @@ function bashunit::runner::report_risky_test() {
     bashunit::console_results::print_risky_test "${label}" "$duration"
   fi
   bashunit::reports::add_test_risky "$test_file" "$label" "$duration" "$total_assertions"
-  bashunit::runner::write_risky_result_output "$test_file" "$fn_name"
+  bashunit::runner::write_risky_result_output "$test_file" "$fn_name" "$label$_BASHUNIT_TEST_ROW"
   bashunit::internal_log "Test risky" "$label"
 }
 

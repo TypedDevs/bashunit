@@ -2,24 +2,28 @@
 
 # Run totals, execution time and hook completion.
 
-# Name the tags seen by an empty selection so a typo can be corrected.
-function bashunit::console_results::print_tag_hint() {
-  local tag_filter="${_BASHUNIT_ACTIVE_TAG_FILTER:-}"
-  [ -n "$tag_filter" ] || return 0
-
-  if [ -n "${_BASHUNIT_SEEN_TAGS:-}" ]; then
-    printf "%sNo test matches tag '%s'. Tags in the selected files: %s.%s\n" \
-      "${_BASHUNIT_COLOR_FAINT:-}" "$tag_filter" "$_BASHUNIT_SEEN_TAGS" \
-      "${_BASHUNIT_COLOR_DEFAULT:-}"
-    return 0
-  fi
-
-  printf "%sNo test matches tag '%s'. No test in the selected files carries a '# @tag'.%s\n" \
-    "${_BASHUNIT_COLOR_FAINT:-}" "$tag_filter" "${_BASHUNIT_COLOR_DEFAULT:-}"
+function bashunit::console_results::print_hint() {
+  printf "%s%s%s\n" "${_BASHUNIT_COLOR_FAINT:-}" "$1" "${_BASHUNIT_COLOR_DEFAULT:-}"
 }
 
 ##
-# Explains an empty selection that `--filter` caused.
+# Explains an empty run that `--tag` caused, with the tags that exist. Like the other two
+# below, returns 1 when this was not the reason.
+##
+function bashunit::console_results::print_tag_hint() {
+  local tag_filter="${_BASHUNIT_ACTIVE_TAG_FILTER:-}"
+  [ -n "$tag_filter" ] || return 1
+  case ",${_BASHUNIT_SEEN_TAGS:-}," in *",$tag_filter,"*) return 1 ;; esac
+
+  local hint="No test in the selected files carries a '# @tag'."
+  if [ -n "${_BASHUNIT_SEEN_TAGS:-}" ]; then
+    hint="Tags in the selected files: $_BASHUNIT_SEEN_TAGS."
+  fi
+  bashunit::console_results::print_hint "No test matches tag '$tag_filter'. $hint"
+}
+
+##
+# Explains an empty run that `--filter` caused.
 #
 # The report prints a humanized title -- `✓ Passed: Alpha` for `test_alpha` --
 # while the flag matches the *function name*, case-sensitively. So the most
@@ -32,36 +36,100 @@ function bashunit::console_results::print_tag_hint() {
 ##
 function bashunit::console_results::print_filter_hint() {
   local filter="${_BASHUNIT_ACTIVE_FILTER:-}"
-  [ -n "$filter" ] || return 0
+  [ -n "$filter" ] || return 1
 
   local needle="${filter#test_}"
   local suggestion=""
+  local hint="Filters match the function name (test_...), not the title in the report."
   if [ -n "$needle" ]; then
-    local lowered
-    lowered="$(printf '%s' "$needle" | tr '[:upper:]' '[:lower:]')"
+    # Without the anchors of a regular expression, which other test runners take.
+    local plain=${filter#^} lowered
+    plain=${plain%\$}
+    lowered="$(printf '%s' "${plain#test_}" | tr '[:upper:]' '[:lower:]')"
+    lowered=${lowered:-$needle}
     # A humanized title is the function name with underscores shown as spaces,
     # so putting them back is what resolves the whole-title copy -- the case
     # the project's own agent rules warn about.
     local underscored="${lowered// /_}"
     local fn
     for fn in ${_BASHUNIT_CACHED_ALL_FUNCTIONS:-}; do
+      # shellcheck disable=SC2254 # a filter can be a pattern
       case "$fn" in
-      test_*"$lowered"* | test_*"$underscored"*)
-        suggestion="$fn"
-        break
-        ;;
+      test_*$needle*) return 1 ;;
+      test_*"$lowered"* | test_*"$underscored"*) suggestion="${suggestion:-$fn}" ;;
       esac
     done
+    if [ -n "$suggestion" ]; then
+      hint="Filters match the function name, not the title: did you mean '$suggestion'?"
+    else
+      # shellcheck disable=SC2086 # one function in each line
+      suggestion=$(printf '%s\n' ${_BASHUNIT_CACHED_ALL_FUNCTIONS:-} | sed -n 's/^test_//p' |
+        bashunit::suggest::closest "$underscored")
+      [ -z "$suggestion" ] || hint="Did you mean 'test_$suggestion'?"
+    fi
   fi
+  bashunit::console_results::print_hint "No test matches '$filter'. $hint"
+}
 
-  if [ -n "$suggestion" ]; then
-    printf "%sNo test matches '%s'. Filters match the function name, not the title: did you mean '%s'?%s\n" \
-      "${_BASHUNIT_COLOR_FAINT:-}" "$filter" "$suggestion" "${_BASHUNIT_COLOR_DEFAULT:-}"
+# Explains an empty run that `--id` caused.
+function bashunit::console_results::print_id_hint() {
+  local name="${_BASHUNIT_EXACT_FUNCTION:-}" fn suggestion
+  [ -n "$name" ] || return 1
+  for fn in ${_BASHUNIT_CACHED_ALL_FUNCTIONS:-}; do
+    [ "$fn" != "$name" ] || return 1
+  done
+
+  # shellcheck disable=SC2086 # one function in each line
+  suggestion=$(printf '%s\n' ${_BASHUNIT_CACHED_ALL_FUNCTIONS:-} | bashunit::suggest::closest "$name")
+  bashunit::console_results::print_hint \
+    "'${_BASHUNIT_MAIN_TEST_FILES[0]:-}' has no test '$name'.${suggestion:+ Did you mean '$suggestion'?}"
+}
+
+_BASHUNIT_CONSOLE_OPTIONS_OUT=""
+
+# Writes the options that can leave tests out into the slot.
+function bashunit::console_results::narrowing_options_to_slot() {
+  local options="" value
+  [ -z "${_BASHUNIT_ACTIVE_FILTER:-}" ] || options=" --filter $_BASHUNIT_ACTIVE_FILTER"
+  [ -z "${_BASHUNIT_ACTIVE_TAG_FILTER:-}" ] || options="$options --tag $_BASHUNIT_ACTIVE_TAG_FILTER"
+  [ -z "${_BASHUNIT_ACTIVE_EXCLUDE_TAG_FILTER:-}" ] ||
+    options="$options --exclude-tag $_BASHUNIT_ACTIVE_EXCLUDE_TAG_FILTER"
+  for value in "${BASHUNIT_EXCLUDE_FILTER:-}" \
+    ${_BASHUNIT_CLI_EXCLUDE_FILTERS[@]+"${_BASHUNIT_CLI_EXCLUDE_FILTERS[@]}"}; do
+    [ -z "$value" ] || options="$options --exclude-filter $value"
+  done
+  if bashunit::env::is_shard_enabled; then
+    options="$options --shard $BASHUNIT_SHARD_INDEX/$BASHUNIT_SHARD_TOTAL"
+  fi
+  if bashunit::env::is_changed_enabled; then options="$options --changed"; fi
+  if bashunit::rerun::is_enabled; then options="$options --rerun-failed"; fi
+  _BASHUNIT_CONSOLE_OPTIONS_OUT=${options# }
+}
+
+# Says why a run has no tests: the options that left them out, or what is missing.
+function bashunit::console_results::print_empty_hints() {
+  local files_left_out=false explained=false
+  if bashunit::env::is_shard_enabled || bashunit::env::is_changed_enabled || bashunit::rerun::is_enabled; then
+    files_left_out=true
+  fi
+  # A default folder that does not exist is in the list as well.
+  if [ "$files_left_out" = false ] && [ ! -f "${_BASHUNIT_MAIN_TEST_FILES[0]:-}" ]; then
+    bashunit::console_results::print_hint \
+      "Test files end in 'test.sh'. 'bashunit init' creates one as an example."
     return 0
   fi
 
-  printf "%sNo test matches '%s'. Filters match the function name (test_...), not the title in the report.%s\n" \
-    "${_BASHUNIT_COLOR_FAINT:-}" "$filter" "${_BASHUNIT_COLOR_DEFAULT:-}"
+  if bashunit::console_results::print_id_hint; then explained=true; fi
+  if bashunit::console_results::print_filter_hint; then explained=true; fi
+  if bashunit::console_results::print_tag_hint; then explained=true; fi
+  [ "$explained" = false ] || [ "$files_left_out" = true ] || return 0
+
+  bashunit::console_results::narrowing_options_to_slot
+  if [ -n "$_BASHUNIT_CONSOLE_OPTIONS_OUT" ]; then
+    bashunit::console_results::print_hint "No test is left after '$_BASHUNIT_CONSOLE_OPTIONS_OUT'."
+  elif [ -z "${_BASHUNIT_CACHED_ALL_FUNCTIONS// /}" ]; then
+    bashunit::console_results::print_hint "Tests are functions whose name starts with 'test_'."
+  fi
 }
 
 function bashunit::console_results::render_result() {
@@ -241,8 +309,7 @@ function bashunit::console_results::render_result() {
       empty_colour="$_BASHUNIT_COLOR_RETURN_SKIPPED"
     fi
     printf "\n%s%s%s\n" "$empty_colour" " No tests found " "$_BASHUNIT_COLOR_DEFAULT"
-    bashunit::console_results::print_filter_hint
-    bashunit::console_results::print_tag_hint
+    bashunit::console_results::print_empty_hints
     bashunit::console_results::print_execution_time
     if bashunit::env::is_pass_with_no_tests_enabled; then
       return 0

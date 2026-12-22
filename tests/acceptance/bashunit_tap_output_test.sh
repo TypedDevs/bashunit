@@ -64,6 +64,7 @@ function test_output_tap_keeps_a_number_at_the_end_of_a_name() {
   dir="$(bashunit::temp_dir)"
   printf '%s\n' 'function test_http_404() { assert_same 1 1; }' 'function test_case_2() { :; }' \
     'function test_later_3() { bashunit::skip "until    version 5"; }' 'function test_red_4() { assert_same 1 2; }' \
+    'function test_plan_5() { bashunit::todo "in    May"; }' \
     >"$dir/number_test.sh"
 
   output="$(BASHUNIT_SHOW_EXECUTION_TIME=true ./bashunit --skip-env-file --output tap \
@@ -73,4 +74,5 @@ function test_output_tap_keeps_a_number_at_the_end_of_a_name() {
   assert_contains $'\nok 2 - Case 2 # RISKY no assertions\n' "$output"
   assert_contains $'\nok 3 - Later 3 # SKIP until    version 5\n' "$output"
   assert_contains $'\nnot ok 4 - Red 4\n' "$output"
+  assert_contains $'\nok 5 - Plan 5 # TODO in    May\n' "$output"
 }

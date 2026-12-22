@@ -100,15 +100,14 @@ function bashunit::assert::label_to_slot() {
 # "labelled with its own name" tests in
 # tests/acceptance/bashunit_hook_failure_test.sh.
 #
-# Arguments: $1 - label override (empty to derive), $2 - expected, $3 - failure
-#            condition message, $4 - actual, $5 - extra key (optional),
-#            $6 - extra value (optional)
+# Arguments: $1 - label override (empty to derive), then those of print_failed_test
+#            after the name
 ##
 function bashunit::assert::fail_with() {
   bashunit::assert::label_to_slot "${1:-}" 3
   bashunit::assert::mark_failed
-  bashunit::console_results::print_failed_test \
-    "$_BASHUNIT_ASSERT_LABEL_OUT" "${2-}" "${3-}" "${4-}" "${5-}" "${6-}"
+  shift
+  bashunit::console_results::print_failed_test "$_BASHUNIT_ASSERT_LABEL_OUT" "$@"
 }
 
 _BASHUNIT_ASSERT_JOINED_OUT=""
@@ -395,7 +394,7 @@ function assert_empty() {
   local label_override="${2:-}"
 
   if [ "$expected" != "" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "to be empty" "but got " "${expected}"
+    bashunit::assert::fail_with "${label_override:-}" "${expected}" "to be empty"
     return
   fi
 
@@ -409,7 +408,7 @@ function assert_not_empty() {
   local label_override="${2:-}"
 
   if [ "$expected" = "" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "to not be empty" "but got " "${expected}"
+    bashunit::assert::fail_with "${label_override:-}" "${expected}" "to not be empty"
     return
   fi
 
@@ -827,7 +826,7 @@ function assert_unsuccessful_code() {
 
   # Negated pass condition: see assert_exit_code.
   if ! [ "$actual_exit_code" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual_exit_code}" "to be non-zero" "but was 0"
+    bashunit::assert::fail_with "${label_override:-}" "${actual_exit_code}" "to be non-zero"
     return
   fi
 
@@ -870,7 +869,7 @@ function assert_command_available() {
 
   if ! bashunit::is_command_available "$command"; then
     bashunit::assert::fail_with "${label_override:-}" \
-      "${command}" "to be available but was" "not found"
+      "${command}" "to be available, but it was not found"
     return
   fi
 
@@ -1114,7 +1113,7 @@ function assert_less_or_equal_than() {
   esac
 
   if [ "$holds" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to be less or equal than" "${expected}"
+    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to be less than or equal to" "${expected}"
     return
   fi
 
@@ -1180,7 +1179,7 @@ function assert_greater_or_equal_than() {
   esac
 
   if [ "$holds" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to be greater or equal than" "${expected}"
+    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to be greater than or equal to" "${expected}"
     return
   fi
 
@@ -1323,7 +1322,7 @@ function assert_within_delta() {
     ! bashunit::assert::_is_numeric "$actual" ||
     ! bashunit::assert::_is_numeric "$delta"; then
     bashunit::assert::fail_with "" "${expected} ${actual} ${delta}" \
-      "to all be numeric" "but got a non-numeric value"
+      "to all be numeric"
     return
   fi
 
@@ -1446,8 +1445,7 @@ function assert_line_count() {
 
   if [ "$expected" != "$actual" ]; then
     bashunit::assert::fail_with "${label_override:-}" "${input_str}" \
-      "to contain number of lines equal to" "${expected}" \
-      "but found" "${actual}"
+      "to have a line count of ${expected}, but it has ${actual}"
     return
   fi
 

@@ -101,6 +101,7 @@ function bashunit::assert::once_flush() {
   local expected=$_BASHUNIT_ASSERT_ONCE_LABEL
   local condition="but got "
   local actual=$_BASHUNIT_ASSERT_ONCE_ACTUAL
+  [ "$actual" != "$_BASHUNIT_CONSOLE_NO_ACTUAL" ] || condition="but the check failed"
 
   # With no label of its own, fall back to the innermost failure, which is
   # exactly what bashunit reports today.
@@ -111,8 +112,14 @@ function bashunit::assert::once_flush() {
   fi
 
   _BASHUNIT_CONSOLE_LOCATION_PINNED=$_BASHUNIT_ASSERT_ONCE_FOOTER
-  bashunit::assert::fail_with \
-    "$_BASHUNIT_ASSERT_ONCE_TEST_LABEL" "$expected" "$condition" "$actual"
+  if [ -n "$condition" ]; then
+    bashunit::assert::fail_with \
+      "$_BASHUNIT_ASSERT_ONCE_TEST_LABEL" "$expected" "$condition" "$actual"
+  else
+    # From bashunit::fail, which only has a message.
+    bashunit::assert::mark_failed
+    bashunit::console_results::print_failure_message "$_BASHUNIT_ASSERT_ONCE_TEST_LABEL" "$expected"
+  fi
   _BASHUNIT_CONSOLE_LOCATION_PINNED=""
 }
 
@@ -148,7 +155,7 @@ function bashunit::assert_once() {
   bashunit::assert::once_reset
 
   _BASHUNIT_ASSERT_ONCE_LABEL=${1-}
-  _BASHUNIT_ASSERT_ONCE_ACTUAL=${2-}
+  _BASHUNIT_ASSERT_ONCE_ACTUAL=${2-$_BASHUNIT_CONSOLE_NO_ACTUAL}
 
   # Count now, convert on flush: see the note at the top of this file.
   bashunit::state::add_assertions_passed

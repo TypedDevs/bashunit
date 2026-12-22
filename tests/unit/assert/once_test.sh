@@ -74,6 +74,29 @@ function test_assert_once_reports_the_custom_label_not_the_inner_message() {
   assert_not_contains "to be less than" "$_BASHUNIT_ASSERT_INNER_OUTPUT_OUT"
 }
 
+function assert_own_words() {
+  bashunit::assert_once
+  bashunit::fail "own words"
+}
+
+function test_assert_once_keeps_a_failure_that_is_only_a_message() {
+  assert_assertion_fails_with "Message: 'own words'" assert_own_words
+
+  assert_not_contains "''" "$_BASHUNIT_ASSERT_INNER_OUTPUT_OUT"
+}
+
+function assert_label_without_value() {
+  bashunit::assert_once "a 2xx status" ${1+"$1"}
+  assert_same 1 2
+}
+
+function test_assert_once_shows_no_value_when_it_got_none() {
+  assert_assertion_fails_with "but the check failed" assert_label_without_value
+  assert_not_contains "but got" "$_BASHUNIT_ASSERT_INNER_OUTPUT_OUT"
+
+  assert_assertion_fails_with "but got  ''" assert_label_without_value ""
+}
+
 function test_assert_once_does_not_leak_into_assert_assertion_helpers() {
   # The isolation capture must neutralise an active marker, otherwise a custom
   # assertion under test would swallow the verdict the capture reads back.

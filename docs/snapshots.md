@@ -225,7 +225,7 @@ the file to commit:
 ```
 ✗ Failed: Renders the header
     Expected './tests/snapshots/header_test_sh.test_renders_the_header.snapshot'
-    does not exist; record it with a run without '--no-snapshot-create'
+    to exist; record it with a run without '--no-snapshot-create'
 ```
 
 So: record locally, commit the snapshot, run CI with `--no-snapshot-create`.

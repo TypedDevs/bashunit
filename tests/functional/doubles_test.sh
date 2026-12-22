@@ -211,7 +211,7 @@ function test_assert_not_called_fails_when_the_command_was_never_spied() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Assert not called fails when the command was never spied" \
-      "never_spied_command" "was never registered as a spy; call it first with" \
+      "never_spied_command" "to be a spy; create it first with" \
       "bashunit::spy never_spied_command")" \
     "$(assert_not_called never_spied_command)"
 }
@@ -230,7 +230,7 @@ function test_call_assertions_fail_when_the_command_was_never_spied() {
     esac
     assert_same \
       "$(bashunit::console_results::print_failed_test "$label" \
-        "never_spied_command" "was never registered as a spy; call it first with" \
+        "never_spied_command" "to be a spy; create it first with" \
         "bashunit::spy never_spied_command")" "$("$assertion" "${args[@]}")"
   done
 }
@@ -242,7 +242,7 @@ function test_call_assertions_fail_after_the_spy_was_unmocked() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Call assertions fail after the spy was unmocked" \
-      "spy_to_be_unmocked" "was never registered as a spy; call it first with" \
+      "spy_to_be_unmocked" "to be a spy; create it first with" \
       "bashunit::spy spy_to_be_unmocked")" \
     "$(assert_not_called spy_to_be_unmocked)"
 }
@@ -259,8 +259,14 @@ function test_called_with_fails_when_the_spy_was_never_called() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test \
-      "Called with fails when the spy was never called" "never_called_with" "to have been called" "once")" \
+      "Called with fails when the spy was never called" "never_called_with" \
+      "to have been called, but it was never called")" \
     "$(assert_have_been_called_with never_called_with)"
+
+  assert_assertion_fails_with "to have been called with 'one two', but it was never called" \
+    assert_have_been_called_with never_called_with one two
+  assert_assertion_fails_with "to have been called with 'one…', but it was never called" \
+    assert_have_been_called_with never_called_with $'one\ntwo' 3
 }
 
 function test_called_with_args_fails_when_the_spy_was_never_called() {
@@ -268,8 +274,12 @@ function test_called_with_args_fails_when_the_spy_was_never_called() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test \
-      "Called with args fails when the spy was never called" "never_called_with_args" "to have been called" "once")" \
+      "Called with args fails when the spy was never called" "never_called_with_args" \
+      "to have been called, but it was never called")" \
     "$(assert_have_been_called_with_args never_called_with_args)"
+
+  assert_assertion_fails_with "to have been called with 'one two\\ three', but it was never called" \
+    assert_have_been_called_with_args never_called_with_args one "two three"
 }
 
 function test_called_with_fails_when_the_index_is_beyond_the_calls() {
@@ -280,7 +290,8 @@ function test_called_with_fails_when_the_index_is_beyond_the_calls() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Called with fails when the index is beyond the calls" \
-      "expected call" "at index 5 but" "only called 1 times" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
+      "once_called_with" "to have a call number 5, but it was called once" \
+      "$_BASHUNIT_CONSOLE_NO_ACTUAL" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
     "$(assert_have_been_called_with once_called_with 5)"
 }
 
@@ -292,7 +303,8 @@ function test_called_with_rejects_index_zero() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Called with rejects index zero" \
-      "expected call" "at index 0 but" "only called 1 times" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
+      "zero_index_called_with" "to have a call number 0, but it was called once" \
+      "$_BASHUNIT_CONSOLE_NO_ACTUAL" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
     "$(assert_have_been_called_with zero_index_called_with 0)"
 }
 
@@ -329,7 +341,8 @@ function test_failed_call_assertions_dump_the_recorded_calls() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test "$label" \
-      "spy_with_a_call_log" "to have been called" "0 times" "actual" "2 times" "$log")" \
+      "spy_with_a_call_log" "to never have been called, but it was called 2 times" \
+      "$_BASHUNIT_CONSOLE_NO_ACTUAL" "" "" "$log")" \
     "$(assert_not_called spy_with_a_call_log)"
 
   assert_same \
@@ -361,8 +374,18 @@ function test_called_with_any_fails_when_no_call_matches() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Called with any fails when no call matches" \
-      "third" "not found in any of" "2 calls" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
+      "third" "to be the arguments of a call to" "spy_without_a_match" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT")" \
     "$(assert_have_been_called_with_any spy_without_a_match "third")"
+}
+
+function test_called_with_any_fails_when_the_spy_was_never_called() {
+  bashunit::spy never_called_with_any
+
+  assert_same \
+    "$(bashunit::console_results::print_failed_test \
+      "Called with any fails when the spy was never called" "never_called_with_any" \
+      "to have been called with 'third', but it was never called")" \
+    "$(assert_have_been_called_with_any never_called_with_any "third")"
 }
 
 function test_called_with_reports_which_call_it_compared() {

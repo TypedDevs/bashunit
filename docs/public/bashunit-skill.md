@@ -168,7 +168,7 @@ local out; out=$(failing_command)   # WRONG under set -e
 ```
 
 **Spies do not survive across tests, and a call assertion on an unregistered name fails**
-with `was never registered as a spy` (it used to report zero calls, so `assert_not_called`
+with `to be a spy; create it first` (it used to report zero calls, so `assert_not_called`
 with a typo passed while asserting nothing). Register the spy in the test that asserts on it.
 
 **`assert_have_been_called_with` compares one call only** — the last, or the one at the
