@@ -120,6 +120,7 @@ These problems were already there, but the run could end with exit code 0.
 - `--output tap` shows the reason of `bashunit::todo` behind `# TODO`. It was a part of the name (#1576)
 - The lists of skipped and incomplete tests show backslashes as they are, for example in `C:\new` (#1570)
 - `bashunit watch` reacts to changes for `a_test.sh::test_one` and `a_test.sh:12`, for every path when there are several, and for `src/`, like `bashunit test --watch`. It ran once and then missed them (#1574)
+- A test that prints a byte that is not UTF-8, such as an accent in Latin-1, no longer makes the JUnit or JSON report unreadable. On macOS, the report lost the text of that test instead. Such a byte is a `�` in all reports (#1577)
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 - `--snapshot-prune` no longer deletes the snapshots under the current directory when the run selects no test files (#1528)
 - Two runs that end at the same time in one folder no longer garble the list for `--rerun-failed` (#1562)

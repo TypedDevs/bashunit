@@ -5,6 +5,7 @@
 #
 # collect.sh holds the shared result arrays; each writer reads them and nothing
 # else, so the layering is one level deep.
+source "$BASHUNIT_ROOT_DIR/src/reports/encoding.sh"
 source "$BASHUNIT_ROOT_DIR/src/reports/collect.sh"
 source "$BASHUNIT_ROOT_DIR/src/reports/junit.sh"
 source "$BASHUNIT_ROOT_DIR/src/reports/tap.sh"

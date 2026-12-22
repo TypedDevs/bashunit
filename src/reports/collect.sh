@@ -90,17 +90,20 @@ function bashunit::reports::add_test() {
   bashunit::reports::is_enabled || return 0
 
   local file="$1"
-  local test_name="$2"
+  bashunit::reports::valid_text_to_slot "$2"
+  local test_name=$_BASHUNIT_REPORTS_VALID_TEXT_OUT
   local duration="$3"
   local assertions="$4"
   local status="$5"
-  local failure_message="${6:-}"
+  bashunit::reports::valid_text_to_slot "${6:-}"
+  local failure_message=$_BASHUNIT_REPORTS_VALID_TEXT_OUT
   local retries="${7:-0}"
   local failure_line="${_BASHUNIT_REPORTS_CURRENT_FAILURE_LINE:-}"
   case "$failure_line" in
   '' | *[!0-9]*) failure_line="" ;;
   esac
-  local test_output="$_BASHUNIT_REPORTS_CURRENT_OUTPUT"
+  bashunit::reports::valid_text_to_slot "$_BASHUNIT_REPORTS_CURRENT_OUTPUT"
+  local test_output=$_BASHUNIT_REPORTS_VALID_TEXT_OUT
   _BASHUNIT_REPORTS_CURRENT_OUTPUT=""
 
   # Resolve file:line only for enabled reports, and require the current file so
