@@ -180,7 +180,7 @@ function test_bashunit_debug_without_a_file_runs_the_test_directory() {
 
   assert_successful_code "" "" "$ec"
   assert_file_contains "$output" "1 passed"
-  assert_file_not_contains "$output" "Is a directory"
+  assert_file_not_contains "$output" "$dir: "
 }
 
 function test_bashunit_debug_writes_to_a_new_trace_file() {
