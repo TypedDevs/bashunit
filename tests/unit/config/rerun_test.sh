@@ -129,6 +129,23 @@ function test_persist_merges_unexecuted_and_new_failures_in_first_seen_order() {
   assert_same $'tests/b_test.sh:test_two\ntests/c_test.sh:test_three\ntests/a_test.sh:test_one' "$(cat "$cache")"
 }
 
+# Two runs in one folder can end at the same time. Writing into the file that the
+# other one is reading or writing garbles it.
+function test_persist_replaces_the_cache_instead_of_writing_into_it() {
+  local cache
+  cache="$(bashunit::rerun::cache_file)"
+  mkdir -p "${cache%/*}"
+  printf 'tests/a_test.sh:test_one\n' >"$cache"
+  ln "$cache" "$RERUN_TMP_DIR/open_in_another_run"
+  printf 'tests/b_test.sh:test_two\n' >"$RERUN_FAILED_OUTPUT_PATH"
+
+  bashunit::rerun::persist
+
+  assert_same 'tests/a_test.sh:test_one' "$(cat "$RERUN_TMP_DIR/open_in_another_run")"
+  assert_same $'tests/a_test.sh:test_one\ntests/b_test.sh:test_two' "$(cat "$cache")"
+  assert_same "last-failed" "$(ls "${cache%/*}")"
+}
+
 function test_persist_ignores_an_unwritable_cache_without_output() {
   local cache output
   cache="$(bashunit::rerun::cache_file)"

@@ -79,14 +79,22 @@ function bashunit::rerun::persist() {
   if [ "$dir" != "$cache" ]; then
     mkdir -p "$dir" 2>/dev/null || return 0
   fi
+  if [ -f "$cache" ] && [ ! -w "$cache" ]; then
+    return 0
+  fi
 
+  # Another run in the same folder can read or write the file right now.
+  local next="$cache.$$" written=true
   bashunit::rerun::_compare_entries '
     FILENAME == ARGV[1] { ran[entry_key($0)] = 1; next }
     FILENAME == ARGV[2] && (entry_key($0) in ran) { next }
     NF && !seen[$0]++ { print }
-  ' "$ran" - "$collected" 2>/dev/null >"$cache" <<EOF || true
+  ' "$ran" - "$collected" 2>/dev/null >"$next" <<EOF || written=false
 $previous
 EOF
+  if [ "$written" != true ] || ! mv -f "$next" "$cache" 2>/dev/null; then
+    rm -f "$next"
+  fi
 }
 
 ##
