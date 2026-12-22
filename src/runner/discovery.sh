@@ -33,6 +33,18 @@ function bashunit::runner::replay_worker_stderr() {
   done
 }
 
+# A file worker that was killed took the tests with it that it had not started.
+function bashunit::runner::report_killed_file_workers() {
+  local i=0
+  while [ "$i" -lt "$worker_stderr_count" ]; do
+    if [ ! -f "${worker_stderr_paths[i]}.ended" ]; then
+      bashunit::runner::record_file_hook_failure worker "${worker_stderr_owners[i]}" \
+        "The process that ran this file was killed. Some of its tests did not run." 1 true || true
+    fi
+    i=$((i + 1))
+  done
+}
+
 function bashunit::runner::load_test_files() {
   local filter=$1
   local tag_filter="${2:-}"
@@ -122,6 +134,7 @@ function bashunit::runner::load_test_files() {
       printf "\r  \r"
     fi
 
+    bashunit::runner::report_killed_file_workers
     bashunit::runner::replay_worker_stderr
 
     local script_id
@@ -354,7 +367,7 @@ function bashunit::runner::run_test_file() {
     {
       # Ctrl-C reaches this frame as the SIGTERM main::cleanup pkills it with,
       # and this is the only frame holding this file's hook.
-      bashunit::runner::set_file_worker_traps
+      bashunit::runner::set_file_worker_traps "$_worker_stderr.ended"
       # A group per test, so the handler above can signal a body subshell
       # together with the command it is blocked on. Same reason and same idiom
       # as run_with_timeout's watchdog.
@@ -371,7 +384,7 @@ function bashunit::runner::run_test_file() {
       # A hook failure recorded in here dies with the subshell, so
       # publish it the way a test publishes its result. Reads $? directly, so
       # nothing may come between it and the call above.
-      bashunit::runner::publish_file_hook_failure "$?" "$test_file"
+      bashunit::runner::end_file_worker "$?" "$test_file"
     } 2>"$_worker_stderr" &
   else
     # Read after, never `call_test_functions || file_status=$?`: a command on

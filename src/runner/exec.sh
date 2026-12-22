@@ -94,6 +94,38 @@ function bashunit::runner::run_test_parallel() {
   bashunit::runner::run_test "$@"
 }
 
+# Runs one test, in a worker of its own when $1 is true. No locals: the test would
+# see them.
+# Arguments: $1 - true or false, then the arguments of run_test
+function bashunit::runner::dispatch_test() {
+  if [ "$1" != true ]; then
+    shift
+    bashunit::runner::run_test "$@"
+    return
+  fi
+  shift
+  bashunit::runner::wait_for_job_slot
+  _BASHUNIT_WORKER_TEST_FNS[_BASHUNIT_RUNNER_RESULT_ORDINAL]=$2
+  bashunit::runner::run_test_parallel "$@" &
+  _BASHUNIT_WORKER_TEST_PIDS="$_BASHUNIT_WORKER_TEST_PIDS $!"
+}
+
+# Every worker stores a result, so one without was killed.
+# Arguments: $1 - the test file whose workers have ended
+function bashunit::runner::report_killed_test_workers() {
+  local test_file=$1 ordinal
+  bashunit::runner::parallel_suite_dir_to_slot
+  for ordinal in ${_BASHUNIT_WORKER_TEST_FNS[@]+"${!_BASHUNIT_WORKER_TEST_FNS[@]}"}; do
+    if [ ! -s "$_BASHUNIT_RUNNER_SUITE_DIR_OUT/$ordinal.result" ]; then
+      _BASHUNIT_RUNNER_RESULT_ORDINAL=$ordinal
+      bashunit::rerun::record "$test_file" "${_BASHUNIT_WORKER_TEST_FNS[ordinal]}"
+      bashunit::runner::report_provider_error "$test_file" "${_BASHUNIT_WORKER_TEST_FNS[ordinal]}" \
+        "The process that ran this test was killed. One reason is that the system ran out of memory."
+      bashunit::runner::halt_if_stop_on_failure
+    fi
+  done
+}
+
 ##
 # Runs the given test functions of a script (sequentially, or one background
 # worker per test under --parallel).
@@ -145,20 +177,21 @@ function bashunit::runner::call_test_functions() {
     return 1
   fi
 
-  local allow_test_parallel=true
-  if [ "$_BASHUNIT_PROVIDER_MAP_NO_PARALLEL" = true ]; then
-    allow_test_parallel=false
+  local in_workers=false
+  if bashunit::parallel::is_enabled && [ "$_BASHUNIT_PROVIDER_MAP_NO_PARALLEL" != true ]; then
+    in_workers=true
   fi
 
   # Reset before the first dispatch below: the worker's signal handler group-kills
   # every pid recorded here, and a pid left over from the previous file may belong
   # to something else by now.
   _BASHUNIT_WORKER_TEST_PIDS=""
+  _BASHUNIT_WORKER_TEST_FNS=()
 
   # Pre-create the file's result dir before spawning test workers: they all
   # publish into it, and checking `[ -d ]` inside a worker races its siblings
   # (every worker would still pay the mkdir fork).
-  if bashunit::parallel::is_enabled && [ "$allow_test_parallel" = true ]; then
+  if [ "$in_workers" = true ]; then
     bashunit::runner::parallel_suite_dir_to_slot
     mkdir -p "$_BASHUNIT_RUNNER_SUITE_DIR_OUT" 2>/dev/null || true
   fi
@@ -174,13 +207,7 @@ function bashunit::runner::call_test_functions() {
     if [ -z "$_BASHUNIT_PROVIDER_FN_OUT" ]; then
       _test_ordinal=$((_test_ordinal + 1))
       _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
-      if bashunit::parallel::is_enabled && [ "$allow_test_parallel" = true ]; then
-        bashunit::runner::wait_for_job_slot
-        bashunit::runner::run_test_parallel "$script" "$fn_name" &
-        _BASHUNIT_WORKER_TEST_PIDS="$_BASHUNIT_WORKER_TEST_PIDS $!"
-      else
-        bashunit::runner::run_test "$script" "$fn_name"
-      fi
+      bashunit::runner::dispatch_test "$in_workers" "$script" "$fn_name"
       unset -v fn_name
       continue
     fi
@@ -268,20 +295,15 @@ function bashunit::runner::call_test_functions() {
       fi
       _test_ordinal=$((_test_ordinal + 1))
       _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
-      if bashunit::parallel::is_enabled && [ "$allow_test_parallel" = true ]; then
-        bashunit::runner::wait_for_job_slot
-        bashunit::runner::run_test_parallel "$script" "$fn_name" ${parsed_data+"${parsed_data[@]}"} &
-        _BASHUNIT_WORKER_TEST_PIDS="$_BASHUNIT_WORKER_TEST_PIDS $!"
-      else
-        bashunit::runner::run_test "$script" "$fn_name" ${parsed_data+"${parsed_data[@]}"}
-      fi
+      bashunit::runner::dispatch_test "$in_workers" "$script" "$fn_name" ${parsed_data+"${parsed_data[@]}"}
     done
     unset -v fn_name
   done
 
   # Wait for all parallel tests within this file to complete
-  if bashunit::parallel::is_enabled && [ "$allow_test_parallel" = true ]; then
+  if [ "$in_workers" = true ]; then
     wait
+    bashunit::runner::report_killed_test_workers "$script"
   fi
 }
 
@@ -987,7 +1009,7 @@ function bashunit::runner::run_test_attempts() {
         bashunit::runner::run_with_timeout "$test_file" "$fn_name" "$@"
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
         timed_out="$_BASHUNIT_RUNNER_TIMED_OUT"
-      elif bashunit::parallel::is_enabled && [ "${allow_test_parallel:-true}" = true ]; then
+      elif bashunit::parallel::is_enabled && [ "${in_workers:-true}" = true ]; then
         bashunit::runner::run_in_worker "$test_file" "$fn_name" "$@"
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
       else

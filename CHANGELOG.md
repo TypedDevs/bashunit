@@ -13,6 +13,7 @@ A suite that passed with 0.53.0 can fail after this upgrade. bashunit now report
 These problems were already there, but the run ended with exit code 0.
 
 - With `--parallel`, a test fails when it calls a missing command, misuses a bashunit function, such as `assert_same` with one argument, or is killed. It printed the error and counted as passed, or it counted as risky when it was killed. Sequential runs already failed, except for a killed test with `--test-timeout`
+- With `--parallel`, the run fails when one of its worker processes is killed, for example because the system runs out of memory. The tests of that worker were missing from the totals, and the run ended with `All tests passed`
 - A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run. It ended with `All tests passed`
 - A failed assertion also fails the test when the test sets its own `EXIT` trap, when it calls `exec` afterwards, or when `tear_down` calls `exit`. Sequential runs reported such a test as risky
 - `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was part of the list, and `--list-format json` left the file out without a word
