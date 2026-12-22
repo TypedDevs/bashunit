@@ -107,9 +107,8 @@ _BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT=""
 # Writes "<file>:<line>" of a function into _BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT.
 # Arguments: $1 - function, $2 - file to name when there is no such function
 function bashunit::runner::function_location_to_slot() {
-  # In the subshell only, see resolve_test_location.
   local definition
-  definition="$(shopt -s extdebug; declare -F "$1" 2>/dev/null)" || true
+  definition="$(bashunit::helper::function_places "$2" "$1")" || true
   definition=${definition#* }
   _BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT=$2
   case "$definition" in
@@ -128,13 +127,8 @@ function bashunit::runner::resolve_test_location() {
   local test_file=$1
   local fn_name=$2
 
-  # Toggle extdebug only in this subshell. Bash 3.0 through 4.3 preserve tracing
-  # when disabling it, but Bash 4.4+ clears errtrace and functrace. Removing the
-  # subshell would require preserving both options for strict error tracing.
   local def line=""
-  def="$(shopt -s extdebug; declare -F "$fn_name" 2>/dev/null)" || true
-
-  # `declare -F` (with extdebug) prints "<name> <line> <file>".
+  def="$(bashunit::helper::function_places "$test_file" "$fn_name")" || true
   if [ -n "$def" ]; then
     line=${def#* }
     line=${line%% *}

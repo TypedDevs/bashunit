@@ -132,7 +132,7 @@ function bashunit::helper::build_provider_map() {
       before_content=$_BASHUNIT_PROVIDER_SHORT_CONTENT_OUT
       can_cache=true
     fi
-    local awk_program='
+    local awk_program="$_BASHUNIT_HELPER_AWK_DEFINED_NAME"'
     /^# bashunit: no-parallel-tests/ { no_parallel = 1; next }
     /^[[:space:]]*#[[:space:]]*@?data_provider[[:space:]]+/ {
       p = $0
@@ -167,13 +167,8 @@ function bashunit::helper::build_provider_map() {
     # Any other comment keeps the block open, the same rule @tag follows.
     /^[[:space:]]*#/ { next }
     {
-      is_fn = match($0, /^[[:space:]]*function[[:space:]]+[A-Za-z_][A-Za-z0-9_:]*[[:space:]]*(\(\)|\{|#|\(|$)/) ||
-              match($0, /^[[:space:]]*[A-Za-z_][A-Za-z0-9_:]*[[:space:]]*\(\)/)
-      if (is_fn) {
-        fn = $0
-        sub(/^[[:space:]]*(function[[:space:]]+)?/, "", fn)
-        sub(/[[:space:]({#].*/, "", fn)
-      }
+      fn = defined_name($0)
+      is_fn = (fn != "")
 
       # A definition at column 0 is one this scan can be sure the file defines
       # unconditionally, which is what lets the header count without sourcing.

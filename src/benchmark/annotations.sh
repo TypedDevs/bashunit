@@ -28,8 +28,10 @@ function bashunit::benchmark::parse_annotations() {
   local its=1
   local max_ms=""
 
-  bashunit::helper::scan_script \
-    "/function[[:space:]]+${fn_name}[[:space:]]*\(/ {print prev; exit} {prev=\$0}" "$script"
+  bashunit::helper::scan_script "$_BASHUNIT_HELPER_AWK_DEFINED_NAME"'
+    defined_name($0) == "'"$fn_name"'" { print prev; exit }
+    { prev = $0 }
+  ' "$script"
   local annotation=$_BASHUNIT_HELPER_SCAN_OUT
 
   local _extracted

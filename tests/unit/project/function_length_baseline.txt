@@ -6,8 +6,8 @@ bashunit::coverage::get_all_line_hits 125
 bashunit::coverage::report_cobertura 171
 bashunit::coverage::scan_line 272
 bashunit::coverage::should_track 106
-bashunit::helper::build_provider_map 243
-bashunit::helper::build_tags_map 107
+bashunit::helper::build_provider_map 238
+bashunit::helper::build_tags_map 103
 bashunit::main::cmd_bench 159
 bashunit::main::validate_config_or_exit 166
 bashunit::reports::generate_report_html 178

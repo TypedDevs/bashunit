@@ -141,7 +141,7 @@ function bashunit::runner::write_failure_result_output() {
 
   local line_number=""
   if [ -n "$fn_name" ]; then
-    line_number=$(bashunit::helper::get_function_line_number "$fn_name")
+    line_number=$(bashunit::helper::get_function_line_number "$fn_name" "$test_file")
   elif [ "${error_location%:*}" = "$test_file" ]; then
     line_number=${error_location##*:}
   fi
@@ -277,7 +277,7 @@ function bashunit::runner::write_skipped_result_output() {
   local output_msg=$3
 
   local line_number
-  line_number=$(bashunit::helper::get_function_line_number "$fn_name")
+  line_number=$(bashunit::helper::get_function_line_number "$fn_name" "$test_file")
 
   local test_nr="*"
   if ! bashunit::parallel::is_enabled; then
@@ -293,7 +293,7 @@ function bashunit::runner::write_incomplete_result_output() {
   local output_msg=$3
 
   local line_number
-  line_number=$(bashunit::helper::get_function_line_number "$fn_name")
+  line_number=$(bashunit::helper::get_function_line_number "$fn_name" "$test_file")
 
   local test_nr="*"
   if ! bashunit::parallel::is_enabled; then
@@ -308,7 +308,7 @@ function bashunit::runner::write_risky_result_output() {
   local fn_name=$2
 
   local line_number
-  line_number=$(bashunit::helper::get_function_line_number "$fn_name")
+  line_number=$(bashunit::helper::get_function_line_number "$fn_name" "$test_file")
 
   local test_nr="*"
   if ! bashunit::parallel::is_enabled; then

@@ -52,7 +52,7 @@ function bashunit::runner::report_unusable_provider() {
   # Both cases drop the test; only the wording differs, and the difference is
   # exactly what tells a typo apart from a provider that returned nothing.
   local reason
-  if declare -F "$provider" >/dev/null 2>&1; then
+  if bashunit::helper::is_function "$provider"; then
     reason="data provider '$provider' produced no data, so the test never ran"
   else
     reason="data provider '$provider' is not defined, so the test never ran"

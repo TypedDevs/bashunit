@@ -19,7 +19,12 @@ These problems were already there, but the run could end with exit code 0.
 - Doubles of shell commands no longer hide failures. A double of `:`, `exit` or `wait` in `set_up_before_script` did, and one of `printf` made `assert_string_not_matches_format` and a few other assertions pass (#1560)
 - `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was printed into the list, which also broke the output of `--list-format json` (#1554)
 - On macOS, a byte that is not valid UTF-8, such as an accented name saved as Latin-1, no longer hides the rest of a file. Data providers, duplicate test names, tags, `@skip`, other annotations and benchmark settings after it were ignored, and `--coverage-diff` reported 0/0 (100%). On Linux too, `file:line` could run the wrong test (#1547)
+- The wrong use of an assertion, such as `assert_same` with one argument, also fails a test that printed text without a newline before it, as with `printf` (#1567)
+- The wrong use of an assertion outside of any function fails the run (#1567)
+- `# @data_provider`, `# @tag`, `# @skip`, `# @timeout` and `# @retry` work for every test name. They were ignored when it has an accent, a dash or a dot, such as `test_año`, or when the file has a `=` in its name, such as `x=1_test.sh` (#1567)
+- Two tests with the same name in a file are also reported when the name has such a character or `::1::`. The second one replaced the first (#1567)
 - On Bash 3.0, `--strict` fails a test when a command in one of its hooks fails, and `--coverage-diff` rejects a git ref that does not exist (#1549)
+- On Bash 3.0, tests with `::1::` in their name run. They were left out without a message (#1567)
 
 #### Failures that parallel runs hid
 
@@ -92,6 +97,8 @@ These problems were already there, but the run could end with exit code 0.
 - `--snapshot-prune` no longer deletes the snapshots under the current directory when the run selects no test files (#1528)
 - Two runs that end at the same time in one folder no longer garble the list for `--rerun-failed` (#1562)
 - Named suites keep their configured paths when another option takes a value, such as `--filter probe` or `--changed HEAD` (#1540)
+- `path:line` runs the test at that line and no other. It also ran tests with a longer name, and picked another test for a name with `::1::` or a definition without `()` (#1567)
+- The settings of a benchmark, such as `# @revs`, work without the `function` keyword (#1567)
 - `--list`, `--dry-run` and `--list-tags` print only the list to stdout. What a test file prints while it loads, the settings of `--verbose` and the notice of `--rerun-failed` go to stderr. A listing no longer waits for a process that a test file starts while it loads (#1554)
 
 #### Bash 3.0
@@ -102,6 +109,7 @@ Bash 3.0 reports a failing command as a success while `pipefail` is on, and bash
 - `--changed` names a git ref that does not exist. It said `No tests found`
 - `bashunit init` leaves `pipefail` out of the bootstrap file it writes, where it hid a failing command. bashunit already sets it on every other version
 - The Bash completion script loads without a syntax error
+- Data providers and mocks work for a function with `::` in its name, such as `lib::rows` (#1567)
 
 ### Security
 

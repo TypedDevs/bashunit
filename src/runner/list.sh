@@ -70,7 +70,7 @@ function bashunit::runner::list_functions() {
 
     local name line tags tags_json tag
     name=$(bashunit::helper::normalize_test_function_name "$fn")
-    line=$(bashunit::helper::get_function_line_number "$fn")
+    line=$(bashunit::helper::get_function_line_number "$fn" "$script")
     bashunit::helper::tags_for_function "$fn"
     tags="$_BASHUNIT_TAGS_OUT"
 

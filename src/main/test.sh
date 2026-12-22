@@ -711,18 +711,17 @@ function bashunit::main::expand_test_paths() {
         parsed_path=$_BASHUNIT_HELPER_PARSED_PATH_OUT
         parsed_filter=$_BASHUNIT_HELPER_PARSED_FILTER_OUT
 
-        # If an inline filter was found, store it
-        if [ -n "$parsed_filter" ]; then
-          inline_filter="$parsed_filter"
-          inline_filter_file="$parsed_path"
-        fi
-
         # Checked on the stripped path, so `tsets/a_test.sh::test_x` names the
         # file rather than the whole argument. Shared with `bench`.
         bashunit::main::require_existing_path_or_exit "$parsed_path"
 
         local file files
         files=$(bashunit::helper::find_files_recursive "$parsed_path" '*[tT]est.sh') || true
+        if [ -n "$parsed_filter" ]; then
+          inline_filter="$parsed_filter"
+          # A line belongs to the first file of a pattern.
+          inline_filter_file=${files%%$'\n'*}
+        fi
         while IFS= read -r file; do
           [ -n "$file" ] || continue
           args[args_count]="$file"
@@ -734,18 +733,14 @@ function bashunit::main::expand_test_paths() {
       case "$inline_filter" in
       "__line__:"*)
         local line_number="${inline_filter#__line__:}"
-        local resolved_file="${inline_filter_file}"
 
-        # If the file path was a pattern, use the first resolved file
-        if [ "$args_count" -gt 0 ]; then
-          resolved_file="${args[0]}"
-        fi
-
-        inline_filter=$(bashunit::helper::find_function_at_line "$resolved_file" "$line_number")
+        inline_filter=$(bashunit::helper::find_function_at_line "$inline_filter_file" "$line_number") || true
         if [ -z "$inline_filter" ]; then
           bashunit::main::abort_argument_error "%sError: No test function found at line %s in %s%s\n" \
-            "${_BASHUNIT_COLOR_FAILED}" "$line_number" "$resolved_file" "${_BASHUNIT_COLOR_DEFAULT}"
+            "${_BASHUNIT_COLOR_FAILED}" "$line_number" "$inline_filter_file" "${_BASHUNIT_COLOR_DEFAULT}"
         fi
+        # Not every test with this text in its name, as for `path::text`.
+        [ -n "$filter" ] || _BASHUNIT_EXACT_FUNCTION=$inline_filter
         ;;
       esac
 
