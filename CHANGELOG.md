@@ -61,6 +61,7 @@ These problems were already there, but the run could end with exit code 0.
 
 - `--parallel` works on every Linux, such as Amazon Linux, Fedora, RHEL, openSUSE and NixOS. Without `apt` or `apk` on the system, the tests ran one after another (#1573)
 - A shell error says what went wrong and where, and the summary shows that line of code, for example `kubectl: command not found` at `src/deploy.sh:14`. It named the line of the test function and showed the assertions of the test instead (#1565)
+- A test that runs into its timeout shows the last command it started, the line, and what it printed until then, also its failed assertions. Only the timeout itself was reported (#1575)
 - A failing row of a data provider shows its values like a passing one, for example `✗ Failed: Adds ('2', '2', '5')`. So does a row with an error, and one that is skipped, incomplete or risky. Values are cut after 40 characters or the first line, also in passing rows (#1570)
 - `assert_contains`, `bashunit::fail` and others print a text with several lines as it is, below its label. `assert_contains` cut it to its first line, and a word diff below marked almost everything as different (#1570)
 - When two compared values look the same because they differ only in spaces, colors or invisible characters, such as a carriage return, the failure spells them out (#1570)
@@ -94,6 +95,7 @@ These problems were already there, but the run could end with exit code 0.
 #### Hooks and signals
 
 - The message of a failed hook is shown when it does not end with a newline, for example from `printf`. Only `Hook 'set_up' failed with exit code 1` was left of it (#1565)
+- What `set_up` or `tear_down` prints before it calls `exit` is shown as the reason of the failure. It was lost, and a failure in `set_up` pointed to a file that cannot be sourced (#1575)
 - Ctrl-C, SIGTERM and SIGHUP during a file hook stop the run, after the file's `tear_down_after_script`. The hook only failed, and the next file started (#1551)
 - After such a signal, a command that fails in `tear_down_after_script` ends the hook, as in a normal run. The hook went on, so a failed `cd` followed by `rm` could delete files in the wrong folder. With `--watch`, every hook but `tear_down` went on like this (#1551)
 - A signal while `tear_down_after_script` runs lets it finish before the run stops (#1551)

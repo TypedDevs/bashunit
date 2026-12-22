@@ -337,7 +337,8 @@ function test_a_timeout_does_not_name_the_line_of_an_earlier_wrong_use() {
 
   _run --no-parallel --test-timeout 1 a_test.sh
 
-  _assert_error "Slow" "Test timed out after 1s" "at a_test.sh:1"
+  _assert_error "Slow" "Test timed out after 1s, last command: 'sleep 5'" "at a_test.sh:3" "Output:"
+  assert_contains $'    Output:\n      bashunit: assertion usage error: assert_same' "$OUTPUT"
 }
 
 function test_a_wrong_use_in_set_up_names_the_hook() {

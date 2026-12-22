@@ -3,6 +3,7 @@ set -euo pipefail
 
 function set_up_before_script() {
   FIXTURE="tests/acceptance/fixtures/test_bashunit_timeout.sh"
+  BASHUNIT_BIN="$PWD/bashunit"
 }
 
 function test_bashunit_terminates_a_hanging_test_with_timeout() {
@@ -348,4 +349,96 @@ function test_cancellation_before_timeout_does_not_leave_cleanup_running() {
 
 function test_cancellation_keeps_the_timeout_cleanup_grace_bounded() {
   _assert_cancellation_stops_timeout_teardown 1 true
+}
+
+# One run with a test for each way to hang, all at the same time.
+function _run_hanging_tests() {
+  HANG_DIR="$(bashunit::temp_dir)"
+  cat >"$HANG_DIR/hang_test.sh" <<'EOF'
+function wait_for_server() {
+  sleep 21
+}
+function test_hang_in_the_body() {
+  echo "connecting"; printf "waiting"
+  assert_same a b
+  sleep 22
+}
+function test_hang_in_a_helper() {
+  wait_for_server
+}
+function test_hang_in_an_assertion() {
+  assert_exec "sleep 23"
+}
+function test_hang_in_one_of_two() {
+  sleep 0 && sleep 24
+  sleep 24
+}
+function test_hang_over_two_lines() {
+  sleep \
+    25
+}
+function test_hang_in_a_script() {
+  source ./script.sh
+}
+function test_hang_with_mocks() {
+  bashunit::mock printf :
+  bashunit::mock cat :
+  sleep 26
+}
+function test_hang_in_a_subshell() {
+  (sleep 29)
+}
+function test_no_hang() { assert_same 1 1; }
+EOF
+  printf '%s\n' '' 'echo "from the script"' 'sleep 27' >"$HANG_DIR/script.sh"
+  printf '%s\n' 'function set_up() {' '  echo "waiting for the database"' '  sleep 28' '}' \
+    'function test_hang_in_set_up() { :; }' >"$HANG_DIR/set_up_test.sh"
+
+  HANG_STATUS=0
+  HANG_OUTPUT="$(cd "$HANG_DIR" && "$BASHUNIT_BIN" --skip-env-file --no-color --parallel --jobs 8 \
+    --test-timeout 1 hang_test.sh set_up_test.sh 2>&1)" || HANG_STATUS=$?
+}
+
+# Arguments: $1 - name of the test, $2 - command, $3 - place, $4 - its output, if any
+function _assert_hanging_test() {
+  local expected
+  expected="✗ Error: $1"$'\n'"    Test timed out after 1s${2:+, last command: '$2'}"$'\n'"    at $3"
+  [ -z "${4:-}" ] || expected="$expected"$'\n    Output:\n      '"$4"
+
+  assert_contains "$expected"$'\n' "$HANG_OUTPUT"
+}
+
+function test_a_timed_out_test_shows_where_it_was_and_what_it_printed() {
+  _run_hanging_tests
+
+  assert_same 1 "$HANG_STATUS"
+  assert_contains "Tests:      1 passed, 9 failed, 10 total" "$HANG_OUTPUT"
+  _assert_hanging_test "Hang in the body" "sleep 22" hang_test.sh:7 $'connecting\n      waiting'
+  assert_contains "✗ Failed: Hang in the body"$'\n'"    Expected 'a'" "$HANG_OUTPUT"
+  assert_contains $'|    Source:\n|    7: sleep 22\n' "$HANG_OUTPUT"
+  _assert_hanging_test "Hang in a helper" "sleep 21" hang_test.sh:2
+  _assert_hanging_test "Hang in an assertion" assert_exec hang_test.sh:13
+  # Without the line, it is the one where the test starts.
+  _assert_hanging_test "Hang in one of two" "sleep 24" hang_test.sh:15
+  _assert_hanging_test "Hang over two lines" "sleep 25" hang_test.sh:20
+  _assert_hanging_test "Hang in a script" "sleep 27" ./script.sh:3 "from the script"
+  _assert_hanging_test "Hang with mocks" "sleep 26" hang_test.sh:29
+  _assert_hanging_test "Hang in a subshell" "" hang_test.sh:31
+  assert_not_contains "Terminated" "$HANG_OUTPUT"
+  _assert_hanging_test "Hang in set up" "sleep 28" set_up_test.sh:3 "waiting for the database"
+}
+
+# Removing a prefix from a long text takes minutes in every Bash.
+function test_a_timed_out_test_with_a_long_output_does_not_block_the_run() {
+  local dir start=$SECONDS output
+  dir="$(bashunit::temp_dir)"
+  printf '%s\n' 'function test_long() {' '  local i' \
+    '  for ((i = 0; i < 12000; i++)); do echo "line $i of a text with about seventy characters in every line"; done' \
+    '  sleep 30' '}' >"$dir/long_test.sh"
+
+  output="$("$BASHUNIT_BIN" --skip-env-file --no-color --no-parallel --test-timeout 2 "$dir/long_test.sh" 2>&1)" || true
+
+  assert_contains "Test timed out after 2s" "$output"
+  assert_contains "line 11999 " "$output"
+  assert_less_than 40 "$((SECONDS - start))"
 }

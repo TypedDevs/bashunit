@@ -838,13 +838,20 @@ The timeout is **disabled by default** (`0`). It applies per test (set up and
 tear down included) and is expressed in whole seconds. It needs no external
 `timeout` command and works on Bash 3.0+ (including the default macOS Bash).
 
+The report shows the last command that the test started, its line, and what the test
+printed until then. When several lines of the function have the same command, it shows the
+line where the test starts. Inside `( ... )`, Bash only knows the command before it.
+
 ::: code-group
 ```bash [Example]
 bashunit test tests/ --test-timeout 5
 ```
 ```[Output]
-✗ Error: Test hangs forever
-    Test timed out after 5s
+✗ Error: Waits for the server
+    Test timed out after 5s, last command: './wait_for_port.sh 8080'
+    at tests/server_test.sh:12
+    Output:
+      starting the server
 
 Tests:      1 passed, 1 failed, 2 total
 ```

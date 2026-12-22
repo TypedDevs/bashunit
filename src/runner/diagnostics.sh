@@ -28,6 +28,8 @@ _BASHUNIT_RUNNER_TRANSLATED_ERRORS=()
 _BASHUNIT_RUNNER_NOT_FOUND=("command not found")
 _BASHUNIT_RUNNER_SYNTAX_ERRORS=("syntax error" "unexpected EOF")
 _BASHUNIT_RUNNER_READONLY_ERRORS=("readonly variable")
+# The name of SIGTERM in the messages of Bash.
+_BASHUNIT_RUNNER_TERMINATED_WORD="Terminated"
 
 # Bash translates its errors. The same catalogs give the words to look for:
 # `$"..."` is translated when Bash parses it, with the TEXTDOMAIN of that moment.
@@ -49,6 +51,8 @@ function bashunit::runner::load_translated_errors() {
     unset TEXTDOMAINDIR
     # Take a translation as text, since Bash 5.2.
     shopt -s noexpand_translation 2>/dev/null
+    TEXTDOMAIN=libc
+    eval 'printf "%s\n" $"Terminated"'
     TEXTDOMAIN=bash
     # Bash 5.3 keeps some of them without the "%s: " in front.
     eval 'printf "%s\n" $" line " $"line %d: " $"%s: %s: bad interpreter" $"bad interpreter" \
@@ -68,6 +72,7 @@ function bashunit::runner::load_translated_errors() {
       $"Is a directory" $"Not a directory" $"Bad file descriptor" $"Argument list too long"'
   )
   {
+    IFS= read -r _BASHUNIT_RUNNER_TERMINATED_WORD
     IFS= read -r _BASHUNIT_RUNNER_LINE_WORD
     IFS= read -r builtin_line
     IFS= read -r interpreter
