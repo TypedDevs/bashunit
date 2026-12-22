@@ -132,8 +132,12 @@ function test_every_file_gets_its_own_suggestion() {
 
   _run --skip-env-file --no-color a_test.sh b_test.sh
 
-  assert_contains $'Error: First\n    deploy_ap: command not found\n' "$OUTPUT"
-  assert_contains $'Error: Second\n    deploy_ap: command not found, did you mean \'deploy_app\'?\n' "$OUTPUT"
+  # Not the text of the error, which comes from Bash in the language of the user.
+  local first=${OUTPUT%%"Running b_test.sh"*} second=${OUTPUT#*"Running b_test.sh"}
+  assert_contains $'Error: First\n    deploy_ap: ' "$first"
+  assert_not_contains "did you mean" "$first"
+  assert_contains $'Error: Second\n    deploy_ap: ' "$second"
+  assert_contains "did you mean 'deploy_app'?" "$second"
 }
 
 # A file or folder with the name of the value would be the path of the run otherwise.
