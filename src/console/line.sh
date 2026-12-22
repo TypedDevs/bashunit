@@ -32,13 +32,13 @@ function bashunit::console_results::print_line() {
     return
   fi
 
-  if bashunit::env::is_tap_output_enabled; then
+  if bashunit::env::is_tap_stream_enabled; then
     bashunit::console_results::print_tap_line "$type" "$line"
     return
   fi
 
-  # json/junit render one document at the end of the run, so a progress char
-  # here would sit in front of it and break the parser.
+  # The other formats render one document at the end of the run, so a progress
+  # char here would sit in front of it and break the parser.
   if bashunit::env::is_machine_output_enabled; then
     return
   fi

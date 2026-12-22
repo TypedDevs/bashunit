@@ -27,14 +27,17 @@ function bashunit::reports::__tap_description() {
   printf '%s' "${text//[#]/\\#}"
 }
 
+# Arguments: $1 - output file
+function bashunit::reports::generate_report_tap() {
+  bashunit::reports::print_report_tap >"$1"
+}
+
 ##
-# Writes results in TAP version 13 format (https://testanything.org).
+# Prints results in TAP version 13 format (https://testanything.org).
 # Passing/snapshot -> "ok", failed -> "not ok" with a YAML diagnostic,
 # skipped/risky -> "# SKIP", incomplete -> "# TODO".
-# Arguments: $1 - output file
 ##
-function bashunit::reports::generate_report_tap() {
-  local output_file="$1"
+function bashunit::reports::print_report_tap() {
   local total="${#_BASHUNIT_REPORTS_TEST_NAMES[@]}"
 
   {
@@ -57,13 +60,13 @@ function bashunit::reports::generate_report_tap() {
         echo "  ..."
         ;;
       skipped)
-        echo "ok $seq - $name # SKIP"
+        echo "ok $seq - $name # SKIP${failure_message:+ ${failure_message//$'\n'/ }}"
         ;;
       risky)
         echo "ok $seq - $name # SKIP risky (no assertions)"
         ;;
       incomplete)
-        echo "ok $seq - $name # TODO"
+        echo "ok $seq - $name # TODO${failure_message:+ ${failure_message//$'\n'/ }}"
         ;;
       flaky)
         # `ok` because it passed; the TODO directive is how TAP consumers mark a
@@ -75,5 +78,5 @@ function bashunit::reports::generate_report_tap() {
         ;;
       esac
     done
-  } >"$output_file"
+  }
 }

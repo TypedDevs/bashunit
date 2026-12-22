@@ -85,6 +85,13 @@ function bashunit::state::export_subshell_context() {
   if [ -n "${_BASHUNIT_TEST_FAILURE_LINE:-}" ]; then
     payload="$payload##TEST_FAILURE_LINE=$_BASHUNIT_TEST_FAILURE_LINE##"
   fi
+  # The kind of reason that gives the test its status.
+  local reason=$_BASHUNIT_TEST_SKIP_REASON
+  [ "$_BASHUNIT_ASSERTIONS_INCOMPLETE" -eq 0 ] || reason=$_BASHUNIT_TEST_TODO_REASON
+  if [ -n "$reason" ]; then
+    bashunit::state::encode_text "$reason" reason
+    payload="$payload##TEST_REASON=$_BASHUNIT_STATE_ENCODED_OUT##"
+  fi
   builtin printf '%s\n' "$payload"
 }
 

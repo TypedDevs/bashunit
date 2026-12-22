@@ -25,7 +25,7 @@ function bashunit::skip::__mark() {
 function bashunit::skip::__mark_with_label() {
   bashunit::console_results::print_skipped_test "${1}" "${2-}"
 
-  bashunit::state::add_assertions_skipped
+  bashunit::state::add_assertions_skipped "${2-}"
 }
 
 ##
@@ -143,5 +143,5 @@ function bashunit::todo() {
 
   bashunit::console_results::print_incomplete_test "${label}" "${pending}"
 
-  bashunit::state::add_assertions_incomplete
+  bashunit::state::add_assertions_incomplete "${pending}"
 }

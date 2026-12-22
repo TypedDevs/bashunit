@@ -41,11 +41,11 @@ function bashunit::reports::add_test_snapshot() {
 }
 
 function bashunit::reports::add_test_incomplete() {
-  bashunit::reports::add_test "$1" "$2" "$3" "$4" "incomplete"
+  bashunit::reports::add_test "$1" "$2" "$3" "$4" "incomplete" "${5-}"
 }
 
 function bashunit::reports::add_test_skipped() {
-  bashunit::reports::add_test "$1" "$2" "$3" "$4" "skipped"
+  bashunit::reports::add_test "$1" "$2" "$3" "$4" "skipped" "${5-}"
 }
 
 function bashunit::reports::add_test_passed() {
@@ -81,6 +81,7 @@ function bashunit::reports::is_enabled() {
     [ -n "${BASHUNIT_REPORT_MD:-}" ] ||
     bashunit::env::is_json_output_enabled ||
     bashunit::env::is_junit_output_enabled ||
+    { bashunit::env::is_tap_output_enabled && bashunit::parallel::is_enabled; } ||
     bashunit::env::should_append_step_summary ||
     bashunit::env::should_print_gha_annotations
 }

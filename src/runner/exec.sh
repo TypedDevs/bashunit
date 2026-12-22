@@ -363,7 +363,7 @@ _BASHUNIT_RUNNER_TIMEOUT_SECS=0
 # Arguments: $1 test file, $2 function name, $@ test args
 ##
 function bashunit::runner::execute_test_body() {
-  _BASHUNIT_TEST_FAILURE_LINE=""
+  _BASHUNIT_TEST_FAILURE_LINE="" _BASHUNIT_TEST_SKIP_REASON="" _BASHUNIT_TEST_TODO_REASON=""
   _BASHUNIT_ASSERT_USAGE_MARKED=false
   local test_file=$1
   shift
@@ -973,18 +973,16 @@ function bashunit::runner::record_test_result() {
   fi
 
   if [ "$current_assertions_incomplete" != "$_BASHUNIT_ASSERTIONS_INCOMPLETE" ]; then
-    bashunit::state::add_tests_incomplete
-    bashunit::reports::add_test_incomplete "$test_file" "$label" "$duration" "$total_assertions"
-    bashunit::runner::write_incomplete_result_output "$test_file" "$fn_name" "$subshell_output"
-    bashunit::internal_log "Test incomplete" "$label"
+    bashunit::runner::reason_to_slot "$test_execution_result"
+    bashunit::runner::report_incomplete_test "$test_file" "$fn_name" "$label" "$duration" \
+      "$total_assertions" "$subshell_output" "$_BASHUNIT_RUNNER_TEXT_OUT"
     return
   fi
 
   if [ "$current_assertions_skipped" != "$_BASHUNIT_ASSERTIONS_SKIPPED" ]; then
-    bashunit::state::add_tests_skipped
-    bashunit::reports::add_test_skipped "$test_file" "$label" "$duration" "$total_assertions"
-    bashunit::runner::write_skipped_result_output "$test_file" "$fn_name" "$subshell_output"
-    bashunit::internal_log "Test skipped" "$label"
+    bashunit::runner::reason_to_slot "$test_execution_result"
+    bashunit::runner::report_skipped_test "$test_file" "$fn_name" "$label" "$duration" \
+      "$total_assertions" "$subshell_output" "$_BASHUNIT_RUNNER_TEXT_OUT"
     return
   fi
 

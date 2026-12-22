@@ -68,6 +68,13 @@ function bashunit::runner::decode_text_to_slot() {
   esac
 }
 
+# Writes why a test was skipped or is incomplete into _BASHUNIT_RUNNER_TEXT_OUT.
+# Arguments: $1 test_execution_result
+function bashunit::runner::reason_to_slot() {
+  bashunit::runner::extract_encoded_field "$1" TEST_REASON
+  bashunit::runner::decode_text_to_slot "$_BASHUNIT_RUNNER_FIELD_OUT"
+}
+
 # Writes the decoded subshell output into _BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT.
 # Arguments: $1 test_execution_result
 function bashunit::runner::decode_subshell_output() {

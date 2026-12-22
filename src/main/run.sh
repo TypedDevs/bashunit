@@ -148,10 +148,10 @@ function bashunit::main::prepare_run() {
   # the seed line are suppressed and the run header never prints.
   if bashunit::env::is_list_enabled; then
     :
-  elif bashunit::env::is_tap_output_enabled; then
+  elif bashunit::env::is_tap_stream_enabled; then
     printf "TAP version 13\n"
   elif bashunit::env::is_machine_output_enabled; then
-    # json/junit print one document at the end; a banner would precede it.
+    # They print one document at the end; a banner would precede it.
     :
   else
     bashunit::console_header::print_version_with_env "$filter" "${_BASHUNIT_MAIN_TEST_FILES[@]}"
@@ -308,6 +308,8 @@ function bashunit::main::write_reports() {
     bashunit::reports::print_report_json "$_BASHUNIT_MAIN_EXIT_CODE"
   elif bashunit::env::is_junit_output_enabled; then
     bashunit::reports::print_junit_xml
+  elif bashunit::env::is_tap_output_enabled && ! bashunit::env::is_tap_stream_enabled; then
+    bashunit::reports::print_report_tap
   fi
 }
 

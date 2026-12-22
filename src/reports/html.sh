@@ -143,11 +143,9 @@ function bashunit::reports::generate_report_html() {
     local any_failure=false
     local j
     for j in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
-      # `failed` is the only status that carries a message: collect.sh stores
-      # snapshot/incomplete/skipped/passed/risky/failed/flaky, and a runtime
-      # error is recorded as failed. Flaky is deliberately not here -- it
-      # passed, and its first-attempt message belongs in JUnit's
-      # <flakyFailure>, not under a heading that says Failures.
+      # A runtime error is recorded as failed. The message of the others is
+      # deliberately not here: a flaky test passed, and its first-attempt message
+      # belongs in JUnit's <flakyFailure>, not under a heading that says Failures.
       case "${_BASHUNIT_REPORTS_TEST_STATUSES[$j]:-}" in
       failed) ;;
       *) continue ;;
