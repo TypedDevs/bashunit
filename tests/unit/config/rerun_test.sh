@@ -146,6 +146,52 @@ function test_persist_replaces_the_cache_instead_of_writing_into_it() {
   assert_same "last-failed" "$(ls "${cache%/*}")"
 }
 
+function _cache_with_one_old_and_one_new_failure() {
+  CACHE="$(bashunit::rerun::cache_file)"
+  mkdir -p "${CACHE%/*}"
+  printf 'tests/a_test.sh:test_one\n' >"$CACHE"
+  printf 'tests/b_test.sh:test_two\n' >"$RERUN_FAILED_OUTPUT_PATH"
+}
+
+function test_persist_keeps_a_cache_that_is_a_link() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Git Bash copies instead of linking" && return
+  fi
+  _cache_with_one_old_and_one_new_failure
+  mv "$CACHE" "$RERUN_TMP_DIR/target"
+  ln -s "$RERUN_TMP_DIR/target" "$CACHE"
+
+  bashunit::rerun::persist
+
+  assert_same $'tests/a_test.sh:test_one\ntests/b_test.sh:test_two' "$(cat "$RERUN_TMP_DIR/target")"
+}
+
+# After a run as root in a container, the user on the host still has to be able to
+# update the file.
+function test_persist_keeps_the_owner_of_the_cache() {
+  if [ "$EUID" -ne 0 ]; then
+    bashunit::skip "only root can give files away" && return
+  fi
+  _cache_with_one_old_and_one_new_failure
+  chown 12345 "$CACHE"
+
+  bashunit::rerun::persist
+
+  assert_contains " 12345 " "$(ls -ln "$CACHE")"
+  assert_same $'tests/a_test.sh:test_one\ntests/b_test.sh:test_two' "$(cat "$CACHE")"
+}
+
+# For example in a folder without write permission. A directory in the way also
+# stops root.
+function test_persist_updates_the_cache_when_it_cannot_create_a_new_file() {
+  _cache_with_one_old_and_one_new_failure
+  mkdir "$CACHE.$$"
+
+  bashunit::rerun::persist
+
+  assert_same $'tests/a_test.sh:test_one\ntests/b_test.sh:test_two' "$(cat "$CACHE")"
+}
+
 function test_persist_ignores_an_unwritable_cache_without_output() {
   local cache output
   cache="$(bashunit::rerun::cache_file)"

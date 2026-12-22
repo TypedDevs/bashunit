@@ -57,6 +57,7 @@ These problems were already there, but the run ended with exit code 0.
 
 #### Failure output and report paths
 
+- Two runs that end at the same time in one folder no longer garble the list for `--rerun-failed`
 - `at <file>:<line>` in failure output points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 - Runs that select no test files skip unused snapshot reporting and pruning, preserving snapshots in the current directory and its subdirectories (#1528)
@@ -162,7 +163,6 @@ Bash 3.0 reports a failing command as a success while `pipefail` is on, and bash
 - Coverage paths are checked before tests run; failed LCOV or HTML writes fail the run (#1412)
 - TAP keeps titles containing line breaks on one result line (#1413)
 - Failure source context stays within a one-line test instead of listing the next function's assertions (#1420)
-- Two runs that end at the same time in one folder no longer garble the list for `--rerun-failed`
 
 #### Documentation
 
