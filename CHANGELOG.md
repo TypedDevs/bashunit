@@ -13,8 +13,8 @@ A suite that passed with 0.53.0 can fail after this upgrade. bashunit now report
 These problems were already there, but the run ended with exit code 0.
 
 - With `--parallel`, a test fails when the shell reports an error, such as a missing command, when it misuses a bashunit function, such as `assert_same` with one argument, or when it is killed. It printed the error and counted as passed, or it counted as risky when it was killed. Sequential runs already failed, except for a killed test with `--test-timeout`
-- In every run, a test also fails when the shell reports `Permission denied`, `No such file or directory`, `Bad file descriptor`, `Argument list too long` or ``missing `]'``, and `integer expected` on Bash 5.3. bashunit looked for these errors in a spelling that Bash does not use. To test such an error on purpose, capture or silence stderr
-- Shell errors count in every language. Only English ones did
+- In every run, a test also fails when the shell reports `Permission denied`, `No such file or directory`, `Is a directory`, `Not a directory`, `Bad file descriptor`, `Argument list too long`, `unary operator expected` or ``missing `]'``, and `integer expected` on Bash 5.3. This includes `set_up`, `tear_down` and the scripts that a test calls. bashunit did not know some of these errors, and looked for others in a spelling that Bash does not use. To test such an error on purpose, capture or silence stderr
+- The common shell errors count in every language. Only English ones did
 - A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run. It ended with `All tests passed`
 - A failed assertion also fails the test when the test sets its own `EXIT` trap, when it calls `exec` afterwards, or when `tear_down` calls `exit`. Sequential runs reported such a test as risky
 - `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was part of the list, and `--list-format json` left the file out without a word

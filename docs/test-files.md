@@ -217,16 +217,16 @@ function test_report() {
 }
 ```
 
-This includes the scripts and functions that the test calls. Errors that a program reports itself, such as `cat: config.json: No such file or directory`, do not count.
+This includes `set_up`, `tear_down`, and the scripts and functions that they or the test call. Errors that a program reports itself, such as `cat: config.json: No such file or directory`, do not count.
 
-To test a shell error on purpose, capture or silence it:
+To test a shell error on purpose, capture or silence it. Do not print the captured text, because then it counts again:
 
 ```bash
 function test_missing_config() {
-  local output
-  output="$(./deploy.sh missing.conf 2>&1)"
+  local output status=0
+  output="$(./deploy.sh missing.conf 2>&1)" || status=$?
 
-  assert_general_error
+  assert_same 1 "$status"
   assert_contains "missing.conf" "$output"
 }
 ```

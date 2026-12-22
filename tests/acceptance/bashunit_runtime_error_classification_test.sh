@@ -77,6 +77,9 @@ function provide_shell_errors() {
   bashunit::data_set 'echo text >&77'
   bashunit::data_set '[ one -lt 2 ]'
   bashunit::data_set '[ one two three four ]'
+  bashunit::data_set '[ $empty = text ]'
+  bashunit::data_set 'cd ./not_executable'
+  bashunit::data_set 'mkdir folder; echo text >folder'
   bashunit::data_set 'eval "if"'
   bashunit::data_set 'echo $((1 +))'
   bashunit::data_set 'echo $((1 / 0))'
@@ -114,4 +117,24 @@ SH
 
   assert_same 0 "$status"
   assert_contains "4 passed, 4 total" "$(printf '%s' "$output" | tr -s ' ')"
+}
+
+# Bash falls back to the second language, and finds its own messages elsewhere than
+# the user. This proves something where Spanish is installed, as in one CI job.
+# @data_provider provide_language_settings
+function test_a_shell_error_counts_with_special_language_settings() {
+  local dir output status=0
+  dir="$(bashunit::temp_dir)"
+  printf '%s\n' "function test_goes_on() { no_such_command; assert_same 1 1; }" >"$dir/error_test.sh"
+
+  output="$(env LANG=es_ES.UTF-8 LC_ALL=es_ES.UTF-8 "$1" \
+    ./bashunit --skip-env-file --no-color "$dir/error_test.sh" 2>&1)" || status=$?
+
+  assert_contains "Error: Goes on" "$output"
+  assert_same 1 "$status"
+}
+
+function provide_language_settings() {
+  bashunit::data_set "LANGUAGE=en_US:es"
+  bashunit::data_set "TEXTDOMAINDIR=/no/such/directory"
 }

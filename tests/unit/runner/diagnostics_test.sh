@@ -180,3 +180,20 @@ function provide_translated_errors() {
   bashunit::data_set " 行 " "第 " " 行：" "$zh" "x.sh: 第 1 行： cd: foo: $zh"
   bashunit::data_set " ligne " "ligne " " : " "$fr" "x.sh: ligne 1 : foo : $fr"
 }
+
+# On old Bash versions, a pattern that starts with the number looked at the rest of
+# the output again for every number in it.
+function test_detect_runtime_error_is_fast_for_a_large_output() {
+  local _BASHUNIT_RUNNER_LINE_WORD=" 行 " _BASHUNIT_RUNNER_LINE_BEFORE="" _BASHUNIT_RUNNER_LINE_AFTER=" 行: "
+  local output="count: 5 items ok, line 12 of 99: done"
+  local _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    output="$output"$'\n'"$output"
+  done
+  local SECONDS=0
+
+  bashunit::runner::detect_runtime_error "$output"
+
+  assert_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+  assert_less_than 5 "$SECONDS"
+}

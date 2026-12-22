@@ -25,13 +25,22 @@ _BASHUNIT_RUNNER_TRANSLATED_ERRORS=()
 # `$"..."` is translated when Bash parses it, with the TEXTDOMAIN of that moment.
 # English needs none of this and starts no process.
 function bashunit::runner::load_translated_errors() {
-  case "${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-C}}}}" in
-  C | C.* | POSIX | en*) return 0 ;;
-  esac
+  local language translate=false IFS=:
+  for language in ${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-C}}}}; do
+    case "$language" in
+    C | C.* | POSIX | en*) ;;
+    *) translate=true ;;
+    esac
+  done
+  [ "$translate" = true ] || return 0
 
   local translated builtin_line line
   # shellcheck disable=SC2034 # Bash reads TEXTDOMAIN to find the catalog
   translated=$(
+    # The one of the user is for other catalogs.
+    unset TEXTDOMAINDIR
+    # Take a translation as text, since Bash 5.2.
+    shopt -s noexpand_translation 2>/dev/null
     TEXTDOMAIN=bash
     # Bash 5.3 keeps some of them without the "%s: " in front.
     eval 'printf "%s\n" $" line " $"line %d: " \
@@ -42,11 +51,13 @@ function bashunit::runner::load_translated_errors() {
       $"arithmetic syntax error: operand expected" \
       $"division by 0" $"value too great for base" $"too many arguments" \
       $"%s: integer expression expected" $"%s: integer expected" \
-      $"%s: cannot execute binary file" $"cannot execute" \
+      $"%s: unary operator expected" $"%s: binary operator expected" \
+      $"%s: cannot execute binary file" $"cannot execute binary file" $"cannot execute" \
+      $"%s: cannot execute: required file not found" $"%s: is a directory" \
       $"%s: ambiguous redirect" $"ambiguous redirect"'
     TEXTDOMAIN=libc
     eval 'printf "%s\n" $"Permission denied" $"No such file or directory" \
-      $"Bad file descriptor" $"Argument list too long"'
+      $"Is a directory" $"Not a directory" $"Bad file descriptor" $"Argument list too long"'
   )
   {
     IFS= read -r _BASHUNIT_RUNNER_LINE_WORD
@@ -74,28 +85,34 @@ EOF
 # without an error.
 function bashunit::runner::has_shell_error_prefix() {
   case "$1" in
-  *": line "[0-9]*": "* | \
-    *":$_BASHUNIT_RUNNER_LINE_WORD"[0-9]*": "* | \
-    *": $_BASHUNIT_RUNNER_LINE_BEFORE"[0-9]*"$_BASHUNIT_RUNNER_LINE_AFTER"*) return 0 ;;
+  *": line "[0-9]*": "* | *":$_BASHUNIT_RUNNER_LINE_WORD"[0-9]*": "*) return 0 ;;
+  esac
+  [ "${#_BASHUNIT_RUNNER_TRANSLATED_ERRORS[@]}" -gt 0 ] || return 1
+
+  # Alone, the second pattern takes minutes on old Bash versions when it starts with
+  # the number, as in Japanese, and the output is large.
+  case "$1" in
+  *"$_BASHUNIT_RUNNER_LINE_AFTER"*) ;;
+  *) return 1 ;;
+  esac
+  case "$1" in
+  *": $_BASHUNIT_RUNNER_LINE_BEFORE"[0-9]*"$_BASHUNIT_RUNNER_LINE_AFTER"*) return 0 ;;
   esac
   return 1
 }
 
 # The words are those of Bash 3.0 to 5.3, for example "integer expected" since
 # 5.3, and "cannot execute" for a missing interpreter since 5.2.
-function bashunit::runner::is_shell_error() {
-  case "$1" in
-  # Only a warning, although it ends with the text of an error.
-  *setlocale*LC_*) return 1 ;;
-  esac
-
+function bashunit::runner::has_shell_error_text() {
   case "$1" in
   *"command not found"* | *"unbound variable"* | *"Permission denied"* | \
-    *"No such file or directory"* | *"syntax error"* | *"bad substitution"* | \
-    *"division by 0"* | *"Bad file descriptor"* | *"Argument list too long"* | \
+    *"No such file or directory"* | *"s a directory"* | *"Not a directory"* | \
+    *"syntax error"* | *"bad substitution"* | *"division by 0"* | \
+    *"Bad file descriptor"* | *"Argument list too long"* | \
     *"readonly variable"* | *"missing \`]'"* | *"cannot execute"* | \
-    *"ambiguous redirect"* | *"integer expression expected"* | \
-    *"integer expected"* | *"too many arguments"* | *"value too great"* | \
+    *"ambiguous redirect"* | *"operator expected"* | \
+    *"integer expression expected"* | *"integer expected"* | \
+    *"too many arguments"* | *"value too great"* | \
     *"not a valid identifier"* | *"unexpected EOF"*) return 0 ;;
   esac
 
@@ -115,7 +132,13 @@ function bashunit::runner::is_shell_error() {
 function bashunit::runner::_scan_diagnostic_lines() {
   local line
   while IFS= read -r line; do
-    if bashunit::runner::has_shell_error_prefix "$line" && bashunit::runner::is_shell_error "$line"; then
+    case "$line" in
+    # A language that is not installed: only a warning, although it ends with the
+    # text of an error.
+    *setlocale*LC_*) continue ;;
+    esac
+    if bashunit::runner::has_shell_error_prefix "$line" &&
+      bashunit::runner::has_shell_error_text "$line"; then
       _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT="${line#*: }"
       return
     fi
@@ -181,8 +204,9 @@ $usage_after"
     return
   fi
 
-  # Most tests print no error and pay for this one check.
-  if bashunit::runner::has_shell_error_prefix "$runtime_output"; then
+  # The whole output first, because reading it line by line is slow.
+  if bashunit::runner::has_shell_error_prefix "$runtime_output" &&
+    bashunit::runner::has_shell_error_text "$runtime_output"; then
     bashunit::runner::_scan_diagnostic_lines "$runtime_output"
     if [ -n "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" ]; then
       return
