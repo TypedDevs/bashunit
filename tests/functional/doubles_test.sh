@@ -527,7 +527,10 @@ function test_a_name_that_doubles_need_themselves_is_refused() {
 
 function provide_names_that_doubles_need() {
   bashunit::data_set "["
+  bashunit::data_set "break"
   bashunit::data_set "builtin"
+  bashunit::data_set "continue"
   bashunit::data_set "local"
   bashunit::data_set "return"
+  bashunit::data_set "shift"
 }
