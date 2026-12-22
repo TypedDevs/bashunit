@@ -967,7 +967,7 @@ function bashunit::runner::record_test_result() {
     if ! bashunit::env::is_failures_only_enabled; then
       bashunit::console_results::print_snapshot_test "$label"
     fi
-    bashunit::reports::add_test_snapshot "$test_file" "$label" "$duration" "$total_assertions"
+    bashunit::reports::add_test_snapshot "$test_file" "$label$_BASHUNIT_TEST_ROW" "$duration" "$total_assertions"
     bashunit::internal_log "Test snapshot" "$label"
     return
   fi
@@ -1234,7 +1234,7 @@ function bashunit::runner::report_test_error() {
   if [ "${location%:*}" = "$test_file" ]; then
     _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=${location##*:}
   fi
-  bashunit::reports::add_test_failed "$test_file" "$failure_label" "$duration" "$total_assertions" \
+  bashunit::reports::add_test_failed "$test_file" "$failure_label$row" "$duration" "$total_assertions" \
     "$error_message${location:+ ($location)}"
 
   local shown_location=$location
@@ -1264,8 +1264,8 @@ function bashunit::runner::report_assertion_failure() {
 
   bashunit::state::add_tests_failed
   bashunit::rerun::record "$test_file" "$fn_name"
-  bashunit::reports::add_test_failed \
-    "$test_file" "$label" "$duration" "$total_assertions" "$subshell_output$repeat_note"
+  bashunit::reports::add_test_failed "$test_file" "$label$_BASHUNIT_TEST_ROW" "$duration" \
+    "$total_assertions" "$subshell_output$repeat_note"
   if [ -n "$repeat_note" ]; then
     bashunit::console_results::print_line "failed" "${repeat_note# }"
   fi
@@ -1295,7 +1295,8 @@ function bashunit::runner::report_risky_test() {
     bashunit::state::add_tests_failed
     bashunit::rerun::record "$test_file" "$fn_name"
     bashunit::console_results::print_error_test "$label$_BASHUNIT_TEST_ROW" "$risky_msg"
-    bashunit::reports::add_test_failed "$test_file" "$label" "$duration" "$total_assertions" "$risky_msg"
+    bashunit::reports::add_test_failed \
+      "$test_file" "$label$_BASHUNIT_TEST_ROW" "$duration" "$total_assertions" "$risky_msg"
     bashunit::runner::write_failure_result_output \
       "$test_file" "$fn_name" "$_BASHUNIT_CONSOLE_ERROR_OUT" "" "$fn_name" unknown
     bashunit::internal_log "Test failed (risky)" "$label"
@@ -1306,7 +1307,7 @@ function bashunit::runner::report_risky_test() {
   if ! bashunit::env::is_failures_only_enabled; then
     bashunit::console_results::print_risky_test "${label}" "$duration"
   fi
-  bashunit::reports::add_test_risky "$test_file" "$label" "$duration" "$total_assertions"
+  bashunit::reports::add_test_risky "$test_file" "$label$_BASHUNIT_TEST_ROW" "$duration" "$total_assertions"
   bashunit::runner::write_risky_result_output "$test_file" "$fn_name" "$label$_BASHUNIT_TEST_ROW"
   bashunit::internal_log "Test risky" "$label"
 }
@@ -1342,11 +1343,11 @@ function bashunit::runner::report_passed_test() {
     local first_failure=$_BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT
     bashunit::state::plain_output_to_slot "$first_failure"
     first_failure=$_BASHUNIT_STATE_PLAIN_OUTPUT_OUT
-    bashunit::reports::add_test_flaky \
-      "$test_file" "$label" "$duration" "$total_assertions" "$first_failure" "$retries_used"
+    bashunit::reports::add_test_flaky "$test_file" "$label$_BASHUNIT_TEST_ROW" "$duration" \
+      "$total_assertions" "$first_failure" "$retries_used"
     bashunit::internal_log "Test flaky" "$label" "retries:$retries_used"
     return
   fi
-  bashunit::reports::add_test_passed "$test_file" "$label" "$duration" "$total_assertions"
+  bashunit::reports::add_test_passed "$test_file" "$label$_BASHUNIT_TEST_ROW" "$duration" "$total_assertions"
   bashunit::internal_log "Test passed" "$label"
 }
