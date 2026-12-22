@@ -486,8 +486,8 @@ function bashunit::runner::require_result() {
   # assertions make it risky.
   local message=$captured exit_code=0
   if [ "$1" -ne 0 ] || [ -f "$_BASHUNIT_STATE_FAILURE_MARKER" ]; then
-    message="$captured${captured:+$'\n'}The test ended without a result. It was killed, called exec,"
-    message="$message or called exit after it set its own EXIT trap."
+    message="$captured${captured:+$'\n'}The test ended with exit status $1 and without a result."
+    message="$message It was killed, called exec, or called exit after it set its own EXIT trap."
     exit_code=1
   fi
   bashunit::runner::capture_failure_to_slot "$message" "$exit_code"

@@ -42,5 +42,5 @@ function test_a_runtime_error_after_a_failed_assertion_is_still_an_error() {
   output="$(./bashunit --no-parallel --no-color "$dir/broken.sh" 2>&1 || true)"
 
   assert_contains "✗ Error" "$output"
-  assert_contains "command not found" "$output"
+  assert_contains "no_such_command_at_all: " "$output"
 }

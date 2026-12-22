@@ -123,6 +123,7 @@ function bashunit::main::prepare_run() {
   local filter=$1
 
   bashunit::main::trap_signals
+  bashunit::runner::load_translated_errors
 
   # Resolve parallel mode once now that --parallel/--no-parallel are parsed, so
   # the per-test is_enabled reads a global instead of re-checking env + OS.
