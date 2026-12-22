@@ -687,67 +687,61 @@ function bashunit::main::reconcile_test_options() {
   fi
 }
 
-# Updates the caller's test paths, inline filter and original rerun scope.
+_BASHUNIT_MAIN_TEST_AT_LINE_OUT=""
+
+# Writes the name of the test at a line into the slot.
+# Arguments: $1 - test file, $2 - line
+function bashunit::main::test_at_line_or_exit() {
+  _BASHUNIT_MAIN_TEST_AT_LINE_OUT=$(bashunit::helper::find_function_at_line "$1" "$2") || true
+  if [ -z "$_BASHUNIT_MAIN_TEST_AT_LINE_OUT" ]; then
+    bashunit::main::abort_argument_error "%sError: No test function found at line %s in %s%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$2" "$1" "${_BASHUNIT_COLOR_DEFAULT}"
+  fi
+}
+
+# Updates the caller's test paths, what each of them selects and the original rerun
+# scope.
 function bashunit::main::expand_test_paths() {
-  # Expand positional arguments and extract inline filters
-  # Skip filter parsing for assert mode - args are not file paths
-  local inline_filter=""
-  local inline_filter_file=""
+  bashunit::helper::reset_test_paths
   if [ "$raw_args_count" -gt 0 ]; then
     if [ -n "$assert_fn" ]; then
       # Assert mode: pass args as-is without file path processing
       args=("${raw_args[@]}")
       args_count="$raw_args_count"
     else
-      # Test mode: process file paths and extract inline filters
       _BASHUNIT_MAIN_PATHS_GIVEN=true
       # No `< <(...)` in this loop: Bash 3.x keeps each process substitution's
       # descriptor until the function returns, and Apple's Bash 3.2 corrupts
       # its heap near 256 of them.
-      local arg
+      local arg parsed_path selection files
       for arg in "${raw_args[@]+"${raw_args[@]}"}"; do
-        local parsed_path parsed_filter
         bashunit::helper::parse_file_path_filter "$arg"
         parsed_path=$_BASHUNIT_HELPER_PARSED_PATH_OUT
-        parsed_filter=$_BASHUNIT_HELPER_PARSED_FILTER_OUT
+        selection=$_BASHUNIT_HELPER_PARSED_FILTER_OUT
 
         # Checked on the stripped path, so `tsets/a_test.sh::test_x` names the
         # file rather than the whole argument. Shared with `bench`.
         bashunit::main::require_existing_path_or_exit "$parsed_path"
 
-        local file files
-        files=$(bashunit::helper::find_files_recursive "$parsed_path" '*[tT]est.sh') || true
-        if [ -n "$parsed_filter" ]; then
-          inline_filter="$parsed_filter"
+        files=$parsed_path
+        if [ ! -f "$parsed_path" ]; then
+          files=$(bashunit::helper::find_files_recursive "$parsed_path" '*[tT]est.sh') || true
+        fi
+        case "$selection" in
+        "__line__:"*)
           # A line belongs to the first file of a pattern.
-          inline_filter_file=${files%%$'\n'*}
-        fi
-        while IFS= read -r file; do
-          [ -n "$file" ] || continue
-          args[args_count]="$file"
-          args_count=$((args_count + 1))
-        done <<<"$files"
+          files=${files%%$'\n'*}
+          bashunit::main::test_at_line_or_exit "$files" "${selection#__line__:}"
+          selection="=$_BASHUNIT_MAIN_TEST_AT_LINE_OUT"
+          ;;
+        ?*) selection="~$selection" ;;
+        esac
+
+        bashunit::helper::add_test_path "$arg" "$files" "$selection"
       done
-
-      # Resolve line number filter to function name
-      case "$inline_filter" in
-      "__line__:"*)
-        local line_number="${inline_filter#__line__:}"
-
-        inline_filter=$(bashunit::helper::find_function_at_line "$inline_filter_file" "$line_number") || true
-        if [ -z "$inline_filter" ]; then
-          bashunit::main::abort_argument_error "%sError: No test function found at line %s in %s%s\n" \
-            "${_BASHUNIT_COLOR_FAILED}" "$line_number" "$inline_filter_file" "${_BASHUNIT_COLOR_DEFAULT}"
-        fi
-        # Not every test with this text in its name, as for `path::text`.
-        [ -n "$filter" ] || _BASHUNIT_EXACT_FUNCTION=$inline_filter
-        ;;
-      esac
-
-      # Use inline filter if no -f filter was provided
-      if [ -z "$filter" ] && [ -n "$inline_filter" ]; then
-        filter="$inline_filter"
-      fi
+      bashunit::helper::merge_test_paths
+      args=("${_BASHUNIT_HELPER_MERGED_FILES_OUT[@]+"${_BASHUNIT_HELPER_MERGED_FILES_OUT[@]}"}")
+      args_count=${#args[@]}
     fi
   fi
 
@@ -771,6 +765,7 @@ function bashunit::main::require_full_run_for_snapshots() {
     fi
     local _partial_flag=""
     [ -n "$filter" ] && _partial_flag="--filter"
+    [ "${#_BASHUNIT_SELECTION_PATHS[@]}" -gt 0 ] && _partial_flag="a path with a test name or line"
     [ -n "$exact_id" ] && _partial_flag="--id"
     [ -n "$tag_filter" ] && _partial_flag="--tag"
     [ -n "$exclude_tag_filter" ] && _partial_flag="--exclude-tag"
@@ -785,33 +780,49 @@ function bashunit::main::require_full_run_for_snapshots() {
   fi
 }
 
-# Replaces the caller's test paths with those from the saved failing run.
+# Replaces the caller's test paths with the ones among them that failed in the saved
+# run, or with all of these when no path was given. The runner then picks the
+# functions; --filter and --tag still apply on top.
 function bashunit::main::select_rerun_paths() {
-  # --rerun-failed: restrict discovery to the files recorded as failing last
-  # run. Function-level filtering happens in the runner; --filter/--tag still
-  # apply on top. With no recorded failures, fall back to the full suite.
-  if [ -z "$assert_fn" ] && bashunit::rerun::is_enabled; then
-    bashunit::rerun::load
-    if [ -z "$exact_id" ] && bashunit::rerun::has_entries; then
-      local -a _rerun_files=()
-      local _rerun_file
-      while IFS= read -r _rerun_file; do
-        [ -z "$_rerun_file" ] && continue
-        # Skip entries pointing at deleted files, don't crash.
-        [ -f "$_rerun_file" ] || continue
-        _rerun_files[${#_rerun_files[@]}]="$_rerun_file"
-      done < <(bashunit::rerun::files)
-      if [ "${#_rerun_files[@]}" -gt 0 ]; then
-        args=("${_rerun_files[@]}")
-        args_count=${#args[@]}
-      fi
-    elif [ -z "$exact_id" ]; then
-      local notice_fd=1
-      if bashunit::env::is_json_output_enabled || bashunit::env::is_list_enabled; then notice_fd=2; fi
-      printf "%sNo previously failing tests recorded; running the full suite.%s\n" \
-        "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}" >&"$notice_fd"
-    fi
+  if [ -n "$assert_fn" ] || ! bashunit::rerun::is_enabled; then
+    return 0
   fi
+  bashunit::rerun::load
+  [ -z "$exact_id" ] || return 0
+
+  local notice="No previously failing tests recorded; running the full suite."
+  if bashunit::rerun::has_entries; then
+    local -a files=()
+    local file keys=""
+    if [ "$raw_args_count" -gt 0 ]; then
+      keys=$'\n'
+      for file in "${args[@]+"${args[@]}"}"; do
+        bashunit::helper::file_key_to_slot "$file"
+        keys="$keys$_BASHUNIT_HELPER_FILE_KEY_OUT"$'\n'
+      done
+    fi
+    while IFS= read -r file; do
+      # Skip entries pointing at deleted files, don't crash.
+      [ -n "$file" ] && [ -f "$file" ] || continue
+      if [ -n "$keys" ]; then
+        bashunit::helper::file_key_to_slot "$file"
+        case "$keys" in *$'\n'"$_BASHUNIT_HELPER_FILE_KEY_OUT"$'\n'*) ;; *) continue ;; esac
+      fi
+      files[${#files[@]}]=$file
+    done < <(bashunit::rerun::files)
+    if [ "${#files[@]}" -gt 0 ]; then
+      args=("${files[@]}")
+      args_count=${#args[@]}
+      return 0
+    fi
+    [ -n "$keys" ] || return 0
+    _BASHUNIT_RERUN_ENTRIES=""
+    notice="No previously failing tests recorded in these paths; running all of their tests."
+  fi
+
+  local notice_fd=1
+  if bashunit::env::is_json_output_enabled || bashunit::env::is_list_enabled; then notice_fd=2; fi
+  printf "%s%s%s\n" "${_BASHUNIT_COLOR_SKIPPED}" "$notice" "${_BASHUNIT_COLOR_DEFAULT}" >&"$notice_fd"
 }
 
 function bashunit::main::load_test_bootstrap() {
