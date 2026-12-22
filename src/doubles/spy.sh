@@ -113,6 +113,7 @@ function bashunit::spy::compared_call() {
 }
 
 _BASHUNIT_SPY_CALL_LOG_MAX=10
+_BASHUNIT_SPY_CALL_LOG_WIDTH=500
 _BASHUNIT_SPY_CALL_LOG_OUT=""
 
 
@@ -148,6 +149,11 @@ function bashunit::spy::call_log_to_slot() {
         bashunit::spy::decode_raw_to_slot "$raw"
         value=$_BASHUNIT_SPY_RAW_OUT
       fi
+      if [ "${#value}" -gt "$_BASHUNIT_SPY_CALL_LOG_WIDTH" ]; then
+        bashunit::str::cut_to_slot "$value" "$_BASHUNIT_SPY_CALL_LOG_WIDTH"
+        value="$_BASHUNIT_STR_CUT_OUT (${#value} characters)"
+      fi
+      value=${value//$'\n'/$'\n'         }
       entries="$entries
       ${_BASHUNIT_COLOR_FAINT}${total}:${_BASHUNIT_COLOR_DEFAULT} ${value}"
       shown=$((shown + 1))

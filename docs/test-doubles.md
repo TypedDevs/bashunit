@@ -299,7 +299,7 @@ When a call assertion fails, the recorded calls are printed below the failure, s
       2: second
 ```
 
-Long logs stop after 10 entries and end with `… and N more`.
+Long logs stop after 10 entries and end with `… and N more`. Calls with more than 500 characters are cut.
 :::
 
 ::: tip Call assertions require a registered spy

@@ -284,7 +284,7 @@ function bashunit::runner::write_skipped_result_output() {
     test_nr=$(bashunit::state::get_tests_skipped)
   fi
 
-  echo -e "$test_nr) $test_file:$line_number\n$output_msg" >>"$SKIPPED_OUTPUT_PATH"
+  printf '%s) %s:%s\n%s\n' "$test_nr" "$test_file" "$line_number" "$output_msg" >>"$SKIPPED_OUTPUT_PATH"
 }
 
 function bashunit::runner::write_incomplete_result_output() {
@@ -300,7 +300,7 @@ function bashunit::runner::write_incomplete_result_output() {
     test_nr=$(bashunit::state::get_tests_incomplete)
   fi
 
-  echo -e "$test_nr) $test_file:$line_number\n$output_msg" >>"$INCOMPLETE_OUTPUT_PATH"
+  printf '%s) %s:%s\n%s\n' "$test_nr" "$test_file" "$line_number" "$output_msg" >>"$INCOMPLETE_OUTPUT_PATH"
 }
 
 function bashunit::runner::write_risky_result_output() {

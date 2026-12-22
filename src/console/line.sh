@@ -69,9 +69,6 @@ function bashunit::console_results::print_tap_line() {
   clean_line=$(printf "%s" "$line" | sed 's/\x1B\[[0-9;]*[mK]//g')
   local test_name="${clean_line#*: }"
   test_name="${test_name%%$'\n'*}"
-  # Strip trailing whitespace and duration
-  test_name=$(printf "%s" "$test_name" | \
-    sed 's/[[:space:]]*[0-9][0-9]*m\{0,1\}[[:space:]]*[0-9.]*[ms]*[[:space:]]*$//')
 
   # Escape # in TAP descriptions so a test title cannot introduce SKIP or TODO.
   # The directives appended below are intentional.
@@ -90,18 +87,15 @@ function bashunit::console_results::print_tap_line() {
       case "$detail_line" in
       '' | *"Failed:"* | *"Error:"*) continue ;;
       esac
-      printf "  %s\n" "${detail_line#"${detail_line%%[![:space:]]*}"}"
+      printf "  %s\n" "${detail_line#    }"
     done <<< "$clean_line"
     printf "  ...\n"
     ;;
   skipped)
-    local skip_name="${test_name%%   *}"
-    local skip_reason="${test_name#"$skip_name"}"
-    skip_reason="${skip_reason#"${skip_reason%%[![:space:]]*}"}"
-    if [ -n "$skip_reason" ]; then
+    if [ "${clean_line#*$'\n'}" != "$clean_line" ]; then
+      local skip_reason="${clean_line#*$'\n'    }"
       printf "ok %d - %s # SKIP %s\n" \
-        "$_BASHUNIT_TOTAL_TESTS_COUNT" \
-        "$(bashunit::reports::__tap_description "$skip_name")" "$skip_reason"
+        "$_BASHUNIT_TOTAL_TESTS_COUNT" "$tap_name" "${skip_reason//$'\n'/ }"
     else
       printf "ok %d - %s # SKIP\n" \
         "$_BASHUNIT_TOTAL_TESTS_COUNT" "$tap_name"

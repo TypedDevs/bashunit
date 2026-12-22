@@ -31,7 +31,7 @@ function bashunit::console_results::print_successful_test() {
   line="${line}${_BASHUNIT_RETRY_NOTE:-}"
 
   local full_line=$line
-  if bashunit::env::is_show_execution_time_enabled; then
+  if bashunit::env::is_show_execution_time_enabled && ! bashunit::env::is_tap_output_enabled; then
     bashunit::console_results::format_duration_to_slot "$duration"
     bashunit::str::rpad_to_slot "$line" "$_BASHUNIT_CONSOLE_DURATION_OUT"
     full_line=$_BASHUNIT_STR_RPAD_OUT
@@ -121,12 +121,9 @@ function bashunit::console_results::print_failure_message() {
     fi
   fi
 
-  local line
-  line="$(printf "\
-${_BASHUNIT_COLOR_FAILED}✗ Failed${_BASHUNIT_COLOR_DEFAULT}: %s
-    ${_BASHUNIT_COLOR_FAINT}Message:${_BASHUNIT_COLOR_DEFAULT} \
-${_BASHUNIT_COLOR_BOLD}'%s'${_BASHUNIT_COLOR_DEFAULT}\n" \
-    "${test_name}" "${failure_message}")"
+  local line="${_BASHUNIT_COLOR_FAILED}✗ Failed${_BASHUNIT_COLOR_DEFAULT}: $test_name${_BASHUNIT_TEST_ROW:-}"
+  bashunit::console_results::value_to_slot Message: "$failure_message"
+  line="$line"$'\n'"$_BASHUNIT_CONSOLE_VALUE_OUT"
 
   bashunit::console_results::test_location_to_slot
   line="$line$_BASHUNIT_CONSOLE_LOCATION_OUT"
@@ -134,6 +131,79 @@ ${_BASHUNIT_COLOR_BOLD}'%s'${_BASHUNIT_COLOR_DEFAULT}\n" \
   bashunit::console_results::print_line "failure" "$line"
 }
 
+
+_BASHUNIT_CONSOLE_VALUE_OUT=""
+
+# Writes a label and its value into the slot. A value with several lines stands
+# below the label.
+function bashunit::console_results::value_to_slot() {
+  local value="${_BASHUNIT_COLOR_BOLD}$2${_BASHUNIT_COLOR_DEFAULT}"
+  case "$2" in
+  *$'\n'*)
+    bashunit::console_results::indent_to_slot "$value" "      "
+    _BASHUNIT_CONSOLE_VALUE_OUT="    ${_BASHUNIT_COLOR_FAINT}${1% }${_BASHUNIT_COLOR_DEFAULT}"
+    _BASHUNIT_CONSOLE_VALUE_OUT="$_BASHUNIT_CONSOLE_VALUE_OUT"$'\n'"$_BASHUNIT_CONSOLE_INDENTED_OUT"
+    ;;
+  *)
+    value="${_BASHUNIT_COLOR_BOLD}'$2'${_BASHUNIT_COLOR_DEFAULT}"
+    _BASHUNIT_CONSOLE_VALUE_OUT="    ${_BASHUNIT_COLOR_FAINT}$1${_BASHUNIT_COLOR_DEFAULT} $value"
+    ;;
+  esac
+}
+
+_BASHUNIT_CONSOLE_VISIBLE_OUT=""
+
+# Writes a text into the slot the way a reader sees it: without colors and characters
+# that have no width, and with one space for all kinds and numbers of spaces.
+function bashunit::console_results::visible_text_to_slot() {
+  local text=$1 character
+  case "$text" in
+  *$'\033'*)
+    bashunit::str::strip_ansi_to_slot "$text"
+    text=$_BASHUNIT_STR_STRIPPED_OUT
+    ;;
+  esac
+  # Zero width space and joiners, byte order mark, soft hyphen.
+  for character in $'\342\200\213' $'\342\200\214' $'\342\200\215' $'\357\273\277' $'\302\255'; do
+    text=${text//$character/}
+  done
+  # Two kinds of no-break spaces.
+  text=${text//$'\302\240'/ }
+  text=${text//$'\342\200\257'/ }
+  text=${text//[$'\t\n']/ }
+  text=${text//[[:cntrl:]]/}
+  while :; do
+    case "$text" in *"  "*) text=${text//  / } ;; *) break ;; esac
+  done
+  text=${text# }
+  _BASHUNIT_CONSOLE_VISIBLE_OUT=${text% }
+}
+
+_BASHUNIT_CONSOLE_INVISIBLE_OUT=""
+
+# Writes a line into the slot when two different values look the same, such as "a b"
+# and the same with a carriage return or in red.
+function bashunit::console_results::invisible_difference_to_slot() {
+  _BASHUNIT_CONSOLE_INVISIBLE_OUT=""
+  if [ "$1" = "$2" ] || [ "${#1}" -gt 200 ] || [ "${#2}" -gt 200 ]; then
+    return 0
+  fi
+  bashunit::console_results::visible_text_to_slot "$1"
+  local first=$_BASHUNIT_CONSOLE_VISIBLE_OUT
+  bashunit::console_results::visible_text_to_slot "$2"
+  [ "$first" = "$_BASHUNIT_CONSOLE_VISIBLE_OUT" ] || return 0
+
+  local hint="Spaces or invisible characters differ:" spelled
+  spelled=$(
+    # Any other locale has characters that are printable, but not to be seen.
+    LC_ALL=C
+    # Bash 3.0 prints nothing for an empty text.
+    first=$(printf '%q' "$1")
+    second=$(printf '%q' "$2")
+    printf '%s and %s' "${first:-"''"}" "${second:-"''"}"
+  )
+  _BASHUNIT_CONSOLE_INVISIBLE_OUT=$'\n'"    ${_BASHUNIT_COLOR_FAINT}$hint${_BASHUNIT_COLOR_DEFAULT} $spelled"
+}
 
 function bashunit::console_results::print_failed_test() {
   local function_name=$1
@@ -156,12 +226,17 @@ function bashunit::console_results::print_failed_test() {
     fi
   fi
 
-  # For multiline values, render a unified diff below the header (git required,
-  # opt out with BASHUNIT_NO_DIFF). Single-line output stays byte-identical.
-  local show_diff=false
+  # Texts that were compared show a word diff (git required, opt out with
+  # BASHUNIT_NO_DIFF). Between a text and what it should contain, it would only
+  # mark everything as different.
+  local compared=false show_diff=false
+  case "$failure_condition_message:$expected" in
+  "but got :to be empty" | "but got :to not be empty") ;;
+  "but got :"*) compared=true ;;
+  esac
   case "$expected$actual" in
   *$'\n'*)
-    if bashunit::env::is_diff_enabled && bashunit::dependencies::has_git; then
+    if [ "$compared" = true ] && bashunit::env::is_diff_enabled && bashunit::dependencies::has_git; then
       show_diff=true
     fi
     ;;
@@ -174,12 +249,11 @@ function bashunit::console_results::print_failed_test() {
     display_actual="$(bashunit::console_results::first_line_ellipsis "$actual")"
   fi
 
-  local line
-  line="$(printf "\
-${_BASHUNIT_COLOR_FAILED}✗ Failed${_BASHUNIT_COLOR_DEFAULT}: %s
-    ${_BASHUNIT_COLOR_FAINT}Expected${_BASHUNIT_COLOR_DEFAULT} ${_BASHUNIT_COLOR_BOLD}'%s'${_BASHUNIT_COLOR_DEFAULT}
-    ${_BASHUNIT_COLOR_FAINT}%s${_BASHUNIT_COLOR_DEFAULT} ${_BASHUNIT_COLOR_BOLD}'%s'${_BASHUNIT_COLOR_DEFAULT}\n" \
-    "${function_name}" "${display_expected}" "${failure_condition_message}" "${display_actual}")"
+  local line="${_BASHUNIT_COLOR_FAILED}✗ Failed${_BASHUNIT_COLOR_DEFAULT}: $function_name${_BASHUNIT_TEST_ROW:-}"
+  bashunit::console_results::value_to_slot Expected "$display_expected"
+  line="$line"$'\n'"$_BASHUNIT_CONSOLE_VALUE_OUT"
+  bashunit::console_results::value_to_slot "$failure_condition_message" "$display_actual"
+  line="$line"$'\n'"$_BASHUNIT_CONSOLE_VALUE_OUT"
 
   if [ "$show_diff" = true ]; then
     local _expected_file _actual_file
@@ -191,12 +265,14 @@ ${_BASHUNIT_COLOR_FAILED}✗ Failed${_BASHUNIT_COLOR_DEFAULT}: %s
 $(bashunit::console_results::render_diff "$_expected_file" "$_actual_file")"
     rm -f "$_expected_file" "$_actual_file"
   fi
+  if [ "$compared" = true ]; then
+    bashunit::console_results::invisible_difference_to_slot "$expected" "$actual"
+    line="$line$_BASHUNIT_CONSOLE_INVISIBLE_OUT"
+  fi
 
   if [ -n "$extra_key" ]; then
-    line="$line$(printf "\
-
-    ${_BASHUNIT_COLOR_FAINT}%s${_BASHUNIT_COLOR_DEFAULT} ${_BASHUNIT_COLOR_BOLD}'%s'${_BASHUNIT_COLOR_DEFAULT}\n" \
-      "${extra_key}" "${extra_value}")"
+    bashunit::console_results::value_to_slot "$extra_key" "$extra_value"
+    line="$line"$'\n'"$_BASHUNIT_CONSOLE_VALUE_OUT"
   fi
 
   if [ -n "$details" ]; then
@@ -221,7 +297,7 @@ function bashunit::console_results::print_failed_snapshot_test() {
     ${_BASHUNIT_COLOR_FAINT}Expected to match the snapshot${_BASHUNIT_COLOR_DEFAULT}
     ${_BASHUNIT_COLOR_FAINT}Snapshot: %s${_BASHUNIT_COLOR_DEFAULT}
     ${_BASHUNIT_COLOR_FAINT}Re-record with '--snapshot-update'${_BASHUNIT_COLOR_DEFAULT}\n" \
-    "$function_name" "$snapshot_file")"
+    "$function_name${_BASHUNIT_TEST_ROW:-}" "$snapshot_file")"
 
   if bashunit::dependencies::has_git; then
     local actual_file="${snapshot_file}.tmp"
@@ -246,10 +322,14 @@ function bashunit::console_results::print_skipped_test() {
   local reason=${2-}
 
   local line
-  line="$(printf "${_BASHUNIT_COLOR_SKIPPED}↷ Skipped${_BASHUNIT_COLOR_DEFAULT}: %s\n" "${function_name}")"
+  line="${_BASHUNIT_COLOR_SKIPPED}↷ Skipped${_BASHUNIT_COLOR_DEFAULT}: $function_name${_BASHUNIT_TEST_ROW:-}"
 
   if [ -n "$reason" ]; then
-    line="$line$(printf "${_BASHUNIT_COLOR_FAINT}    %s${_BASHUNIT_COLOR_DEFAULT}\n" "${reason}")"
+    # print_tap_line has to tell the reason from the name.
+    if bashunit::env::is_tap_output_enabled; then
+      line="$line"$'\n'
+    fi
+    line="$line${_BASHUNIT_COLOR_FAINT}    $reason${_BASHUNIT_COLOR_DEFAULT}"
   fi
 
   bashunit::console_results::print_line "skipped" "$line"
@@ -261,7 +341,7 @@ function bashunit::console_results::print_incomplete_test() {
   local pending=${2-}
 
   local line
-  line="$(printf "${_BASHUNIT_COLOR_INCOMPLETE}✒ Incomplete${_BASHUNIT_COLOR_DEFAULT}: %s\n" "${function_name}")"
+  line="${_BASHUNIT_COLOR_INCOMPLETE}✒ Incomplete${_BASHUNIT_COLOR_DEFAULT}: $function_name${_BASHUNIT_TEST_ROW:-}"
 
   if [ -n "$pending" ]; then
     line="$line$(printf "${_BASHUNIT_COLOR_FAINT}    %s${_BASHUNIT_COLOR_DEFAULT}\n" "${pending}")"
@@ -277,7 +357,7 @@ function bashunit::console_results::print_snapshot_test() {
   test_name=$(bashunit::helper::normalize_test_function_name "$function_name")
 
   local line
-  line="$(printf "${_BASHUNIT_COLOR_SNAPSHOT}✎ Snapshot${_BASHUNIT_COLOR_DEFAULT}: %s\n" "${test_name}")"
+  line="${_BASHUNIT_COLOR_SNAPSHOT}✎ Snapshot${_BASHUNIT_COLOR_DEFAULT}: $test_name${_BASHUNIT_TEST_ROW:-}"
 
   bashunit::console_results::print_line "snapshot" "$line"
 }
@@ -288,10 +368,10 @@ function bashunit::console_results::print_risky_test() {
   local duration=${2:-"0"}
 
   local line
-  line=$(printf "%s⚠ Risky%s: %s" "$_BASHUNIT_COLOR_RISKY" "$_BASHUNIT_COLOR_DEFAULT" "$test_name")
+  line="${_BASHUNIT_COLOR_RISKY}⚠ Risky${_BASHUNIT_COLOR_DEFAULT}: $test_name${_BASHUNIT_TEST_ROW:-}"
 
   local full_line=$line
-  if bashunit::env::is_show_execution_time_enabled; then
+  if bashunit::env::is_show_execution_time_enabled && ! bashunit::env::is_tap_output_enabled; then
     bashunit::console_results::format_duration_to_slot "$duration"
     bashunit::str::rpad_to_slot "$line" "$_BASHUNIT_CONSOLE_DURATION_OUT"
     full_line=$_BASHUNIT_STR_RPAD_OUT

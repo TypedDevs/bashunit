@@ -34,6 +34,51 @@ function bashunit::reports::__junit_classname() {
   _BASHUNIT_REPORTS_CLASSNAME_OUT="${path//\//.}"
 }
 
+_BASHUNIT_REPORTS_HEADLINE_OUT=""
+
+# Writes a failure as one line into the slot, such as "Expected 'a' but got 'b'". Many
+# tools that read JUnit show nothing else.
+# Arguments: $1 - the message without colors
+function bashunit::reports::__failure_headline_to_slot() {
+  local banner="" headline="" expected="" labels=0 line text
+  while IFS= read -r line; do
+    text=${line#"${line%%[![:space:]]*}"}
+    if [ -z "$banner" ] && [ "$labels" -eq 0 ]; then
+      # Repeats the name of the test.
+      case "$line" in '✗ Failed:'* | '✗ Error:'*) banner=$line && continue ;; esac
+    fi
+    case "$line" in
+    "      "*)
+      # The lines of a value below its label. The first one stands for all of them.
+      case "$headline" in
+      *"'") ;;
+      *) headline="$headline '${text}…'" ;;
+      esac
+      ;;
+    *)
+      case "$headline" in " Message:"*) break ;; esac
+      if [ "$labels" -ge 2 ]; then
+        # Two texts that start the same: the first line that differs tells more.
+        [ "$headline" = "$expected but got ${expected# Expected }" ] || break
+        case "$line" in
+        *"[-"* | *"{+"*) headline="$headline: $text" && break ;;
+        *) continue ;;
+        esac
+      fi
+      labels=$((labels + 1))
+      headline="$headline ${text/#but got  /but got }"
+      case "$headline" in
+      " Expected" | " Expected '"* | " Message:") ;;
+      *) break ;;
+      esac
+      [ "$labels" -gt 1 ] || expected=$headline
+      ;;
+    esac
+  done <<<"$1"
+  headline=${headline# }
+  _BASHUNIT_REPORTS_HEADLINE_OUT=${headline:-$banner}
+}
+
 ##
 # Writes the JUnit XML report to the given file.
 # Arguments: $1 - output file
@@ -116,24 +161,11 @@ function bashunit::reports::print_junit_xml() {
     if [ "$status" = "failed" ]; then
       suite_failures[s]=$((suite_failures[s] + 1))
       total_failures=$((total_failures + 1))
-      local escaped_message plain_message msg_head
+      local escaped_message headline
       escaped_message=$(bashunit::reports::__xml_escape "$failure_message")
-      # Consumers often show only @message. Prefer the first informative line after
-      # the failure banner, which repeats the test name.
-      plain_message=$(bashunit::reports::__strip_ansi "$failure_message")
-      msg_head="${plain_message%%$'\n'*}"
-      case "$msg_head" in
-        '✗ Failed:'* | '✗ Error:'*)
-          local msg_rest="${plain_message#*$'\n'}"
-          if [ "$msg_rest" != "$plain_message" ]; then
-            msg_head="${msg_rest%%$'\n'*}"
-            msg_head="${msg_head#"${msg_head%%[![:space:]]*}"}"
-          fi
-          ;;
-      esac
-      local first_line
-      first_line=$(bashunit::reports::__xml_escape "$msg_head")
-      case_xml="$case_xml      <failure message=\"$first_line\" type=\"AssertionFailed\">$escaped_message</failure>
+      bashunit::reports::__failure_headline_to_slot "$(bashunit::reports::__strip_ansi "$failure_message")"
+      headline=$(bashunit::reports::__xml_escape "$_BASHUNIT_REPORTS_HEADLINE_OUT")
+      case_xml="$case_xml      <failure message=\"$headline\" type=\"AssertionFailed\">$escaped_message</failure>
 "
     elif [ "$status" = "flaky" ]; then
       # Jenkins and GitLab render flakyFailure natively, and it does not count

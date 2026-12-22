@@ -189,20 +189,19 @@ Running example_test.sh
 
 ## Failing rows
 
-A failing row's result line is labelled with the test name only: the arguments are **not**
-appended the way they are on a passing row.
+A failing row shows its arguments like a passing one, so you see which row it is. Arguments
+with more than 40 characters or several lines are cut.
 
 ```[Output]
 ✓ Passed: Directory exists ('/usr')
 ✓ Passed: Directory exists ('/etc')
-✗ Failed: Directory exists
+✗ Failed: Directory exists ('/nope')
     Expected '/nope'
     to exist but 'do not exist'
     at example_test.sh:5
 ```
 
-Identify the row from the `Expected` value, or use `::1::` interpolation in the test title,
-which does put the arguments in the name.
+With `::1::` in the name of the test, the arguments stand there and are not repeated.
 
 ## Combining with other options
 

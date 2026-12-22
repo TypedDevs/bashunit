@@ -32,7 +32,8 @@ function test_junit_carries_classname_suites_and_captured_output() {
   assert_contains "<testsuite name=\"$fixture\" tests=\"2\" failures=\"1\"" "$content"
   assert_contains 'classname="tests.acceptance.fixtures.test_bashunit_junit_shape"' "$content"
   assert_contains '<system-out>hello from the test body</system-out>' "$content"
-  assert_contains 'message="Expected &apos;expected junit value&apos;"' "$content"
+  assert_contains "message=\"Expected &apos;expected junit value&apos; but got &apos;actual junit value&apos;\"" \
+    "$content"
 }
 
 # Regression guard for #1004: the rows are spooled by the workers and replayed

@@ -128,6 +128,47 @@ function bashunit::str::strip_ansi() {
   echo "$_BASHUNIT_STR_STRIPPED_OUT"
 }
 
+_BASHUNIT_STR_CUT_OUT=""
+# The first byte of a letter with two, three and four bytes, and the ones that follow.
+# Not in the function: `declare -f` prints them as text that the awk of macOS refuses.
+_BASHUNIT_STR_TWO_BYTES=$'\300-\337'
+_BASHUNIT_STR_THREE_BYTES=$'\340-\357'
+_BASHUNIT_STR_FOUR_BYTES=$'\360-\367'
+_BASHUNIT_STR_NEXT_BYTES=$'\200-\277'
+
+# Cuts a text that is longer than a width and ends it with "…". A text that fits stays
+# as it is, others lose their colors, because the end of these is cut off as well.
+# Arguments: $1 - text, $2 - width
+function bashunit::str::cut_to_slot() {
+  _BASHUNIT_STR_CUT_OUT=$1
+  local text=$1 letter=$'\303\251'
+  case "$text" in
+  *$'\033'*)
+    bashunit::str::strip_ansi_to_slot "$text"
+    text=$_BASHUNIT_STR_STRIPPED_OUT
+    ;;
+  esac
+  # Not by its length: Bash 3.0 can count bytes and still cut whole letters.
+  local start=${text:0:$2}
+  [ "$start" != "$text" ] || return 0
+
+  # Without a UTF-8 locale, Bash cuts between bytes. Drop a letter that lost some.
+  if [ "${letter:0:1}" != "$letter" ]; then
+    local rest=$start following=0
+    while :; do
+      case "$rest" in
+      *[$_BASHUNIT_STR_NEXT_BYTES]) rest=${rest%?} following=$((following + 1)) ;;
+      *) break ;;
+      esac
+    done
+    case "$following$rest" in
+    1*[$_BASHUNIT_STR_TWO_BYTES] | 2*[$_BASHUNIT_STR_THREE_BYTES] | 3*[$_BASHUNIT_STR_FOUR_BYTES]) ;;
+    *[$_BASHUNIT_STR_TWO_BYTES$_BASHUNIT_STR_THREE_BYTES$_BASHUNIT_STR_FOUR_BYTES]) start=${rest%?} ;;
+    esac
+  fi
+  _BASHUNIT_STR_CUT_OUT="${start}…"
+}
+
 # A run of spaces, doubled on demand. Padding is a slice of it, because the
 # only fork-free `printf` into a variable is `printf -v`, which is Bash 3.1
 # and this project floors at 3.0.

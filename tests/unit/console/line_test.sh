@@ -4,9 +4,9 @@
 # Each capture runs in $(...) so mutating _BASHUNIT_TOTAL_TESTS_COUNT never
 # leaks into the suite's own counters.
 
-function test_tap_line_successful_strips_colors_and_duration() {
+function test_tap_line_successful_strips_colors() {
   local line
-  line="$(printf '\033[32m✓ Passed\033[0m: Adds numbers 12ms')"
+  line="$(printf '\033[32m✓ Passed\033[0m: Adds numbers')"
 
   local out
   out=$(
@@ -19,7 +19,7 @@ function test_tap_line_successful_strips_colors_and_duration() {
 
 function test_tap_line_failure_renders_yaml_block_without_the_header() {
   local line
-  line=$'\033[31m✗ Failed\033[0m: Broken thing\n    Expected \'a\'\n    but got \'b\''
+  line=$'\033[31m✗ Failed\033[0m: Broken thing\n    Expected\n      a\n      b\n    to contain \'c\''
 
   local out
   out=$(
@@ -28,7 +28,7 @@ function test_tap_line_failure_renders_yaml_block_without_the_header() {
   )
 
   local expected
-  expected=$'not ok 3 - Broken thing\n  ---\n  Expected \'a\'\n  but got \'b\'\n  ...'
+  expected=$'not ok 3 - Broken thing\n  ---\n  Expected\n    a\n    b\n  to contain \'c\'\n  ...'
   assert_same "$expected" "$out"
 }
 
@@ -36,10 +36,10 @@ function test_tap_line_skipped_with_reason() {
   local out
   out=$(
     _BASHUNIT_TOTAL_TESTS_COUNT=2
-    bashunit::console_results::print_tap_line "skipped" "↷ Skipped: Needs jq   jq not installed"
+    bashunit::console_results::print_tap_line "skipped" "↷ Skipped: Needs jq ('a    b')"$'\n    jq not    installed'
   )
 
-  assert_same "ok 2 - Needs jq # SKIP jq not installed" "$out"
+  assert_same "ok 2 - Needs jq ('a    b') # SKIP jq not    installed" "$out"
 }
 
 function test_tap_line_skipped_without_reason() {

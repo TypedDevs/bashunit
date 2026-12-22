@@ -143,11 +143,13 @@ function bashunit::runner::resolve_test_location() {
 
 _BASHUNIT_RUNNER_INTERP_OUT=""
 
-# Writes the interpolated test-function name into _BASHUNIT_RUNNER_INTERP_OUT.
+# Writes the interpolated test-function name into _BASHUNIT_RUNNER_INTERP_OUT. A name
+# without "::N::" does not say the arguments, so the result lines add them.
 # Arguments: $1 fn_name, $@ test arguments
 function bashunit::runner::apply_interpolated_title() {
   local fn_name=$1
   shift
+  bashunit::state::set_test_row "$@"
 
   # Only "::N::"-style names interpolate; skip the capture fork for the rest.
   case "$fn_name" in
@@ -163,6 +165,7 @@ function bashunit::runner::apply_interpolated_title() {
   interpolated="$(bashunit::helper::interpolate_function_name "$fn_name" "$@")"
   if [ "$interpolated" != "$fn_name" ]; then
     bashunit::state::set_current_test_interpolated_function_name "$interpolated"
+    bashunit::state::set_test_row
   else
     bashunit::state::reset_current_test_interpolated_function_name
   fi

@@ -924,9 +924,8 @@ function bashunit::runner::record_test_result() {
     return
   fi
 
-  bashunit::runner::report_passed_test "$test_file" "$fn_name" "$label" "$duration" \
-    "$total_assertions" "$retries_used" "$retry_max" "$interpolated_fn_name" \
-    "$first_attempt_result" "$@"
+  bashunit::runner::report_passed_test "$test_file" "$label" "$duration" \
+    "$total_assertions" "$retries_used" "$retry_max" "$first_attempt_result"
 }
 
 _BASHUNIT_RUNNER_RETRY_MAX_OUT=0
@@ -1108,11 +1107,12 @@ function bashunit::runner::report_test_error() {
   local repeat_note=${12}
   local failed_assertions=${13}
 
-  local failure_label="$label"
+  local failure_label="$label" row=$_BASHUNIT_TEST_ROW
   local failure_function="$fn_name"
   if [ -n "$hook_failure" ]; then
     bashunit::helper::normalize_test_function_name_to_slot "$hook_failure"
     failure_label=$_BASHUNIT_HELPER_NORMALIZED_OUT
+    row=""
     failure_function="$hook_failure"
   fi
 
@@ -1168,7 +1168,8 @@ function bashunit::runner::report_test_error() {
     bashunit::runner::function_location_to_slot "$hook_failure" "$test_file"
     shown_location=$_BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT
   fi
-  bashunit::console_results::print_error_test "$failure_label" "$error_message" "$runtime_output" "$shown_location"
+  bashunit::console_results::print_error_test "$failure_label$row" "$error_message" "$runtime_output" \
+    "$shown_location"
   bashunit::runner::write_failure_result_output "$test_file" "$failure_function" \
     "$_BASHUNIT_CONSOLE_ERROR_OUT" "$runtime_output" "$fn_name" "${location:-unknown}" "$failed_assertions"
   bashunit::internal_log "Test error" "$failure_label" "$error_message"
@@ -1219,7 +1220,7 @@ function bashunit::runner::report_risky_test() {
     local risky_msg="Test has no assertions (risky)"
     bashunit::state::add_tests_failed
     bashunit::rerun::record "$test_file" "$fn_name"
-    bashunit::console_results::print_error_test "$label" "$risky_msg"
+    bashunit::console_results::print_error_test "$label$_BASHUNIT_TEST_ROW" "$risky_msg"
     bashunit::reports::add_test_failed "$test_file" "$label" "$duration" "$total_assertions" "$risky_msg"
     bashunit::runner::write_failure_result_output \
       "$test_file" "$fn_name" "$_BASHUNIT_CONSOLE_ERROR_OUT" "" "$fn_name" unknown
@@ -1237,19 +1238,16 @@ function bashunit::runner::report_risky_test() {
 }
 
 # Reports a passing test, flaky when it needed a retry to pass.
-# Arguments: test file, function, label, duration, assertions, retries used,
-#            retry max, interpolated name, first failed attempt, provider args
+# Arguments: test file, label, duration, assertions, retries used, retry max, first
+#            failed attempt
 function bashunit::runner::report_passed_test() {
   local test_file=$1
-  local fn_name=$2
-  local label=$3
-  local duration=$4
-  local total_assertions=$5
-  local retries_used=$6
-  local retry_max=$7
-  local interpolated_fn_name=$8
-  local first_attempt_result=$9
-  shift 9
+  local label=$2
+  local duration=$3
+  local total_assertions=$4
+  local retries_used=$5
+  local retry_max=$6
+  local first_attempt_result=$7
 
   # A test that only passed after retrying is annotated so flakiness stays visible.
   _BASHUNIT_RETRY_NOTE=""
@@ -1258,11 +1256,7 @@ function bashunit::runner::report_passed_test() {
   fi
   # In failures-only mode, suppress successful test output
   if ! bashunit::env::is_failures_only_enabled; then
-    if [ "$fn_name" = "$interpolated_fn_name" ]; then
-      bashunit::console_results::print_successful_test "${label}" "$duration" "$@"
-    else
-      bashunit::console_results::print_successful_test "${label}" "$duration"
-    fi
+    bashunit::console_results::print_successful_test "$label$_BASHUNIT_TEST_ROW" "$duration"
   fi
   _BASHUNIT_RETRY_NOTE=""
   bashunit::state::add_tests_passed

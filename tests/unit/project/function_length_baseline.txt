@@ -11,7 +11,7 @@ bashunit::helper::build_tags_map 103
 bashunit::main::cmd_bench 159
 bashunit::main::validate_config_or_exit 166
 bashunit::reports::generate_report_html 178
-bashunit::reports::print_junit_xml 151
+bashunit::reports::print_junit_xml 138
 bashunit::runner::call_test_functions 173
 bashunit::runner::parse_data_provider_args 134
 bashunit::runner::run_test_file 182

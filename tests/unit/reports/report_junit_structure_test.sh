@@ -89,11 +89,39 @@ function test_junit_failure_message_skips_the_failed_banner_line() {
 
   local content
   content="$(cat "$out")"
-  # The banner repeats the name attribute; the next line carries the reason.
-  assert_contains 'message="Expected &apos;a&apos;"' "$content"
+  # The banner repeats the name attribute; the next lines carry the reason.
+  assert_contains 'message="Expected &apos;a&apos; but got &apos;b&apos;"' "$content"
   # The body still opens with the full message, banner included.
   assert_contains 'Failed: it fails' "$content"
   rm -f "$out"
+}
+
+# @data_provider provide_headlines
+function test_junit_failure_headline() {
+  bashunit::reports::__failure_headline_to_slot "$1"
+
+  assert_same "$2" "$_BASHUNIT_REPORTS_HEADLINE_OUT"
+}
+
+function provide_headlines() {
+  bashunit::data_set $'✗ Failed: T\n    Expected \x27a\x27\n    but got  \x27b\x27\n    at a_test.sh:1' \
+    "Expected 'a' but got 'b'"
+  bashunit::data_set $'✗ Failed: T\n    Expected\n      a\n      b\n    to contain \x27c\x27\n    at a_test.sh:1' \
+    "Expected 'a…' to contain 'c'"
+  bashunit::data_set $'✗ Failed: T\n    Expected \x27to be empty\x27\n    but got\n      a\n      b\n    at a.sh:1' \
+    "Expected 'to be empty' but got 'a…'"
+  bashunit::data_set $'✗ Failed: T\n    Expected\n      a\n      b\n    but got\n      c\n      d' \
+    "Expected 'a…' but got 'c…'"
+  bashunit::data_set $'✗ Failed: T\n    Expected \x27a…\x27\n    but got  \x27a…\x27\n    a\n    [-b-]{+c+}\n    d' \
+    "Expected 'a…' but got 'a…': [-b-]{+c+}"
+  bashunit::data_set $'✗ Failed: T\n    Message:\n      a\n      b\n    at a_test.sh:1' "Message: 'a…'"
+  bashunit::data_set $'✗ Failed: T\n    Message: \x27a\x27\n    at a_test.sh:1' "Message: 'a'"
+  bashunit::data_set $'✗ Failed: T\n    Expected to match the snapshot\n    Snapshot: s\n    [-a-]' \
+    "Expected to match the snapshot"
+  bashunit::data_set $'✗ Error: T\n    kubectl: command not found\n    at a.sh:3' "kubectl: command not found"
+  bashunit::data_set "✗ Error: T" "✗ Error: T"
+  bashunit::data_set $'Expected 1 but got 2\nsecond line' "Expected 1 but got 2"
+  bashunit::data_set "" ""
 }
 
 function test_junit_system_out_present_only_when_the_test_printed_output() {
