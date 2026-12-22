@@ -14,6 +14,8 @@ function bashunit::runner::finish_loading_file() {
   if bashunit::env::file_code_failed_an_assertion; then
     _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=1
     printf "%s\n" "An assertion outside its functions failed." >>"$2"
+  elif [ -s "$2" ] && bashunit::runner::has_usage_error "$(<"$2")"; then
+    _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=1
   fi
   # stdout holds nothing but the list.
   if bashunit::env::is_list_enabled && [ -s "$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT" ]; then

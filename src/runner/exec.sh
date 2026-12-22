@@ -342,6 +342,7 @@ function bashunit::runner::execute_test_body() {
   # execute_test_hook, the redirect leaks into the EXIT trap,
   # causing export_subshell_context output to be lost.
   exec 5>&1
+  _BASHUNIT_ASSERT_OUTPUT="test"
   # Keep the path in a variable and the trap body single-quoted. Trap evaluation
   # must expand filename data without evaluating embedded command substitutions.
   _BASHUNIT_RUNNER_EXIT_FILE=$test_file

@@ -4,7 +4,7 @@
 
 function bashunit::main::is_assertion_function() {
   local name="$1"
-  declare -F "assert_$name" &>/dev/null || declare -F "$name" &>/dev/null
+  bashunit::helper::is_function "assert_$name" || bashunit::helper::is_function "$name"
 }
 
 # Check if assertion operates on exit codes

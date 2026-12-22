@@ -309,7 +309,9 @@ function bashunit::runner::_line_can_cause() {
 function bashunit::runner::locate_hook_error() {
   _BASHUNIT_RUNNER_USAGE_ERROR_OUT=false
   if bashunit::runner::_split_usage_error "$1"; then
-    bashunit::runner::locate_error "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" "$_BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT" "$3"
+    local usage_error=$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT
+    bashunit::runner::_split_usage_error "$2" || _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT=$2
+    bashunit::runner::locate_error "$usage_error" "$_BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT" "$3"
     return 0
   fi
 
@@ -340,29 +342,40 @@ function bashunit::runner::halt_if_stop_on_failure() {
   fi
 }
 
+# Whether an output reports the wrong use of an assertion. Elsewhere than at the start
+# of a line, a text quotes it.
+function bashunit::runner::has_usage_error() {
+  case $'\n'"$1" in *$'\n'"bashunit: assertion usage error: "*) return 0 ;; esac
+  return 1
+}
+
 # Takes the wrong use of an assertion out of an output, into the slots of
 # detect_runtime_error. Returns 1 when there is none.
 function bashunit::runner::_split_usage_error() {
   local usage_prefix="bashunit: assertion usage error: "
-  case $'\n'"$1" in
-  *$'\n'"$usage_prefix"*) ;;
-  *) return 1 ;;
-  esac
+  bashunit::runner::has_usage_error "$1" || return 1
 
   _BASHUNIT_RUNNER_USAGE_ERROR_OUT=false
   local line count=0 lines
   lines=()
   while IFS= read -r line; do
-    case "$_BASHUNIT_RUNNER_USAGE_ERROR_OUT $line" in
-    "false $usage_prefix"*)
-      _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=${line#"$usage_prefix"}
-      _BASHUNIT_RUNNER_USAGE_ERROR_OUT=true
-      ;;
-    *)
-      lines[count]=$line
-      count=$((count + 1))
+    case "$line" in
+    "$usage_prefix"*)
+      # The message starts with a line end. It is an empty line when the test had
+      # ended its last line itself.
+      if [ "$count" -gt 0 ] && [ -z "${lines[count - 1]}" ]; then
+        count=$((count - 1))
+        unset "lines[count]"
+      fi
+      if [ "$_BASHUNIT_RUNNER_USAGE_ERROR_OUT" = false ]; then
+        _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=${line#"$usage_prefix"}
+        _BASHUNIT_RUNNER_USAGE_ERROR_OUT=true
+        continue
+      fi
       ;;
     esac
+    lines[count]=$line
+    count=$((count + 1))
   done <<EOF
 $1
 EOF

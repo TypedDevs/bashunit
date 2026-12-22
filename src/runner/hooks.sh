@@ -333,6 +333,7 @@ function bashunit::runner::execute_test_hook() {
   local hook_output status=0 hook_output_file
   bashunit::runner::hook_output_path "$hook_name"
   hook_output_file=$_BASHUNIT_RUNNER_HOOK_FILE
+  local _BASHUNIT_ASSERT_OUTPUT=$hook_output_file
 
   # Enable errtrace to catch any failing command in the hook.
   # Using -E (errtrace) without -e (errexit) prevents the subshell from
