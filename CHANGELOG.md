@@ -124,6 +124,7 @@ These problems were already there, but the run could end with exit code 0.
 - `--list`, `--dry-run` and `--list-tags` print only the list to stdout. What a test file prints while it loads, the settings of `--verbose` and the notice of `--rerun-failed` go to stderr. A listing no longer waits for a process that a test file starts while it loads (#1554)
 - Times are right on a Linux with BusyBox and without `apk`, in a Bash older than 5. bashunit took seconds for nanoseconds there (#1573)
 - What a test file or a data provider prints to stderr is shown once. bashunit left it out, or printed it twice when it had to load the file to count its tests (#1575)
+- In a parallel run, the lines of two tests that fail at the same moment no longer mix (#1575)
 
 #### Bash 3.0
 
