@@ -403,12 +403,12 @@ function test_assertions_are_fast_for_a_long_text() {
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
     text="$text"$'\n'"$text"
   done
-  local SECONDS=0
 
-  assert_contains "a long text" "$text"
-  assert_line_count 4096 "$text"
+  measure_cpu assert_contains "a long text" "$text"
+  assert_less_than 5 "$CPU_SECONDS"
 
-  assert_less_than 5 "$SECONDS"
+  measure_cpu assert_line_count 4096 "$text"
+  assert_less_than 5 "$CPU_SECONDS"
 }
 
 function test_assert_line_count_counts_escaped_and_blank_lines() {

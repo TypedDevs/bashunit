@@ -5,6 +5,11 @@ set -euo pipefail
 # On Bash 3 the time to read the result of a test grew with the square of what the
 # test printed: these runs took minutes.
 
+function _run() {
+  STATUS=0
+  OUTPUT="$(LC_ALL=C ./bashunit --skip-env-file --no-color "$@" 2>&1)" || STATUS=$?
+}
+
 function _run_long_output() {
   local dir
   dir="$(bashunit::temp_dir long_output)"
@@ -12,9 +17,7 @@ function _run_long_output() {
     '  for ((i = 1; i <= 4000; i++)); do echo "line $i that a test prints"; done' \
     "  $1" '}' >"$dir/a_test.sh"
 
-  STATUS=0
-  SECONDS=0
-  OUTPUT="$(LC_ALL=C ./bashunit --skip-env-file --no-color "$2" "$dir/a_test.sh" 2>&1)" || STATUS=$?
+  measure_cpu _run "$2" "$dir/a_test.sh"
 }
 
 function provide_modes() {
@@ -27,7 +30,7 @@ function test_a_passing_test_with_a_long_output_is_fast() {
   _run_long_output "assert_same 1 1" "$1"
 
   assert_same 0 "$STATUS"
-  assert_less_than 10 "$SECONDS"
+  assert_less_than 10 "$CPU_SECONDS"
 }
 
 # @data_provider provide_endings
@@ -38,7 +41,7 @@ function test_a_failing_test_keeps_its_long_output_and_is_fast() {
   assert_contains "$2" "$OUTPUT"
   assert_contains "|      line 1 that a test prints"$'\n' "$OUTPUT"
   assert_contains "|      line 4000 that a test prints"$'\n' "$OUTPUT"
-  assert_less_than 10 "$SECONDS"
+  assert_less_than 10 "$CPU_SECONDS"
 }
 
 function provide_endings() {
@@ -55,7 +58,7 @@ function test_an_error_after_a_long_line_is_found_and_fast() {
   assert_contains $'✗ Error: Long output\n    no_such_command: command not found\n    at ' "$OUTPUT"
   assert_contains "a_test.sh:4"$'\n' "$OUTPUT"
   assert_contains $'0007\n' "$OUTPUT"
-  assert_less_than 10 "$SECONDS"
+  assert_less_than 10 "$CPU_SECONDS"
 }
 
 # The text goes through a file, which the umask makes unreadable.
@@ -79,7 +82,7 @@ function test_several_long_failures_of_a_test_are_fast() {
 
   assert_same 1 "$STATUS"
   assert_contains "Assertions: 2 failed, 2 total" "$OUTPUT"
-  assert_less_than 15 "$SECONDS"
+  assert_less_than 10 "$CPU_SECONDS"
 }
 
 # The failure shows the text, so it is as long as the output above.
@@ -91,24 +94,23 @@ function test_a_failed_assertion_on_a_long_text_is_fast() {
   assert_contains "✗ Failed: Long output" "$OUTPUT"
   assert_contains "text 4000" "$OUTPUT"
   assert_contains "Tests:      1 failed, 1 total" "$OUTPUT"
-  assert_less_than 15 "$SECONDS"
+  assert_less_than 10 "$CPU_SECONDS"
 }
 
 # @data_provider provide_hooks
 function test_a_failed_hook_with_a_long_output_is_fast() {
-  local dir output status=0
+  local dir
   dir="$(bashunit::temp_dir long_hook)"
   printf '%s\n' "function $1() {" '  local i' \
     '  for ((i = 1; i <= 2000; i++)); do echo "line $i of the hook"; done' '  return 1' '}' \
     'function test_after_long_hook() { assert_same 1 1; }' >"$dir/a_test.sh"
-  SECONDS=0
 
-  output="$(LC_ALL=C ./bashunit --skip-env-file --no-color "$dir/a_test.sh" 2>&1)" || status=$?
+  measure_cpu _run "$dir/a_test.sh"
 
-  assert_same 1 "$status"
-  assert_contains $'\n    line 1 of the hook\n    line 2 of the hook\n' "$output"
-  assert_contains $'\n    line 2000 of the hook\n    at '"$dir/a_test.sh:1"$'\n' "$output"
-  assert_less_than 15 "$SECONDS"
+  assert_same 1 "$STATUS"
+  assert_contains $'\n    line 1 of the hook\n    line 2 of the hook\n' "$OUTPUT"
+  assert_contains $'\n    line 2000 of the hook\n    at '"$dir/a_test.sh:1"$'\n' "$OUTPUT"
+  assert_less_than 10 "$CPU_SECONDS"
 }
 
 function provide_hooks() {
@@ -118,17 +120,16 @@ function provide_hooks() {
 
 # @data_provider provide_formats
 function test_the_report_of_a_long_failure_is_fast() {
-  local dir output status=0
+  local dir
   dir="$(bashunit::temp_dir long_report)"
   printf '%s\n' 'function test_long_report() {' \
     '  assert_same "short" "$(for ((i = 1; i <= 2000; i++)); do echo "say \"$i\""; done)"' '}' >"$dir/a_test.sh"
-  SECONDS=0
 
-  output="$(./bashunit --skip-env-file --output "$1" "$dir/a_test.sh" 2>&1)" || status=$?
+  measure_cpu _run --output "$1" "$dir/a_test.sh"
 
-  assert_same 1 "$status"
-  assert_contains "$2" "$output"
-  assert_less_than 15 "$SECONDS"
+  assert_same 1 "$STATUS"
+  assert_contains "$2" "$OUTPUT"
+  assert_less_than 10 "$CPU_SECONDS"
 }
 
 function provide_formats() {

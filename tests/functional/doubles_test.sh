@@ -100,15 +100,15 @@ function test_spy_with_a_long_argument_is_fast() {
   local text i
   text="$(for ((i = 1; i <= 2000; i++)); do echo "$i: 100% of a text"; done)"
   bashunit::spy curl
-  SECONDS=0
 
-  curl -d "$text"
+  measure_cpu curl -d "$text"
+  assert_less_than 5 "$CPU_SECONDS"
 
-  assert_have_been_called_with curl "-d $text"
+  measure_cpu assert_have_been_called_with curl "-d $text"
+  assert_less_than 5 "$CPU_SECONDS"
   assert_have_been_called_with_any curl "-d $text"
   assert_have_been_called_nth_with 1 curl "-d $text"
   assert_have_been_called_with_args curl -d "$text"
-  assert_less_than 10 "$SECONDS"
 }
 
 function test_spy_commands_called_when_executing_a_sourced_function() {
