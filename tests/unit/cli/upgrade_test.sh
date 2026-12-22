@@ -189,9 +189,9 @@ function test_upgrade_reports_success_when_download_succeeds() {
 
   assert_contains "Upgrading bashunit to latest version" "$output"
   assert_contains "upgraded successfully to latest version 9.9.9" "$output"
+  assert_contains "> What changed: https://github.com/TypedDevs/bashunit/releases/tag/9.9.9" "$output"
   assert_not_contains "Failed to download" "$output"
-  assert_file_exists "$WORK_DIR/bashunit"
-  assert_successful_code "$([ -x "$WORK_DIR/bashunit" ] && echo 0 || echo 1)"
+  assert_is_file_executable "$WORK_DIR/bashunit"
 }
 
 function test_upgrade_skips_when_already_on_latest() {

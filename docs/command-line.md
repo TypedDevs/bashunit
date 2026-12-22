@@ -1739,6 +1739,7 @@ bashunit upgrade
 > Upgrading bashunit to latest version
 > Checksum verified (<sha256>)
 > bashunit upgraded successfully to latest version <x.y.z>
+> What changed: https://github.com/TypedDevs/bashunit/releases/tag/<x.y.z>
 ```
 :::
 

@@ -72,6 +72,7 @@ These problems were already there, but the run could end with exit code 0.
 - The list of risky tests names each test (#1576)
 - `assert_contains` and the assertions about the start or the end of a text say so when the part seems to be there and only colors, spaces or invisible characters differ (#1576)
 - `bashunit init` says how to run the tests. The workflow that it writes follows the major version of the bashunit you have, so it does not stay on `v0` after 1.0 (#1577)
+- `bashunit upgrade` ends with a link to what changed (#1577)
 - The `message` of a failure in a JUnit report holds the whole reason in one line, such as `Expected 'a' but got 'b'`. It ended after `Expected 'a'` (#1570)
 - The list of recorded calls under a failed spy assertion cuts calls with more than 500 characters (#1570)
 - Suites with many test files run faster. On Bash 3.2, 100 files with one or two tests each take about 30% less time sequentially and 45% less in parallel. Files with more tests gain less (#1488, #1546)
