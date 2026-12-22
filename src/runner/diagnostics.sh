@@ -21,6 +21,8 @@ _BASHUNIT_RUNNER_USAGE_ERROR_OUT=false
 _BASHUNIT_RUNNER_LINE_WORD=" line "
 _BASHUNIT_RUNNER_LINE_BEFORE="line "
 _BASHUNIT_RUNNER_LINE_AFTER=": "
+# The one error without a line, for a script whose interpreter is missing.
+_BASHUNIT_RUNNER_BAD_INTERPRETER=": bad interpreter"
 _BASHUNIT_RUNNER_TRANSLATED_ERRORS=()
 
 # Bash translates its errors. The same catalogs give the words to look for:
@@ -36,7 +38,7 @@ function bashunit::runner::load_translated_errors() {
   done
   [ "$translate" = true ] || return 0
 
-  local translated builtin_line line
+  local translated builtin_line interpreter line
   # shellcheck disable=SC2034 # Bash reads TEXTDOMAIN to find the catalog
   translated=$(
     # The one of the user is for other catalogs.
@@ -45,7 +47,7 @@ function bashunit::runner::load_translated_errors() {
     shopt -s noexpand_translation 2>/dev/null
     TEXTDOMAIN=bash
     # Bash 5.3 keeps some of them without the "%s: " in front.
-    eval 'printf "%s\n" $" line " $"line %d: " \
+    eval 'printf "%s\n" $" line " $"line %d: " $"%s: %s: bad interpreter" $"bad interpreter" \
       $"%s: command not found" $"command not found" \
       $"%s: unbound variable" $"%s: readonly variable" $"%s: bad substitution" \
       $"syntax error" $"syntax error: unexpected end of file" \
@@ -64,6 +66,9 @@ function bashunit::runner::load_translated_errors() {
   {
     IFS= read -r _BASHUNIT_RUNNER_LINE_WORD
     IFS= read -r builtin_line
+    IFS= read -r interpreter
+    IFS= read -r line
+    [ "$line" = "bad interpreter" ] || interpreter=": $line"
     while IFS= read -r line; do
       # Without the name of the culprit, or without the details after a colon:
       # Spanish has a word for "syntax error" that it only uses in front of those.
@@ -80,6 +85,7 @@ $translated
 EOF
   _BASHUNIT_RUNNER_LINE_BEFORE=${builtin_line%%"%d"*}
   _BASHUNIT_RUNNER_LINE_AFTER=${builtin_line#*"%d"}
+  _BASHUNIT_RUNNER_BAD_INTERPRETER=${interpreter##*"%s"}
 }
 
 # Returns 0 when $1 holds a message with the source and line that Bash puts in
@@ -88,8 +94,7 @@ EOF
 function bashunit::runner::has_shell_error_prefix() {
   case "$1" in
   *": line "[0-9]*": "* | *":$_BASHUNIT_RUNNER_LINE_WORD"[0-9]*": "*) return 0 ;;
-  # The one error without a line, for a script whose interpreter is missing.
-  *": bad interpreter: "*) return 0 ;;
+  *": bad interpreter: "* | *"$_BASHUNIT_RUNNER_BAD_INTERPRETER: "*) return 0 ;;
   esac
   [ "${#_BASHUNIT_RUNNER_TRANSLATED_ERRORS[@]}" -gt 0 ] || return 1
 
@@ -133,6 +138,7 @@ function bashunit::runner::has_shell_error_text() {
 # Sets _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT to the first line of $1 that is an error
 # of the shell. Extracted from that line, not from the whole capture: a test can
 # fail an assertion as well, and that text stands before the error.
+# Arguments: $1 - the output, $2 - "last" for the last such line
 function bashunit::runner::_scan_diagnostic_lines() {
   local line
   while IFS= read -r line; do
@@ -140,11 +146,13 @@ function bashunit::runner::_scan_diagnostic_lines() {
     # A language that is not installed: only a warning, although it ends with the
     # text of an error. French has a space in front of the colon.
     *" setlocale: LC_"* | *" setlocale : LC_"*) continue ;;
+    # The code that Bash quotes below a syntax error.
+    *": \`"*"'") continue ;;
     esac
     if bashunit::runner::has_shell_error_prefix "$line" &&
       bashunit::runner::has_shell_error_text "$line"; then
       _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT="${line#*: }"
-      return
+      [ "${2:-}" = last ] || return 0
     fi
   done <<EOF
 $1
@@ -291,26 +299,9 @@ function bashunit::runner::locate_hook_error() {
     return 0
   fi
 
-  # A syntax error stops the file, so an error before it is not the cause.
+  # A hook ends at the command that fails, and a file at its syntax error.
   _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=""
-  case "$1" in
-  *": syntax error"* | *": unexpected EOF"*)
-    local line
-    while IFS= read -r line; do
-      case "$line" in
-      *": syntax error"* | *": unexpected EOF"*)
-        bashunit::runner::_scan_diagnostic_lines "$line"
-        break
-        ;;
-      esac
-    done <<EOF
-$1
-EOF
-    ;;
-  esac
-  if [ -z "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" ]; then
-    bashunit::runner::_scan_diagnostic_lines "$1"
-  fi
+  bashunit::runner::_scan_diagnostic_lines "$1" last
   if [ -n "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" ]; then
     bashunit::runner::locate_error "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" "$2" "$3"
     return 0

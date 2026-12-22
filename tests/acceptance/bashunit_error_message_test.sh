@@ -232,6 +232,24 @@ function test_an_error_before_a_syntax_error_is_not_the_reason() {
   assert_contains "(a_test.sh:3)\na_test.sh: line 1: ./optional.sh" "$OUTPUT"
 }
 
+# @data_provider provide_failing_hooks
+function test_a_handled_error_is_not_the_reason_of_a_failed_hook() {
+  _file a_test.sh "function $1() {" '  read -r _ <missing || true' '  nope_in_hook' '}' \
+    'function test_with_failing_hook() { assert_same 1 1; }'
+
+  _run --no-parallel a_test.sh
+
+  _assert_error "$2" "nope_in_hook: command not found" "at a_test.sh:3" "Output:" \
+    "  a_test.sh: line 2: missing: No such file or directory"
+}
+
+function provide_failing_hooks() {
+  bashunit::data_set set_up_before_script "Set up before script"
+  bashunit::data_set set_up "Set up"
+  bashunit::data_set tear_down "Tear down"
+  bashunit::data_set tear_down_after_script "Tear down after script"
+}
+
 function test_a_file_hook_that_exits_says_so() {
   _file a_test.sh 'function tear_down_after_script() {' '  read -r _ <missing || true' '  exit 3' '}' \
     'function test_with_exit() { assert_same 1 1; }'

@@ -181,6 +181,24 @@ function provide_translated_errors() {
   bashunit::data_set " ligne " "ligne " " : " "$fr" "x.sh: ligne 1 : foo : $fr"
 }
 
+# This error names no line, so only its words tell that it comes from the shell.
+# @data_provider provide_missing_interpreters
+function test_detect_runtime_error_matches_a_translated_missing_interpreter() {
+  local _BASHUNIT_RUNNER_BAD_INTERPRETER=$1 _BASHUNIT_RUNNER_TRANSLATED_ERRORS
+  _BASHUNIT_RUNNER_TRANSLATED_ERRORS=("$2")
+
+  bashunit::runner::detect_runtime_error "x.sh: ./run.sh: /no/such$1: $2"
+  assert_same "./run.sh: /no/such$1: $2" "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+
+  bashunit::runner::detect_runtime_error "x.sh: ./run.sh: $2"
+  assert_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+}
+
+function provide_missing_interpreters() {
+  bashunit::data_set ": interpretador incorreto" "Arquivo ou diretório inexistente"
+  bashunit::data_set " : mauvais interpréteur" "Aucun fichier ou dossier de ce type"
+}
+
 # On old Bash versions, a pattern that starts with the number looked at the rest of
 # the output again for every number in it.
 function test_detect_runtime_error_is_fast_for_a_large_output() {
