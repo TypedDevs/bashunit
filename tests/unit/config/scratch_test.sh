@@ -221,6 +221,32 @@ function test_a_scratch_directory_of_an_older_version_does_not_stop_the_run() {
   done
 }
 
+function test_a_missing_tmpdir_is_created() {
+  local base status=0
+  base="$(bashunit::temp_dir)"
+  printf '%s\n' 'function test_new_tmpdir() { assert_file_exists "$(bashunit::temp_file)"; }' >"$base/check_test.sh"
+
+  TMPDIR="$base/not/there" bash ./bashunit --skip-env-file "$base/check_test.sh" >/dev/null 2>&1 || status=$?
+
+  assert_same 0 "$status"
+  assert_directory_exists "$base/not/there/bashunit-$EUID"
+}
+
+function test_scratch_files_stay_private_when_others_can_enter_the_root() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Git Bash does not enforce Unix permissions" && return
+  fi
+  local base root
+  base="$(bashunit::temp_dir)"
+  root="$base/bashunit-$EUID"
+  mkdir "$root"
+  chmod 755 "$root"
+
+  (umask 000 && TMPDIR="$base" bash ./bashunit --version >/dev/null)
+
+  assert_same "drwx------" "$(command ls -ld "$root/bashunit" | cut -c1-10)"
+}
+
 function test_secure_temp_root_refuses_writable_existing_roots_with_linked_children() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "Git Bash does not enforce Unix permissions" && return
