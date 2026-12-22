@@ -125,6 +125,7 @@ These problems were already there, but the run could end with exit code 0.
 - Times are right on a Linux with BusyBox and without `apk`, in a Bash older than 5. bashunit took seconds for nanoseconds there (#1573)
 - What a test file or a data provider prints to stderr is shown once. bashunit left it out, or printed it twice when it had to load the file to count its tests (#1575)
 - In a parallel run, the lines of two tests that fail at the same moment no longer mix (#1575)
+- In a parallel run, a `tear_down_after_script` that stops a process no longer prints lines such as `[1]+ Terminated sleep 1` (#1575)
 
 #### Bash 3.0
 

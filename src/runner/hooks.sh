@@ -546,6 +546,10 @@ function bashunit::runner::run_tear_down_after_script() {
     bashunit::coverage::enable_trap
   fi
 
+  # A worker has job control on for its tests. With it, Bash can print a line for a process
+  # that the hook stops.
+  set +m
+
   # Execute the hook
   _BASHUNIT_FILE_TEARDOWN_RUNNING=true
   bashunit::runner::execute_file_hook 'tear_down_after_script' "$test_file"
