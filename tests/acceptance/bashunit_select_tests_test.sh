@@ -14,8 +14,6 @@ function set_up() {
   printf 'function test_%s() { assert_same 1 1; }\n' one two three >"$DIR/a_test.sh"
   printf 'function test_%s() { assert_same 1 1; }\n' four five one_more >"$DIR/b_test.sh"
   printf 'function test_%s() { assert_same 1 1; }\n' six >"$DIR/sub/c_test.sh"
-  ln -s sub "$DIR/folder_link"
-  ln -s a_test.sh "$DIR/file_link_test.sh"
 }
 
 function _run() {
@@ -23,8 +21,8 @@ function _run() {
   OUTPUT="$(cd "$DIR" && "$BASHUNIT_BIN" --skip-env-file --no-color "$@" 2>&1)" || STATUS=$?
 }
 
-# @data_provider provide_selections
-function test_every_path_selects_its_own_tests() {
+# Arguments: $1 - "<file>:<test>" for each test that should be listed, $@ - paths
+function _assert_selected() {
   local expected=$1 count
   shift
 
@@ -34,6 +32,25 @@ function test_every_path_selects_its_own_tests() {
   count="$(printf '%s\n' "$expected" | tr ' ' '\n' | grep -c .)"
   assert_same "$(printf '%s\n' "$expected" | tr ' ' '\n')" "$(printf '%s\n' "$OUTPUT" | grep '::' | sed 's/::test_/:/')"
   assert_contains $'\n'"$count test" "$OUTPUT"
+}
+
+# @data_provider provide_selections
+function test_every_path_selects_its_own_tests() {
+  _assert_selected "$@"
+}
+
+# The same folder behind a link has the same files, but a link to a file is a file of
+# its own.
+function test_a_path_can_go_through_a_link() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Git Bash copies instead of linking" && return
+  fi
+  ln -s sub "$DIR/folder_link"
+  ln -s a_test.sh "$DIR/file_link_test.sh"
+
+  _assert_selected "sub/c_test.sh:six" sub folder_link/c_test.sh::six
+  _assert_selected "a_test.sh:one a_test.sh:two a_test.sh:three file_link_test.sh:one" \
+    a_test.sh file_link_test.sh::one
 }
 
 function provide_selections() {
@@ -49,9 +66,6 @@ function provide_selections() {
   bashunit::data_set "a_test.sh:one a_test.sh:two" a_test.sh::one ./a_test.sh:2
   bashunit::data_set "a_test.sh:one a_test.sh:two a_test.sh:three" a_test.sh sub/../a_test.sh::one
   bashunit::data_set "a_test.sh:one a_test.sh:two" a_test.sh::one sub/../a_test.sh::two
-  bashunit::data_set "sub/c_test.sh:six" sub folder_link/c_test.sh::six
-  bashunit::data_set "a_test.sh:one a_test.sh:two a_test.sh:three file_link_test.sh:one" \
-    a_test.sh file_link_test.sh::one
 }
 
 # @data_provider provide_modes
