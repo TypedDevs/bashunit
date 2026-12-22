@@ -62,6 +62,7 @@ These problems were already there, but the run ended with exit code 0.
 
 - A test keeps its result and runs `tear_down` when it sets its own `EXIT` trap, for example by calling a function that does. A passing test counted as risky, also when `tear_down` called `exit`
 - A test that is killed no longer leaves its temporary files behind
+- On Bash 5.2 and newer, `tear_down` no longer runs again for every process that a test stops right after starting it
 
 #### Parallel runs
 
