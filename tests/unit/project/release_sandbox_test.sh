@@ -113,6 +113,10 @@ function test_sandbox_create_aborts_when_no_copy_method_produced_a_usable_copy()
   # them function-local when release.sh is sourced from set_up_before_script.
   assert_same 2 "$status"
   assert_contains "Failed to copy the project into the sandbox" "$output"
+  local folder=${output#*"Creating sandbox at: "}
+  folder=${folder%%$'\n'*}
+  assert_matches "bashunit-release-sandbox" "$folder"
+  assert_directory_not_exists "$folder"
 
   cd "$original_dir" || return
 }

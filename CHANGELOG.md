@@ -117,6 +117,7 @@ These problems were already there, but the run could end with exit code 0.
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 - `--snapshot-prune` no longer deletes the snapshots under the current directory when the run selects no test files (#1528)
 - Two runs that end at the same time in one folder no longer garble the list for `--rerun-failed` (#1562)
+- In a parallel run, a hook that deletes the temp folder of bashunit no longer keeps the next test file from running (#1575)
 - Named suites keep their configured paths when another option takes a value, such as `--filter probe` or `--changed HEAD` (#1540)
 - `path:line` runs the test at that line and no other. It also ran tests with a longer name, and picked another test for a name with `::1::` or a definition without `()` (#1567)
 - The settings of a benchmark, such as `# @revs`, work without the `function` keyword (#1567)

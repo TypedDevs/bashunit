@@ -1,5 +1,17 @@
 #!/usr/bin/env bash
 
+# Gives the next file worker a file for its stderr, to show it after the progress output.
+# Adds to the worker_stderr_* locals of load_test_files through dynamic scope.
+# Arguments: $1 - test file
+function bashunit::runner::add_worker_stderr() {
+  worker_stderr_paths[worker_stderr_count]="$WORKER_STDERR_OUTPUT_PREFIX.$worker_stderr_count"
+  # A hook of an earlier file can have deleted the folder, and a worker whose file cannot
+  # be created does not start.
+  bashunit::env::ensure_run_output_dir || worker_stderr_paths[worker_stderr_count]=/dev/null
+  worker_stderr_owners[worker_stderr_count]="$1"
+  worker_stderr_count=$((worker_stderr_count + 1))
+}
+
 # Reads the worker_stderr_* locals of load_test_files through dynamic scope.
 function bashunit::runner::replay_worker_stderr() {
   local i=0
@@ -376,12 +388,7 @@ function bashunit::runner::run_test_file() {
   local file_status=0
   if bashunit::parallel::is_enabled; then
     bashunit::runner::wait_for_job_slot
-    # Capture worker stderr for replay after progress output to keep diagnostics
-    # readable and consistent with sequential runs.
-    local _worker_stderr="${WORKER_STDERR_OUTPUT_PREFIX}.${worker_stderr_count}"
-    worker_stderr_paths[worker_stderr_count]="$_worker_stderr"
-    worker_stderr_owners[worker_stderr_count]="$test_file"
-    worker_stderr_count=$((worker_stderr_count + 1))
+    bashunit::runner::add_worker_stderr "$test_file"
     # Run file teardown inside the worker, after its per-test workers finish,
     # so the parent cannot remove fixtures while tests are still reading them.
     {
@@ -405,7 +412,7 @@ function bashunit::runner::run_test_file() {
       # publish it the way a test publishes its result. Reads $? directly, so
       # nothing may come between it and the call above.
       bashunit::runner::end_file_worker "$?" "$test_file"
-    } 2>"$_worker_stderr" &
+    } 2>"${worker_stderr_paths[worker_stderr_count - 1]}" &
   else
     # Read after, never `call_test_functions || file_status=$?`: a command on
     # the left of `||` runs with errexit ignored, and bash carries that down

@@ -79,12 +79,12 @@ function test_a_killed_file_worker_fails_the_run() {
 
 # @data_provider provide_harmless_files
 function test_a_worker_that_was_not_killed_is_not_reported() {
-  printf '%s\nfunction test_harmless() { assert_same 1 1; }\n' "$1" >"$DIR/harmless_test.sh"
+  printf '%s\nfunction test_harmless() { assert_same 1 1; }\n' "$2" >"$DIR/harmless_test.sh"
   mkdir "$DIR/tmp"
 
   local status=0 output
   # A relative path has to survive a hook that changes the folder.
-  output=$(root=$PWD && cd "$DIR" && TMPDIR=tmp "$root/bashunit" --skip-env-file --no-color --parallel \
+  output=$(root=$PWD && cd "$DIR" && TMPDIR=tmp "$root/bashunit" --skip-env-file --no-color --jobs "$1" \
     harmless_test.sh other_test.sh 2>&1) || status=$?
 
   assert_same "0 Tests: 2 passed, 2 total" \
@@ -92,7 +92,9 @@ function test_a_worker_that_was_not_killed_is_not_reported() {
 }
 
 function provide_harmless_files() {
-  bashunit::data_set 'function tear_down_after_script() { cd /; }'
-  bashunit::data_set 'function set_up_before_script() { cd /; }'
-  bashunit::data_set 'function tear_down_after_script() { rm -rf "$_BASHUNIT_RUN_OUTPUT_DIR"; }'
+  bashunit::data_set 4 'function tear_down_after_script() { cd /; }'
+  bashunit::data_set 4 'function set_up_before_script() { cd /; }'
+  # One job, so that the other file starts after the hook. While it runs, it writes into the
+  # folder, and then rm can fail.
+  bashunit::data_set 1 'function tear_down_after_script() { rm -rf "$_BASHUNIT_RUN_OUTPUT_DIR"; }'
 }
