@@ -6,6 +6,31 @@ declare -a _BASHUNIT_MOCKED_FUNCTIONS=()
 declare -a _BASHUNIT_MOCK_OUTPUT_COMMANDS=()
 _BASHUNIT_MOCK_OUTPUT_NEXT=0
 
+_BASHUNIT_DOUBLES_VARIABLE_OUT=""
+
+# Writes the part for a command in the names of its variables into the slot. It has to
+# differ for docker-compose and docker_compose, so every other character is its number.
+function bashunit::doubles::variable_to_slot() {
+  _BASHUNIT_DOUBLES_VARIABLE_OUT=$1
+  case "$1" in *[!$_BASHUNIT_HELPER_NAME_CHARACTERS]*) ;; *) return 0 ;; esac
+
+  local rest=$1 variable="" char number
+  while [ -n "$rest" ]; do
+    char=${rest:0:1}
+    rest=${rest:1}
+    case "$char" in
+    [$_BASHUNIT_HELPER_NAME_CHARACTERS]) number="" ;;
+    -) char="" number=_45_ ;;
+    *)
+      number=$(builtin printf '%d' "'$char")
+      char="" number="_${number#-}_"
+      ;;
+    esac
+    variable="$variable$char$number"
+  done
+  _BASHUNIT_DOUBLES_VARIABLE_OUT=$variable
+}
+
 function bashunit::unmock() {
   local command=$1
   local i registered=false
@@ -20,8 +45,8 @@ function bashunit::unmock() {
   fi
 
   local variable
-  bashunit::helper::normalize_variable_name_to_slot "$command"
-  variable=$_BASHUNIT_HELPER_VARNAME_OUT
+  bashunit::doubles::variable_to_slot "$command"
+  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
   local original_var="_BASHUNIT_DOUBLE_${variable}_ORIGINAL"
   local exported_var="_BASHUNIT_DOUBLE_${variable}_EXPORTED"
   local saved_var="_BASHUNIT_DOUBLE_${variable}_SAVED"
@@ -53,8 +78,8 @@ function bashunit::unmock() {
 
 function bashunit::doubles::save_original() {
   local command=$1 variable
-  bashunit::helper::normalize_variable_name_to_slot "$command"
-  variable=$_BASHUNIT_HELPER_VARNAME_OUT
+  bashunit::doubles::variable_to_slot "$command"
+  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
   local original_var="_BASHUNIT_DOUBLE_${variable}_ORIGINAL"
   local exported_var="_BASHUNIT_DOUBLE_${variable}_EXPORTED"
   local saved_var="_BASHUNIT_DOUBLE_${variable}_SAVED"
@@ -206,8 +231,8 @@ function bashunit::mock_sequence() {
   fi
 
   local variable
-  bashunit::helper::normalize_variable_name_to_slot "$command"
-  variable=$_BASHUNIT_HELPER_VARNAME_OUT
+  bashunit::doubles::variable_to_slot "$command"
+  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
 
   local test_id="${BASHUNIT_CURRENT_TEST_ID:-global}"
   local step_file

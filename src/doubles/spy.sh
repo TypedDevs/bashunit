@@ -18,8 +18,8 @@ _BASHUNIT_SPY_REGISTERED_OUT=false
 function bashunit::spy::times_to_slot() {
   local command="$1"
   local variable
-  bashunit::helper::normalize_variable_name_to_slot "$command"
-  variable=$_BASHUNIT_HELPER_VARNAME_OUT
+  bashunit::doubles::variable_to_slot "$command"
+  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
   local file_var="_BASHUNIT_SPY_${variable}_TIMES_FILE"
   _BASHUNIT_SPY_TIMES_OUT=0
   _BASHUNIT_SPY_REGISTERED_OUT=false
@@ -129,8 +129,8 @@ function bashunit::spy::call_log_to_slot() {
   _BASHUNIT_SPY_CALL_LOG_OUT=""
 
   local variable
-  bashunit::helper::normalize_variable_name_to_slot "$command"
-  variable=$_BASHUNIT_HELPER_VARNAME_OUT
+  bashunit::doubles::variable_to_slot "$command"
+  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
   local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
   if [ -z "${!file_var-}" ] || [ ! -f "${!file_var}" ]; then
     return
@@ -278,8 +278,8 @@ function bashunit::spy() {
   fi
 
   local variable
-  bashunit::helper::normalize_variable_name_to_slot "$command"
-  variable=$_BASHUNIT_HELPER_VARNAME_OUT
+  bashunit::doubles::variable_to_slot "$command"
+  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
 
   local times_file params_file
   local test_id="${BASHUNIT_CURRENT_TEST_ID:-global}"

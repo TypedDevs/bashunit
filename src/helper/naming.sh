@@ -173,19 +173,24 @@ function bashunit::helper::interpolate_function_name() {
 
 _BASHUNIT_HELPER_VARNAME_OUT=""
 
+# What the name of a variable can have. Spelled out, because a range such as a-z also has
+# an ñ in some languages.
+_BASHUNIT_HELPER_LETTERS=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_
+_BASHUNIT_HELPER_NAME_CHARACTERS=${_BASHUNIT_HELPER_LETTERS}0123456789
+
 # Return-slot variant of normalize_variable_name: writes the result into
 # _BASHUNIT_HELPER_VARNAME_OUT with no fork, for hot-path callers that would
 # otherwise capture it with a command substitution (e.g. snapshot path
 # resolution, which calls it twice per assertion).
 function bashunit::helper::normalize_variable_name_to_slot() {
   local input_string="$1"
-  local normalized_string="${input_string//[^a-zA-Z0-9_]/_}"
+  local normalized_string="${input_string//[!$_BASHUNIT_HELPER_NAME_CHARACTERS]/_}"
 
   # First character must be alpha or underscore. Empty string also gets a `_`
   # prefix to satisfy the same identifier rule. Uses pure-bash globbing to
   # avoid a per-call grep fork (called once per test via generate_id).
   case "${normalized_string:0:1}" in
-  [a-zA-Z_]) ;;
+  [$_BASHUNIT_HELPER_LETTERS]) ;;
   *) normalized_string="_$normalized_string" ;;
   esac
 

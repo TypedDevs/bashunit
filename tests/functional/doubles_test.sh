@@ -378,6 +378,40 @@ function test_called_with_any_fails_when_no_call_matches() {
     "$(assert_have_been_called_with_any spy_without_a_match "third")"
 }
 
+# The variables of a double cannot have every character of its name.
+function test_doubles_with_similar_names_are_independent() {
+  function docker_compose() { echo "own wrapper"; }
+  bashunit::spy docker-compose
+  bashunit::spy docker_compose
+  bashunit::mock docker.compose echo "with a dot"
+
+  docker-compose up
+  docker-compose down
+  docker_compose ps
+
+  assert_have_been_called_times 2 docker-compose
+  assert_have_been_called_times 1 docker_compose
+  assert_have_been_called_with docker_compose ps
+  assert_same "with a dot" "$(docker.compose)"
+
+  bashunit::unmock docker-compose
+  assert_have_been_called_times 1 docker_compose
+  bashunit::unmock docker_compose
+  assert_same "own wrapper" "$(docker_compose)"
+}
+
+function test_a_double_can_have_an_accent_in_its_name() {
+  bashunit::spy año
+  bashunit::spy ano
+  bashunit::mock día echo hoy
+
+  año uno
+
+  assert_have_been_called_with año uno
+  assert_not_called ano
+  assert_same hoy "$(día)"
+}
+
 function test_called_with_any_fails_when_the_spy_was_never_called() {
   bashunit::spy never_called_with_any
 

@@ -92,5 +92,7 @@ function test_normalize_variable_name() {
   assert_same "variable_name_with_underscores" \
     "$(bashunit::helper::normalize_variable_name "variable_name_with_underscores")"
   assert_same "_variable" "$(bashunit::helper::normalize_variable_name "_variable")"
+  # One for the letter, or one for each byte of it.
+  assert_matches '^a__?o$' "$(bashunit::helper::normalize_variable_name "año")"
   assert_same "__________" "$(bashunit::helper::normalize_variable_name "!@#$%^&*()")"
 }

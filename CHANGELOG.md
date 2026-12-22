@@ -46,6 +46,7 @@ These problems were already there, but the run could end with exit code 0.
 - A test file that several paths name runs once, for example with `tests tests/a_test.sh`. It ran once per path, so the totals can be lower (#1568)
 - `--filter` with `path::name` or `path:line` runs the tests that match both. The part behind the path had no effect (#1568)
 - `--rerun-failed` with paths replays only the failures in these paths, or runs all their tests when none failed there. It ignored the paths and replayed every failure (#1568)
+- On macOS with Bash 3.2, the snapshot of a test with an accent in its name gets the same file name as on other systems, with `_` for the accent. Record it again, or rename the file (#1577)
 
 ### Added
 
@@ -88,6 +89,8 @@ These problems were already there, but the run could end with exit code 0.
 
 - `assert_less_than`, `assert_greater_than` and their `_or_equal_` forms compare decimals and reject non-numeric values with one usage error. `assert_array_length` and `assert_line_count` do the same for non-numeric expected values (#1473)
 - A test can mock `read` without hanging the run, for example in a file with a `tear_down` (#1555)
+- Doubles of similar names, such as the command `docker-compose` and a function `docker_compose`, are independent. They shared their recorded calls and their original (#1577)
+- On the Bash 3.2 that macOS ships, a name with an accent can be mocked and spied (#1577)
 
 #### Test results
 
