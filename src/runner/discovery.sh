@@ -167,6 +167,9 @@ function bashunit::runner::load_test_files() {
       "$source_err_file" "$source_status"
   done
   bashunit::runner::report_unmatched_selections
+  if bashunit::runner::should_find_lookalikes "$filter" "$tag_filter"; then
+    bashunit::runner::find_lookalikes "${files[@]+"${files[@]}"}"
+  fi
 
   # A listing dispatched no worker, so there is nothing to wait for and no
   # result file to aggregate -- and aggregating an empty per-script dir prints

@@ -84,6 +84,30 @@ function bashunit::console_results::flush_deferred_block() {
 }
 
 
+# Arguments: $1 - lines "<file>:<line>\t<name>\t<name that runs>"
+function bashunit::console_results::print_lookalikes() {
+  [ -n "$1" ] || return 0
+
+  local place name meant count=0 lines
+  lines=()
+  while IFS=$'\t' read -r place name meant; do
+    lines[count]="|$place $name: did you mean $meant?"
+    count=$((count + 1))
+  done <<<"$1"
+
+  local title="There are $count functions that look like a test or a hook, but do not run:"
+  if [ "$count" -eq 1 ]; then
+    title="There is 1 function that looks like a test or a hook, but does not run:"
+  fi
+  if bashunit::env::is_simple_output_enabled; then
+    printf '\n\n'
+  fi
+  printf '%s%s%s\n\n' "$_BASHUNIT_COLOR_BOLD" "$title" "$_BASHUNIT_COLOR_DEFAULT"
+  printf '%s\n' "${lines[@]}"
+  printf '\n'
+}
+
+
 function bashunit::console_results::print_skipped_tests_and_reset() {
   if [ -s "$SKIPPED_OUTPUT_PATH" ] && bashunit::env::is_show_skipped_enabled; then
     bashunit::console_results::flush_deferred_block "$SKIPPED_OUTPUT_PATH" \
