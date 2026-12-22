@@ -124,7 +124,7 @@ function bashunit::runner::record_file_hook_failure() {
   bashunit::state::add_tests_failed
   local error=$reason location="" other_output=$hook_output
   if [ -z "$reason" ]; then
-    bashunit::runner::locate_hook_error "$hook_output" "$hook_output" "$test_file"
+    bashunit::runner::locate_hook_error "$hook_output" "$hook_output" "$test_file" "$hook_name"
     error=$_BASHUNIT_RUNNER_ERROR_TEXT_OUT
     location=$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT
     other_output=$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT

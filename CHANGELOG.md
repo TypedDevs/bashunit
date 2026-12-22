@@ -15,6 +15,8 @@ These problems were already there, but the run could end with exit code 0.
 - A test fails when the shell reports `Permission denied`, `No such file or directory`, `Is a directory`, `Not a directory`, `Bad file descriptor`, `Argument list too long`, `unary operator expected`, ``missing `]'`` or `integer expected` (Bash 5.3), or cannot run a script because its interpreter is missing. This includes `set_up`, `tear_down` and the scripts that a test calls. To test such an error on purpose, [capture or silence it](https://bashunit.com/test-files#shell-errors-in-a-test) (#1559, #1565)
 - The common shell errors count in every language. In languages other than English, only an error in the last command of a test did (#1559)
 - A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run (#1551)
+- A command that fails with a shell error while a test file or a benchmark loads fails the run with `Cannot load the file`, for example when the file sources a script that does not exist. The message was lost, and the tests ran without that script. An error that the file handles, as in `source ./optional.sh || true`, does not count (#1575)
+- A shell error in a data provider, such as a missing command, fails the test. It ran with the rows that were left (#1575)
 - A failed assertion also fails the test when the test sets its own `EXIT` trap, when it calls `exec` afterwards, or when `tear_down` calls `exit`. Sequential runs reported such a test as risky (#1553)
 - Doubles of shell commands no longer hide failures. A double of `:`, `exit` or `wait` in `set_up_before_script` did, and one of `printf` made `assert_string_not_matches_format` and a few other assertions pass (#1560)
 - `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was printed into the list, which also broke the output of `--list-format json` (#1554)
@@ -119,6 +121,7 @@ These problems were already there, but the run could end with exit code 0.
 - Coverage sees the end of a string such as `$'it\'s'`. The lines behind it counted as covered together, up to the next quote (#1571)
 - `--list`, `--dry-run` and `--list-tags` print only the list to stdout. What a test file prints while it loads, the settings of `--verbose` and the notice of `--rerun-failed` go to stderr. A listing no longer waits for a process that a test file starts while it loads (#1554)
 - Times are right on a Linux with BusyBox and without `apk`, in a Bash older than 5. bashunit took seconds for nanoseconds there (#1573)
+- What a test file or a data provider prints to stderr is shown once. bashunit left it out, or printed it twice when it had to load the file to count its tests (#1575)
 
 #### Bash 3.0
 

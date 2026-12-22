@@ -26,6 +26,8 @@ _BASHUNIT_RUNNER_BAD_INTERPRETER=": bad interpreter"
 _BASHUNIT_RUNNER_TRANSLATED_ERRORS=()
 # How the error for a missing command ends, also in the language of the run.
 _BASHUNIT_RUNNER_NOT_FOUND=("command not found")
+_BASHUNIT_RUNNER_SYNTAX_ERRORS=("syntax error" "unexpected EOF")
+_BASHUNIT_RUNNER_READONLY_ERRORS=("readonly variable")
 
 # Bash translates its errors. The same catalogs give the words to look for:
 # `$"..."` is translated when Bash parses it, with the TEXTDOMAIN of that moment.
@@ -81,10 +83,12 @@ function bashunit::runner::load_translated_errors() {
       esac
       if [ -n "$line" ]; then
         _BASHUNIT_RUNNER_TRANSLATED_ERRORS[${#_BASHUNIT_RUNNER_TRANSLATED_ERRORS[@]}]=$line
-        # The first two are the ones for a missing command.
-        if [ "$found" -lt 2 ]; then
-          _BASHUNIT_RUNNER_NOT_FOUND[${#_BASHUNIT_RUNNER_NOT_FOUND[@]}]=$line
-        fi
+        # By their place in the list above.
+        case "$found" in
+        0 | 1) _BASHUNIT_RUNNER_NOT_FOUND[${#_BASHUNIT_RUNNER_NOT_FOUND[@]}]=$line ;;
+        3) _BASHUNIT_RUNNER_READONLY_ERRORS[1]=$line ;;
+        5 | 6) _BASHUNIT_RUNNER_SYNTAX_ERRORS[${#_BASHUNIT_RUNNER_SYNTAX_ERRORS[@]}]=$line ;;
+        esac
       fi
       found=$((found + 1))
     done
@@ -183,6 +187,13 @@ $1
 EOF
 }
 
+# Writes the last error of the shell in an output into _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT,
+# or nothing.
+function bashunit::runner::last_error_to_slot() {
+  _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=""
+  bashunit::runner::_scan_diagnostic_lines "$1" last
+}
+
 _BASHUNIT_RUNNER_ERROR_TEXT_OUT=""
 _BASHUNIT_RUNNER_ERROR_LOCATION_OUT=""
 _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT=""
@@ -276,12 +287,16 @@ function bashunit::runner::_split_diagnostic() {
 
   local word head="" number="" text=""
   for word in "line " "${_BASHUNIT_RUNNER_LINE_WORD# }" "$_BASHUNIT_RUNNER_LINE_BEFORE"; do
-    [ -n "$word" ] || continue
     head=${line%%": $word"[0-9]*}
     [ "$head" != "$line" ] || continue
     text=${line#"$head: $word"}
     number=${text%%[!0-9]*}
     text=${text#"$number"}
+    # In Japanese, a builtin has the word only behind the number.
+    if [ -z "$word" ] && [ "${text#"$_BASHUNIT_RUNNER_LINE_AFTER"}" = "$text" ]; then
+      number=""
+      continue
+    fi
     text=${text#"$_BASHUNIT_RUNNER_LINE_AFTER"}
     text=${text#: }
     break
@@ -348,7 +363,8 @@ function bashunit::runner::_line_can_cause() {
 
 # Like locate_error, for a hook or a file that cannot be loaded: the error is the
 # one in what it printed, or everything it printed.
-# Arguments: $1 - its output, $2 - the output that includes it, $3 - the test file
+# Arguments: $1 - its output, $2 - the output that includes it, $3 - the test file,
+#            $4 - "source" for a file or a data provider
 function bashunit::runner::locate_hook_error() {
   _BASHUNIT_RUNNER_USAGE_ERROR_OUT=false
   if bashunit::runner::_split_usage_error "$1"; then
@@ -358,9 +374,16 @@ function bashunit::runner::locate_hook_error() {
     return 0
   fi
 
-  # A hook ends at the command that fails, and a file at its syntax error.
-  _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=""
-  bashunit::runner::_scan_diagnostic_lines "$1" last
+  # A hook ends at the command that fails, and a file at a syntax error, so that is the
+  # last one. After other errors a file goes on, and the first can cause the others.
+  bashunit::runner::last_error_to_slot "$1"
+  if [ "${4:-}" = source ] && ! bashunit::runner::_is_syntax_error "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"; then
+    if [ -n "$_BASHUNIT_RUNNER_LOAD_ERROR" ]; then
+      _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=$_BASHUNIT_RUNNER_LOAD_ERROR
+    else
+      bashunit::runner::_scan_diagnostic_lines "$1"
+    fi
+  fi
   if [ -n "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" ]; then
     bashunit::runner::locate_error "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" "$2" "$3"
     return 0
@@ -390,6 +413,31 @@ function bashunit::runner::halt_if_stop_on_failure() {
 function bashunit::runner::has_usage_error() {
   case $'\n'"$1" in *$'\n'"bashunit: assertion usage error: "*) return 0 ;; esac
   return 1
+}
+
+function bashunit::runner::_is_syntax_error() {
+  bashunit::runner::_has_any_of "$1" "${_BASHUNIT_RUNNER_SYNTAX_ERRORS[@]}"
+}
+
+function bashunit::runner::_is_readonly_error() {
+  bashunit::runner::_has_any_of "$1" "${_BASHUNIT_RUNNER_READONLY_ERRORS[@]}"
+}
+
+# Arguments: $1 - a text, $@ - words to look for
+function bashunit::runner::_has_any_of() {
+  local text=$1 words
+  shift
+  for words in "$@"; do
+    case "$text" in *"$words"*) return 0 ;; esac
+  done
+  return 1
+}
+
+# Whether an output has an error of the shell or the wrong use of an assertion.
+function bashunit::runner::has_error() {
+  _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=""
+  bashunit::runner::has_usage_error "$1" || bashunit::runner::_scan_diagnostic_lines "$1"
+  bashunit::runner::has_usage_error "$1" || [ -n "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" ]
 }
 
 # Takes the wrong use of an assertion out of an output, into the slots of

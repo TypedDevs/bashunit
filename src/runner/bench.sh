@@ -17,6 +17,8 @@ function bashunit::runner::load_bench_files() {
     local source_err_file source_err source_status
     source_err_file="$_BASHUNIT_RUN_OUTPUT_DIR/bench_source_err"
     : >"$source_err_file" 2>/dev/null || source_err_file=/dev/null
+    _BASHUNIT_RUNNER_LOAD_ERROR=""
+    trap 'bashunit::runner::note_load_error $? "${BASH_SOURCE[0]}" "$LINENO"' ERR
     bashunit::env::enter_file_code loading "$bench_file" "$source_err_file" stderr
     # shellcheck source=/dev/null
     source "$bench_file" 2>"$source_err_file"
@@ -30,18 +32,7 @@ function bashunit::runner::load_bench_files() {
     if [ -s "$source_err_file" ]; then
       source_err="$(cat "$source_err_file")"
     fi
-    # A non-zero status, or a syntax-error line on stderr: bash reports a syntax
-    # error and carries on, so the status alone does not catch it. `case`, not
-    # grep, to stay fork-free -- same test the test loop makes.
-    local source_failed=false
     if [ "$source_status" -ne 0 ]; then
-      source_failed=true
-    else
-      case "$source_err" in
-      *"syntax error"* | *"unexpected EOF"*) source_failed=true ;;
-      esac
-    fi
-    if [ "$source_failed" = true ]; then
       local message="$source_err"
       if [ -z "$message" ]; then
         message="Failed to source '$bench_file' (exit $source_status)"

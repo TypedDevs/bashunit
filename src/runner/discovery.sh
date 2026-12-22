@@ -1,28 +1,5 @@
 #!/usr/bin/env bash
 
-# The ERR trap the current file asked to extend into functions, as `trap -p`
-# prints it. Empty for almost every file.
-_BASHUNIT_RUNNER_FILE_ERR_TRAP=""
-
-_BASHUNIT_RUNNER_SOURCE_STATUS_OUT=0
-
-# Arguments: $1 - the status that sourcing the file ended with,
-#            $2 - the file that took its stderr
-function bashunit::runner::finish_loading_file() {
-  _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=$1
-  bashunit::env::leave_file_code
-  if bashunit::env::file_code_failed_an_assertion; then
-    _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=1
-    printf "%s\n" "An assertion outside its functions failed." >>"$2"
-  elif [ -s "$2" ] && bashunit::runner::has_usage_error "$(<"$2")"; then
-    _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=1
-  fi
-  # stdout holds nothing but the list.
-  if bashunit::env::is_list_enabled && [ -s "$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT" ]; then
-    "$CAT" "$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT" >&2
-  fi
-}
-
 # Reads the worker_stderr_* locals of load_test_files through dynamic scope.
 function bashunit::runner::replay_worker_stderr() {
   local i=0
@@ -137,7 +114,8 @@ function bashunit::runner::load_test_files() {
     fi
     bashunit::runner::begin_test_file "$test_file"
     source_err_file=$_BASHUNIT_RUNNER_SOURCE_ERR_FILE_OUT
-    trap - ERR
+    _BASHUNIT_RUNNER_LOAD_ERROR=""
+    trap 'bashunit::runner::note_load_error $? "${BASH_SOURCE[0]}" "$LINENO"' ERR
     if [ -n "$bootstrap_err_trap" ]; then
       set -E
       eval "$bootstrap_err_trap"
@@ -155,10 +133,7 @@ function bashunit::runner::load_test_files() {
     fi
     bashunit::runner::finish_loading_file $? "$source_err_file"
     source_status=$_BASHUNIT_RUNNER_SOURCE_STATUS_OUT
-    # With errtrace on, that trap would fire on the runner's own commands too.
-    # execute_test_body sets it again for the test.
-    _BASHUNIT_RUNNER_FILE_ERR_TRAP=""
-    case "$-" in *E*) _BASHUNIT_RUNNER_FILE_ERR_TRAP=$(trap -p ERR) ;; esac
+    bashunit::runner::keep_file_err_trap
     # A sourced test file can enable strict options in this shell. Reset the
     # runner's set +euo invariant so a later failure cannot abort the suite before
     # its summary. execute_test_body applies strictness per test.
@@ -299,17 +274,7 @@ function bashunit::runner::run_test_file() {
   if [ -s "$source_err_file" ]; then
     source_err="$(cat "$source_err_file")"
   fi
-  # A non-zero source status, or a syntax-error line on stderr, means the file
-  # failed to load. Match the captured stderr with `case` (no grep fork).
-  local source_failed=false
   if [ "$source_status" -ne 0 ]; then
-    source_failed=true
-  else
-    case "$source_err" in
-    *"syntax error"* | *"unexpected EOF"*) source_failed=true ;;
-    esac
-  fi
-  if [ "$source_failed" = true ]; then
     local message="$source_err"
     if [ -z "$message" ]; then
       # File size distinguishes empty or truncated input from a parsed file whose

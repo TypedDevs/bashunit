@@ -246,12 +246,28 @@ function test_missing_config() {
 }
 ```
 
-## Syntax errors in test files
+## Errors while a test file loads
 
 If a test file contains a Bash syntax error, **bashunit** records a failing
 test for that file instead of silently skipping the remaining tests. The exact
 error message from Bash (including file path and line number) is shown in the
 summary, and the suite exits with a non-zero status.
+
+The same goes for a command outside of any function that fails with a shell error, for
+example when the file sources a script that does not exist. An error that the file handles
+does not count, it is only shown:
+
+```bash
+source ./optional.sh || true
+CORES="$(nproc || echo 2)"
+```
+
+An error in the middle of a function or in front of a `|` is only shown as well, and so
+is every error after the file sets its own `ERR` trap.
+
+A test whose [data provider](/data-providers) runs into a shell error fails as well,
+because its rows can be incomplete. For providers the rule is the one for tests: also an
+error that the code handles counts, unless you silence it, for example with `2>/dev/null`.
 
 ```
 Running tests/example_test.sh

@@ -44,6 +44,51 @@ function bashunit::runner::order_functions_for_script() {
   _BASHUNIT_RUNNER_ORDERED_FNS_OUT="${ordered[*]+${ordered[*]}}"
 }
 
+# Runs the data provider _BASHUNIT_PROVIDER_FN_OUT. Fills provider_data and
+# provider_data_count of the caller, or returns 1 after it reported why the test cannot
+# run.
+# Arguments: $1 - test file, $2 - function
+function bashunit::runner::read_provider_rows() {
+  local line err_file=/dev/null errors=""
+  if bashunit::env::ensure_run_output_dir; then
+    err_file="$_BASHUNIT_RUN_OUTPUT_DIR/provider_err_$_BASHUNIT_RUNNER_FILE_SLOT"
+  fi
+  provider_data=()
+  provider_data_count=0
+  while IFS=" " read -r line; do
+    [ -z "$line" ] && continue
+    provider_data[provider_data_count]="$line"
+    provider_data_count=$((provider_data_count + 1))
+  done <<<"$(bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT" 2>"$err_file")"
+
+  # The rows can be incomplete after an error of the shell, such as a missing command.
+  if [ -s "$err_file" ]; then
+    bashunit::runner::drop_readonly_errors_to_slot "$(<"$err_file")" "$1"
+    errors=$_BASHUNIT_RUNNER_LOAD_OUTPUT_OUT
+  fi
+  if [ -n "$errors" ] && bashunit::runner::has_error "$errors"; then
+    bashunit::runner::locate_hook_error "$errors" "$errors" "$1" source
+    # Claim an ordinal the same way the dispatch branches do, so the .result
+    # file the reporter writes cannot collide with a worker's.
+    _test_ordinal=$((_test_ordinal + 1))
+    _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
+    bashunit::runner::report_provider_error "$1" "$2" \
+      "data provider '$_BASHUNIT_PROVIDER_FN_OUT' failed: $_BASHUNIT_RUNNER_ERROR_TEXT_OUT" \
+      "$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT" "$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT"
+    return 1
+  fi
+  [ -z "$errors" ] || printf '%s\n' "$errors" >&2
+
+  # No data sets means that no test runs, so it would leave the run without a trace
+  # and the summary would blame a missing test rather than the provider.
+  if [ "$provider_data_count" -eq 0 ]; then
+    _test_ordinal=$((_test_ordinal + 1))
+    _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
+    bashunit::runner::report_unusable_provider "$1" "$2" "$_BASHUNIT_PROVIDER_FN_OUT"
+    return 1
+  fi
+}
+
 function bashunit::runner::report_unusable_provider() {
   local test_file="$1"
   local fn_name="$2"
@@ -64,20 +109,28 @@ function bashunit::runner::report_unusable_provider() {
   bashunit::runner::report_provider_error "$test_file" "$fn_name" "$reason"
 }
 
+# Arguments: $1 - test file, $2 - function, $3 - reason, $4 - the place of the error, if
+#            it is known, $5 - what the provider printed besides
 function bashunit::runner::report_provider_error() {
   local test_file="$1"
   local fn_name="$2"
   local reason="$3"
-  local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$fn_name"
+  local location=${4:-}
+  local other_output=${5:-}
+  local message="$reason${location:+ ($location)}"
+  [ -z "$other_output" ] || message="$message"$'\n'"$other_output"
+  local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$fn_name" _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=""
+  [ "${location%:*}" != "$test_file" ] || _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=${location##*:}
 
   bashunit::state::add_tests_failed
   bashunit::helper::normalize_test_function_name_to_slot "$fn_name"
   local label=$_BASHUNIT_HELPER_NORMALIZED_OUT
   bashunit::runner::function_location_to_slot "$fn_name" "$test_file"
-  bashunit::console_results::print_error_test "$label" "$reason" "" "$_BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT"
-  bashunit::reports::add_test_failed "$test_file" "$label" 0 0 "$reason"
-  bashunit::runner::write_failure_result_output \
-    "$test_file" "$fn_name" "$_BASHUNIT_CONSOLE_ERROR_OUT" "" "$fn_name" unknown
+  bashunit::console_results::print_error_test "$label" "$reason" "$other_output" \
+    "${location:-$_BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT}"
+  bashunit::reports::add_test_failed "$test_file" "$label" 0 0 "$message"
+  bashunit::runner::write_failure_result_output "$test_file" "$fn_name" "$_BASHUNIT_CONSOLE_ERROR_OUT" \
+    "$other_output" "$fn_name" "${location:-unknown}"
 
   # Under --parallel the per-file loop is a background subshell, so the counter
   # above dies with it and only .result files reach the aggregate. Without this
@@ -217,25 +270,7 @@ function bashunit::runner::call_test_functions() {
       continue
     fi
 
-    provider_data=()
-    provider_data_count=0
-    local line
-    while IFS=" " read -r line; do
-      [ -z "$line" ] && continue
-      provider_data[provider_data_count]="$line"
-      provider_data_count=$((provider_data_count + 1))
-    done <<<"$(bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT")"
-
-    # No data sets means the per-data-set loop below never runs, so the test
-    # would leave the run without a trace and the summary would blame a missing
-    # test rather than the provider that produced nothing.
-    if [ "$provider_data_count" -eq 0 ]; then
-      # Claim an ordinal the same way the dispatch branches do, so the .result
-      # file the reporter writes cannot collide with a worker's.
-      _test_ordinal=$((_test_ordinal + 1))
-      _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
-      bashunit::runner::report_unusable_provider \
-        "$script" "$fn_name" "$_BASHUNIT_PROVIDER_FN_OUT"
+    if ! bashunit::runner::read_provider_rows "$script" "$fn_name"; then
       unset -v fn_name
       continue
     fi

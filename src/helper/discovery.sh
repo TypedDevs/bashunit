@@ -316,7 +316,8 @@ function bashunit::helper::_count_tests_by_sourcing() {
   local filter=$2
 
   _BASHUNIT_HELPER_FILE_COUNT_OUT=$( (
-      # Only the count may reach stdout, whatever the file prints.
+      # Only the count may get out, whatever the file prints: it runs once more.
+      exec 2>/dev/null
       # shellcheck source=/dev/null
       source "$file" >/dev/null
       local all_fn_names
