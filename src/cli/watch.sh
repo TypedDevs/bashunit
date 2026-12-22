@@ -69,12 +69,43 @@ function bashunit::watch::run() {
   # Run once immediately before entering the watch loop
   bashunit::watch::run_tests "$path" "${extra_args[@]+"${extra_args[@]}"}"
 
+  local status
   while true; do
-    bashunit::watch::wait_for_change "$tool" "${_BASHUNIT_WATCH_PATHS[@]}"
+    if ! bashunit::watch::wait_for_change "$tool" "${_BASHUNIT_WATCH_PATHS[@]}"; then
+      printf "\n%s%s failed: %s%s\nLooking for changes every %ss instead.\n" "${_BASHUNIT_COLOR_SKIPPED}" \
+        "$tool" "${_BASHUNIT_WATCH_ERROR_OUT:-no reason given}" "${_BASHUNIT_COLOR_DEFAULT}" \
+        "${BASHUNIT_WATCH_INTERVAL:-2}"
+      tool=polling
+      continue
+    fi
     printf "\n%s[change detected — re-running tests]%s\n\n" \
       "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
-    bashunit::watch::run_tests "$path" "${extra_args[@]+"${extra_args[@]}"}"
+    bashunit::watch::wait_for_files "${_BASHUNIT_WATCH_PATHS[@]}"
+    # The first run ended well, so the options are right. A later one can end with an error
+    # because a file is gone. Only a signal, such as Ctrl-C, ends the watch.
+    status=0
+    bashunit::watch::run_tests "$path" "${extra_args[@]+"${extra_args[@]}"}" || status=$?
+    [ "$status" -lt 128 ] || return "$status"
   done
+}
+
+# Editors save in steps: they move the file away or empty it, and then write the new one.
+# Waits a moment, and up to a second for what is gone.
+function bashunit::watch::wait_for_files() {
+  local tries=0
+  sleep 0.1
+  while [ "$tries" -lt 10 ] && [ "$(bashunit::watch::_count_missing "$@")" -gt 0 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+}
+
+function bashunit::watch::_count_missing() {
+  local path missing=0
+  for path in "$@"; do
+    [ -e "$path" ] || missing=$((missing + 1))
+  done
+  echo "$missing"
 }
 
 function bashunit::watch::run_tests() {
@@ -127,10 +158,17 @@ function bashunit::watch::_poll_changes() {
   done
 }
 
+_BASHUNIT_WATCH_ERROR_OUT=""
+
+# Returns 1 when the tool failed, with its error in the slot.
 # Arguments: $1 - the tool, $@ - files and folders
 function bashunit::watch::wait_for_change() {
-  local tool="$1" path only_shell_files=true
+  local tool="$1" path only_shell_files=true folder missing status=0
   shift
+  folder="$(bashunit::temp_dir watch)"
+  missing=$(bashunit::watch::_count_missing "$@")
+  # The tools only watch what is there.
+  [ "$missing" -eq 0 ] || tool=polling
   local -a filters=()
   # The tools have one filter for all paths, which would also hide a file like this.
   for path in "$@"; do
@@ -142,12 +180,11 @@ function bashunit::watch::wait_for_change() {
 
   case "$tool" in
   polling)
-    local sentinel
-    sentinel="$(bashunit::temp_dir watch)/sentinel"
     while true; do
-      : >"$sentinel"
+      : >"$folder/sentinel"
       sleep "${BASHUNIT_WATCH_INTERVAL:-2}"
-      if [ -n "$(bashunit::watch::_poll_changes "$sentinel" "$@")" ]; then
+      if [ -n "$(bashunit::watch::_poll_changes "$folder/sentinel" "$@")" ] ||
+        [ "$(bashunit::watch::_count_missing "$@")" -ne "$missing" ]; then
         return 0
       fi
     done
@@ -159,9 +196,9 @@ function bashunit::watch::wait_for_change() {
     inotifywait \
       --quiet \
       --recursive \
-      --event modify,create,delete,move \
+      --event modify,create,delete,move,move_self,delete_self \
       "${filters[@]+"${filters[@]}"}" \
-      "$@" 2>/dev/null
+      "$@" 2>"$folder/errors" || status=$?
     ;;
   fswatch)
     if [ "$only_shell_files" = true ]; then
@@ -172,7 +209,10 @@ function bashunit::watch::wait_for_change() {
       --recursive \
       "${filters[@]+"${filters[@]}"}" \
       --one-event \
-      "$@" 2>/dev/null
+      "$@" 2>"$folder/errors" || status=$?
     ;;
   esac
+  [ "$status" -ne 0 ] || return 0
+  _BASHUNIT_WATCH_ERROR_OUT=$(head -n 1 "$folder/errors")
+  return 1
 }
