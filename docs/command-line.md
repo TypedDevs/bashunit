@@ -1213,7 +1213,10 @@ A failure names the iteration it happened on:
 
 ```
 ✗ Failed: My test
-  (failed on iteration 7 of 50)
+    Expected 'ready'
+    but got  'pending'
+    at tests/my_test.sh:12
+    (failed on iteration 7 of 50)
 ```
 
 Iterating stops at the first failing iteration: the test is already going to be

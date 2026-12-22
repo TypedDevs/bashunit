@@ -135,6 +135,7 @@ These problems were already there, but the run could end with exit code 0.
 - `--output tap` keeps a number at the end of a name. `test_http_404` was printed as `Http` (#1570)
 - `--output tap` shows the reason of `bashunit::todo` behind `# TODO`. It was a part of the name (#1576)
 - `--output tap` prints one valid report in a parallel run. Every test had the number 1, the plan was `1..0`, and the lines of two failures could mix (#1581)
+- `--repeat` says in the failure itself which run failed, also in the summary. With `--simple`, such a test was an `F` too many, and one that failed after `bashunit::skip` an `S` (#1581)
 - `--output tap` has one line for each test. A test with a failed assertion and an error was there twice, `--repeat` added a line for each failed test, and `--failures-only` left out all tests (#1581)
 - `prove` and other TAP readers understand the reports. `--output tap` wrote the text of a failure as invalid YAML, where `prove` stopped reading, and `--report-tap` as one long line. Now it stands there line by line, together with what the test printed (#1581)
 - `--pass-with-no-tests` also works with `--output junit` (#1581)

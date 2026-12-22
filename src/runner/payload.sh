@@ -48,10 +48,16 @@ function bashunit::runner::compute_total_assertions() {
   _BASHUNIT_RUNNER_TOTAL_OUT=$((total + _BASHUNIT_STATE_COUNTS_SNAPSHOT_OUT))
 }
 
-# Writes the subshell type marker (text inside leading [...]) into _BASHUNIT_RUNNER_TYPE_OUT.
+# Writes the type of the recorded results into _BASHUNIT_RUNNER_TYPE_OUT: the first one that
+# is a failure, or else the first one.
 # Arguments: $1 subshell_output
 function bashunit::runner::extract_subshell_type() {
-  local type="${1%%]*}"
+  local type=$1
+  case "$type" in
+  $'\x1e[fail'*) ;;
+  *$'\x1e[fail'*) type="[fail${type#*$'\x1e[fail'}" ;;
+  esac
+  type="${type%%]*}"
   _BASHUNIT_RUNNER_TYPE_OUT="${type#*[}"
 }
 

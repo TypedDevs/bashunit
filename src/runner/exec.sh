@@ -826,7 +826,6 @@ function bashunit::runner::run_test() {
   # this inherited descriptor so they cannot keep output pipes alive.
   exec 3>&1
 
-
   bashunit::runner::prepare_test_limits "$fn_name"
   local retry_max=$_BASHUNIT_RUNNER_RETRY_MAX_OUT
   local repeat_max=$_BASHUNIT_RUNNER_REPEAT_MAX_OUT
@@ -837,7 +836,10 @@ function bashunit::runner::run_test() {
   local timed_out=$_BASHUNIT_RUNNER_ATTEMPT_TIMED_OUT_OUT
   local retries_used=$_BASHUNIT_RUNNER_ATTEMPT_RETRIES_OUT
   local first_attempt_result=$_BASHUNIT_RUNNER_ATTEMPT_FIRST_FAILURE_OUT
-  local failed_iteration=$_BASHUNIT_RUNNER_ATTEMPT_FAILED_ITERATION_OUT
+  local repeat_note=""
+  if [ "$_BASHUNIT_RUNNER_ATTEMPT_FAILED_ITERATION_OUT" -gt 0 ] && [ "$repeat_max" -gt 1 ]; then
+    repeat_note="(failed on iteration $_BASHUNIT_RUNNER_ATTEMPT_FAILED_ITERATION_OUT of $repeat_max)"
+  fi
   local attempt_runtime_error=$_BASHUNIT_RUNNER_ATTEMPT_ERROR_OUT
   local attempt_display_output=$_BASHUNIT_RUNNER_ATTEMPT_DISPLAY_OUT
   start_time=$_BASHUNIT_RUNNER_ATTEMPT_START_OUT
@@ -877,6 +879,9 @@ function bashunit::runner::run_test() {
     local type=$_BASHUNIT_RUNNER_TYPE_OUT
     bashunit::state::plain_output_to_slot "$subshell_output"
     subshell_output=$_BASHUNIT_STATE_PLAIN_OUTPUT_OUT
+    case "$type:$repeat_note" in
+    fail*:?*) subshell_output="$subshell_output"$'\n'"    $repeat_note" ;;
+    esac
     if ! bashunit::env::is_failures_only_enabled; then
       bashunit::console_results::print_line "$type" "$subshell_output"
     fi
@@ -932,11 +937,6 @@ function bashunit::runner::record_test_result() {
   bashunit::state::reset_test_title
   bashunit::state::reset_current_test_interpolated_function_name
 
-  local repeat_note=""
-  if [ "$repeat_max" -gt 1 ] && [ "$failed_iteration" -gt 0 ]; then
-    repeat_note=" (failed on iteration $failed_iteration of $repeat_max)"
-  fi
-
   # A failed assertion explains a non-zero body exit and must not also become
   # an execution error. An independently detected runtime error still wins.
   local exit_code_is_unexplained=false
@@ -958,7 +958,7 @@ function bashunit::runner::record_test_result() {
 
   if [ "$current_assertions_failed" != "$_BASHUNIT_ASSERTIONS_FAILED" ]; then
     bashunit::runner::report_assertion_failure "$test_file" "$fn_name" "$label" "$duration" \
-      "$total_assertions" "$subshell_output" "$runtime_output" "$repeat_note"
+      "$total_assertions" "$subshell_output" "$runtime_output"
     return
   fi
 
@@ -1229,7 +1229,7 @@ function bashunit::runner::report_test_error() {
   if [ -z "$error_message" ]; then
     error_message="The last command of the test failed with exit code $test_exit_code"
   fi
-  error_message="$error_message$repeat_note"
+  error_message="$error_message${repeat_note:+ $repeat_note}"
 
   if [ "${location%:*}" = "$test_file" ]; then
     _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=${location##*:}
@@ -1260,15 +1260,11 @@ function bashunit::runner::report_assertion_failure() {
   local total_assertions=$5
   local subshell_output=$6
   local runtime_output=$7
-  local repeat_note=$8
 
   bashunit::state::add_tests_failed
   bashunit::rerun::record "$test_file" "$fn_name"
   bashunit::reports::add_test_failed "$test_file" "$label$_BASHUNIT_TEST_ROW" "$duration" \
-    "$total_assertions" "$subshell_output$repeat_note"
-  if [ -n "$repeat_note" ]; then
-    bashunit::console_results::print_line "failed" "${repeat_note# }"
-  fi
+    "$total_assertions" "$subshell_output"
   local assertion_runtime_output
   assertion_runtime_output="$(
     bashunit::runner::extract_assertion_runtime_output "$runtime_output" "$subshell_output"
