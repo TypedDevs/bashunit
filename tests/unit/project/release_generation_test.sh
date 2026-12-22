@@ -85,6 +85,15 @@ function test_get_contributors_returns_empty_on_failure() {
 # release::generate_release_notes tests (using fixtures)
 ##########################
 
+function test_generate_release_notes_transforms_breaking_changes_section() {
+  bashunit::mock gh echo "TestUser"
+
+  local result
+  result=$(cd "$FIXTURES_DIR" && release::generate_release_notes "0.30.0" "0.29.0" "abc123")
+
+  assert_contains $'## ⚠️ Breaking changes\n- Renamed flag' "$result"
+}
+
 function test_generate_release_notes_transforms_added_section() {
   # Mock dependencies
   bashunit::mock gh echo "TestUser"

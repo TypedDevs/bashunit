@@ -4,6 +4,27 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ## Unreleased
 
+### Breaking changes
+
+A suite that passed with 0.53.0 can fail after this upgrade. bashunit now reports failures that it used to hide, and a few features behave differently.
+
+#### Failures that are no longer hidden
+
+These problems were already there, but the run ended with exit code 0.
+
+- With `--parallel`, a test fails when it calls a missing command, misuses a bashunit function, such as `assert_same` with one argument, or is killed. It printed the error and counted as passed, or it counted as risky when it was killed. Sequential runs already failed, except for a killed test with `--test-timeout`
+- A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run. It ended with `All tests passed`
+- A failed assertion also fails the test when the test sets its own `EXIT` trap, when it calls `exec` afterwards, or when `tear_down` calls `exit`. Sequential runs reported such a test as risky
+- `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was part of the list, and `--list-format json` left the file out without a word
+- On Bash 3.0, `--strict` fails a test when a command in one of its hooks fails, and `--changed` and `--coverage-diff` reject a git ref that does not exist
+
+#### What you may need to change
+
+- `exit` at the top level of a test file, in `set_up_before_script` or in `tear_down_after_script` still stops the run, but now with an error that names the file, also for `exit 0` and for an `exit` in a sourced script. Before, the run ended without a word, often with exit code 0, although the remaining tests did not run. To skip a test file, use `return` at its top level. If no other file runs, skip each test with `bashunit::skip` instead, because a run without tests fails. In a parallel run, an `exit` in `tear_down_after_script` fails the hook and the run goes on
+- `bashunit::mock` with a here-string or here-document returns the text literally, including `$`, backticks and quotes. Drop any `\"`, `\$` or `\\` workarounds. To expand `$1` or variables at call time, use `bashunit::mock <command> <implementation>` (#1470)
+- `assert_matches` and `assert_not_matches` treat an empty value as one empty line, so `^$` and `.*` match it. For example, `assert_not_matches '^$' ""` fails now (#1474)
+- `--skip-env-file` and `--no-color` work in the released `bashunit` file, where they did nothing. A run with `--skip-env-file` no longer gets settings from `.env`, so set them in the environment or pass flags. A checkout of the repository was not affected
+
 ### Added
 
 - `--id path::function` reruns one test function. Failure summaries print a copyable rerun command, and JSON discovery and results include the ID. `bashunit watch --id` reruns it after each edit, even after a failure (#1489)
@@ -26,9 +47,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 #### Assertions and mocks
 
-- `assert_matches` and `assert_not_matches` treat an empty value as one empty line, so `^$` and `.*` match it (#1474)
 - `assert_less_than`, `assert_greater_than` and their `_or_equal_` forms compare decimals and reject non-numeric values with one usage error. `assert_array_length` and `assert_line_count` do the same for non-numeric expected values (#1473)
-- `bashunit::mock` with a here-string or here-document returns the text literally, including `$`, backticks and quotes. Drop any `\"`, `\$` or `\\` workarounds. To expand `$1` or variables at call time, use `bashunit::mock <command> <implementation>` (#1470)
 - A test can mock `read` without hanging the run. The loops of bashunit called the mock too and never ended, for example in a file with a `tear_down`
 
 #### Failure output and report paths
@@ -39,16 +58,11 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 #### Test results
 
-- A test keeps its result and runs `tear_down` when it sets its own `EXIT` trap, for example by calling a function that does. A failed assertion in such a test counted as risky, so the run ended with exit code 0
-- A failed assertion also counts when the test then calls `exec`, or when `tear_down` calls `exit`
+- A test keeps its result and runs `tear_down` when it sets its own `EXIT` trap, for example by calling a function that does. A passing test counted as risky, also when `tear_down` called `exit`
 - A test that is killed no longer leaves its temporary files behind
 
 #### Parallel runs
 
-A parallel run now gives a test the same result as a sequential one in these cases. Suites that only run with `--parallel` can fail on errors that were hidden before.
-
-- A test that calls a missing command or misuses an assertion and then goes on fails. It printed the error but passed, so the run ended with exit code 0
-- A test that is killed fails. It counted as risky. With `--test-timeout`, sequential runs did the same
 - A passing test that leaves a background process behind no longer fails when that process prints something late
 - With `--sandbox`, a blocked command only fails the test that called it
 - A test that prints the word `killed`, `segmentation fault` or `cannot allocate memory` no longer fails. This was wrong in sequential runs
@@ -59,9 +73,7 @@ A parallel run now gives a test the same result as a sequential one in these cas
 
 #### Test files and hooks
 
-- A test file, `set_up_before_script` or `tear_down_after_script` that calls `exit`, directly or through a script it sources, stops the run with an error that names the file. It used to end the run without a word, often with exit code 0 and failing tests that never ran. In a parallel run, an `exit` in `tear_down_after_script` fails the hook and the run goes on
 - A test file that sources a script and prints something while loading runs again. It stopped the run with `syntax error in expression`
-- A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run. It ended with `All tests passed` and exit code 0
 - Ctrl-C, SIGTERM and SIGHUP during a file hook stop the run, after the file's `tear_down_after_script`. The hook only failed, and the next file started
 - After Ctrl-C, SIGTERM or SIGHUP, a command that fails in `tear_down_after_script` ends the hook, as in a normal run. The hook went on, so a failed `cd` followed by `rm` could delete files in the wrong folder. With `--watch`, every hook but `tear_down` went on like this
 - `set -e` in a file hook, or in a script that it sources, no longer ends a `--strict` run without a summary or keeps Ctrl-C from running the teardown
@@ -73,19 +85,12 @@ A parallel run now gives a test the same result as a sequential one in these cas
 
 Bash 3.0 reports a failing command as a success while `pipefail` is on, and bashunit turned it on at startup.
 
-- `--changed` and `--coverage-diff` reject a git ref that does not exist. They accepted it and exited with 0
-- `--strict` fails a test when a command in one of its hooks fails. It let the hook pass, unlike the default mode
 - `install.sh` stops when the download fails. With checksum verification turned off, it installed the partial file
 - The Bash completion script loads. It used an array syntax that Bash 3.0 cannot read
 - `bashunit init` leaves `pipefail` out of the bootstrap file it writes, where it hid a failing command. bashunit already sets it on every other version
 
-#### Released binary
-
-- `--skip-env-file` and `--no-color` work in the released `bashunit` file. It read them after it had loaded `.env` and chosen the colors, so they did nothing. A checkout of the repository was not affected
-
 #### Test discovery
 
-- `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was part of the list, the JSON document left the file out without a word, and the exit code was 0
 - Only the list goes to stdout with `--list`, `--dry-run` and `--list-tags`. What a test file prints while it loads, the settings of `--verbose` and the notice of `--rerun-failed` go to stderr
 - A listing no longer waits for a process that a test file starts while it loads
 - A byte that is not valid UTF-8 in a file, such as an accented name saved as Latin-1, no longer hides what comes after it. On macOS it disabled data providers, tags, `@skip` and other annotations, duplicate checks and benchmark settings, so `--exclude-tag` ran the excluded tests. In a changed source file it made `--coverage-diff` report 0/0 (100%). On Linux and macOS, `file:line` could run the wrong test
