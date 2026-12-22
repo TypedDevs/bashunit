@@ -105,7 +105,8 @@ function bashunit::env::create_scratch_dirs() {
   # `mkdir -p` may race a sibling bashunit on the shared temp dir, so its exit
   # code alone is not conclusive; the postcondition below is what decides. Its
   # stderr is deliberately NOT silenced, so a real failure stays visible.
-  mkdir -p "$run_dir" "$temp_dir" || true
+  # The umask keeps them private when others can enter the root.
+  (umask 077 && exec mkdir -p "$run_dir" "$temp_dir") || true
 
   local dir
   for dir in "$run_dir" "$temp_dir"; do
@@ -117,6 +118,9 @@ function bashunit::env::create_scratch_dirs() {
   done
 }
 
+if [ ! -d "${TMPDIR:-/tmp}" ]; then
+  mkdir -p "${TMPDIR:-/tmp}" || true
+fi
 bashunit::env::secure_temp_root "$_BASHUNIT_TEMP_ROOT" || exit 1
 bashunit::env::create_scratch_dirs "$_BASHUNIT_RUN_OUTPUT_DIR" "$BASHUNIT_TEMP_DIR" || exit 1
 
