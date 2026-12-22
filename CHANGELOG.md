@@ -117,6 +117,7 @@ These problems were already there, but the run could end with exit code 0.
 - The settings of a benchmark, such as `# @revs`, work without the `function` keyword (#1567)
 - Coverage sees the end of a string such as `$'it\'s'`. The lines behind it counted as covered together, up to the next quote (#1571)
 - `--list`, `--dry-run` and `--list-tags` print only the list to stdout. What a test file prints while it loads, the settings of `--verbose` and the notice of `--rerun-failed` go to stderr. A listing no longer waits for a process that a test file starts while it loads (#1554)
+- Times are right on a Linux with BusyBox and without `apk`, in a Bash older than 5. bashunit took seconds for nanoseconds there (#1573)
 
 #### Bash 3.0
 
