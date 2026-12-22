@@ -812,7 +812,7 @@ function bashunit::main::select_rerun_paths() {
       fi
     elif [ -z "$exact_id" ]; then
       local notice_fd=1
-      if bashunit::env::is_json_output_enabled; then notice_fd=2; fi
+      if bashunit::env::is_json_output_enabled || bashunit::env::is_list_enabled; then notice_fd=2; fi
       printf "%sNo previously failing tests recorded; running the full suite.%s\n" \
         "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}" >&"$notice_fd"
     fi

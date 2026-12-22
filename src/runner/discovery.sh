@@ -15,6 +15,22 @@ function bashunit::runner::finish_loading_file() {
     _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=1
     printf "%s\n" "An assertion outside its functions failed." >>"$2"
   fi
+  # stdout holds nothing but the list.
+  if bashunit::env::is_list_enabled && [ -s "$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT" ]; then
+    "$CAT" "$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT" >&2
+  fi
+}
+
+# Reads the worker_stderr_* locals of load_test_files through dynamic scope.
+function bashunit::runner::replay_worker_stderr() {
+  local i=0
+  while [ "$i" -lt "$worker_stderr_count" ]; do
+    if [ -s "${worker_stderr_paths[i]:-}" ]; then
+      bashunit::console_results::print_worker_stderr \
+        "${worker_stderr_owners[i]:-}" "${worker_stderr_paths[i]:-}"
+    fi
+    i=$((i + 1))
+  done
 }
 
 function bashunit::runner::load_test_files() {
@@ -62,11 +78,17 @@ function bashunit::runner::load_test_files() {
       set -E
       eval "$bootstrap_err_trap"
     fi
-    bashunit::env::enter_file_code loading "$test_file" "$source_err_file" stderr
     # Sourced here, not in a helper: a test file's top-level `declare` and its
     # view of "$@" are scoped to the function that sources it.
-    # shellcheck source=/dev/null
-    source "$test_file" 2>"$source_err_file"
+    if bashunit::env::is_list_enabled; then
+      bashunit::env::enter_file_code loading "$test_file" "$source_err_file" files
+      # shellcheck source=/dev/null
+      source "$test_file" >"$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT" 2>"$source_err_file"
+    else
+      bashunit::env::enter_file_code loading "$test_file" "$source_err_file" stderr
+      # shellcheck source=/dev/null
+      source "$test_file" 2>"$source_err_file"
+    fi
     bashunit::runner::finish_loading_file $? "$source_err_file"
     source_status=$_BASHUNIT_RUNNER_SOURCE_STATUS_OUT
     # With errtrace on, that trap would fire on the runner's own commands too.
@@ -100,14 +122,7 @@ function bashunit::runner::load_test_files() {
       printf "\r  \r"
     fi
 
-    local _stderr_idx=0
-    while [ "$_stderr_idx" -lt "$worker_stderr_count" ]; do
-      if [ -s "${worker_stderr_paths[_stderr_idx]:-}" ]; then
-        bashunit::console_results::print_worker_stderr \
-          "${worker_stderr_owners[_stderr_idx]:-}" "${worker_stderr_paths[_stderr_idx]:-}"
-      fi
-      _stderr_idx=$((_stderr_idx + 1))
-    done
+    bashunit::runner::replay_worker_stderr
 
     local script_id
     for script_id in "${scripts_ids[@]+"${scripts_ids[@]}"}"; do
@@ -167,6 +182,7 @@ function bashunit::runner::init_coverage_for_files() {
 }
 
 _BASHUNIT_RUNNER_SOURCE_ERR_FILE_OUT=""
+_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT=""
 
 # Readies the run state for one test file and names where its source errors
 # go, in _BASHUNIT_RUNNER_SOURCE_ERR_FILE_OUT. Writes the caller's scripts_ids
@@ -194,6 +210,7 @@ function bashunit::runner::begin_test_file() {
     source_err_file=/dev/null
   fi
   _BASHUNIT_RUNNER_SOURCE_ERR_FILE_OUT=$source_err_file
+  _BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT=${source_err_file/%source_err/source_out}
 }
 
 # Filters and runs one test file that load_test_files has just sourced. Writes
@@ -232,8 +249,7 @@ function bashunit::runner::run_test_file() {
       fi
       message="Failed to source '$test_file' (exit $source_status, $source_bytes bytes, no stderr)"
     fi
-    bashunit::runner::record_file_hook_failure \
-      "source" "$test_file" "$message" 1 true
+    bashunit::runner::record_load_failure "$test_file" "$message"
     bashunit::runner::clean_set_up_and_tear_down_after_script
     # Unconditional, unlike the sweeps further down: the file dispatched no
     # worker, and --parallel --list never reaches the end-of-run sweep that

@@ -28,6 +28,9 @@ function bashunit::main::exec_tests() {
   if bashunit::env::is_list_enabled; then
     bashunit::runner::list_render_summary
     bashunit::env::cleanup_run_output_dir
+    if [ "$_BASHUNIT_LIST_INCOMPLETE" = true ]; then
+      exit 1
+    fi
     exit 0
   fi
 
@@ -167,18 +170,28 @@ function bashunit::main::prepare_run() {
   fi
 
   if bashunit::env::is_verbose_enabled; then
-    if bashunit::env::is_simple_output_enabled; then
-      echo ""
+    if bashunit::env::is_list_enabled; then
+      bashunit::main::print_run_settings "$filter" >&2
+    else
+      bashunit::main::print_run_settings "$filter"
     fi
-    printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '#'
-    printf "%s\n" "Filter:      ${filter:-None}"
-    printf "%s\n" "Total files: ${#_BASHUNIT_MAIN_TEST_FILES[@]}"
-    printf "%s\n" "Test files:"
-    printf -- "- %s\n" "${_BASHUNIT_MAIN_TEST_FILES[@]}"
-    printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '.'
-    bashunit::env::print_verbose
-    printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '#'
   fi
+}
+
+function bashunit::main::print_run_settings() {
+  local filter=$1
+
+  if bashunit::env::is_simple_output_enabled; then
+    echo ""
+  fi
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '#'
+  printf "%s\n" "Filter:      ${filter:-None}"
+  printf "%s\n" "Total files: ${#_BASHUNIT_MAIN_TEST_FILES[@]}"
+  printf "%s\n" "Test files:"
+  printf -- "- %s\n" "${_BASHUNIT_MAIN_TEST_FILES[@]}"
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '.'
+  bashunit::env::print_verbose
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '#'
 }
 
 function bashunit::main::print_run_results() {

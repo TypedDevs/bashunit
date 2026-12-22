@@ -130,6 +130,15 @@ function bashunit::runner::record_file_hook_failure() {
   return "$status"
 }
 
+# Arguments: $1 - a test file that cannot be loaded, $2 - the error
+function bashunit::runner::record_load_failure() {
+  if bashunit::env::is_list_enabled; then
+    bashunit::runner::list_load_failure "$1" "$2"
+  else
+    bashunit::runner::record_file_hook_failure source "$1" "$2" 1 true
+  fi
+}
+
 _BASHUNIT_RUNNER_HOOK_FILE=""
 
 # Reuse run-directory paths to avoid temporary-file processes for each hook.

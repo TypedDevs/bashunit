@@ -19,6 +19,15 @@ function bashunit::runner::list_reset() {
   _BASHUNIT_LIST_COUNT=0
 }
 
+_BASHUNIT_LIST_INCOMPLETE=false
+
+# Arguments: $1 - a test file that cannot be loaded, $2 - the error
+function bashunit::runner::list_load_failure() {
+  _BASHUNIT_LIST_INCOMPLETE=true
+  printf "%sError: cannot load '%s'%s\n%s\n" \
+    "$_BASHUNIT_COLOR_FAILED" "$1" "$_BASHUNIT_COLOR_DEFAULT" "$2" >&2
+}
+
 ##
 # Emits one file's selected test functions in run order.
 # Arguments: $1 script path, $2 space-separated test function names
