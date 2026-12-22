@@ -41,7 +41,7 @@ function test_spy_failure_log_counts_a_multiline_argument_once() {
   local output=$_BASHUNIT_SPY_CALL_LOG_OUT
 
   assert_contains "Recorded calls to 'multiline_log_spy' (1):" "$output"
-  assert_contains $'first\nsecond tail' "$output"
+  assert_contains $' first\n         second tail' "$output"
   assert_not_contains '2:' "$output"
   assert_same \
     "$(bashunit::console_results::print_failed_test \

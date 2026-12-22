@@ -58,3 +58,19 @@ function test_output_tap_escapes_a_hash_in_the_description() {
   assert_contains '\#' "$line"
   assert_not_contains ' # SKIP' "$line"
 }
+
+function test_output_tap_keeps_a_number_at_the_end_of_a_name() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  printf '%s\n' 'function test_http_404() { assert_same 1 1; }' 'function test_case_2() { :; }' \
+    'function test_later_3() { bashunit::skip "until    version 5"; }' 'function test_red_4() { assert_same 1 2; }' \
+    >"$dir/number_test.sh"
+
+  output="$(BASHUNIT_SHOW_EXECUTION_TIME=true ./bashunit --skip-env-file --output tap \
+    "$dir/number_test.sh" 2>&1)" || true
+
+  assert_contains $'\nok 1 - Http 404\n' "$output"
+  assert_contains $'\nok 2 - Case 2 # RISKY no assertions\n' "$output"
+  assert_contains $'\nok 3 - Later 3 # SKIP until    version 5\n' "$output"
+  assert_contains $'\nnot ok 4 - Red 4\n' "$output"
+}

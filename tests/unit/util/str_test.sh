@@ -286,3 +286,38 @@ function provide_texts_with_newlines() {
   bashunit::data_set "one" "one"
   bashunit::data_set $'\none\n\ntwo \n\n' $'\none\n\ntwo '
 }
+
+# @data_provider provide_texts_to_cut
+function test_cut_to_slot() {
+  bashunit::str::cut_to_slot "$1" 5
+
+  assert_same "$2" "$_BASHUNIT_STR_CUT_OUT"
+}
+
+function provide_texts_to_cut() {
+  bashunit::data_set 12345 12345
+  bashunit::data_set 123456 "12345…"
+  bashunit::data_set "" ""
+  bashunit::data_set $'\E[31m123456789\E[0m' "12345…"
+  bashunit::data_set $'\E[31m1234\E[0m' $'\E[31m1234\E[0m'
+}
+
+# @data_provider provide_letters_to_cut
+function test_cut_to_slot_keeps_whole_letters_without_a_utf8_locale() {
+  assert_same "$2" "$(
+    LC_ALL=C
+    bashunit::str::cut_to_slot "$1" 5
+    printf '%s' "$_BASHUNIT_STR_CUT_OUT"
+  )"
+}
+
+function provide_letters_to_cut() {
+  bashunit::data_set "1234é67" "1234…"
+  bashunit::data_set "123é678" "123é…"
+  bashunit::data_set "éééééé" "éé…"
+  bashunit::data_set "123日67" "123…"
+  bashunit::data_set "12日678" "12日…"
+  bashunit::data_set "日本語" "日…"
+  bashunit::data_set "1😀67" "1😀…"
+  bashunit::data_set "12😀67" "12…"
+}

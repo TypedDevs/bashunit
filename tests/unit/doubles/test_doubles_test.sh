@@ -177,6 +177,22 @@ function test_spy_call_log_caps_the_dump_with_an_explicit_marker() {
   assert_contains "… and 3 more" "$_BASHUNIT_SPY_CALL_LOG_OUT"
 }
 
+function test_spy_call_log_shortens_a_long_call() {
+  bashunit::spy spy_with_long_call
+  local long
+  long="$(printf '%0600d' 0)"
+
+  spy_with_long_call "$long"
+  spy_with_long_call "${long:0:500}"
+
+  bashunit::spy::call_log_to_slot spy_with_long_call
+
+  assert_contains "      ${_BASHUNIT_COLOR_FAINT}1:${_BASHUNIT_COLOR_DEFAULT} ${long:0:500}… (600 characters)" \
+    "$_BASHUNIT_SPY_CALL_LOG_OUT"
+  assert_string_ends_with "      ${_BASHUNIT_COLOR_FAINT}2:${_BASHUNIT_COLOR_DEFAULT} ${long:0:500}" \
+    "$_BASHUNIT_SPY_CALL_LOG_OUT"
+}
+
 function test_spy_call_log_is_empty_without_recorded_calls() {
   bashunit::spy spy_without_calls
 

@@ -11,6 +11,36 @@ _BASHUNIT_CURRENT_TEST_INTERPOLATED_NAME=""
 _BASHUNIT_ASSERTION_FAILED_IN_TEST=0
 
 
+# The values of the data provider row that runs, as " ('1', '2')". They belong to the
+# title of the test, which does not say them itself.
+_BASHUNIT_TEST_ROW=""
+
+# Arguments: $@ - the values, none for a test without a row
+function bashunit::state::set_test_row() {
+  _BASHUNIT_TEST_ROW=""
+  [ "$#" -gt 0 ] || return 0
+  local value line text values=""
+  for value in "$@"; do
+    # On Bash 3, the search for the line end takes seconds in a long text.
+    line=${value:0:400}
+    line=${line%%$'\n'*}
+    bashunit::str::cut_to_slot "$line" 40
+    text=$_BASHUNIT_STR_CUT_OUT
+    if [ "$line" != "$value" ] && [ "$text" = "$line" ]; then
+      case "$text" in
+      *$'\033'*)
+        bashunit::str::strip_ansi_to_slot "$text"
+        text=$_BASHUNIT_STR_STRIPPED_OUT
+        ;;
+      esac
+      # Without the braces, Bash 3 takes the first byte of "…" for a part of the name.
+      text="${text}…"
+    fi
+    values="$values, '$text'"
+  done
+  _BASHUNIT_TEST_ROW=" (${values#, })"
+}
+
 # Records a result that was printed. The separator tells its type from the same word
 # in the text of a failure.
 # Arguments: $1 - type, $2 - text

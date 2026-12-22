@@ -255,6 +255,7 @@ function bashunit::env::enter_file_code() {
   _BASHUNIT_ENV_FILE_CODE_OUTPUT=$3
   _BASHUNIT_ENV_FILE_CODE=$1
   _BASHUNIT_ASSERT_OUTPUT=$3
+  bashunit::state::set_test_row
 
   _BASHUNIT_ENV_FILE_CODE_FAILED_BEFORE=$_BASHUNIT_ASSERTIONS_FAILED
   # A failed assertion in the code of an earlier file would skip the ones in this.
