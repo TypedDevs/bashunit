@@ -129,11 +129,12 @@ function bashunit::runner::record_file_hook_failure() {
     location=$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT
     other_output=$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT
   fi
-  # The first two are no functions, although a test file can define some with that name.
+  # The first three are no functions, although a test file can define some with that name.
   local label function_location=$test_file
   case "$hook_name" in
   source) label="Cannot load the file" hook_name="" ;;
   worker) label="Cannot finish the file" hook_name="" ;;
+  selection) label="Cannot find the test" hook_name="" ;;
   *)
     bashunit::helper::normalize_test_function_name_to_slot "$hook_name"
     label=$_BASHUNIT_HELPER_NORMALIZED_OUT

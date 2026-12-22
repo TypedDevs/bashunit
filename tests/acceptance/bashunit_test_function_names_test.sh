@@ -139,13 +139,6 @@ function provide_lines() {
   bashunit::data_set 9 test_line_año
 }
 
-function test_a_line_belongs_to_the_file_in_front_of_it() {
-  printf 'function test_%s() { assert_same 1 1; }\n' other_one other_two >"$WORKDIR/a_test.sh"
-  printf 'function test_%s() { assert_same 1 1; }\n' wanted_one wanted_two >"$WORKDIR/b_test.sh"
-
-  assert_same $'b_test.sh::test_wanted_two\n1 test' "$(_run --list a_test.sh b_test.sh:2)"
-}
-
 # @data_provider provide_unusual_names
 function test_a_second_test_with_an_unusual_name_is_reported() {
   printf 'function %s() { assert_same 1 1; }\n' "$1" "$1" >"$WORKDIR/n_test.sh"

@@ -138,6 +138,9 @@ function bashunit::helper::get_functions_to_run_to_slot() {
   for fn in $function_names; do
     local _fn_match=false
     case "$fn" in ${prefix}_*${filter}*) _fn_match=true ;; esac
+    if [ -n "$_BASHUNIT_FILE_SELECTIONS" ] && ! bashunit::helper::is_selected "$fn"; then
+      _fn_match=false
+    fi
     if [ -n "${_BASHUNIT_EXACT_FUNCTION:-}" ] && [ "$fn" != "$_BASHUNIT_EXACT_FUNCTION" ]; then
       _fn_match=false
     fi
@@ -286,6 +289,7 @@ function bashunit::helper::find_total_tests() {
 
     # Build in this shell so the isolated counting path inherits the metadata.
     bashunit::helper::build_provider_map "$file"
+    bashunit::helper::select_file "$file"
 
     if bashunit::helper::_can_count_statically; then
       bashunit::helper::_count_tests_statically "$filter"
@@ -388,6 +392,193 @@ function bashunit::helper::load_bench_files() {
   fi
 }
 
+
+_BASHUNIT_HELPER_FILE_KEY_OUT=""
+_BASHUNIT_HELPER_FILE_KEY_FOLDER=""
+_BASHUNIT_HELPER_FILE_KEY_REAL_FOLDER=""
+
+# Writes one text for all spellings of a path, such as a_test.sh, ./a_test.sh and
+# sub/../a_test.sh. A link to a test file is a file of its own.
+function bashunit::helper::file_key_to_slot() {
+  local folder=./
+  case "$1" in */*) folder=${1%/*}/ ;; esac
+  if [ "$folder" != "$_BASHUNIT_HELPER_FILE_KEY_FOLDER" ]; then
+    _BASHUNIT_HELPER_FILE_KEY_FOLDER=$folder
+    # The files of a folder follow each other, so this subshell runs once for them.
+    _BASHUNIT_HELPER_FILE_KEY_REAL_FOLDER=$(
+      CDPATH="" builtin cd -P -- "$folder" 2>/dev/null && builtin pwd
+    ) || _BASHUNIT_HELPER_FILE_KEY_REAL_FOLDER=$folder
+  fi
+  _BASHUNIT_HELPER_FILE_KEY_OUT="$_BASHUNIT_HELPER_FILE_KEY_REAL_FOLDER/${1##*/}"
+}
+
+# The paths of the command line that name a test or a line, such as a_test.sh::text and
+# a_test.sh:12. Per path: as typed, its number of files, and how many of them were
+# loaded so far, or "matched" once one of them has such a test.
+_BASHUNIT_SELECTION_PATHS=()
+_BASHUNIT_SELECTION_FILE_COUNTS=()
+_BASHUNIT_SELECTION_STATES=()
+# With such a path, per file of the run: its key, and a line "<index of the path>
+# <selection>" per path that names it. The selection is "=" and a function name for a
+# line, or "~" and a part of names. Without such a path, the index is "-".
+_BASHUNIT_SELECTED_FILE_KEYS=()
+_BASHUNIT_SELECTED_FILE_LINES=()
+# Where the next lookup starts: files mostly come in the same order.
+_BASHUNIT_SELECTED_FILE_NEXT=0
+# The lines of the current file.
+_BASHUNIT_FILE_SELECTIONS=""
+
+# The files of the paths, and "<index> <selection>" per path.
+_BASHUNIT_HELPER_PATH_FILES=()
+_BASHUNIT_HELPER_PATH_SELECTIONS=()
+_BASHUNIT_HELPER_MERGED_FILES_OUT=()
+
+function bashunit::helper::reset_test_paths() {
+  _BASHUNIT_SELECTION_PATHS=()
+  _BASHUNIT_SELECTION_FILE_COUNTS=()
+  _BASHUNIT_SELECTION_STATES=()
+  _BASHUNIT_SELECTED_FILE_KEYS=()
+  _BASHUNIT_SELECTED_FILE_LINES=()
+  _BASHUNIT_SELECTED_FILE_NEXT=0
+  _BASHUNIT_FILE_SELECTIONS=""
+  _BASHUNIT_HELPER_PATH_FILES=()
+  _BASHUNIT_HELPER_PATH_SELECTIONS=()
+}
+
+# Arguments: $1 - the path as typed, $2 - its files, $3 - its selection, or nothing
+function bashunit::helper::add_test_path() {
+  local index=-
+  if [ -n "$3" ]; then
+    index=${#_BASHUNIT_SELECTION_PATHS[@]}
+    _BASHUNIT_SELECTION_PATHS[index]=$1
+  fi
+  _BASHUNIT_HELPER_PATH_SELECTIONS[${#_BASHUNIT_HELPER_PATH_FILES[@]}]="$index ${3:-"~"}"
+  _BASHUNIT_HELPER_PATH_FILES[${#_BASHUNIT_HELPER_PATH_FILES[@]}]=$2
+}
+
+# Writes the files of all paths into _BASHUNIT_HELPER_MERGED_FILES_OUT. A file that
+# several paths name is there once, with the selections of all of them.
+function bashunit::helper::merge_test_paths() {
+  _BASHUNIT_HELPER_MERGED_FILES_OUT=()
+  local i=0 count=0 file_count file selection previous="" ascending=true
+  local -a entries=()
+  while [ "$i" -lt "${#_BASHUNIT_HELPER_PATH_FILES[@]}" ]; do
+    selection=${_BASHUNIT_HELPER_PATH_SELECTIONS[i]}
+    file_count=0
+    while IFS= read -r file; do
+      [ -n "$file" ] || continue
+      file_count=$((file_count + 1))
+      _BASHUNIT_HELPER_MERGED_FILES_OUT[count]=$file
+      if [ "${#_BASHUNIT_HELPER_PATH_FILES[@]}" -gt 1 ] || [ "$selection" != "- ~" ]; then
+        bashunit::helper::file_key_to_slot "$file"
+        entries[count]="$_BASHUNIT_HELPER_FILE_KEY_OUT"$'\n'"$file"$'\n'"$selection"
+        _BASHUNIT_SELECTED_FILE_KEYS[count]=$_BASHUNIT_HELPER_FILE_KEY_OUT
+        _BASHUNIT_SELECTED_FILE_LINES[count]=$selection
+        [ "$_BASHUNIT_HELPER_FILE_KEY_OUT" \> "$previous" ] || ascending=false
+        previous=$_BASHUNIT_HELPER_FILE_KEY_OUT
+      fi
+      count=$((count + 1))
+    done <<<"${_BASHUNIT_HELPER_PATH_FILES[i]}"
+    [ "${selection%% *}" = - ] || _BASHUNIT_SELECTION_FILE_COUNTS[${selection%% *}]=$file_count
+    i=$((i + 1))
+  done
+  # In ascending order, as the shell expands *_test.sh, no file is there twice.
+  if [ "$ascending" = false ]; then
+    bashunit::helper::merge_repeated_files "${entries[@]}"
+  fi
+  if [ "${#_BASHUNIT_SELECTION_PATHS[@]}" -eq 0 ]; then
+    _BASHUNIT_SELECTED_FILE_KEYS=()
+    _BASHUNIT_SELECTED_FILE_LINES=()
+  fi
+}
+
+# Arguments: $@ - three lines per file: its key, the file and "<index> <selection>"
+function bashunit::helper::merge_repeated_files() {
+  _BASHUNIT_HELPER_MERGED_FILES_OUT=()
+  _BASHUNIT_SELECTED_FILE_KEYS=()
+  _BASHUNIT_SELECTED_FILE_LINES=()
+  # Not in the shell: searching a long list is slow on Bash 3.
+  local line merged lines count=0
+  merged=$(printf '%s\n' "$@" | env LC_ALL=C awk '
+    NR % 3 == 1 { key = $0; next }
+    NR % 3 == 2 { file = $0; next }
+    !(key in files) { files[key] = file; keys[++count] = key }
+    { lines[key] = lines[key] "\nselection:" $0 }
+    END { for (i = 1; i <= count; i++) print "file:" files[keys[i]] "\nkey:" keys[i] lines[keys[i]] }
+  ')
+  while IFS= read -r line; do
+    case "$line" in
+    file:*)
+      _BASHUNIT_HELPER_MERGED_FILES_OUT[count]=${line#file:}
+      count=$((count + 1))
+      ;;
+    key:*) _BASHUNIT_SELECTED_FILE_KEYS[count - 1]=${line#key:} ;;
+    *)
+      lines=${_BASHUNIT_SELECTED_FILE_LINES[count - 1]:-}
+      [ -z "$lines" ] || lines=$lines$'\n'
+      _BASHUNIT_SELECTED_FILE_LINES[count - 1]=$lines${line#selection:}
+      ;;
+    esac
+  done <<<"$merged"
+}
+
+# Takes the selections of a file. Comes before the file loads, because it can change
+# the folder that the path starts in.
+function bashunit::helper::select_file() {
+  _BASHUNIT_FILE_SELECTIONS=""
+  local count=${#_BASHUNIT_SELECTED_FILE_KEYS[@]} tried=0 i=$_BASHUNIT_SELECTED_FILE_NEXT
+  [ "$count" -gt 0 ] || return 0
+  bashunit::helper::file_key_to_slot "$1"
+  while [ "$tried" -lt "$count" ]; do
+    [ "$i" -lt "$count" ] || i=0
+    if [ "${_BASHUNIT_SELECTED_FILE_KEYS[i]}" = "$_BASHUNIT_HELPER_FILE_KEY_OUT" ]; then
+      _BASHUNIT_FILE_SELECTIONS=${_BASHUNIT_SELECTED_FILE_LINES[i]}
+      _BASHUNIT_SELECTED_FILE_NEXT=$((i + 1))
+      return 0
+    fi
+    i=$((i + 1))
+    tried=$((tried + 1))
+  done
+}
+
+# Counts the current file as loaded: its paths should match a test in one of their files.
+function bashunit::helper::count_loaded_selections() {
+  [ -n "$_BASHUNIT_FILE_SELECTIONS" ] || return 0
+  local index selection
+  while read -r index selection; do
+    if [ "$index" != - ] && [ "${_BASHUNIT_SELECTION_STATES[index]:-}" != matched ]; then
+      _BASHUNIT_SELECTION_STATES[index]=$((${_BASHUNIT_SELECTION_STATES[index]:-0} + 1))
+    fi
+  done <<<"$_BASHUNIT_FILE_SELECTIONS"
+}
+
+# Whether a path has no test in any of its files. Unknown, so no, when some of them did
+# not load: --shard and others leave files out.
+# Arguments: $1 - the index of the path
+function bashunit::helper::is_unmatched_selection() {
+  [ "${_BASHUNIT_SELECTION_STATES[$1]:-0}" = "${_BASHUNIT_SELECTION_FILE_COUNTS[$1]:-}" ]
+}
+
+# Whether the selections of the current file include a function.
+function bashunit::helper::is_selected() {
+  local index selection selected=1
+  while read -r index selection; do
+    case "$selection" in
+    "=$1") ;;
+    "~"*)
+      selection=${selection#"~"}
+      case "$1" in
+      test_*${selection#test_}*) ;;
+      *) continue ;;
+      esac
+      ;;
+    *) continue ;;
+    esac
+    [ "$index" = - ] || _BASHUNIT_SELECTION_STATES[index]=matched
+    selected=0
+  done <<<"$_BASHUNIT_FILE_SELECTIONS"
+  return "$selected"
+}
 
 # Arguments: $1 - function name, $2 - the file that defines it
 # Returns: line number of the function in the source file

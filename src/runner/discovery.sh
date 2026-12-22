@@ -48,14 +48,63 @@ function bashunit::runner::report_killed_file_workers() {
   done
 }
 
+_BASHUNIT_RUNNER_FOUND_TESTS=false
+
+# Arguments: $1 - filter, $2 - tag filter
+function bashunit::runner::begin_selection() {
+  # Carried to the summary so an empty selection can explain itself: the filter
+  # is a local of the caller, and the report renders long after this returns.
+  _BASHUNIT_ACTIVE_FILTER="$1"
+  _BASHUNIT_ACTIVE_TAG_FILTER="$2"
+  # The header has counted the tests, which is not a run.
+  _BASHUNIT_SELECTION_STATES=()
+  _BASHUNIT_RUNNER_FOUND_TESTS=false
+  _BASHUNIT_CACHED_ALL_FUNCTIONS=""
+}
+
+# Writes the test functions of a file that was just loaded into
+# _BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT, and those of them that the names given on
+# the command line leave into _BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT.
+# Arguments: $1 - test file, $2 - filter
+function bashunit::runner::select_functions_to_slot() {
+  # The prefix keeps the framework's own ~800 functions out of the shell loops.
+  bashunit::runner::functions_for_script_to_slot "$1" "$(compgen -A function test_ || true)"
+  bashunit::helper::count_loaded_selections
+  bashunit::helper::get_functions_to_run_to_slot "test" "$2" "$_BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT"
+  # The summary of an empty run suggests one of them.
+  if [ "$_BASHUNIT_RUNNER_FOUND_TESTS" != true ]; then
+    _BASHUNIT_CACHED_ALL_FUNCTIONS="$_BASHUNIT_CACHED_ALL_FUNCTIONS $_BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT"
+  fi
+}
+
+# Fails for a path such as `a_test.sh::test_typo` that matches no test while others
+# do. When nothing runs at all, the summary explains it.
+function bashunit::runner::report_unmatched_selections() {
+  local i=0 path message
+  while [ "$i" -lt "${#_BASHUNIT_SELECTION_PATHS[@]}" ]; do
+    if bashunit::helper::is_unmatched_selection "$i"; then
+      path=${_BASHUNIT_SELECTION_PATHS[i]}
+      if [ "$_BASHUNIT_RUNNER_FOUND_TESTS" != true ]; then
+        _BASHUNIT_ACTIVE_FILTER=${_BASHUNIT_ACTIVE_FILTER:-${path#*::}}
+        return 0
+      fi
+      message="No test matches '$path'"
+      if bashunit::env::is_list_enabled; then
+        _BASHUNIT_LIST_INCOMPLETE=true
+        printf "%sError: %s%s\n" "$_BASHUNIT_COLOR_FAILED" "$message" "$_BASHUNIT_COLOR_DEFAULT" >&2
+      else
+        bashunit::runner::record_file_hook_failure selection "${path%%::*}" "$message" 1 true
+      fi
+    fi
+    i=$((i + 1))
+  done
+}
+
 function bashunit::runner::load_test_files() {
   local filter=$1
   local tag_filter="${2:-}"
   local exclude_tag_filter="${3:-}"
-  # Carried to the summary so an empty selection can explain itself: the filter
-  # is a local here, and the report renders long after this returns.
-  _BASHUNIT_ACTIVE_FILTER="$filter"
-  _BASHUNIT_ACTIVE_TAG_FILTER="$tag_filter"
+  bashunit::runner::begin_selection "$filter" "$tag_filter"
   shift 3
   local IFS=$' \t\n'
   local -a files
@@ -117,6 +166,7 @@ function bashunit::runner::load_test_files() {
     bashunit::runner::run_test_file "$test_file" "$filter" "$tag_filter" "$exclude_tag_filter" \
       "$source_err_file" "$source_status"
   done
+  bashunit::runner::report_unmatched_selections
 
   # A listing dispatched no worker, so there is nothing to wait for and no
   # result file to aggregate -- and aggregating an empty per-script dir prints
@@ -215,6 +265,7 @@ function bashunit::runner::begin_test_file() {
   _BASHUNIT_REPORTS_FILE_ORDINAL=$((_BASHUNIT_REPORTS_FILE_ORDINAL + 1))
   _BASHUNIT_REPORTS_CONTROL_RECORD_ORDINAL=0
   _BASHUNIT_RUNNER_RESULT_ORDINAL=0
+  bashunit::helper::select_file "$test_file"
   bashunit::internal_log "Loading file" "$test_file"
   # Files are sourced sequentially in load_test_files (parallel workers fork after),
   # so a fixed path in the run dir is safe: `2>` truncates it per file and the
@@ -274,15 +325,11 @@ function bashunit::runner::run_test_file() {
     bashunit::runner::restore_workdir
     return 0
   fi
-  # The prefix keeps the framework's own ~800 functions out of the shell loops below.
-  _BASHUNIT_CACHED_ALL_FUNCTIONS=$(compgen -A function test_ || true)
   # Check if any tests match the filter before rendering header or running hooks
-  bashunit::helper::get_functions_to_run_to_slot "test" "$filter" "$_BASHUNIT_CACHED_ALL_FUNCTIONS"
-  bashunit::runner::functions_for_script_to_slot "$test_file" "$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT"
-  local functions_for_script=$_BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT
-  # Full pre-tag/rerun list: these are unset once the file has been
-  # processed, whatever subset actually runs.
-  local _script_fns_to_clean="$functions_for_script"
+  bashunit::runner::select_functions_to_slot "$test_file" "$filter"
+  local functions_for_script=$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT
+  # All of them are unset once the file has been processed, whatever subset runs.
+  local _script_fns_to_clean=$_BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT
   # Apply tag filtering to the early check as well
   if [ -n "$tag_filter" ] || [ -n "$exclude_tag_filter" ]; then
     bashunit::helper::build_tags_map "$test_file"
@@ -306,6 +353,7 @@ function bashunit::runner::run_test_file() {
     bashunit::runner::restore_workdir
     return 0
   fi
+  _BASHUNIT_RUNNER_FOUND_TESTS=true
   # --list stops here: every selection step has been applied, and nothing
   # below this point can run without producing side effects.
   if bashunit::env::is_list_enabled; then

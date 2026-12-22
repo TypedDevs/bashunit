@@ -23,6 +23,7 @@ These problems were already there, but the run could end with exit code 0.
 - The wrong use of an assertion outside of any function fails the run (#1567)
 - `# @data_provider`, `# @tag`, `# @skip`, `# @timeout` and `# @retry` work for every test name. They were ignored when it has an accent, a dash or a dot, such as `test_año`, or when the file has a `=` in its name, such as `x=1_test.sh` (#1567)
 - Two tests with the same name in a file are also reported when the name has such a character or `::1::`. The second one replaced the first (#1567)
+- Several paths with a test name or a line, such as `a_test.sh::test_one b_test.sh:12`, each select from their own file. Only the last one counted, and for every file, so other tests ran than the ones you asked for. A name that matches no test now fails the run (#1568)
 - On Bash 3.0, `--strict` fails a test when a command in one of its hooks fails, and `--coverage-diff` rejects a git ref that does not exist (#1549)
 - On Bash 3.0, tests with `::1::` in their name run. They were left out without a message (#1567)
 
@@ -40,6 +41,9 @@ These problems were already there, but the run could end with exit code 0.
 - `assert_matches` and `assert_not_matches` treat an empty value as one empty line, so `^$` and `.*` match it. For example, `assert_not_matches '^$' ""` fails now (#1474)
 - `--skip-env-file` and `--no-color` work in the released `bashunit` file, where they did nothing. A run with `--skip-env-file` no longer gets settings from `.env` or `.bashunitrc`, so set them in the environment or pass flags (#1549)
 - Only functions that start with lowercase `test_` run, even in a file that sets `shopt -s nocasematch`. There, `Test_login` ran too. It is now left out without a message, so rename it (#1546)
+- A test file that several paths name runs once, for example with `tests tests/a_test.sh`. It ran once per path, so the totals can be lower (#1568)
+- `--filter` with `path::name` or `path:line` runs the tests that match both. The part behind the path had no effect (#1568)
+- `--rerun-failed` with paths replays only the failures in these paths, or runs all their tests when none failed there. It ignored the paths and replayed every failure (#1568)
 
 ### Added
 
@@ -52,6 +56,7 @@ These problems were already there, but the run could end with exit code 0.
 
 - A shell error says what went wrong and where, and the summary shows that line of code, for example `kubectl: command not found` at `src/deploy.sh:14`. It named the line of the test function and showed the assertions of the test instead (#1565)
 - Suites with many test files run faster. On Bash 3.2, 100 files with one or two tests each take about 30% less time sequentially and 45% less in parallel. Files with more tests gain less (#1488, #1546)
+- `--filter` needs about a third less time in a suite with 500 files (#1568)
 - Long texts are fast on Bash 3, which every Mac ships: a test or a hook that prints a lot, a failure with a long text, its reports, and a spy that gets a long argument. There, a passing test that prints 2,000 lines took about 15 seconds of CPU time and now takes 0.2 (#1566)
 - Test help opens with commands to copy for common workflows and groups options by task (#1492)
 - zsh completion describes each `bashunit test` flag with the text of `--help`, and no longer requires a value after `--coverage-report`. Completions, help and the options table in the docs come from one list, `tools/cli-flags.tsv` (#1501)

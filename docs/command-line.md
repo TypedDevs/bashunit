@@ -542,6 +542,16 @@ bashunit test tests/unit/example_test.sh:42
 The line number syntax finds the test function that contains the specified line. If the line is before any test function, an error is shown.
 :::
 
+**Run several tests at once:**
+
+::: code-group
+```bash [Example]
+bashunit test tests/login_test.sh::test_user_login tests/cart_test.sh:42 tests/unit
+```
+:::
+
+Each path selects from its own files. A file that several paths name runs once, with all the tests that they select. The run fails when a name matches no test, so a typo cannot hide behind the other tests. With [`--filter`](#filter), a test has to match both.
+
 ### Parallel
 
 > `bashunit test -p|--parallel`
@@ -1143,6 +1153,9 @@ file is filtered to the recorded functions; if
 the cache is missing or empty, bashunit prints a short notice and runs the full
 suite.
 
+With paths, only the failures in these paths are replayed. When none of the paths
+has a recorded failure, bashunit says so and runs all their tests.
+
 Add `.bashunit/` to your `.gitignore`:
 
 ```bash [.gitignore]
@@ -1159,8 +1172,9 @@ Notes:
 
 ::: code-group
 ```bash [Rerun only what just failed]
-bashunit test tests/            # some tests fail
-bashunit test --rerun-failed    # replay just those
+bashunit test tests/                       # some tests fail
+bashunit test --rerun-failed               # replay just those
+bashunit test --rerun-failed tests/unit    # replay those in tests/unit
 ```
 ```bash [Env variable]
 BASHUNIT_RERUN_FAILED=true bashunit test tests/
