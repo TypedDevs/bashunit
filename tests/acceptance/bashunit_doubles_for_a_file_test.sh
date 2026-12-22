@@ -45,3 +45,36 @@ function test_the_code_under_test_still_gets_the_double() {
   wait %1
   assert_have_been_called_with wait "%1"
 }
+
+function test_an_exit_trap_of_the_test_gets_the_double() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  cat >"$dir/trap_test.sh" <<'SH'
+function to_log() { echo "double got $1" >"$TRAP_LOG"; }
+function test_trap() {
+  bashunit::mock cd to_log
+  trap 'cd /no/such/folder' EXIT
+  assert_same 1 1
+}
+SH
+
+  TRAP_LOG="$dir/log" ./bashunit --skip-env-file "$dir/trap_test.sh" >/dev/null 2>&1
+
+  assert_same "double got /no/such/folder" "$(cat "$dir/log")"
+}
+
+# These assertions print their arguments into another program.
+function test_a_double_of_printf_does_not_hide_a_failed_assertion() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  cat >"$dir/printf_test.sh" <<'SH'
+function set_up() { bashunit::mock printf 0; }
+function test_ignore_case() { assert_contains_ignore_case "zzz" "abc"; }
+function test_format() { assert_string_not_matches_format "%d" "123"; }
+function test_line_count() { assert_line_count 1 $'one\ntwo'; }
+SH
+
+  output="$(./bashunit --skip-env-file --no-color "$dir/printf_test.sh" 2>&1)" || true
+
+  assert_contains "3 failed, 3 total" "$(printf '%s' "$output" | tr -s ' ')"
+}

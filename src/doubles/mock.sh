@@ -130,13 +130,14 @@ _BASHUNIT_DOUBLES_GUARD_OUT=""
 # itself calls it: its loops would never reach the end of their input, and a double
 # for a whole file could hide failures. `builtin` in all of those calls is slower,
 # three times for `read` on Bash 5. The first arm names the functions that run a
-# command for an assertion: `assert_true read`.
+# command for an assertion, as in `assert_true read`, or an EXIT trap of the test.
 function bashunit::doubles::internal_call_guard_to_slot() {
   _BASHUNIT_DOUBLES_GUARD_OUT=""
   case "$1" in
   : | cd | exit | export | printf | read | true | wait)
     _BASHUNIT_DOUBLES_GUARD_OUT='case "${FUNCNAME[1]-}" in
-      bashunit::assert::_run_bool_subject | bashunit::run_command_or_eval | bashunit::duration::measure_ms) ;;
+      bashunit::assert::_run_bool_subject | bashunit::run_command_or_eval | \
+        bashunit::duration::measure_ms | bashunit::runner::end_test) ;;
       bashunit::* | assert_have_been_called*) builtin '"$1"' "$@"; return ;;
     esac;'
     ;;

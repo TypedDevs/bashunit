@@ -488,8 +488,8 @@ function assert_contains_ignore_case() {
   # practice on GNU and busybox tr; see the note above.
   local expected_lower
   local actual_lower
-  expected_lower=$(printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')
-  actual_lower=$(printf '%s' "$actual" | tr '[:upper:]' '[:lower:]')
+  expected_lower=$(builtin printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')
+  actual_lower=$(builtin printf '%s' "$actual" | tr '[:upper:]' '[:lower:]')
 
   case "$actual_lower" in
   *"$expected_lower"*) ;;
@@ -674,7 +674,7 @@ function assert_exec() {
   if $check_stdin; then
     local stdin_file
     stdin_file=$("$MKTEMP")
-    printf '%s' "$stdin_input" >"$stdin_file"
+    builtin printf '%s' "$stdin_input" >"$stdin_file"
     # Declare separately to preserve the command's status, and capture failure
     # with || so set -e cannot stop the assertion before it checks that status.
     local exit_code=0
@@ -1387,7 +1387,7 @@ function assert_line_count() {
   input_arr=("${@:2}")
   local label_override=""
   local input_str
-  input_str=$(printf '%s\n' ${input_arr+"${input_arr[@]}"})
+  input_str=$(builtin printf '%s\n' ${input_arr+"${input_arr[@]}"})
 
   if [ -z "$input_str" ]; then
     local actual=0
@@ -1473,7 +1473,7 @@ function assert_string_matches_format() {
   local regex
   regex="$(bashunit::format_to_regex "$format")"
 
-  if [ "$(printf '%s' "$actual" | "$GREP" -cE "$regex" || true)" -eq 0 ]; then
+  if [ "$(builtin printf '%s' "$actual" | "$GREP" -cE "$regex" || true)" -eq 0 ]; then
     bashunit::assert::fail_with "${label_override:-}" "${actual}" "to match format" "${format}"
     return
   fi
@@ -1495,7 +1495,7 @@ function assert_string_not_matches_format() {
   local regex
   regex="$(bashunit::format_to_regex "$format")"
 
-  if [ "$(printf '%s' "$actual" | "$GREP" -cE "$regex" || true)" -gt 0 ]; then
+  if [ "$(builtin printf '%s' "$actual" | "$GREP" -cE "$regex" || true)" -gt 0 ]; then
     bashunit::assert::fail_with "${label_override:-}" "${actual}" "to not match format" "${format}"
     return
   fi

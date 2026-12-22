@@ -44,7 +44,7 @@ function assert_match_snapshot_ignore_colors() {
   # snapshots stay byte-compatible.
   local stripped=$1
   case "$stripped" in
-  *$'\e'*) stripped=$(printf '%s' "$stripped" | sed 's/\x1B\[[0-9;]*[mK]//g') ;;
+  *$'\e'*) stripped=$(builtin printf '%s' "$stripped" | sed 's/\x1B\[[0-9;]*[mK]//g') ;;
   esac
   local _snapshot_normalized
   bashunit::snapshot::normalize_actual "$stripped"
@@ -63,7 +63,7 @@ function assert_match_named_snapshot_ignore_colors() {
   # ANSI sequences ending in m/K are stripped, and only when ESC is present.
   local stripped=$2
   case "$stripped" in
-  *$'\e'*) stripped=$(printf '%s' "$stripped" | sed 's/\x1B\[[0-9;]*[mK]//g') ;;
+  *$'\e'*) stripped=$(builtin printf '%s' "$stripped" | sed 's/\x1B\[[0-9;]*[mK]//g') ;;
   esac
   local _snapshot_normalized
   bashunit::snapshot::normalize_actual "$stripped"
