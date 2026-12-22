@@ -84,6 +84,7 @@ These problems were already there, but the run could end with exit code 0.
 - Suites with many test files run faster. On Bash 3.2, 100 files with one or two tests each take about 30% less time sequentially and 45% less in parallel. Files with more tests gain less (#1488, #1546)
 - `--filter` needs about a third less time in a suite with 500 files (#1568)
 - Long texts are fast on Bash 3, which every Mac ships: a test or a hook that prints a lot, a failure with a long text, its reports, and a spy that gets a long argument. There, a passing test that prints 2,000 lines took about 15 seconds of CPU time and now takes 0.2 (#1566)
+- A failing test with a few KB of text is up to 0.2 seconds faster on every Bash version, because its result is read without searching in that text (#1580)
 - Test help opens with commands to copy for common workflows and groups options by task (#1492)
 - zsh completion describes each `bashunit test` flag with the text of `--help`, and no longer requires a value after `--coverage-report`. Completions, help and the options table in the docs come from one list, `tools/cli-flags.tsv` (#1501)
 - `assert_true` and `assert_false` suggest the `eval ` prefix when a quoted argument with spaces is not a command (#1469)

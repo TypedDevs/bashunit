@@ -86,7 +86,7 @@ function bu_is_executable(line,   tmp, stripped, trimmed, first, rest, fn_rest, 
 
 # Whether a source line ends with a line continuation: an odd number of
 # trailing backslashes, and not a comment. Lives here because both the LCOV
-# emitter and the stats pass propagate hits along a continuation chain (#722).
+# emitter and the stats pass propagate hits along a continuation chain.
 function bu_ends_with_continuation(line,   lead, i, n) {
   lead = line
   sub(/^[ \t]+/, "", lead)
@@ -100,7 +100,7 @@ function bu_ends_with_continuation(line,   lead, i, n) {
 
 # The multi-line statement scanner, as awk. Mirrors
 # bashunit::coverage::scan_reset / scan_line / scan_is_open, which is the
-# reference and carries the full explanation of the state machine (#1338).
+# reference and carries the full explanation of the state machine.
 #
 # _bu_st[1.._bu_sp] is the context stack, innermost last: S single-quoted,
 # E single-quoted behind a dollar sign, where a backslash escapes the quote,
@@ -409,7 +409,7 @@ function bu_scan_span_state(after,   k, depth, c) {
 # Gives every line of a multi-line statement the highest count recorded
 # anywhere in it. The DEBUG trap reports the statement on one line of the span
 # and which one depends on the Bash version, so the propagation runs in both
-# directions (#722, #1338). Mirrors the loop in get_all_line_hits.
+# directions. Mirrors the loop in get_all_line_hits.
 function bu_propagate(sl, hits, total,   ln, start, max, fill, h, open, d, was, now, member, n, parts, current) {
   bu_scan_reset()
   split("", span_lines)
@@ -548,7 +548,7 @@ _BASHUNIT_COVERAGE_AWK_STATS='
 # Classifier, declaration and branch scanners are included ahead of this pass.
 # shellcheck disable=SC2016
 _BASHUNIT_COVERAGE_AWK_LCOV_ALL='
-# An arm ran as often as its FIRST executable line did (#1061).
+# An arm ran as often as its FIRST executable line did.
 function bu_arm_taken(s, e,   ln) {
   for (ln = s; ln <= e; ln++) {
     if (!bu_is_executable(sl[ln])) { continue }

@@ -15,12 +15,6 @@ _BASHUNIT_RUNNER_FIELD_OUT=""
 _BASHUNIT_RUNNER_TOTAL_OUT=""
 _BASHUNIT_RUNNER_TYPE_OUT=""
 _BASHUNIT_RUNNER_COUNTS_LINE_OUT=""
-_BASHUNIT_RUNNER_COUNTS_FAILED_OUT=0
-_BASHUNIT_RUNNER_COUNTS_PASSED_OUT=0
-_BASHUNIT_RUNNER_COUNTS_SKIPPED_OUT=0
-_BASHUNIT_RUNNER_COUNTS_INCOMPLETE_OUT=0
-_BASHUNIT_RUNNER_COUNTS_SNAPSHOT_OUT=0
-_BASHUNIT_RUNNER_COUNTS_EXIT_CODE_OUT=0
 _BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT=""
 # Per-suite ordinal for naming a parallel worker's `.result` file. Set by
 # call_test_functions (single-threaded dispatch) just before each backgrounded
@@ -48,30 +42,10 @@ function bashunit::runner::extract_encoded_field() {
 # Writes the sum of all ASSERTIONS_* counters into _BASHUNIT_RUNNER_TOTAL_OUT.
 # Arguments: $1 test_execution_result
 function bashunit::runner::compute_total_assertions() {
-  local test_execution_result=$1
-  local failed passed skipped incomplete snapshot
-  failed="${test_execution_result##*##ASSERTIONS_FAILED=}"
-  failed="${failed%%##*}"
-  passed="${test_execution_result##*##ASSERTIONS_PASSED=}"
-  passed="${passed%%##*}"
-  skipped="${test_execution_result##*##ASSERTIONS_SKIPPED=}"
-  skipped="${skipped%%##*}"
-  incomplete="${test_execution_result##*##ASSERTIONS_INCOMPLETE=}"
-  incomplete="${incomplete%%##*}"
-  snapshot="${test_execution_result##*##ASSERTIONS_SNAPSHOT=}"
-  snapshot="${snapshot%%##*}"
-  # A result that never reached the payload (a SIGKILLed subshell, raw stderr)
-  # leaves every ##KEY= strip a no-op, so these fields hold arbitrary text. That
-  # text is not "0" to `$(( ))`: it is a fatal arithmetic syntax error that
-  # aborts the run. One `case` over the concatenation costs no fork and keeps
-  # the happy path (all digits, or empty for an absent counter) untouched.
-  case "$failed$passed$skipped$incomplete$snapshot" in
-  *[!0-9]*) failed=0 passed=0 skipped=0 incomplete=0 snapshot=0 ;;
-  esac
-  local total
-  total=$((failed + passed + skipped))
-  total=$((total + incomplete + snapshot))
-  _BASHUNIT_RUNNER_TOTAL_OUT=$total
+  bashunit::runner::extract_result_counts "$1"
+  local total=$((_BASHUNIT_STATE_COUNTS_FAILED_OUT + _BASHUNIT_STATE_COUNTS_PASSED_OUT))
+  total=$((total + _BASHUNIT_STATE_COUNTS_SKIPPED_OUT + _BASHUNIT_STATE_COUNTS_INCOMPLETE_OUT))
+  _BASHUNIT_RUNNER_TOTAL_OUT=$((total + _BASHUNIT_STATE_COUNTS_SNAPSHOT_OUT))
 }
 
 # Writes the subshell type marker (text inside leading [...]) into _BASHUNIT_RUNNER_TYPE_OUT.
@@ -182,58 +156,15 @@ EOF
   printf '%s\n' "${lines[*]-}"
 }
 
-##
-# Parses the encoded per-test result's last line into the counts out-slots
-# (_BASHUNIT_RUNNER_COUNTS_*_OUT). Pure read: never mutates the cumulative
-# _BASHUNIT_ASSERTIONS_* / _BASHUNIT_TEST_EXIT_CODE state, so the retry loop can
-# judge an attempt's outcome without committing it.
-##
+# Reads the counters of a result, which is the last line of an output, into the
+# _BASHUNIT_STATE_COUNTS_*_OUT slots, and the line itself into its own one. The retry loop
+# judges an attempt with it, so it adds them to no total.
+# Arguments: $1 - the output
 function bashunit::runner::extract_result_counts() {
-  local result_line=$1
+  _BASHUNIT_RUNNER_COUNTS_LINE_OUT=$1
   # Stripping a missing newline is slow on Bash 3 when a test prints one long line.
-  case "$result_line" in
-  *$'\n'*) result_line=${result_line##*$'\n'} ;;
+  case "$1" in
+  *$'\n'*) _BASHUNIT_RUNNER_COUNTS_LINE_OUT=${1##*$'\n'} ;;
   esac
-  _BASHUNIT_RUNNER_COUNTS_LINE_OUT=$result_line
-
-  local assertions_failed=0
-  local assertions_passed=0
-  local assertions_skipped=0
-  local assertions_incomplete=0
-  local assertions_snapshot=0
-  local test_exit_code=0
-
-  # Extract values using parameter expansion instead of spawning grep/sed subprocesses
-  case "$result_line" in
-  *"ASSERTIONS_FAILED="*"##ASSERTIONS_PASSED="*)
-    local _tail
-    _tail="${result_line##*ASSERTIONS_FAILED=}"
-    assertions_failed="${_tail%%##*}"
-    _tail="${result_line##*ASSERTIONS_PASSED=}"
-    assertions_passed="${_tail%%##*}"
-    _tail="${result_line##*ASSERTIONS_SKIPPED=}"
-    assertions_skipped="${_tail%%##*}"
-    _tail="${result_line##*ASSERTIONS_INCOMPLETE=}"
-    assertions_incomplete="${_tail%%##*}"
-    _tail="${result_line##*ASSERTIONS_SNAPSHOT=}"
-    assertions_snapshot="${_tail%%##*}"
-    _tail="${result_line##*TEST_EXIT_CODE=}"
-    test_exit_code="${_tail%%##*}"
-    # Strip any trailing non-digit suffix (end of line) from the final field
-    test_exit_code="${test_exit_code%%[!0-9]*}"
-    : "${assertions_failed:=0}"
-    : "${assertions_passed:=0}"
-    : "${assertions_skipped:=0}"
-    : "${assertions_incomplete:=0}"
-    : "${assertions_snapshot:=0}"
-    : "${test_exit_code:=0}"
-    ;;
-  esac
-
-  _BASHUNIT_RUNNER_COUNTS_FAILED_OUT=$assertions_failed
-  _BASHUNIT_RUNNER_COUNTS_PASSED_OUT=$assertions_passed
-  _BASHUNIT_RUNNER_COUNTS_SKIPPED_OUT=$assertions_skipped
-  _BASHUNIT_RUNNER_COUNTS_INCOMPLETE_OUT=$assertions_incomplete
-  _BASHUNIT_RUNNER_COUNTS_SNAPSHOT_OUT=$assertions_snapshot
-  _BASHUNIT_RUNNER_COUNTS_EXIT_CODE_OUT=$test_exit_code
+  bashunit::state::decode_counts "$_BASHUNIT_RUNNER_COUNTS_LINE_OUT" || true
 }

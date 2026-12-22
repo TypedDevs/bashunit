@@ -88,3 +88,49 @@ function bashunit::state::export_subshell_context() {
   builtin printf '%s\n' "$payload"
 }
 
+_BASHUNIT_STATE_COUNTS_FAILED_OUT=0
+_BASHUNIT_STATE_COUNTS_PASSED_OUT=0
+_BASHUNIT_STATE_COUNTS_SKIPPED_OUT=0
+_BASHUNIT_STATE_COUNTS_INCOMPLETE_OUT=0
+_BASHUNIT_STATE_COUNTS_SNAPSHOT_OUT=0
+_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT=0
+
+##
+# Reads the counters and the exit code from the result of a test into the slots, and adds
+# them to no total. The one reader of these six fields that export_subshell_context writes.
+# A field that is not there is zero, and their order does not matter.
+# Arguments: $1 - the line with the result
+# Returns: 1 when the line is no result. This is a failed test: the exit code is 1 then,
+#          and every counter zero.
+##
+function bashunit::state::decode_counts() {
+  local line=$1 counters
+  _BASHUNIT_STATE_COUNTS_FAILED_OUT=0 _BASHUNIT_STATE_COUNTS_PASSED_OUT=0
+  _BASHUNIT_STATE_COUNTS_SKIPPED_OUT=0 _BASHUNIT_STATE_COUNTS_INCOMPLETE_OUT=0
+  _BASHUNIT_STATE_COUNTS_SNAPSHOT_OUT=0 _BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT=1
+
+  # The texts of the test come behind the counters. On Bash 3, it takes long to search in
+  # them. In front of the result, a test can have printed the one of another run.
+  while :; do
+    counters=${line%%"##TEST_HOOK_FAILURE="*}
+    line=${line:${#counters}}
+    case "$line" in *"##ASSERTIONS_FAILED="*) line=${line#"##"} ;; *) break ;; esac
+  done
+  case "$counters" in
+  "") _BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT=0 && return 0 ;;
+  *"##ASSERTIONS_"*) ;;
+  *) return 1 ;;
+  esac
+
+  local failed=${counters##*"##ASSERTIONS_FAILED="} passed=${counters##*"##ASSERTIONS_PASSED="}
+  local skipped=${counters##*"##ASSERTIONS_SKIPPED="} incomplete=${counters##*"##ASSERTIONS_INCOMPLETE="}
+  local snapshot=${counters##*"##ASSERTIONS_SNAPSHOT="} exit_code=${counters##*"##TEST_EXIT_CODE="}
+  failed=${failed%%"##"*} passed=${passed%%"##"*} skipped=${skipped%%"##"*}
+  incomplete=${incomplete%%"##"*} snapshot=${snapshot%%"##"*} exit_code=${exit_code%%"##"*}
+  # Any other text would be a fatal error in an arithmetic expression.
+  case "$failed$passed$skipped$incomplete$snapshot$exit_code" in *[!0-9]*) return 1 ;; esac
+
+  _BASHUNIT_STATE_COUNTS_FAILED_OUT=${failed:-0} _BASHUNIT_STATE_COUNTS_PASSED_OUT=${passed:-0}
+  _BASHUNIT_STATE_COUNTS_SKIPPED_OUT=${skipped:-0} _BASHUNIT_STATE_COUNTS_INCOMPLETE_OUT=${incomplete:-0}
+  _BASHUNIT_STATE_COUNTS_SNAPSHOT_OUT=${snapshot:-0} _BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT=${exit_code:-0}
+}
