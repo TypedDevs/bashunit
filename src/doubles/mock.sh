@@ -62,8 +62,8 @@ function bashunit::doubles::save_original() {
     return 0
   fi
   local original="" original_exported=false declaration
-  if declare -F -- "$command" >/dev/null 2>&1; then
-    original="$(declare -f -- "$command")"
+  if bashunit::helper::is_function "$command"; then
+    original="$(bashunit::helper::function_source "$command")"
     while IFS= read -r declaration; do
       if [ "${declaration##* }" = "$command" ]; then
         case "${declaration% *}" in *x*) original_exported=true ;; esac

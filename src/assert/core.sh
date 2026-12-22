@@ -20,42 +20,50 @@ function bashunit::assert::should_skip() {
   bashunit::env::is_stop_on_assertion_failure_enabled && ((_BASHUNIT_ASSERTION_FAILED_IN_TEST))
 }
 
-# Emits a machine-detectable assertion usage error. The runner strips the
-# prefix and reports the message through the existing Error channel.
-##
-# Emits a machine-detectable assertion usage error for an argument of the wrong
-# *shape*, as opposed to a missing one. Same prefix as usage_error, so the
-# runner strips it and reports through the existing Error channel.
-# Arguments: $1 - assertion name, $2 - the rest of the sentence
-##
-function bashunit::assert::usage_error_detail() {
-  local assertion=$1
-  local detail=$2
+# The file that takes the errors of the running hook, or of the test file while it
+# loads, or "test" in a test, which keeps its output open as descriptor 5.
+_BASHUNIT_ASSERT_OUTPUT=""
 
-  bashunit::assert::_mark_usage_line
-  printf 'bashunit: assertion usage error: %s %s\n' "$assertion" "$detail" >&2
+# Whether an error message ends up in the output of the test or hook, and not in
+# something that captures it. Compares descriptors: on macOS, a path and a descriptor
+# of the same file are on different devices.
+function bashunit::assert::prints_to_output() {
+  case "$_BASHUNIT_ASSERT_OUTPUT" in
+  "") return 1 ;;
+  test) [ /dev/fd/2 -ef /dev/fd/5 ] ;;
+  *) [ /dev/fd/2 -ef /dev/fd/6 ] 6<"$_BASHUNIT_ASSERT_OUTPUT" ;;
+  esac
 }
 
 _BASHUNIT_ASSERT_USAGE_MARKED=false
 
-# The first wrong use is what the test reports, so its line wins over an earlier
-# failure, and a later one changes nothing.
-function bashunit::assert::_mark_usage_line() {
-  [ "$_BASHUNIT_ASSERT_USAGE_MARKED" = false ] || return 0
-  _BASHUNIT_ASSERT_USAGE_MARKED=true
-  _BASHUNIT_TEST_FAILURE_LINE=""
-  bashunit::console_results::test_location_to_slot
+# Emits a machine-detectable assertion usage error for an argument of the wrong
+# *shape*, as opposed to a missing one. The runner strips the prefix and reports the
+# message through the existing Error channel.
+# Arguments: $1 - assertion name, $2 - the rest of the sentence
+function bashunit::assert::usage_error_detail() {
+  # The first wrong use is what the test reports, so its line wins over an earlier
+  # failure, and a later one changes nothing.
+  if [ "$_BASHUNIT_ASSERT_USAGE_MARKED" = false ]; then
+    _BASHUNIT_ASSERT_USAGE_MARKED=true
+    _BASHUNIT_TEST_FAILURE_LINE=""
+    bashunit::console_results::test_location_to_slot
+  fi
+  # The test may not have ended its last line, and the runner looks for the message
+  # at the start of a line: elsewhere, a text quotes it. What captures the message
+  # gets it as it is.
+  local line_end=""
+  if bashunit::assert::prints_to_output; then
+    line_end=$'\n'
+  fi
+  printf '%sbashunit: assertion usage error: %s %s\n' "$line_end" "$1" "$2" >&2
 }
 
+# The same for a missing argument.
+# Arguments: $1 - assertion name, $2 - number of arguments that it needs, $3 - their
+#            names, $4 - number of arguments that it got
 function bashunit::assert::usage_error() {
-  local assertion=$1
-  local required=$2
-  local signature=$3
-  local supplied=$4
-
-  bashunit::assert::_mark_usage_line
-  printf 'bashunit: assertion usage error: %s expects %s arguments (%s), got %s\n' \
-    "$assertion" "$required" "$signature" "$supplied" >&2
+  bashunit::assert::usage_error_detail "$1" "expects $2 arguments ($3), got $4"
 }
 
 _BASHUNIT_ASSERT_LABEL_OUT=""

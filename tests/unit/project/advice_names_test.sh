@@ -34,12 +34,13 @@ function _advised_identifiers() { # $1 = dir to scan
 
 # Those of them this tree does not define. Both definition styles count:
 # `bashunit::sgr()` is written without the `function` keyword, and requiring it
-# reported that one as missing -- the same trap as #1215.
+# reported that one as missing -- the same trap as #1215. A version gate (ADR-013)
+# indents its definitions.
 function _undefined_advised_identifiers() { # $1 = dir to scan
   local fn
   while IFS= read -r fn; do
     [ -z "$fn" ] && continue
-    if ! "$GREP" -rqE "^(function )?${fn}\(\)" "$1"; then
+    if ! "$GREP" -rqE "^(  )?(function )?${fn}\(\)" "$1"; then
       printf '%s\n' "$fn"
     fi
   done <<EOF

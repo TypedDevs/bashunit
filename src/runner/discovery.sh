@@ -14,6 +14,8 @@ function bashunit::runner::finish_loading_file() {
   if bashunit::env::file_code_failed_an_assertion; then
     _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=1
     printf "%s\n" "An assertion outside its functions failed." >>"$2"
+  elif [ -s "$2" ] && bashunit::runner::has_usage_error "$(<"$2")"; then
+    _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=1
   fi
   # stdout holds nothing but the list.
   if bashunit::env::is_list_enabled && [ -s "$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT" ]; then
@@ -435,15 +437,9 @@ function bashunit::runner::functions_for_script_to_slot() {
     return 0
   fi
 
-  # Resolve <name> <line> <file> in a capture subshell to preserve tracing.
-  # Disabling extdebug keeps tracing on Bash 3.0 through 4.3, but Bash 4.4+
-  # clears errtrace and functrace, which strict error tracing requires.
   local declarations
   # shellcheck disable=SC2086
-  declarations=$(
-    shopt -s extdebug
-    declare -F $all_fn_names 2>/dev/null
-  )
+  declarations=$(bashunit::helper::function_places "$script" $all_fn_names)
 
   # Keep the functions defined in this script, insertion-sorted by definition
   # line. Pure bash: the old `awk | sort | awk` pipeline cost three forks and

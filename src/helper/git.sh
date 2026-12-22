@@ -124,7 +124,7 @@ function bashunit::helper::git_changed_lines() {
   # Untracked (and not ignored): every line is new.
   if [ -f "$file" ] &&
     [ -n "$(git ls-files --others --exclude-standard -- "$file" 2>/dev/null)" ]; then
-    awk 'END { for (i = 1; i <= NR; i++) print i }' "$file"
+    awk 'END { for (i = 1; i <= NR; i++) print i }' <"$file"
   fi
 }
 

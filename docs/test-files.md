@@ -25,7 +25,7 @@ test_render_all_tests_passed_when_not_failed_tests() { ... }
 :::
 
 ::: tip
-All three Bash function forms are supported: `function name()`, `name()`, and `function name` without parentheses. Discovery uses the function name.
+All three Bash function forms are supported: `function name()`, `name()`, and `function name` without parentheses. Discovery uses the function name. After `test_`, it can have any character that Bash accepts, as in `test_año` or `test_with-dash`.
 :::
 
 ::: warning

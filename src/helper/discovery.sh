@@ -12,12 +12,8 @@ function bashunit::helper::check_duplicate_functions() {
 
   # Find duplicate definitions in one awk pass, including next-line braces.
   # Sort the usually small duplicate list inside awk for deterministic output.
-  local awk_program='
-    /^[[:space:]]*function[[:space:]]+test[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*(\(\)|\{|#|\(|$)/ ||
-    /^[[:space:]]*test[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*\(\)/ {
-      name = $0
-      sub(/^[[:space:]]*(function[[:space:]]+)?/, "", name)
-      sub(/[[:space:]({#].*/, "", name)
+  local awk_program="$_BASHUNIT_HELPER_AWK_DEFINED_NAME"'
+    /test/ && (name = defined_name($0)) ~ /^test[a-zA-Z_]/ {
       if (++seen[name] == 2) {
         dup[name] = 1
       }
@@ -393,20 +389,12 @@ function bashunit::helper::load_bench_files() {
 }
 
 
-# Arguments: $1 - function name
+# Arguments: $1 - function name, $2 - the file that defines it
 # Returns: line number of the function in the source file
 #
 function bashunit::helper::get_function_line_number() {
-  local fn_name=$1
-
-  # Enable extdebug only inside the subshell so the caller's setting is not
-  # clobbered. With extdebug, `declare -F` prints "<name> <line> <file>"; parse
-  # the line number with shell word-splitting instead of forking awk.
   local declaration
-  declaration=$(
-    shopt -s extdebug
-    declare -F "$fn_name"
-  )
+  declaration=$(bashunit::helper::function_places "${2:-}" "$1") || true
   declaration="${declaration#* }"
   echo "${declaration%% *}"
 }
@@ -475,24 +463,10 @@ function bashunit::helper::find_function_at_line() {
     return 1
   fi
 
-  # Find all test function definitions and their line numbers. In a UTF-8 locale,
-  # GNU grep and BSD sed reject a line with a byte that is not valid there.
-  local best_match=""
-  local best_line=0
-
-  local line_num content
-  while IFS=: read -r line_num content; do
-    # Extract function name from the line
-    local fn_name=""
-    local fn_pattern='^[[:space:]]*(function[[:space:]]+)?(test[a-zA-Z_][a-zA-Z0-9_]*)[[:space:]]*\(\).*'
-    fn_name=$(echo "$content" | env LC_ALL=C sed -nE "s/$fn_pattern/\2/p")
-
-    if [ -n "$fn_name" ] && [ "$line_num" -le "$target_line" ] && [ "$line_num" -gt "$best_line" ]; then
-      best_match="$fn_name"
-      best_line="$line_num"
-    fi
-  done < <(env LC_ALL=C grep -n -E \
-    '^[[:space:]]*(function[[:space:]]+)?test[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*\(\)' "$file")
-
-  echo "$best_match"
+  bashunit::helper::scan_script "$_BASHUNIT_HELPER_AWK_DEFINED_NAME"'
+    NR > '"$target_line"' { exit }
+    /test/ && (name = defined_name($0)) ~ /^test[a-zA-Z_]/ { best = name }
+    END { print best }
+  ' "$file"
+  printf '%s\n' "$_BASHUNIT_HELPER_SCAN_OUT"
 }

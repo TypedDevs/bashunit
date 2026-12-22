@@ -49,7 +49,7 @@ function bashunit::helper::build_tags_map() {
   # Scan contiguous tag comments immediately above each function once. Tags
   # accumulate nearest first. Blank or non-comment lines break the association.
   # other comments keep it open. Recognize function test_x and test_x() forms.
-  bashunit::helper::scan_script '
+  bashunit::helper::scan_script "$_BASHUNIT_HELPER_AWK_DEFINED_NAME"'
     # An uninitialised awk variable used as a subscript is the empty string,
     # not 0, so the first function would land in order[""] and be unreachable
     # from the numeric loop in END.
@@ -72,11 +72,7 @@ function bashunit::helper::build_tags_map() {
       next
     }
     /^[[:space:]]*#/ { next }
-    /^[[:space:]]*function[[:space:]]+[A-Za-z_][A-Za-z0-9_:]*[[:space:]]*(\(\)|\{|#|\(|$)/ ||
-    /^[[:space:]]*[A-Za-z_][A-Za-z0-9_:]*[[:space:]]*\(\)/ {
-      fn = $0
-      sub(/^[[:space:]]*(function[[:space:]]+)?/, "", fn)
-      sub(/[[:space:]({#].*/, "", fn)
+    (fn = defined_name($0)) != "" {
       # Buffered rather than printed here so a `# @tags` line placed below the
       # functions still applies to them (single pass, order preserved).
       order[n] = fn
