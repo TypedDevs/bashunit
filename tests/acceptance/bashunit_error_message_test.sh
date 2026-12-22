@@ -250,6 +250,22 @@ function provide_failing_hooks() {
   bashunit::data_set tear_down_after_script "Tear down after script"
 }
 
+# The last line can end without a newline, and set_up does not keep tear_down from running.
+# @data_provider provide_failing_hooks
+function test_the_message_of_a_failed_hook_shows_once() {
+  _file a_test.sh "function $1() {" '  echo "Starting"' '  printf "Cannot reach the database"' '  return 1' '}' \
+    'function test_with_hook_message() { assert_same 1 1; }'
+  if [ "$1" = set_up ]; then
+    printf 'function tear_down() { echo "Stopping"; }\n' >>"$DIR/a_test.sh"
+  fi
+
+  _run --no-parallel a_test.sh
+
+  assert_contains "✗ Error: $2"$'\n    Starting\n    Cannot reach the database\n    at a_test.sh:1\n' "$OUTPUT"
+  # Once in the list and once in the summary.
+  assert_same 2 "$(printf '%s\n' "$OUTPUT" | grep -c "Cannot reach the database")"
+}
+
 function test_a_file_hook_that_exits_says_so() {
   _file a_test.sh 'function tear_down_after_script() {' '  read -r _ <missing || true' '  exit 3' '}' \
     'function test_with_exit() { assert_same 1 1; }'

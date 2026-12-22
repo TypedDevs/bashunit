@@ -175,6 +175,29 @@ function bashunit::runner::hook_output_path() {
   _BASHUNIT_RUNNER_HOOK_FILE="${_BASHUNIT_RUN_OUTPUT_DIR}/hook_${slot}"
 }
 
+_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT=""
+
+# Writes what a hook printed into the slot, without the blank lines around it.
+# Arguments: $1 - the file with the output
+function bashunit::runner::read_hook_output_to_slot() {
+  _BASHUNIT_RUNNER_HOOK_OUTPUT_OUT=""
+  [ -f "$1" ] || return 0
+
+  local line count=0 lines
+  lines=()
+  # `read` fails for a last line without a newline, but it has read the line.
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -n "$line" ] || [ "$count" -gt 0 ] || continue
+    lines[count]=$line
+    count=$((count + 1))
+  done <"$1"
+
+  # Joined once: appending the lines one by one is slow on Bash 3.
+  local IFS=$'\n'
+  bashunit::str::trim_newlines_to_slot "${lines[*]-}"
+  _BASHUNIT_RUNNER_HOOK_OUTPUT_OUT=$_BASHUNIT_STR_TRIMMED_OUT
+}
+
 function bashunit::runner::execute_file_hook() {
   local hook_name="$1"
   local test_file="$2"
@@ -182,9 +205,7 @@ function bashunit::runner::execute_file_hook() {
 
   declare -F "$hook_name" >/dev/null 2>&1 || return 0
 
-  local hook_output=""
-  local status=0
-  local hook_output_file
+  local hook_output status=0 hook_output_file
   bashunit::runner::hook_output_path "$hook_name"
   hook_output_file=$_BASHUNIT_RUNNER_HOOK_FILE
 
@@ -232,13 +253,8 @@ function bashunit::runner::execute_file_hook() {
   trap - ERR
   set +Eeu +o pipefail
 
-  if [ -f "$hook_output_file" ]; then
-    hook_output=""
-    local line
-    while IFS= read -r line; do
-      [ -z "$hook_output" ] && hook_output="$line" || hook_output="$hook_output"$'\n'"$line"
-    done <"$hook_output_file"
-  fi
+  bashunit::runner::read_hook_output_to_slot "$hook_output_file"
+  hook_output=$_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT
 
   if [ $status -ne 0 ]; then
     bashunit::runner::record_file_hook_failure "$hook_name" "$test_file" "$hook_output" "$status" "$render_header"
@@ -314,9 +330,7 @@ function bashunit::runner::execute_test_hook() {
 
   declare -F "$hook_name" >/dev/null 2>&1 || return 0
 
-  local hook_output=""
-  local status=0
-  local hook_output_file
+  local hook_output status=0 hook_output_file
   bashunit::runner::hook_output_path "$hook_name"
   hook_output_file=$_BASHUNIT_RUNNER_HOOK_FILE
 
@@ -356,13 +370,8 @@ function bashunit::runner::execute_test_hook() {
   trap - ERR
   set +Eu +o pipefail
 
-  if [ -f "$hook_output_file" ]; then
-    hook_output=""
-    local line
-    while IFS= read -r line; do
-      [ -z "$hook_output" ] && hook_output="$line" || hook_output="$hook_output"$'\n'"$line"
-    done <"$hook_output_file"
-  fi
+  bashunit::runner::read_hook_output_to_slot "$hook_output_file"
+  hook_output=$_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT
 
   if [ $status -ne 0 ]; then
     local message="$hook_output"

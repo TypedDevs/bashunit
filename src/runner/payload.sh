@@ -143,7 +143,8 @@ function bashunit::runner::is_simple_progress_output() {
 # Prints the output of a test without the assertion failures in it and without
 # blank lines at the end. Each line of a failure stands for one line of the output,
 # so an equal line that the test printed itself stays.
-# Arguments: $1 - the output, $2 - the failures as the console shows them
+# Arguments: $1 - the output, $2 - the failures as the console shows them, or the
+#            message of a hook that failed
 function bashunit::runner::extract_assertion_runtime_output() {
   local line failures next=0 last=0
   failures=()

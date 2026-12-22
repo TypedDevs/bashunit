@@ -198,13 +198,8 @@ EOF
 
   # Joined once: appending the lines one by one is slow on Bash 3.
   local IFS=$'\n'
-  _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT="${lines[*]-}"
-  while :; do
-    case "$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT" in
-    *$'\n') _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT=${_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT%$'\n'} ;;
-    *) break ;;
-    esac
-  done
+  bashunit::str::trim_newlines_to_slot "${lines[*]-}"
+  _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT=$_BASHUNIT_STR_TRIMMED_OUT
 }
 
 # Splits one line, "<lead><file>: <context: >line <n>: <text>". The lead is what the
@@ -309,10 +304,10 @@ function bashunit::runner::locate_hook_error() {
 
   _BASHUNIT_RUNNER_ERROR_TEXT_OUT=$1
   _BASHUNIT_RUNNER_ERROR_LOCATION_OUT=""
-  _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT=${2%"$1"}
-  case "$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT" in
-  *$'\n') _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT=${_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT%$'\n'} ;;
-  esac
+  _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT=""
+  if [ "$1" != "$2" ]; then
+    _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT="$(bashunit::runner::extract_assertion_runtime_output "$2" "$1")"
+  fi
 }
 
 ##
