@@ -71,6 +71,14 @@ function test_a_lost_result_without_a_failed_assertion_is_risky() {
 }
 
 # @data_provider provide_runs
+function test_a_lost_result_names_the_exit_status() {
+  _run_body "exec sh -c 'exit 4'" : "$@"
+
+  assert_same "1 Tests: 1 failed, 1 total" "$STATUS ${TOTALS/0 passed, /}"
+  assert_contains "The test ended with exit status 4 and without a result." "$OUTPUT"
+}
+
+# @data_provider provide_runs
 function test_an_exit_in_tear_down_keeps_the_result() {
   _run_body "assert_same expected actual" "exit 0" "$@"
   assert_same "1 Tests: 1 failed, 1 total" "$STATUS ${TOTALS/0 passed, /}"

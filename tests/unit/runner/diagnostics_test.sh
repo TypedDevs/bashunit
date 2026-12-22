@@ -37,6 +37,8 @@ function provide_words_that_are_no_diagnostic() {
   bashunit::data_set "process: killed"
   bashunit::data_set "expected a segmentation fault"
   bashunit::data_set "cannot allocate memory is what the user sees"
+  bashunit::data_set "ls: config.json: No such file or directory"
+  bashunit::data_set "./deploy.sh: Permission denied"
 }
 
 # The message is one line because it is *one line of the capture* -- the
@@ -153,4 +155,55 @@ f_test.sh: line 4: nope: command not found"
   bashunit::runner::detect_runtime_error "$input"
 
   assert_same "line 4: nope: command not found" "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+}
+
+# The formats of Japanese, Chinese and French, where the builtins of Bash write the
+# line number in another way than the shell itself.
+# @data_provider provide_translated_errors
+function test_detect_runtime_error_matches_a_translated_error() {
+  local _BASHUNIT_RUNNER_LINE_WORD=$1 _BASHUNIT_RUNNER_LINE_BEFORE=$2 _BASHUNIT_RUNNER_LINE_AFTER=$3
+  local _BASHUNIT_RUNNER_TRANSLATED_ERRORS
+  _BASHUNIT_RUNNER_TRANSLATED_ERRORS=("$4")
+
+  bashunit::runner::detect_runtime_error "$5"
+  assert_not_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+
+  bashunit::runner::detect_runtime_error "$4"
+  assert_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+}
+
+function provide_translated_errors() {
+  local ja="コマンドが見つかりません" zh="没有那个文件或目录" fr="commande introuvable"
+  bashunit::data_set " 行 " "" " 行: " "$ja" "x.sh: 行 1: foo: $ja"
+  bashunit::data_set " 行 " "" " 行: " "$ja" "x.sh: 1 行: cd: foo: $ja"
+  bashunit::data_set " 行 " "第 " " 行：" "$zh" "x.sh: 行 1: foo: $zh"
+  bashunit::data_set " 行 " "第 " " 行：" "$zh" "x.sh: 第 1 行： cd: foo: $zh"
+  bashunit::data_set " ligne " "ligne " " : " "$fr" "x.sh: ligne 1 : foo : $fr"
+}
+
+# On old Bash versions, a pattern that starts with the number looked at the rest of
+# the output again for every number in it.
+function test_detect_runtime_error_is_fast_for_a_large_output() {
+  local _BASHUNIT_RUNNER_LINE_WORD=" 行 " _BASHUNIT_RUNNER_LINE_BEFORE="" _BASHUNIT_RUNNER_LINE_AFTER=" 行: "
+  local output="count: 5 items ok, line 12 of 99: done"
+  local _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    output="$output"$'\n'"$output"
+  done
+  local SECONDS=0
+
+  bashunit::runner::detect_runtime_error "$output"
+
+  assert_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+  assert_less_than 5 "$SECONDS"
+}
+
+function test_detect_runtime_error_ignores_only_the_warning_about_a_language() {
+  local missing="No such file or directory"
+
+  bashunit::runner::detect_runtime_error "x.sh: line 1: warning: setlocale: LC_ALL: cannot change locale (xx): $missing"
+  assert_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+
+  bashunit::runner::detect_runtime_error "setlocale_test.sh: line 3: /locale/es/LC_MESSAGES/app.mo: $missing"
+  assert_not_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
 }

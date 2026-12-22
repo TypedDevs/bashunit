@@ -134,7 +134,8 @@ function test_secure_temp_root_creates_a_private_directory() {
 function test_secure_temp_root_accepts_an_existing_directory_of_the_user() {
   local root
   root="$(bashunit::temp_dir)/root"
-  mkdir "$root"
+  # With umask 002, the default of many Linux users, others could write to it.
+  mkdir -m 755 "$root"
 
   local status=0
   bashunit::env::secure_temp_root "$root" || status=$?
