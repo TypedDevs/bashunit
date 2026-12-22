@@ -157,7 +157,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
 fi
 ```
 
-To leave a test file early without an error, use `return`. The `bashunit::skip_*` helpers also call `exit`, so call them inside a test.
+To leave a test file early without an error, use `return`. A run that finds no tests at all still fails, so if no other file runs, skip each test instead. The `bashunit::skip_*` helpers also call `exit`, so call them inside a test.
 
 `tear_down_after_script` does not run after an `exit` in `set_up_before_script`. Release what the hook acquired before you call it.
 

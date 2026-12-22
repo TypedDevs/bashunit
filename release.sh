@@ -794,6 +794,7 @@ function release::generate_release_notes() {
   # Extract content from the latest version header (first ## [) until the next version header
   # Transform changelog sections to release format with emojis
   awk '/^## \[/{if(found) exit; found=1; next} found' CHANGELOG.md |
+    sed 's/^### Breaking changes$/## ⚠️ Breaking changes/' |
     sed 's/^### Added$/## ✨ Improvements/' |
     sed 's/^### Changed$/## 🛠️ Changes/' |
     sed 's/^### Fixed$/## 🐛 Bug Fixes/' |

@@ -7,6 +7,9 @@
 
 ## [0.30.0](https://github.com/TypedDevs/bashunit/compare/0.29.0...0.30.0) - 2025-12-14
 
+### Breaking changes
+- Renamed flag
+
 ### Added
 - New feature one
 - New feature two
