@@ -134,6 +134,13 @@ case "${1:-}" in
     ;;
 esac
 
+case "$_SUBCOMMAND" in
+  test | bench | watch)
+    bashunit::main::split_option_values "$@"
+    set -- ${_BASHUNIT_MAIN_ARGUMENTS_OUT[@]+"${_BASHUNIT_MAIN_ARGUMENTS_OUT[@]}"}
+    ;;
+esac
+
 # Route to subcommand handler
 case "$_SUBCOMMAND" in
   test) bashunit::main::cmd_test "$@" ;;

@@ -47,6 +47,8 @@ These problems were already there, but the run could end with exit code 0.
 
 ### Added
 
+- An error about a name that does not exist suggests the one that was meant, for example `assert_equal: command not found, did you mean 'assert_equals'?`. In tests, this covers assertions, also the ones of bats-assert and shunit2, the helpers of bashunit, functions of your project and data providers. On the command line, it covers options, paths, subcommands and `bashunit assert` (#1571)
+- Long options also take their value behind `=`, as in `--filter=login` (#1571)
 - A run ends with a list of functions that look like a test or a hook but do not run, such as `testLogin` or `setUp`, with the name that works. A run was green without them (#1569)
 - `--id path::function` runs one exact test function. Failure summaries print a rerun command to copy, and JSON discovery and results include the ID. `bashunit watch --id` reruns the test after each edit, even after a failure (#1489)
 - `--list` and `--dry-run` print JSON with `--output json` (#1490)

@@ -69,7 +69,10 @@ function bashunit::main::cmd_doc() {
   if [ -n "$rendered" ]; then
     printf '%s\n' "$rendered"
   elif [ -z "$_BASHUNIT_DOC_CUSTOM_FNS_OUT" ]; then
-    printf "No assertion matches '%s'.\n" "$filter"
+    local closest end="."
+    closest=$(bashunit::suggest::closest_assertion "$filter")
+    [ -z "$closest" ] || end=", did you mean '$closest'?"
+    printf "No assertion matches '%s'%s\n" "$filter" "$end"
     printf 'Run `bashunit doc` without a filter to list them all.\n'
   fi
 

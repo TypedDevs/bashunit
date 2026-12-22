@@ -50,6 +50,18 @@ function test_coverage_report_paths_fail_before_any_test_runs() {
   assert_file_not_exists "$dir/ran"
 }
 
+# The path of the run is behind the empty value, and it must not get the report.
+function test_an_empty_report_path_means_the_default_one() {
+  local dir output
+  dir="$(_coverage_path_project)"
+
+  output=$(_run_coverage_path_project "$dir" --coverage-report-html= --coverage-report=)
+
+  assert_contains "Coverage report written to: coverage/lcov.info" "$output"
+  assert_file_exists "$dir/coverage/html/index.html"
+  assert_contains "Tests:      1 passed, 1 total" "$output"
+}
+
 function provide_late_coverage_write_failures() {
   bashunit::data_set --coverage-report lcov.info lcov.info 'Coverage report'
   bashunit::data_set --coverage-report-html html html/index.html 'Coverage HTML report'

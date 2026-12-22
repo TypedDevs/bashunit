@@ -56,6 +56,9 @@ function bashunit::runner::report_unusable_provider() {
     reason="data provider '$provider' produced no data, so the test never ran"
   else
     reason="data provider '$provider' is not defined, so the test never ran"
+    local closest
+    closest=$(bashunit::suggest::closest_function "$provider")
+    [ -z "$closest" ] || reason="$reason. Did you mean '$closest'?"
   fi
 
   bashunit::runner::report_provider_error "$test_file" "$fn_name" "$reason"

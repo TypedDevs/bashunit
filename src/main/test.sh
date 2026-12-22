@@ -188,6 +188,39 @@ function bashunit::main::parse_test_options() {
   done
 }
 
+_BASHUNIT_MAIN_OPTION_VALUE_OUT=""
+
+# Writes the value of an option that also works without one into the slot, and how many
+# arguments it takes. Behind a space, what looks like an option is no value.
+# Arguments: $1 - the option, maybe with "=<value>", $2 - the argument behind it
+function bashunit::main::optional_value_to_slot() {
+  _BASHUNIT_MAIN_OPTION_VALUE_OUT=""
+  _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=1
+  case "$1" in
+  *=*)
+    _BASHUNIT_MAIN_OPTION_VALUE_OUT=${1#*=}
+    return 0
+    ;;
+  esac
+  case "${2:-}" in
+  '' | -*) ;;
+  *)
+    _BASHUNIT_MAIN_OPTION_VALUE_OUT=$2
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+    ;;
+  esac
+}
+
+# Like optional_value_to_slot, but an existing path behind a space is the path of the
+# run. A ref or a log with the name of a file has to be written behind the "=".
+function bashunit::main::optional_value_no_path_to_slot() {
+  bashunit::main::optional_value_to_slot "$@"
+  if [ "$_BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT" -eq 2 ] && [ -e "$2" ]; then
+    _BASHUNIT_MAIN_OPTION_VALUE_OUT=""
+    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=1
+  fi
+}
+
 # Strip the export attribute so nested bashunit runs cannot inherit run-mode flags.
 # This also clears the attribute set by an allexport load of an env file.
 # Updates the caller's assertion name and test selection filters.
@@ -256,17 +289,13 @@ function bashunit::main::parse_test_selection_option() {
     BASHUNIT_RERUN_FAILED=true
     export -n BASHUNIT_RERUN_FAILED
     ;;
-  --changed)
+  --changed | --changed=*)
     BASHUNIT_CHANGED=true
     export -n BASHUNIT_CHANGED
-    # The ref is optional, so $2 is only taken when it cannot be the run's path
-    # argument: an existing path there is a path, never a ref. A ref that also
-    # names a file on disk has to be written as `--changed ./main` or set
-    # through BASHUNIT_CHANGED_REF.
-    if [ -n "${2:-}" ] && [ "${2#-}" = "${2:-}" ] && [ ! -e "$2" ]; then
-      BASHUNIT_CHANGED_REF="$2"
+    bashunit::main::optional_value_no_path_to_slot "$@"
+    if [ -n "$_BASHUNIT_MAIN_OPTION_VALUE_OUT" ]; then
+      BASHUNIT_CHANGED_REF=$_BASHUNIT_MAIN_OPTION_VALUE_OUT
       export -n BASHUNIT_CHANGED_REF
-      _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
     fi
     ;;
   *) _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=0 ;;
@@ -385,11 +414,10 @@ function bashunit::main::parse_test_console_option() {
     export -n BASHUNIT_OUTPUT_FORMAT
     _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
     ;;
-  --debug)
-    local output_file="${2:-}"
-    if [ -n "$output_file" ] && [ "${output_file:0:1}" != "-" ] && [ ! -e "$output_file" ]; then
-      exec >"$output_file" 2>&1
-      _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
+  --debug | --debug=*)
+    bashunit::main::optional_value_no_path_to_slot "$@"
+    if [ -n "$_BASHUNIT_MAIN_OPTION_VALUE_OUT" ]; then
+      exec >"$_BASHUNIT_MAIN_OPTION_VALUE_OUT" 2>&1
     fi
     set -x
     ;;
@@ -563,20 +591,10 @@ function bashunit::main::parse_test_coverage_option() {
     BASHUNIT_COVERAGE_EXCLUDE="$2"
     _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
     ;;
-  --coverage-report)
-    # The value is optional, matching --coverage-report-html below and the
-    # `[file]` notation the docs use. Reading "$2" unconditionally aborted the
-    # run with `$2: unbound variable`, or took a following flag as the path.
+  --coverage-report | --coverage-report=*)
+    bashunit::main::optional_value_to_slot "$@"
     # shellcheck disable=SC2034
-    case "${2:-}" in
-    '' | -*)
-      BASHUNIT_COVERAGE_REPORT="$_BASHUNIT_DEFAULT_COVERAGE_REPORT"
-      ;;
-    *)
-      BASHUNIT_COVERAGE_REPORT="$2"
-      _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
-      ;;
-    esac
+    BASHUNIT_COVERAGE_REPORT=${_BASHUNIT_MAIN_OPTION_VALUE_OUT:-$_BASHUNIT_DEFAULT_COVERAGE_REPORT}
     _bashunit_coverage_opt_set=true
     ;;
   --coverage-min)
@@ -597,40 +615,16 @@ function bashunit::main::parse_test_coverage_option() {
     # shellcheck disable=SC2034
     BASHUNIT_COVERAGE_REPORT=""
     ;;
-  --coverage-report-html)
+  --coverage-report-html | --coverage-report-html=*)
+    bashunit::main::optional_value_to_slot "$@"
     # shellcheck disable=SC2034
-    # Use default if no value provided or next arg is a flag
-    if [ -z "${2:-}" ]; then
-      BASHUNIT_COVERAGE_REPORT_HTML="coverage/html"
-    else
-      case "${2:-}" in
-      -*)
-        BASHUNIT_COVERAGE_REPORT_HTML="coverage/html"
-        ;;
-      *)
-        BASHUNIT_COVERAGE_REPORT_HTML="$2"
-        _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
-        ;;
-      esac
-    fi
+    BASHUNIT_COVERAGE_REPORT_HTML=${_BASHUNIT_MAIN_OPTION_VALUE_OUT:-coverage/html}
     _bashunit_coverage_opt_set=true
     ;;
-  --coverage-report-cobertura)
+  --coverage-report-cobertura | --coverage-report-cobertura=*)
+    bashunit::main::optional_value_to_slot "$@"
     # shellcheck disable=SC2034
-    # Use default if no value provided or next arg is a flag
-    if [ -z "${2:-}" ]; then
-      BASHUNIT_COVERAGE_REPORT_COBERTURA="coverage/cobertura.xml"
-    else
-      case "${2:-}" in
-      -*)
-        BASHUNIT_COVERAGE_REPORT_COBERTURA="coverage/cobertura.xml"
-        ;;
-      *)
-        BASHUNIT_COVERAGE_REPORT_COBERTURA="$2"
-        _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
-        ;;
-      esac
-    fi
+    BASHUNIT_COVERAGE_REPORT_COBERTURA=${_BASHUNIT_MAIN_OPTION_VALUE_OUT:-coverage/cobertura.xml}
     _bashunit_coverage_opt_set=true
     ;;
   *) _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=0 ;;
