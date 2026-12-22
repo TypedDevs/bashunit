@@ -2,10 +2,11 @@
 
 # shellcheck disable=SC2034
 
-# Keep the scratch base per user without TMPDIR, so another account cannot
-# own the shared directory or redirect this user's files.
+# Keep the scratch base per user, so another account cannot own the shared
+# directory or redirect this user's files. TMPDIR can be shared as well, and
+# older versions leave a "bashunit" there that the umask may have opened to others.
 function bashunit::env::default_temp_root() {
-  _BASHUNIT_ENV_TEMP_ROOT_OUT="${TMPDIR:-/tmp/bashunit-${EUID:-0}}"
+  _BASHUNIT_ENV_TEMP_ROOT_OUT="${TMPDIR:-/tmp}/bashunit-${EUID:-0}"
 }
 
 # Git Bash does not enforce Unix ownership or permissions.
@@ -116,12 +117,7 @@ function bashunit::env::create_scratch_dirs() {
   done
 }
 
-# A TMPDIR shared between accounts (TMPDIR=/tmp in some CI images) has the same
-# problem one level down, so the bashunit directory is checked either way.
-if [ -z "${TMPDIR:-}" ]; then
-  bashunit::env::secure_temp_root "$_BASHUNIT_TEMP_ROOT" || exit 1
-fi
-bashunit::env::secure_temp_root "$_BASHUNIT_TEMP_ROOT/bashunit" || exit 1
+bashunit::env::secure_temp_root "$_BASHUNIT_TEMP_ROOT" || exit 1
 bashunit::env::create_scratch_dirs "$_BASHUNIT_RUN_OUTPUT_DIR" "$BASHUNIT_TEMP_DIR" || exit 1
 
 # Restore missing scratch storage before redirecting, so redirect failures

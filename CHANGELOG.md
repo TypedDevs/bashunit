@@ -97,7 +97,7 @@ Bash 3.0 reports a failing command as a success while `pipefail` is on, and bash
 
 ### Security
 
-- Without `TMPDIR`, each user gets a private `/tmp/bashunit-<uid>` instead of the shared `/tmp/bashunit`. Scratch directories that are symlinks, or owned or writable by another user, are rejected, including under a shared `TMPDIR` (#1471)
+- Each user gets a private scratch directory, `bashunit-<uid>` in `TMPDIR` or `/tmp`, instead of the shared `bashunit`. It is rejected when it is a symlink, or owned or writable by another user (#1471)
 - `upgrade` verifies the release checksum before replacing the binary, with the same `BASHUNIT_VERIFY_CHECKSUM` rules as `install.sh` (#1472)
 
 ## [0.53.0](https://github.com/TypedDevs/bashunit/compare/0.52.0...0.53.0) - 2026-11-08

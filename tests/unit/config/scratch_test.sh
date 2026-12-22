@@ -199,9 +199,26 @@ function test_default_temp_root_is_per_user_without_tmpdir() {
   assert_same "/tmp/bashunit-$EUID" "$_BASHUNIT_ENV_TEMP_ROOT_OUT"
 }
 
-function test_default_temp_root_follows_tmpdir() {
+function test_default_temp_root_is_per_user_in_tmpdir() {
   TMPDIR=/some/where bashunit::env::default_temp_root
-  assert_same "/some/where" "$_BASHUNIT_ENV_TEMP_ROOT_OUT"
+  assert_same "/some/where/bashunit-$EUID" "$_BASHUNIT_ENV_TEMP_ROOT_OUT"
+}
+
+# Versions before 0.54.0 create "bashunit" in TMPDIR with the umask of the user.
+function test_a_scratch_directory_of_an_older_version_does_not_stop_the_run() {
+  local base mode status
+  base="$(bashunit::temp_dir)"
+  printf '%s\n' 'function test_old_scratch() { assert_file_exists "$(bashunit::temp_file)"; }' >"$base/check_test.sh"
+
+  for mode in 755 775 777; do
+    mkdir -p "$base/$mode/bashunit"
+    chmod "$mode" "$base/$mode/bashunit"
+    status=0
+    TMPDIR="$base/$mode" bash ./bashunit --skip-env-file "$base/check_test.sh" >/dev/null 2>&1 || status=$?
+
+    assert_same "$mode: 0" "$mode: $status"
+    assert_empty "$(ls -A "$base/$mode/bashunit")"
+  done
 }
 
 function test_secure_temp_root_refuses_writable_existing_roots_with_linked_children() {
@@ -214,10 +231,9 @@ function test_secure_temp_root_refuses_writable_existing_roots_with_linked_child
   printf '%s\n' 'function test_scratch_redirect_1471() { bashunit::temp_file; }' >"$base/check_test.sh"
 
   for mode in 775 777; do
-    mkdir -p "$base/$mode/bashunit"
-    chmod "$mode" "$base/$mode/bashunit"
-    ln -s "$base/elsewhere" "$base/$mode/bashunit/tmp"
-    ln -s "$base/elsewhere" "$base/$mode/bashunit/run"
+    mkdir -p "$base/$mode/bashunit-$EUID"
+    chmod "$mode" "$base/$mode/bashunit-$EUID"
+    ln -s "$base/elsewhere" "$base/$mode/bashunit-$EUID/bashunit"
     status=0
     output="$(TMPDIR="$base/$mode" bash ./bashunit "$base/check_test.sh" 2>&1)" || status=$?
 
