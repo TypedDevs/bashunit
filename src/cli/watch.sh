@@ -18,6 +18,28 @@ function bashunit::watch::is_available() {
   fi
 }
 
+# The files and folders in which a change starts the next run.
+_BASHUNIT_WATCH_PATHS=()
+
+# Arguments: $1 - a path of the run, such as tests, a_test.sh::test_one or a_test.sh:12
+function bashunit::watch::add_path() {
+  bashunit::helper::parse_file_path_filter "$1"
+  local path=$_BASHUNIT_HELPER_PARSED_PATH_OUT
+  # A pattern can match more files later, so watch their folder.
+  case "$path" in
+  *"*"*)
+    path=${path%%"*"*}
+    case "$path" in
+    */*) path=${path%/*}/ ;;
+    *) path=. ;;
+    esac
+    ;;
+  esac
+  _BASHUNIT_WATCH_PATHS[${#_BASHUNIT_WATCH_PATHS[@]}]=$path
+}
+
+# Watches _BASHUNIT_WATCH_PATHS, or the path of the run when there are none, and src.
+# Arguments: $1 - a path of the run, $@ - more paths and the options of the run
 function bashunit::watch::run() {
   local path="${1:-.}"
   shift
@@ -26,21 +48,29 @@ function bashunit::watch::run() {
   local extra_args
   extra_args=("$@")
 
+  if [ "${#_BASHUNIT_WATCH_PATHS[@]}" -eq 0 ]; then
+    _BASHUNIT_WATCH_PATHS=("$path")
+  fi
+  # The tests are about this code. `bashunit test --watch` includes it as well.
+  if [ -d src ]; then
+    _BASHUNIT_WATCH_PATHS[${#_BASHUNIT_WATCH_PATHS[@]}]=src
+  fi
+
   local tool
   tool=$(bashunit::watch::is_available)
 
   if [ "$tool" = "polling" ]; then
-    bashunit::watch::_print_polling_notice "$path"
+    bashunit::watch::_print_polling_notice "${_BASHUNIT_WATCH_PATHS[*]}"
   else
     printf "%sbashunit --watch%s  watching: %s\n\n" \
-      "${_BASHUNIT_COLOR_PASSED}" "${_BASHUNIT_COLOR_DEFAULT}" "$path"
+      "${_BASHUNIT_COLOR_PASSED}" "${_BASHUNIT_COLOR_DEFAULT}" "${_BASHUNIT_WATCH_PATHS[*]}"
   fi
 
   # Run once immediately before entering the watch loop
   bashunit::watch::run_tests "$path" "${extra_args[@]+"${extra_args[@]}"}"
 
   while true; do
-    bashunit::watch::wait_for_change "$tool" "$path"
+    bashunit::watch::wait_for_change "$tool" "${_BASHUNIT_WATCH_PATHS[@]}"
     printf "\n%s[change detected — re-running tests]%s\n\n" \
       "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
     bashunit::watch::run_tests "$path" "${extra_args[@]+"${extra_args[@]}"}"
@@ -81,23 +111,34 @@ function bashunit::watch::_print_polling_notice() {
   printf "    macOS:  brew install fswatch\n\n"
 }
 
-# Lists modified shell files, or the explicitly watched file.
-# Non-empty output means a rerun is due. `find -newer` is POSIX and avoids the
-# GNU/BSD `stat` flag divergence.
+# Lists the shell files that changed in a folder, and any other file that is watched by
+# its name. Non-empty output means a rerun is due. `find -newer` is POSIX and avoids
+# the GNU/BSD `stat` flag divergence.
+# Arguments: $1 - a file from the start of the wait, $@ - files and folders
 function bashunit::watch::_poll_changes() {
-  local sentinel="$1"
-  local path="$2"
-  if [ -f "$path" ]; then
-    find "$path" -newer "$sentinel" -print 2>/dev/null
-  else
-    find "$path" -name '*.sh' -newer "$sentinel" -print 2>/dev/null
-  fi
+  local sentinel="$1" path
+  shift
+  for path in "$@"; do
+    if [ -f "$path" ]; then
+      find "$path" -newer "$sentinel" -print 2>/dev/null
+    else
+      find "$path" -name '*.sh' -newer "$sentinel" -print 2>/dev/null
+    fi
+  done
 }
 
+# Arguments: $1 - the tool, $@ - files and folders
 function bashunit::watch::wait_for_change() {
-  local tool="$1"
-  local path="$2"
+  local tool="$1" path only_shell_files=true
+  shift
   local -a filters=()
+  # The tools have one filter for all paths, which would also hide a file like this.
+  for path in "$@"; do
+    case "$path" in
+    *.sh) ;;
+    *) [ ! -f "$path" ] || only_shell_files=false ;;
+    esac
+  done
 
   case "$tool" in
   polling)
@@ -106,13 +147,13 @@ function bashunit::watch::wait_for_change() {
     while true; do
       : >"$sentinel"
       sleep "${BASHUNIT_WATCH_INTERVAL:-2}"
-      if [ -n "$(bashunit::watch::_poll_changes "$sentinel" "$path")" ]; then
+      if [ -n "$(bashunit::watch::_poll_changes "$sentinel" "$@")" ]; then
         return 0
       fi
     done
     ;;
   inotifywait)
-    if [ ! -f "$path" ]; then
+    if [ "$only_shell_files" = true ]; then
       filters=(--include '.*\.sh$')
     fi
     inotifywait \
@@ -120,10 +161,10 @@ function bashunit::watch::wait_for_change() {
       --recursive \
       --event modify,create,delete,move \
       "${filters[@]+"${filters[@]}"}" \
-      "$path" 2>/dev/null
+      "$@" 2>/dev/null
     ;;
   fswatch)
-    if [ ! -f "$path" ]; then
+    if [ "$only_shell_files" = true ]; then
       filters=(--include='.*\.sh$' --exclude='.*')
     fi
     # fswatch outputs one line per event; we only need the first one
@@ -131,7 +172,7 @@ function bashunit::watch::wait_for_change() {
       --recursive \
       "${filters[@]+"${filters[@]}"}" \
       --one-event \
-      "$path" 2>/dev/null
+      "$@" 2>/dev/null
     ;;
   esac
 }

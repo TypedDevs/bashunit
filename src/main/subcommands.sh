@@ -129,6 +129,7 @@ function bashunit::main::cmd_watch() {
       fi
       ;;
     *)
+      bashunit::watch::add_path "$1"
       if [ -z "$path" ]; then
         path="$1"
       else
