@@ -98,6 +98,13 @@ function bashunit::doubles::refuse_unusable_name() {
     bashunit::assert::fail_with "" "$fn" "expects a command name, got" "nothing"
     return 0
     ;;
+  '[' | break | builtin | continue | local | return | shift)
+    # These act on the code that calls them, or a double uses them itself and would
+    # call itself without end.
+    bashunit::assert::fail_with "" "$command" \
+      "is needed by bashunit itself and cannot be replaced with" "$fn"
+    return 0
+    ;;
   *[[:space:]\;\|\&\(\)\{\}\<\>\"\'\`]*)
     # Through fail_with, like an assertion: it labels the failure with the test
     # name and counts it, so the misuse is visible in a default run rather than
@@ -119,19 +126,22 @@ function bashunit::doubles::refuse_unusable_name() {
 
 _BASHUNIT_DOUBLES_GUARD_OUT=""
 
-# Start of the body of a double. A double of `read` steps aside when bashunit
-# itself reads, because the loops of bashunit would never reach the end of their
-# input. `builtin read` in all of those is three times slower on Bash 5. The first
-# arm names the functions that run a command for an assertion: `assert_true read`.
+# Start of the body of a double. A double of one of these steps aside when bashunit
+# itself calls it: its loops would never reach the end of their input, and a double
+# for a whole file could hide failures. `builtin` in all of those calls is slower,
+# three times for `read` on Bash 5. The first arm names the functions that run a
+# command for an assertion, as in `assert_true read`, or an EXIT trap of the test.
 function bashunit::doubles::internal_call_guard_to_slot() {
   _BASHUNIT_DOUBLES_GUARD_OUT=""
-  if [ "$1" = read ]; then
-    # shellcheck disable=SC2016 # expands when the double is called
+  case "$1" in
+  : | cd | exit | export | printf | read | true | wait)
     _BASHUNIT_DOUBLES_GUARD_OUT='case "${FUNCNAME[1]-}" in
-      bashunit::assert::_run_bool_subject | bashunit::run_command_or_eval | bashunit::duration::measure_ms) ;;
-      bashunit::* | assert_have_been_called*) builtin read "$@"; return ;;
+      bashunit::assert::_run_bool_subject | bashunit::run_command_or_eval | \
+        bashunit::duration::measure_ms | bashunit::runner::end_test) ;;
+      bashunit::* | assert_have_been_called*) builtin '"$1"' "$@"; return ;;
     esac;'
-  fi
+    ;;
+  esac
 }
 
 function bashunit::mock() {
