@@ -237,8 +237,9 @@ TEST
   while IFS= read -r path; do
     assert_file_not_exists "$path"
   done <"$dir/paths"
-  local leftover=0 entry
-  for entry in "$dir/tmp/bashunit/run"/*/* "$dir/tmp/bashunit/parallel"/*/*; do
+  local leftover=0 entry scratch="$dir/tmp/bashunit-$EUID/bashunit"
+  assert_directory_exists "$scratch/run"
+  for entry in "$scratch/run"/*/* "$scratch/parallel"/*/*; do
     if [ -e "$entry" ]; then
       leftover=$((leftover + 1))
     fi

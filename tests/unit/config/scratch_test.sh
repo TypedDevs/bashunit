@@ -199,9 +199,52 @@ function test_default_temp_root_is_per_user_without_tmpdir() {
   assert_same "/tmp/bashunit-$EUID" "$_BASHUNIT_ENV_TEMP_ROOT_OUT"
 }
 
-function test_default_temp_root_follows_tmpdir() {
+function test_default_temp_root_is_per_user_in_tmpdir() {
   TMPDIR=/some/where bashunit::env::default_temp_root
-  assert_same "/some/where" "$_BASHUNIT_ENV_TEMP_ROOT_OUT"
+  assert_same "/some/where/bashunit-$EUID" "$_BASHUNIT_ENV_TEMP_ROOT_OUT"
+}
+
+# Versions before 0.54.0 create "bashunit" in TMPDIR with the umask of the user.
+function test_a_scratch_directory_of_an_older_version_does_not_stop_the_run() {
+  local base mode status
+  base="$(bashunit::temp_dir)"
+  printf '%s\n' 'function test_old_scratch() { assert_file_exists "$(bashunit::temp_file)"; }' >"$base/check_test.sh"
+
+  for mode in 755 775 777; do
+    mkdir -p "$base/$mode/bashunit"
+    chmod "$mode" "$base/$mode/bashunit"
+    status=0
+    TMPDIR="$base/$mode" bash ./bashunit --skip-env-file "$base/check_test.sh" >/dev/null 2>&1 || status=$?
+
+    assert_same "$mode: 0" "$mode: $status"
+    assert_empty "$(ls -A "$base/$mode/bashunit")"
+  done
+}
+
+function test_a_missing_tmpdir_is_created() {
+  local base status=0
+  base="$(bashunit::temp_dir)"
+  printf '%s\n' 'function test_new_tmpdir() { assert_file_exists "$(bashunit::temp_file)"; }' >"$base/check_test.sh"
+
+  TMPDIR="$base/not/there" bash ./bashunit --skip-env-file "$base/check_test.sh" >/dev/null 2>&1 || status=$?
+
+  assert_same 0 "$status"
+  assert_directory_exists "$base/not/there/bashunit-$EUID"
+}
+
+function test_scratch_files_stay_private_when_others_can_enter_the_root() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Git Bash does not enforce Unix permissions" && return
+  fi
+  local base root
+  base="$(bashunit::temp_dir)"
+  root="$base/bashunit-$EUID"
+  mkdir "$root"
+  chmod 755 "$root"
+
+  (umask 000 && TMPDIR="$base" bash ./bashunit --version >/dev/null)
+
+  assert_same "drwx------" "$(command ls -ld "$root/bashunit" | cut -c1-10)"
 }
 
 function test_secure_temp_root_refuses_writable_existing_roots_with_linked_children() {
@@ -214,10 +257,9 @@ function test_secure_temp_root_refuses_writable_existing_roots_with_linked_child
   printf '%s\n' 'function test_scratch_redirect_1471() { bashunit::temp_file; }' >"$base/check_test.sh"
 
   for mode in 775 777; do
-    mkdir -p "$base/$mode/bashunit"
-    chmod "$mode" "$base/$mode/bashunit"
-    ln -s "$base/elsewhere" "$base/$mode/bashunit/tmp"
-    ln -s "$base/elsewhere" "$base/$mode/bashunit/run"
+    mkdir -p "$base/$mode/bashunit-$EUID"
+    chmod "$mode" "$base/$mode/bashunit-$EUID"
+    ln -s "$base/elsewhere" "$base/$mode/bashunit-$EUID/bashunit"
     status=0
     output="$(TMPDIR="$base/$mode" bash ./bashunit "$base/check_test.sh" 2>&1)" || status=$?
 

@@ -122,7 +122,8 @@ function test_an_exit_trap_of_the_test_still_has_its_mocks_and_temp_files() {
   assert_same "0 Tests: 1 passed, 1 total" "$STATUS $TOTALS"
   assert_contains "Named" "$OUTPUT"
   assert_same $'mocked rm x\ncontent' "$(cat "$DIR/trapped")"
-  assert_empty "$(find "$DIR/bashunit" -type f)"
+  assert_directory_exists "$DIR/bashunit-$EUID/bashunit/tmp"
+  assert_empty "$(find "$DIR/bashunit-$EUID" -type f)"
 }
 
 # @data_provider provide_runs
@@ -134,8 +135,8 @@ function test_a_killed_test_leaves_no_temp_files() {
   TMPDIR="$DIR" _run_body 'bashunit::temp_file >/dev/null; kill -9 "$(exec sh -c '"'echo \$PPID'"')"' : "$@"
 
   assert_same 1 "$STATUS"
-  assert_directory_exists "$DIR/bashunit/tmp"
-  assert_empty "$(find "$DIR/bashunit" -type f)"
+  assert_directory_exists "$DIR/bashunit-$EUID/bashunit/tmp"
+  assert_empty "$(find "$DIR/bashunit-$EUID" -type f)"
 }
 
 # @data_provider provide_runs

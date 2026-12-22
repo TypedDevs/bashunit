@@ -181,7 +181,7 @@ function test_an_ended_run_removes_the_coverage_data() {
   TMPDIR="$DIR/tmp" _run --no-parallel --coverage --coverage-paths "$DIR" "$DIR/a_test.sh"
 
   assert_same 3 "$STATUS"
-  assert_directory_exists "$DIR/tmp/bashunit/tmp"
+  assert_directory_exists "$DIR/tmp/bashunit-$EUID/bashunit/tmp"
   assert_empty "$(find "$DIR/tmp" -name 'bashunit-coverage*')"
 }
 
