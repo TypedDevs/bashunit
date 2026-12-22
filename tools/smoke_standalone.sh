@@ -12,13 +12,17 @@ if [ $# -ne 2 ]; then
   echo "Usage: <bash> $0 <standalone file> <checkout>" >&2
   exit 2
 fi
-standalone=$1
-checkout=$2
 
 function fail() {
   echo "Smoke test failed: $1" >&2
   exit 1
 }
+
+# Absolute, because the script changes the folder.
+standalone=$(cd "$(dirname "$1")" && pwd)/$(basename "$1") || fail "no folder of '$1'"
+checkout=$(cd "$2" && pwd) || fail "no checkout in '$2'"
+# In English, to find the errors of the shell in the output.
+export LC_ALL=C
 
 # Arguments: $@ - options of the run
 function run_both_tests() {
@@ -30,6 +34,7 @@ function run_both_tests() {
     fail "exit status $status with $*"
   fi
   case "$output" in
+  *": line "[0-9]*": "*) fail "an error of the shell with $*" ;;
   *"Tests:      2 passed, 2 total"*) ;;
   *) fail "not two passed tests with $*" ;;
   esac

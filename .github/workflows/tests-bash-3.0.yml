@@ -143,3 +143,15 @@ jobs:
             -w /tmp \
             bashunit-bash3 \
             /opt/bash-3.0/bin/bash /bashunit/tools/smoke_standalone.sh /standalone/bashunit /bashunit
+
+      - name: Setup Config
+        run: cp .env.example .env
+
+      # They call the functions that the file has loaded, not the ones in src/.
+      - name: Run the unit tests with the standalone file
+        run: |
+          docker run --rm \
+            -v "$(pwd)":/bashunit \
+            -w /bashunit \
+            bashunit-bash3 \
+            bash bin/bashunit --parallel --simple tests/unit tests/functional
