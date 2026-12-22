@@ -37,6 +37,8 @@ function provide_words_that_are_no_diagnostic() {
   bashunit::data_set "process: killed"
   bashunit::data_set "expected a segmentation fault"
   bashunit::data_set "cannot allocate memory is what the user sees"
+  bashunit::data_set "ls: config.json: No such file or directory"
+  bashunit::data_set "./deploy.sh: Permission denied"
 }
 
 # The message is one line because it is *one line of the capture* -- the
@@ -153,4 +155,28 @@ f_test.sh: line 4: nope: command not found"
   bashunit::runner::detect_runtime_error "$input"
 
   assert_same "line 4: nope: command not found" "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+}
+
+# The formats of Japanese, Chinese and French, where the builtins of Bash write the
+# line number in another way than the shell itself.
+# @data_provider provide_translated_errors
+function test_detect_runtime_error_matches_a_translated_error() {
+  local _BASHUNIT_RUNNER_LINE_WORD=$1 _BASHUNIT_RUNNER_LINE_BEFORE=$2 _BASHUNIT_RUNNER_LINE_AFTER=$3
+  local _BASHUNIT_RUNNER_TRANSLATED_ERRORS
+  _BASHUNIT_RUNNER_TRANSLATED_ERRORS=("$4")
+
+  bashunit::runner::detect_runtime_error "$5"
+  assert_not_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+
+  bashunit::runner::detect_runtime_error "$4"
+  assert_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+}
+
+function provide_translated_errors() {
+  local ja="コマンドが見つかりません" zh="没有那个文件或目录" fr="commande introuvable"
+  bashunit::data_set " 行 " "" " 行: " "$ja" "x.sh: 行 1: foo: $ja"
+  bashunit::data_set " 行 " "" " 行: " "$ja" "x.sh: 1 行: cd: foo: $ja"
+  bashunit::data_set " 行 " "第 " " 行：" "$zh" "x.sh: 行 1: foo: $zh"
+  bashunit::data_set " 行 " "第 " " 行：" "$zh" "x.sh: 第 1 行： cd: foo: $zh"
+  bashunit::data_set " ligne " "ligne " " : " "$fr" "x.sh: ligne 1 : foo : $fr"
 }

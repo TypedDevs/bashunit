@@ -206,6 +206,31 @@ With `bashunit::assert_once`, the footer names the first failure the custom asse
 
 For an assertion split over several lines with `\`, Bash 3 names one of its later lines and Bash 4 and newer name the first one. Keep an assertion on one line when a snapshot records its failure.
 
+## Shell errors in a test
+
+A test fails when the shell reports an error while it runs, such as a missing command or file. It does so even when the test goes on and its assertions pass:
+
+```bash
+function test_report() {
+  crate_report "$file"        # typo: "command not found"
+  assert_file_exists "$file"  # passes, the file was already there
+}
+```
+
+This includes the scripts and functions that the test calls. Errors that a program reports itself, such as `cat: config.json: No such file or directory`, do not count.
+
+To test a shell error on purpose, capture or silence it:
+
+```bash
+function test_missing_config() {
+  local output
+  output="$(./deploy.sh missing.conf 2>&1)"
+
+  assert_general_error
+  assert_contains "missing.conf" "$output"
+}
+```
+
 ## Syntax errors in test files
 
 If a test file contains a Bash syntax error, **bashunit** records a failing

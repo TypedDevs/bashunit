@@ -19,11 +19,7 @@ function test_quoting_a_diagnostic_is_not_a_runtime_error() {
 # The regression guard: a test that really does hit a shell error must still be
 # classified as one.
 #
-# Pinned to LC_ALL=C on purpose. bash translates its diagnostics, and the phrase
-# list this classifier matches on is English only, so under a Spanish or
-# Japanese locale a genuine "command not found" is not recognised at all. That
-# is a pre-existing limitation, not something this test should assert about;
-# forcing the C locale keeps it testing the classification mechanics.
+# Pinned to LC_ALL=C, because it quotes the English message of Bash.
 function test_a_real_shell_error_is_still_reported() {
   local fixture=tests/acceptance/fixtures/runtime_error/real_error.sh
   local output exit_code=0
@@ -50,4 +46,63 @@ function test_an_assertion_failure_does_not_leak_into_the_error_message() {
   assert_contains "line 8: no_such_command_from_a_fixture: command not found" "$output"
   # The failure text must not appear inside the error message line.
   assert_not_contains "but got  'b'    at" "$output"
+}
+
+# Every command makes the shell itself report an error. The words differ between
+# Bash versions and languages, so this runs the command instead of quoting them.
+# @data_provider provide_shell_errors
+function test_a_shell_error_fails_a_test_that_goes_on() {
+  local dir command="$1" output status mode
+  dir="$(bashunit::temp_dir)"
+  : >"$dir/not_executable"
+  printf '%s\n' "function test_goes_on() {" "  cd '$dir'" "  $command" "  assert_same 1 1" "}" >"$dir/error_test.sh"
+
+  for mode in --no-parallel --parallel; do
+    status=0
+    output="$(./bashunit --skip-env-file --no-color "$mode" "$dir/error_test.sh" 2>&1)" || status=$?
+
+    assert_same "$mode: 1" "$mode: $status"
+    assert_contains "Error: Goes on" "$output"
+  done
+}
+
+function provide_shell_errors() {
+  bashunit::data_set 'no_such_command'
+  if ! bashunit::check_os::is_windows; then
+    bashunit::data_set './not_executable'
+  fi
+  bashunit::data_set './no_such_file'
+  bashunit::data_set 'read -r _ <no_such_file'
+  bashunit::data_set 'source ./no_such_file'
+  bashunit::data_set 'echo text >&77'
+  bashunit::data_set '[ one -lt 2 ]'
+  bashunit::data_set '[ one two three four ]'
+  bashunit::data_set 'eval "if"'
+  bashunit::data_set 'readonly fixed=1; fixed=2 || true'
+}
+
+# These programs report their own errors, and a test can expect them.
+function test_an_error_of_a_program_or_a_captured_one_does_not_fail_a_test() {
+  local dir output status=0
+  dir="$(bashunit::temp_dir)"
+  cat >"$dir/expected_test.sh" <<'SH'
+function test_program() {
+  cat ./no_such_file
+  assert_general_error
+}
+function test_captured() {
+  local output
+  output="$(source ./no_such_file 2>&1)"
+  assert_contains "no_such_file" "$output"
+}
+function test_silenced() {
+  ./no_such_file 2>/dev/null
+  assert_command_not_found
+}
+SH
+
+  output="$(./bashunit --skip-env-file --no-color --simple "$dir/expected_test.sh" 2>&1)" || status=$?
+
+  assert_same 0 "$status"
+  assert_contains "3 passed, 3 total" "$(printf '%s' "$output" | tr -s ' ')"
 }

@@ -14,45 +14,103 @@ function bashunit::runner::record_profile() {
 }
 
 _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT=""
+# How Bash writes the line number in front of an error in the language of the run:
+# "file:<word>12: " in general, and "file: <before>12<after>" for its builtins.
+_BASHUNIT_RUNNER_LINE_WORD=" line "
+_BASHUNIT_RUNNER_LINE_BEFORE="line "
+_BASHUNIT_RUNNER_LINE_AFTER=": "
+_BASHUNIT_RUNNER_TRANSLATED_ERRORS=()
 
-# Sets _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT when a line of $1 is a real bash
-# diagnostic: one carrying the source-and-line prefix as well as a known
-# phrase. Split out so a text miss falls through to the exit-code check rather
-# than returning from the caller.
-##
+# Bash translates its errors. The same catalogs give the words to look for:
+# `$"..."` is translated when Bash parses it, with the TEXTDOMAIN of that moment.
+# English needs none of this and starts no process.
+function bashunit::runner::load_translated_errors() {
+  case "${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-C}}}}" in
+  C | C.* | POSIX | en*) return 0 ;;
+  esac
+
+  local translated builtin_line line
+  # shellcheck disable=SC2034 # Bash reads TEXTDOMAIN to find the catalog
+  translated=$(
+    TEXTDOMAIN=bash
+    eval 'printf "%s\n" $" line " $"line %d: " \
+      $"%s: command not found" $"%s: unbound variable" $"%s: readonly variable" \
+      $"syntax error" $"syntax error: unexpected end of file" $"%s: bad substitution" \
+      $"division by 0" $"value too great for base" $"too many arguments" \
+      $"%s: integer expression expected" $"%s: integer expected" \
+      $"%s: cannot execute binary file" $"%s: ambiguous redirect"'
+    TEXTDOMAIN=libc
+    eval 'printf "%s\n" $"Permission denied" $"No such file or directory" \
+      $"Bad file descriptor" $"Argument list too long"'
+  )
+  {
+    IFS= read -r _BASHUNIT_RUNNER_LINE_WORD
+    IFS= read -r builtin_line
+    while IFS= read -r line; do
+      # Without the name of the culprit, or without the details after a colon:
+      # Spanish has a word for "syntax error" that it only uses in front of those.
+      case "$line" in
+      "%s"*) line=${line#"%s"} ;;
+      *) line=${line%%:*} ;;
+      esac
+      if [ -n "$line" ]; then
+        _BASHUNIT_RUNNER_TRANSLATED_ERRORS[${#_BASHUNIT_RUNNER_TRANSLATED_ERRORS[@]}]=$line
+      fi
+    done
+  } <<EOF
+$translated
+EOF
+  _BASHUNIT_RUNNER_LINE_BEFORE=${builtin_line%%"%d"*}
+  _BASHUNIT_RUNNER_LINE_AFTER=${builtin_line#*"%d"}
+}
+
+# Returns 0 when $1 holds a message with the source and line that Bash puts in
+# front of its errors. Assertion output and test data can contain the same words
+# without an error.
+function bashunit::runner::has_shell_error_prefix() {
+  case "$1" in
+  *": line "[0-9]*": "* | \
+    *":$_BASHUNIT_RUNNER_LINE_WORD"[0-9]*": "* | \
+    *": $_BASHUNIT_RUNNER_LINE_BEFORE"[0-9]*"$_BASHUNIT_RUNNER_LINE_AFTER"*) return 0 ;;
+  esac
+  return 1
+}
+
+# The words are those of Bash 3.0 to 5.3, for example "integer expected" since
+# 5.3, and "cannot execute" for a missing interpreter since 5.2.
+function bashunit::runner::is_shell_error() {
+  case "$1" in
+  *"command not found"* | *"unbound variable"* | *"Permission denied"* | \
+    *"No such file or directory"* | *"syntax error"* | *"bad substitution"* | \
+    *"division by 0"* | *"Bad file descriptor"* | *"Argument list too long"* | \
+    *"readonly variable"* | *"missing \`]'"* | *"cannot execute"* | \
+    *"ambiguous redirect"* | *"integer expression expected"* | \
+    *"integer expected"* | *"too many arguments"* | *"value too great"* | \
+    *"not a valid identifier"* | *"unexpected EOF"*) return 0 ;;
+  esac
+
+  local i=0
+  while [ "$i" -lt "${#_BASHUNIT_RUNNER_TRANSLATED_ERRORS[@]}" ]; do
+    case "$1" in
+    *"${_BASHUNIT_RUNNER_TRANSLATED_ERRORS[i]}"*) return 0 ;;
+    esac
+    i=$((i + 1))
+  done
+  return 1
+}
+
+# Sets _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT to the first line of $1 that is an error
+# of the shell. Extracted from that line, not from the whole capture: a test can
+# fail an assertion as well, and that text stands before the error.
 function bashunit::runner::_scan_diagnostic_lines() {
-  local runtime_output=$1
-  # Require the shell source-and-line prefix on the same line as the diagnostic.
-  # Assertion output and test data can contain the same phrases without errors.
   local line
   while IFS= read -r line; do
-    case "$line" in
-    *": line "[0-9]*": "*) ;;
-    *) continue ;;
-    esac
-
-    case "$line" in
-    *"command not found"* | *"unbound variable"* | *"permission denied"* | \
-      *"no such file or directory"* | *"syntax error"* | *"bad substitution"* | \
-      *"division by 0"* | *"bad file descriptor"* | \
-      *"illegal option"* | *"argument list too long"* | \
-      *"readonly variable"* | *"missing keyword"* | \
-      *"cannot execute binary file"* | *"invalid arithmetic operator"* | \
-      *"ambiguous redirect"* | *"integer expression expected"* | \
-      *"too many arguments"* | *"value too great"* | \
-      *"not a valid identifier"* | *"unexpected EOF"*)
-      # Extract from the matched line, not the whole capture. A test can both
-      # fail an assertion and hit a runtime error, and bashunit renders the
-      # failure inside the capture subshell -- so its own "✗ Failed: <name>"
-      # text sits ahead of the shell's diagnostic. Stripping to the first ": "
-      # across the whole blob landed inside that rendering and reported the
-      # failure text with the diagnostic glued onto the end.
+    if bashunit::runner::has_shell_error_prefix "$line" && bashunit::runner::is_shell_error "$line"; then
       _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT="${line#*: }"
       return
-      ;;
-    esac
+    fi
   done <<EOF
-$runtime_output
+$1
 EOF
 }
 
@@ -113,36 +171,16 @@ $usage_after"
     return
   fi
 
-  # A diagnostic that bash emits with its source and line
-  # ("file.sh: line 12: foo: command not found"). The cheap gate first: most
-  # failing tests contain none of these phrases and pay one glob.
-  case "$runtime_output" in
-  *"command not found"* | *"unbound variable"* | *"permission denied"* | \
-    *"no such file or directory"* | *"syntax error"* | *"bad substitution"* | \
-    *"division by 0"* | *"bad file descriptor"* | \
-    *"illegal option"* | *"argument list too long"* | \
-    *"readonly variable"* | *"missing keyword"* | \
-    *"cannot execute binary file"* | *"invalid arithmetic operator"* | \
-    *"ambiguous redirect"* | *"integer expression expected"* | \
-    *"too many arguments"* | *"value too great"* | \
-    *"not a valid identifier"* | *"unexpected EOF"*)
+  # Most tests print no error and pay for this one check.
+  if bashunit::runner::has_shell_error_prefix "$runtime_output"; then
     bashunit::runner::_scan_diagnostic_lines "$runtime_output"
     if [ -n "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" ]; then
       return
     fi
-    ;;
-  esac
+  fi
 
-
-  # Last resort, and locale-independent. Everything above matches English text,
-  # but bash translates its diagnostics -- under es_ES a missing command reads
-  # "orden no encontrada" and matches nothing, so a genuine failure-to-run used
-  # to be reported as a plain assertion failure.
-  #
-  # These two codes carry the same fact without any text: the shell reserves 127
-  # for "could not find it" and 126 for "found it, could not run it". Consulted
-  # only after the text scan draws a blank, so English behaviour -- including the
-  # more specific message it produces -- is unchanged.
+  # The error can be silenced, or in a language that the run does not use. The
+  # shell reserves 127 for "could not find it" and 126 for "could not run it".
   case "$exit_code" in
   127) _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT="command not found (exit code 127)" ;;
   126) _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT="not executable (exit code 126)" ;;
