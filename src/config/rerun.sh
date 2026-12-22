@@ -86,8 +86,8 @@ function bashunit::rerun::persist() {
   # Another run in the same folder can read or write the file right now, so swap in
   # a new one. That would replace a link, and take the file away from its owner.
   local next="$cache.$$" written=true
-  if [ -L "$cache" ] || { [ -e "$cache" ] && [ ! -O "$cache" ]; } ||
-    ! { : >|"$next"; } 2>/dev/null; then
+  if [ -L "$cache" ] || [ -d "$cache" ] || { [ -e "$cache" ] && [ ! -O "$cache" ]; } ||
+    ! { true >|"$next"; } 2>/dev/null; then
     next=$cache
   fi
   bashunit::rerun::_compare_entries '

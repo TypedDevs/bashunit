@@ -192,6 +192,18 @@ function test_persist_updates_the_cache_when_it_cannot_create_a_new_file() {
   assert_same $'tests/a_test.sh:test_one\ntests/b_test.sh:test_two' "$(cat "$CACHE")"
 }
 
+function test_persist_puts_nothing_into_a_directory_with_the_name_of_the_cache() {
+  local cache output
+  cache="$(bashunit::rerun::cache_file)"
+  mkdir -p "$cache"
+  printf 'tests/a_test.sh:test_one\n' >"$RERUN_FAILED_OUTPUT_PATH"
+
+  output=$(bashunit::rerun::persist 2>&1)
+
+  assert_empty "$output"
+  assert_empty "$(ls -A "$cache")"
+}
+
 function test_persist_ignores_an_unwritable_cache_without_output() {
   local cache output
   cache="$(bashunit::rerun::cache_file)"
