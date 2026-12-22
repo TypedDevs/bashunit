@@ -286,6 +286,14 @@ docker run --rm -it -v "$(pwd)":/bashunit -w /bashunit bashunit-bash3 \
   bash
 ```
 
+These runs test the source tree. CI also builds the standalone file that users install and starts it with Bash 3.0:
+
+```bash
+./build.sh
+docker run --rm -v "$(pwd)":/bashunit:ro -w /tmp bashunit-bash3 \
+  bash /bashunit/tools/smoke_standalone.sh /bashunit/bin/bashunit /bashunit
+```
+
 ### Writing Tests
 
 1. Create files ending with `_test.sh`

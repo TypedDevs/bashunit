@@ -99,3 +99,47 @@ jobs:
             -w /bashunit \
             bashunit-bash3 \
             bash ./bashunit ${{ matrix.flags }} tests/
+
+  # The jobs above run the source tree. Users install one file that the build makes of it.
+  standalone:
+    name: "Bash 3.0 - Standalone"
+    runs-on: ubuntu-latest
+    needs: build-image
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.25'
+          cache: false
+
+      - name: Install standalone build optimizer
+        run: |
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          go install mvdan.cc/sh/v3/cmd/shfmt@v3.13.1
+
+      - name: Build the standalone file
+        run: ./build.sh
+
+      - name: Download Docker image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: bashunit-bash3-image
+          path: /tmp
+
+      - name: Load Docker image
+        run: docker load --input /tmp/bashunit-bash3.tar
+
+      - name: Smoke-test the standalone file
+        run: |
+          docker run --rm \
+            -v "$(pwd)":/bashunit:ro \
+            -v "$(pwd)/bin/bashunit":/standalone/bashunit:ro \
+            -w /tmp \
+            bashunit-bash3 \
+            /opt/bash-3.0/bin/bash /bashunit/tools/smoke_standalone.sh /standalone/bashunit /bashunit
