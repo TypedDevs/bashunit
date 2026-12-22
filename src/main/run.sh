@@ -131,10 +131,8 @@ function bashunit::main::prepare_run() {
   bashunit::parallel::resolve_enabled
 
   if bashunit::env::is_parallel_run_enabled && ! bashunit::parallel::is_enabled; then
-    printf "%sWarning: Parallel tests are supported on macOS, Ubuntu, Alpine and Windows.\n" \
-      "${_BASHUNIT_COLOR_INCOMPLETE}"
-    printf "On other systems --parallel is not enabled due to inconsistent results,\n"
-    printf "particularly involving race conditions.%s " "${_BASHUNIT_COLOR_DEFAULT}"
+    printf "%sWarning: Parallel tests are supported on Linux, macOS and Windows, not on %s.%s " \
+      "${_BASHUNIT_COLOR_INCOMPLETE}" "${_BASHUNIT_UNAME:-this system}" "${_BASHUNIT_COLOR_DEFAULT}"
     printf "%sFallback using --no-parallel%s\n" "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
   fi
 

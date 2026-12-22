@@ -240,10 +240,9 @@ must not depend on each other. Parallel never shuffles: shuffling is opt-in thro
 with [`BASHUNIT_PARALLEL_JOBS`](#parallel-jobs), and use `--no-parallel` to opt out of a
 configured parallel run.
 
-::: warning
-Parallel execution is supported on **macOS**, **Ubuntu**, **Alpine**, and
-**Windows**. On other systems bashunit forces sequential execution to avoid
-inconsistent results.
+::: info
+Parallel execution works on **Linux**, **macOS** and **Windows**. On other systems
+bashunit prints a warning and runs the tests one after another.
 :::
 
 Similar as using `-p|--parallel` option on the [command line](/command-line#parallel).
