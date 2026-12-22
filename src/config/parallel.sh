@@ -36,12 +36,11 @@ function bashunit::parallel::init() {
 # Cached result of resolve_enabled ("true"/"false"); empty until resolved.
 _BASHUNIT_PARALLEL_ENABLED=""
 
-# Pure predicate: parallel requested AND running on a supported OS. No caching
+# Pure predicate: parallel requested AND running on a system that CI covers. No caching
 # or logging, so it is safe to call fresh (e.g. from unit tests).
 function bashunit::parallel::_compute_enabled() {
   bashunit::env::is_parallel_run_enabled &&
-    (bashunit::check_os::is_macos || bashunit::check_os::is_ubuntu ||
-      bashunit::check_os::is_alpine || bashunit::check_os::is_windows)
+    { bashunit::check_os::is_linux || bashunit::check_os::is_macos || bashunit::check_os::is_windows; }
 }
 
 # Resolve parallel mode once (after arg parsing) into _BASHUNIT_PARALLEL_ENABLED

@@ -40,11 +40,23 @@ function test_now_on_linux_unknown() {
   mock_unknown_linux_os
   bashunit::mock bashunit::clock::shell_time mock_non_existing_fn
   bashunit::mock perl mock_non_existing_fn
-  bashunit::mock date <<<"1720705883457"
+  bashunit::mock date <<<"1720705883457000000"
   bashunit::mock bashunit::dependencies::has_python mock_false
   bashunit::mock bashunit::dependencies::has_node mock_false
 
-  assert_same "1720705883457" "$(bashunit::clock::now)"
+  assert_same "1720705883457000000" "$(bashunit::clock::now)"
+}
+
+# The date of BusyBox leaves out %N and prints only the seconds.
+function test_now_does_not_take_seconds_for_nanoseconds() {
+  mock_unknown_linux_os
+  bashunit::mock bashunit::clock::shell_time mock_non_existing_fn
+  bashunit::mock perl mock_non_existing_fn
+  bashunit::mock bashunit::dependencies::has_python mock_false
+  bashunit::mock bashunit::dependencies::has_node mock_false
+  bashunit::mock date <<<"1727768951"
+
+  assert_same "1727768951000000000" "$(bashunit::clock::now)"
 }
 
 function test_now_on_linux_alpine() {
@@ -79,7 +91,7 @@ function test_now_on_windows_without_without_powershell() {
   bashunit::mock bashunit::dependencies::has_node mock_false
   bashunit::mock date <<<"1727768951"
 
-  assert_same "1727768951" "$(bashunit::clock::now)"
+  assert_same "1727768951000000000" "$(bashunit::clock::now)"
 }
 
 function test_now_with_date_seconds_fallback() {

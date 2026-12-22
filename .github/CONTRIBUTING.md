@@ -253,7 +253,7 @@ make test/watch  # With file watching
 
 ### Cross-Platform Testing
 
-Supported: Linux (Ubuntu, Alpine), macOS, Windows (WSL/Git Bash)
+Supported: Linux, macOS, Windows (WSL/Git Bash). CI runs the tests on Ubuntu, Alpine, Amazon Linux and AlmaLinux.
 
 ```bash
 # Docker testing

@@ -61,18 +61,15 @@ function test_body_in_flight_when_the_run_is_killed() {
 }
 TEST
 
-  local start=0
-  local end=0
-  local output=""
+  local output="" seconds=0
 
-  start=$(date +%s)
   output=$(
     # Stand-ins for the two dups of stdout the runner hands a test body, which a
     # nested run inherits for real. Pointing them at this capture is what makes
     # a leak observable: what the killed run must not leave behind is a process
     # holding this pipe, on FD 1 or on any descriptor it was handed.
     exec 3>&1 5>&1
-    ./bashunit --no-parallel --env "$TEST_ENV_FILE" --test-timeout 15 "$workdir" &
+    ./bashunit --no-parallel --env "$TEST_ENV_FILE" --test-timeout 30 "$workdir" &
     run_pid=$!
     waited=0
     while [ ! -f "$probe" ] && [ "$waited" -lt 300 ]; do
@@ -80,16 +77,18 @@ TEST
       waited=$((waited + 1))
     done
     kill -9 "$run_pid" 2>/dev/null
+    # Not from the start of the run, which can take long on a busy machine.
+    date +%s >"$workdir/killed"
     wait "$run_pid" 2>/dev/null
   ) || true
-  end=$(date +%s)
+  seconds=$(($(date +%s) - $(cat "$workdir/killed")))
 
   # The floor is the body's own sleep, which legitimately keeps the run's
   # stdout: a still-running test body is indistinguishable from one about to
   # print. The ceiling only has to sit below the timeout budget, which is what a
   # leaked descriptor makes the caller wait out in full.
   assert_contains "Running" "$output"
-  assert_less_than 10 "$((end - start))"
+  assert_less_than 15 "$seconds"
 }
 
 # A timed-out test was killed without running tear_down, so whatever set_up had

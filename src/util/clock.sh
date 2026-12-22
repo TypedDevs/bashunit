@@ -22,11 +22,10 @@ function bashunit::clock::_choose_impl() {
   if ! bashunit::check_os::is_macos && ! bashunit::check_os::is_alpine; then
     local result
     result=$(date +%s%N 2>/dev/null)
-    # A pure-digit result means %N expanded; a literal "N" (unsupported date)
-    # contains a non-digit, so the digits-only check alone is sufficient.
+    # Without %N, some print an "N", and BusyBox only the ten digits of the seconds.
     case "$result" in
     '' | *[!0-9]*) ;;
-    *)
+    ???????????????????*)
       _BASHUNIT_CLOCK_NOW_IMPL="date"
       return 0
       ;;

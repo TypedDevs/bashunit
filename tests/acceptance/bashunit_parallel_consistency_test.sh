@@ -230,3 +230,23 @@ function test_parallel_runs_tear_down_after_script_after_the_files_tests() {
   # Guard against both sides failing the same way and matching vacuously.
   assert_contains "1 passed 1 total" "$sequential_counts"
 }
+
+# Where parallel mode is not supported, the run prints a warning and goes on. Each of the
+# two tests waits for the other one, so in such a run they cannot both pass.
+function test_test_files_run_at_the_same_time() {
+  local dir name other
+  dir="$(bashunit::temp_dir)"
+  for name in one two; do
+    other=two
+    [ "$name" = one ] || other=one
+    printf '%s\n' "function test_$name() {" "  local i=0; : >'$dir/$name.started'" \
+      "  while [ ! -f '$dir/$other.started' ] && [ \"\$i\" -lt 200 ]; do sleep 0.1; i=\$((i + 1)); done" \
+      "  assert_file_exists '$dir/$other.started'" '}' >"$dir/${name}_test.sh"
+  done
+
+  local output
+  output=$(NO_COLOR=1 run_bashunit --parallel --jobs 2 "$dir" 2>&1) || true
+
+  assert_contains "2 passed, 2 total" "$output"
+  assert_not_contains "Fallback" "$output"
+}

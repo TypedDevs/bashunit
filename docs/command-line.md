@@ -564,9 +564,9 @@ Run tests in parallel or sequentially. Sequential is the default.
 In parallel mode, both test files and individual test functions run concurrently
 for maximum performance.
 
-::: warning
-Parallel mode is supported on **macOS**, **Ubuntu**, **Alpine**, and **Windows**.
-On other systems the option is automatically disabled due to inconsistent results.
+::: info
+Parallel mode works on **Linux**, **macOS** and **Windows**. On other systems, such as
+FreeBSD, bashunit is not tested, so it prints a warning and runs the tests one after another.
 :::
 
 ::: tip Opt-out of test-level parallelism

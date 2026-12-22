@@ -256,3 +256,47 @@ jobs:
             adduser -D builder && \
             chown -R builder /project && \
             su - builder -c 'cd /project; BASHUNIT_NO_NETWORK=true ${{ matrix.command }}';"
+
+  red-hat:
+    name: "${{ matrix.name }} - parallel"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: "Amazon Linux"
+            image: "amazonlinux:2023"
+          - name: "AlmaLinux"
+            image: "almalinux:9"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.25'
+          cache: false
+
+      - name: Install standalone build optimizer
+        shell: bash
+        run: |
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          CGO_ENABLED=0 go install mvdan.cc/sh/v3/cmd/shfmt@v3.13.1
+
+      - name: Setup Config
+        run: cp .env.example .env
+
+      - name: Run Tests
+        run: |
+          docker run --rm \
+            -v "$(pwd)":/project \
+            -v "$(go env GOPATH)/bin/shfmt":/usr/local/bin/shfmt:ro \
+            ${{ matrix.image }} /bin/sh -c " \
+            dnf install -y -q --allowerasing diffutils findutils git jq make procps-ng shadow-utils util-linux && \
+            useradd -m builder && \
+            chown -R builder /project && \
+            su - builder -c 'cd /project; BASHUNIT_NO_NETWORK=true ./bashunit --parallel tests/';"

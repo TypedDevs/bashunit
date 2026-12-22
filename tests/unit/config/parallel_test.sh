@@ -113,53 +113,34 @@ function test_count_running_jobs_is_zero_with_no_background_jobs() {
 
 # === is_enabled tests ===
 
-function test_parallel_enabled_on_windows() {
-  bashunit::mock bashunit::check_os::is_windows mock_true
-  bashunit::mock bashunit::check_os::is_macos mock_false
-  bashunit::mock bashunit::check_os::is_ubuntu mock_false
+# @data_provider provide_systems
+function test_parallel_is_enabled_on_these_systems() {
+  local _BASHUNIT_UNAME=$1
 
-  assert_successful_code "$(bashunit::parallel::is_enabled)"
+  bashunit::parallel::is_enabled
+
+  assert_successful_code
 }
 
-function test_parallel_enabled_on_macos() {
-  bashunit::mock bashunit::check_os::is_windows mock_false
-  bashunit::mock bashunit::check_os::is_macos mock_true
-  bashunit::mock bashunit::check_os::is_ubuntu mock_false
-
-  assert_successful_code "$(bashunit::parallel::is_enabled)"
+function provide_systems() {
+  bashunit::data_set Darwin
+  bashunit::data_set MINGW64_NT-10.0
+  # With any package manager: apt, apk, dnf, zypper, pacman, nix.
+  bashunit::data_set Linux
 }
 
-function test_parallel_enabled_on_ubuntu() {
-  bashunit::mock bashunit::check_os::is_windows mock_false
-  bashunit::mock bashunit::check_os::is_macos mock_false
-  bashunit::mock bashunit::check_os::is_ubuntu mock_true
-  bashunit::mock bashunit::check_os::is_alpine mock_false
+function test_parallel_is_disabled_on_a_system_that_is_not_tested() {
+  local _BASHUNIT_UNAME=FreeBSD status=0
 
-  assert_successful_code "$(bashunit::parallel::is_enabled)"
-}
+  bashunit::parallel::is_enabled || status=$?
 
-function test_parallel_enabled_on_alpine() {
-  bashunit::mock bashunit::check_os::is_windows mock_false
-  bashunit::mock bashunit::check_os::is_macos mock_false
-  bashunit::mock bashunit::check_os::is_ubuntu mock_false
-  bashunit::mock bashunit::check_os::is_alpine mock_true
-
-  assert_successful_code "$(bashunit::parallel::is_enabled)"
+  assert_same 1 "$status"
 }
 
 function test_parallel_disabled_when_env_false() {
   export BASHUNIT_PARALLEL_RUN=false
 
   bashunit::mock bashunit::check_os::is_macos mock_true
-
-  assert_general_error "$(bashunit::parallel::is_enabled)"
-}
-
-function test_parallel_disabled_on_unsupported_os() {
-  bashunit::mock bashunit::check_os::is_windows mock_false
-  bashunit::mock bashunit::check_os::is_macos mock_false
-  bashunit::mock bashunit::check_os::is_ubuntu mock_false
-  bashunit::mock bashunit::check_os::is_alpine mock_false
 
   assert_general_error "$(bashunit::parallel::is_enabled)"
 }
