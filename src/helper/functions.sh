@@ -39,6 +39,12 @@ else
     shift
     shopt -s extdebug
     declare -F -- "$@" 2>/dev/null
+    # Only a name that `declare` refuses is worth a scan of the file. Spelled out,
+    # because a range such as a-z also has an ñ in some languages.
+    case "$*" in
+    *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_\ ]*) ;;
+    *) return 0 ;;
+    esac
     # Like `declare`, only the last definition of a name.
     bashunit::helper::scan_script "$_BASHUNIT_HELPER_AWK_DEFINED_NAME"'
       (name = defined_name($0)) ~ /[^A-Za-z0-9_]/ { lines[name] = NR }
