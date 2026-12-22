@@ -16,8 +16,10 @@ function _file() {
   printf '%s\n' "$@" >"$DIR/a_test.sh"
 }
 
+# Without the time, which cuts a passing line to the width of the terminal.
 function _run() {
-  OUTPUT="$(cd "$DIR" && "$BASHUNIT_BIN" --skip-env-file --no-color "$@" a_test.sh 2>&1)" || true
+  OUTPUT="$(cd "$DIR" && BASHUNIT_SHOW_EXECUTION_TIME=false "$BASHUNIT_BIN" --skip-env-file --no-color \
+    "$@" a_test.sh 2>&1)" || true
 }
 
 function provide_modes() {
