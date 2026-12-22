@@ -134,8 +134,8 @@ function bashunit::runner::_scan_diagnostic_lines() {
   while IFS= read -r line; do
     case "$line" in
     # A language that is not installed: only a warning, although it ends with the
-    # text of an error.
-    *setlocale*LC_*) continue ;;
+    # text of an error. French has a space in front of the colon.
+    *" setlocale: LC_"* | *" setlocale : LC_"*) continue ;;
     esac
     if bashunit::runner::has_shell_error_prefix "$line" &&
       bashunit::runner::has_shell_error_text "$line"; then

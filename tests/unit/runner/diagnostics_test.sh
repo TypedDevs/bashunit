@@ -197,3 +197,13 @@ function test_detect_runtime_error_is_fast_for_a_large_output() {
   assert_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
   assert_less_than 5 "$SECONDS"
 }
+
+function test_detect_runtime_error_ignores_only_the_warning_about_a_language() {
+  local missing="No such file or directory"
+
+  bashunit::runner::detect_runtime_error "x.sh: line 1: warning: setlocale: LC_ALL: cannot change locale (xx): $missing"
+  assert_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+
+  bashunit::runner::detect_runtime_error "setlocale_test.sh: line 3: /locale/es/LC_MESSAGES/app.mo: $missing"
+  assert_not_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
+}
