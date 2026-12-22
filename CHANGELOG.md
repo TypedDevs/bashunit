@@ -68,6 +68,7 @@ These problems were already there, but the run ended with exit code 0.
 
 #### Parallel runs
 
+- With a relative `TMPDIR`, a test no longer goes missing when `set_up_before_script` changes the folder
 - A passing test that leaves a background process behind no longer fails when that process prints something late
 - With `--sandbox`, a blocked command only fails the test that called it
 - A test that prints the word `killed`, `segmentation fault` or `cannot allocate memory` no longer fails. This was wrong in sequential runs

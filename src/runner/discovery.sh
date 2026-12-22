@@ -33,13 +33,14 @@ function bashunit::runner::replay_worker_stderr() {
   done
 }
 
-# A file worker that was killed took the tests with it that it had not started.
+# A file worker that was killed took the tests with it that it had not started. The
+# markers are next to the results, because a test can delete the run directory.
 function bashunit::runner::report_killed_file_workers() {
   local i=0
   while [ "$i" -lt "$worker_stderr_count" ]; do
-    if [ ! -f "${worker_stderr_paths[i]}.ended" ]; then
+    if [ ! -f "$TEMP_DIR_PARALLEL_TEST_SUITE/$i.ended" ]; then
       bashunit::runner::record_file_hook_failure worker "${worker_stderr_owners[i]}" \
-        "The process that ran this file was killed. Some of its tests did not run." 1 true || true
+        "The process that ran this file ended too early. It was killed, or a hook called exec." 1 true || true
     fi
     i=$((i + 1))
   done
@@ -367,7 +368,7 @@ function bashunit::runner::run_test_file() {
     {
       # Ctrl-C reaches this frame as the SIGTERM main::cleanup pkills it with,
       # and this is the only frame holding this file's hook.
-      bashunit::runner::set_file_worker_traps "$_worker_stderr.ended"
+      bashunit::runner::set_file_worker_traps "$TEMP_DIR_PARALLEL_TEST_SUITE/$((worker_stderr_count - 1)).ended"
       # A group per test, so the handler above can signal a body subshell
       # together with the command it is blocked on. Same reason and same idiom
       # as run_with_timeout's watchdog.

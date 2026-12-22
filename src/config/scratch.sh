@@ -7,6 +7,11 @@
 # older versions leave a "bashunit" there that the umask may have opened to others.
 function bashunit::env::default_temp_root() {
   _BASHUNIT_ENV_TEMP_ROOT_OUT="${TMPDIR:-/tmp}/bashunit-${EUID:-0}"
+  # A hook can change the folder, and a relative path would lead elsewhere then.
+  case "$_BASHUNIT_ENV_TEMP_ROOT_OUT" in
+  /* | [A-Za-z]:*) ;;
+  *) _BASHUNIT_ENV_TEMP_ROOT_OUT="$PWD/$_BASHUNIT_ENV_TEMP_ROOT_OUT" ;;
+  esac
 }
 
 # Git Bash does not enforce Unix ownership or permissions.

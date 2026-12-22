@@ -76,3 +76,23 @@ function test_a_killed_file_worker_fails_the_run() {
   assert_contains "$DIR/killed_test.sh" "$OUTPUT"
   assert_contains "was killed" "$OUTPUT"
 }
+
+# @data_provider provide_harmless_files
+function test_a_worker_that_was_not_killed_is_not_reported() {
+  printf '%s\nfunction test_harmless() { assert_same 1 1; }\n' "$1" >"$DIR/harmless_test.sh"
+  mkdir "$DIR/tmp"
+
+  local status=0 output
+  # A relative path has to survive a hook that changes the folder.
+  output=$(root=$PWD && cd "$DIR" && TMPDIR=tmp "$root/bashunit" --skip-env-file --no-color --parallel \
+    harmless_test.sh other_test.sh 2>&1) || status=$?
+
+  assert_same "0 Tests: 2 passed, 2 total" \
+    "$status $(printf '%s\n' "$output" | grep '^Tests:' | tr -s ' ')"
+}
+
+function provide_harmless_files() {
+  bashunit::data_set 'function tear_down_after_script() { cd /; }'
+  bashunit::data_set 'function set_up_before_script() { cd /; }'
+  bashunit::data_set 'function tear_down_after_script() { rm -rf "$_BASHUNIT_RUN_OUTPUT_DIR"; }'
+}
