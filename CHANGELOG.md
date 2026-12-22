@@ -58,6 +58,7 @@ These problems were already there, but the run ended with exit code 0.
 
 #### Failure output and report paths
 
+- Two runs that end at the same time in one folder no longer garble the list for `--rerun-failed`
 - `at <file>:<line>` in failure output points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 - Runs that select no test files skip unused snapshot reporting and pruning, preserving snapshots in the current directory and its subdirectories (#1528)
