@@ -122,7 +122,7 @@ function bashunit::watch::_poll_changes() {
     if [ -f "$path" ]; then
       find "$path" -newer "$sentinel" -print 2>/dev/null
     else
-      find "$path" -name '*.sh' -newer "$sentinel" -print 2>/dev/null
+      find -H "$path" -name '*.sh' -newer "$sentinel" -print 2>/dev/null
     fi
   done
 }

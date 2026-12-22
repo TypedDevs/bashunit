@@ -192,16 +192,17 @@ function bashunit::helper::find_files_recursive() {
     # shellcheck disable=SC2206 # pathname expansion is the point; IFS='' blocks splitting
     _roots=($path)
     IFS=$_old_ifs
+    # -H, because a path can be a link to a folder.
     if [ -n "$alt_pattern" ]; then
-      find "${_roots[@]}" -type f \( -name "$pattern" -o -name "$alt_pattern" \) | sort -u
+      find -H "${_roots[@]}" -type f \( -name "$pattern" -o -name "$alt_pattern" \) | sort -u
     else
-      find "${_roots[@]}" -type f -name "$pattern" | sort -u
+      find -H "${_roots[@]}" -type f -name "$pattern" | sort -u
     fi
   elif [ -d "$path" ]; then
     if [ -n "$alt_pattern" ]; then
-      find "$path" -type f \( -name "$pattern" -o -name "$alt_pattern" \) | sort -u
+      find -H "$path" -type f \( -name "$pattern" -o -name "$alt_pattern" \) | sort -u
     else
-      find "$path" -type f -name "$pattern" | sort -u
+      find -H "$path" -type f -name "$pattern" | sort -u
     fi
   else
     echo "$path"
@@ -432,6 +433,8 @@ _BASHUNIT_FILE_SELECTIONS=""
 # The files of the paths, and "<index> <selection>" per path.
 _BASHUNIT_HELPER_PATH_FILES=()
 _BASHUNIT_HELPER_PATH_SELECTIONS=()
+# Whether a file can be there more than once.
+_BASHUNIT_HELPER_PATHS_OVERLAP=false
 _BASHUNIT_HELPER_MERGED_FILES_OUT=()
 
 function bashunit::helper::reset_test_paths() {
@@ -444,11 +447,14 @@ function bashunit::helper::reset_test_paths() {
   _BASHUNIT_FILE_SELECTIONS=""
   _BASHUNIT_HELPER_PATH_FILES=()
   _BASHUNIT_HELPER_PATH_SELECTIONS=()
+  _BASHUNIT_HELPER_PATHS_OVERLAP=false
 }
 
 # Arguments: $1 - the path as typed, $2 - its files, $3 - its selection, or nothing
 function bashunit::helper::add_test_path() {
   local index=-
+  # A pattern can match a folder and a link to it.
+  case "${#_BASHUNIT_HELPER_PATH_FILES[@]}$1" in [!0]* | *"*"*) _BASHUNIT_HELPER_PATHS_OVERLAP=true ;; esac
   if [ -n "$3" ]; then
     index=${#_BASHUNIT_SELECTION_PATHS[@]}
     _BASHUNIT_SELECTION_PATHS[index]=$1
@@ -470,7 +476,7 @@ function bashunit::helper::merge_test_paths() {
       [ -n "$file" ] || continue
       file_count=$((file_count + 1))
       _BASHUNIT_HELPER_MERGED_FILES_OUT[count]=$file
-      if [ "${#_BASHUNIT_HELPER_PATH_FILES[@]}" -gt 1 ] || [ "$selection" != "- ~" ]; then
+      if [ "$_BASHUNIT_HELPER_PATHS_OVERLAP" = true ] || [ "$selection" != "- ~" ]; then
         bashunit::helper::file_key_to_slot "$file"
         entries[count]="$_BASHUNIT_HELPER_FILE_KEY_OUT"$'\n'"$file"$'\n'"$selection"
         _BASHUNIT_SELECTED_FILE_KEYS[count]=$_BASHUNIT_HELPER_FILE_KEY_OUT

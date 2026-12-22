@@ -238,6 +238,20 @@ function test_watch_polling_detects_an_explicit_file_with_another_extension() {
   assert_empty "$output"
 }
 
+function test_watch_polling_looks_behind_a_link_to_a_folder() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Git Bash copies instead of linking" && return
+  fi
+  local dir
+  dir=$(bashunit::temp_dir)
+  touch -t 200001010000 "$dir/sentinel"
+  mkdir "$dir/real"
+  touch "$dir/real/a_test.sh"
+  ln -s real "$dir/link"
+
+  assert_same "$dir/link/a_test.sh" "$(bashunit::watch::_poll_changes "$dir/sentinel" "$dir/link")"
+}
+
 function test_watch_native_backends_keep_an_explicit_file_with_another_extension() {
   local dir fixture
   dir=$(bashunit::temp_dir)
