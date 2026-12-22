@@ -268,6 +268,7 @@ function bashunit::runner::begin_test_file() {
   _BASHUNIT_REPORTS_FILE_ORDINAL=$((_BASHUNIT_REPORTS_FILE_ORDINAL + 1))
   _BASHUNIT_REPORTS_CONTROL_RECORD_ORDINAL=0
   _BASHUNIT_RUNNER_RESULT_ORDINAL=0
+  bashunit::runner::forget_missing_function
   bashunit::helper::select_file "$test_file"
   bashunit::internal_log "Loading file" "$test_file"
   # Files are sourced sequentially in load_test_files (parallel workers fork after),

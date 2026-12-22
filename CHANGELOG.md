@@ -47,6 +47,8 @@ These problems were already there, but the run could end with exit code 0.
 
 ### Added
 
+- An error about a name that does not exist suggests the one that was meant, for example `assert_equal: command not found, did you mean 'assert_equals'?`. In tests, this covers assertions, also the ones of bats-assert and shunit2, the helpers of bashunit, functions of your project and data providers. On the command line, it covers options, paths, subcommands and `bashunit assert` (#1571)
+- Long options also take their value behind `=`, as in `--filter=login` (#1571)
 - A run ends with a list of functions that look like a test or a hook but do not run, such as `testLogin` or `setUp`, with the name that works. A run was green without them (#1569)
 - `--id path::function` runs one exact test function. Failure summaries print a rerun command to copy, and JSON discovery and results include the ID. `bashunit watch --id` reruns the test after each edit, even after a failure (#1489)
 - `--list` and `--dry-run` print JSON with `--output json` (#1490)
@@ -112,6 +114,7 @@ These problems were already there, but the run could end with exit code 0.
 - Named suites keep their configured paths when another option takes a value, such as `--filter probe` or `--changed HEAD` (#1540)
 - `path:line` runs the test at that line and no other. It also ran tests with a longer name, and picked another test for a name with `::1::` or a definition without `()` (#1567)
 - The settings of a benchmark, such as `# @revs`, work without the `function` keyword (#1567)
+- Coverage sees the end of a string such as `$'it\'s'`. The lines behind it counted as covered together, up to the next quote (#1571)
 - `--list`, `--dry-run` and `--list-tags` print only the list to stdout. What a test file prints while it loads, the settings of `--verbose` and the notice of `--rerun-failed` go to stderr. A listing no longer waits for a process that a test file starts while it loads (#1554)
 
 #### Bash 3.0

@@ -4,7 +4,7 @@ bashunit::coverage::generate_file_html 343
 bashunit::coverage::generate_index_html 374
 bashunit::coverage::get_all_line_hits 125
 bashunit::coverage::report_cobertura 171
-bashunit::coverage::scan_line 272
+bashunit::coverage::scan_line 271
 bashunit::coverage::should_track 106
 bashunit::helper::build_provider_map 238
 bashunit::helper::build_tags_map 103

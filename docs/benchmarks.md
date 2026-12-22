@@ -77,7 +77,7 @@ a passing CI job that benchmarked nothing. `bench` distinguishes missing paths f
 
 ```
 $ bashunit bench bnech/
-Error: no such path: 'bnech/'.
+Error: no such path: 'bnech/', did you mean 'bench'?
 
 $ bashunit bench holds_no_bench_function.sh
 No benchmarks found

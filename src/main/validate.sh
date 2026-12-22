@@ -44,9 +44,20 @@ function bashunit::main::wants_argument_json() {
 # Arguments: $1 - the offending argument, $2 - subcommand to name in the hint
 ##
 function bashunit::main::abort_unknown_option() {
+  local closest end="."
+  case "$1" in
+  # Only long options take their value like this.
+  -[!-]=*) closest="${1%%=*} ${1#*=}" ;;
+  *) closest=$(bashunit::suggest::closest_option "$1" "$2") ;;
+  esac
+  if [ "$closest" = "${1%%=*}" ]; then
+    bashunit::main::abort_argument_error "%sError: option '%s' takes no value, but got '%s'.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$closest" "${1#*=}" "${_BASHUNIT_COLOR_DEFAULT}"
+  fi
+  [ -z "$closest" ] || end=", did you mean '$closest'?"
   bashunit::main::abort_argument_error \
-    "%sError: unknown option '%s'. Run 'bashunit %s --help' to list the available options.%s\n" \
-    "${_BASHUNIT_COLOR_FAILED}" "$1" "$2" "${_BASHUNIT_COLOR_DEFAULT}"
+    "%sError: unknown option '%s'%s Run 'bashunit %s --help' to list the available options.%s\n" \
+    "${_BASHUNIT_COLOR_FAILED}" "$1" "$end" "$2" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
 ##
@@ -127,8 +138,14 @@ function bashunit::main::require_existing_path_or_exit() {
   # -e, not -f: a directory is a valid argument, and a broken symlink is not.
   [ -e "$path" ] && return 0
 
-  bashunit::main::abort_argument_error "%sError: no such path: '%s'.%s\n" \
-    "${_BASHUNIT_COLOR_FAILED}" "$path" "${_BASHUNIT_COLOR_DEFAULT}"
+  local closest end="." subcommands=""
+  if [ "${_SUBCOMMAND_IS_EXPLICIT:-true}" = false ]; then
+    subcommands=$'test\nbench\ndoc\ninit\nupgrade\nassert\nwatch'
+  fi
+  closest=$(bashunit::suggest::closest_path "$path" "$subcommands")
+  [ -z "$closest" ] || end=", did you mean '$closest'?"
+  bashunit::main::abort_argument_error "%sError: no such path: '%s'%s%s\n" \
+    "${_BASHUNIT_COLOR_FAILED}" "$path" "$end" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
 
@@ -162,6 +179,53 @@ function bashunit::main::option_takes_value() {
   return 1
 }
 
+# The options with a value that only `bench` has.
+function bashunit::main::bench_option_takes_value() {
+  case "$1" in
+  --baseline | --baseline-tolerance | --baseline-update) return 0 ;;
+  esac
+  return 1
+}
+
+_BASHUNIT_MAIN_ARGUMENTS_OUT=()
+
+# Writes the arguments of `test` or `bench` into the slot, with `--filter=login` as two
+# of them. An optional value stays where it is: an argument of its own could be a path.
+function bashunit::main::split_option_values() {
+  _BASHUNIT_MAIN_ARGUMENTS_OUT=()
+  local count=0 name
+  while [ $# -gt 0 ]; do
+    name=${1%%=*}
+    case "$1" in
+    # What follows is for the assertion.
+    -a | --assert) break ;;
+    --*=*)
+      if bashunit::main::option_takes_value "$name" || bashunit::main::bench_option_takes_value "$name"; then
+        _BASHUNIT_MAIN_ARGUMENTS_OUT[count]=$name
+        _BASHUNIT_MAIN_ARGUMENTS_OUT[count + 1]=${1#*=}
+        count=$((count + 2))
+        shift
+        [ "$name" != --assert ] || break
+        continue
+      fi
+      ;;
+    esac
+    # The next argument is the value of this one, whatever it looks like.
+    if [ $# -gt 1 ] && bashunit::main::option_takes_value "$1"; then
+      _BASHUNIT_MAIN_ARGUMENTS_OUT[count]=$1
+      count=$((count + 1))
+      shift
+    fi
+    _BASHUNIT_MAIN_ARGUMENTS_OUT[count]=$1
+    count=$((count + 1))
+    shift
+  done
+  while [ $# -gt 0 ]; do
+    _BASHUNIT_MAIN_ARGUMENTS_OUT[count]=$1
+    count=$((count + 1))
+    shift
+  done
+}
 
 # Reject report paths naming shell scripts, since an omitted destination can
 # consume the next test path and overwrite it. Arguments are path and setting.

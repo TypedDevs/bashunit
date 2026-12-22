@@ -65,11 +65,11 @@ bashunit test tests/ --parallel --simple
 ```
 :::
 
-A missing path reports an error naming the path. An existing directory with no tests reports `No tests found`:
+A missing path reports an error naming the path, and a similar one if there is any. An existing directory with no tests reports `No tests found`:
 
 ```
 $ bashunit tsets/
-Error: no such path: 'tsets/'.
+Error: no such path: 'tsets/', did you mean 'tests'?
 
 $ bashunit tests/without_any_test/
  No tests found
@@ -169,6 +169,8 @@ A missing literal path still fails with an error naming the path.
 | `-h, --help` | Show this help message |
 | `-a, --assert <fn> <args>` | Run a standalone assert function (deprecated: use [`bashunit assert`](#assert)) |
 <!-- END GENERATED test flags -->
+
+A long option takes its value as the next argument or behind `=`: `--filter login` and `--filter=login` are the same. For `--changed` and `--debug`, whose value is optional, `=` is safer: `--changed main` runs the folder `main` if there is one, `--changed=main` always means the git ref.
 
 `--stop-on-failure` still writes requested reports and `.bashunit/last-failed` for the tests that ran.
 
@@ -1797,7 +1799,7 @@ An argument that looks like an option but matches nothing is an error, not a tes
 bashunit --parralel tests/
 ```
 ```[Output]
-Error: unknown option '--parralel'. Run 'bashunit test --help' to list the available options.
+Error: unknown option '--parralel', did you mean '--parallel'? Run 'bashunit test --help' to list the available options.
 ```
 
 Without this, `--parralel` ran the suite **sequentially** and still exited `0`, and

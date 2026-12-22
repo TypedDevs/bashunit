@@ -24,6 +24,8 @@ _BASHUNIT_RUNNER_LINE_AFTER=": "
 # The one error without a line, for a script whose interpreter is missing.
 _BASHUNIT_RUNNER_BAD_INTERPRETER=": bad interpreter"
 _BASHUNIT_RUNNER_TRANSLATED_ERRORS=()
+# How the error for a missing command ends, also in the language of the run.
+_BASHUNIT_RUNNER_NOT_FOUND=("command not found")
 
 # Bash translates its errors. The same catalogs give the words to look for:
 # `$"..."` is translated when Bash parses it, with the TEXTDOMAIN of that moment.
@@ -69,6 +71,7 @@ function bashunit::runner::load_translated_errors() {
     IFS= read -r interpreter
     IFS= read -r line
     [ "$line" = "bad interpreter" ] || interpreter=": $line"
+    local found=0
     while IFS= read -r line; do
       # Without the name of the culprit, or without the details after a colon:
       # Spanish has a word for "syntax error" that it only uses in front of those.
@@ -78,7 +81,12 @@ function bashunit::runner::load_translated_errors() {
       esac
       if [ -n "$line" ]; then
         _BASHUNIT_RUNNER_TRANSLATED_ERRORS[${#_BASHUNIT_RUNNER_TRANSLATED_ERRORS[@]}]=$line
+        # The first two are the ones for a missing command.
+        if [ "$found" -lt 2 ]; then
+          _BASHUNIT_RUNNER_NOT_FOUND[${#_BASHUNIT_RUNNER_NOT_FOUND[@]}]=$line
+        fi
       fi
+      found=$((found + 1))
     done
   } <<EOF
 $translated
@@ -221,6 +229,41 @@ EOF
   local IFS=$'\n'
   bashunit::str::trim_newlines_to_slot "${lines[*]-}"
   _BASHUNIT_RUNNER_ERROR_OUTPUT_OUT=$_BASHUNIT_STR_TRIMMED_OUT
+  bashunit::runner::_suggest_function
+}
+
+# The last missing name and what it was taken for. It often is the same in all tests of
+# a file, and the next file brings other functions.
+_BASHUNIT_RUNNER_MISSING_NAME=""
+_BASHUNIT_RUNNER_MEANT_NAME=""
+
+function bashunit::runner::forget_missing_function() {
+  _BASHUNIT_RUNNER_MISSING_NAME=""
+}
+
+# Adds the function that was probably meant to an error such as "assert_equal: command
+# not found".
+function bashunit::runner::_suggest_function() {
+  local ending name=""
+  for ending in "${_BASHUNIT_RUNNER_NOT_FOUND[@]}"; do
+    case "$_BASHUNIT_RUNNER_ERROR_TEXT_OUT" in
+    ?*"$ending") name=${_BASHUNIT_RUNNER_ERROR_TEXT_OUT%"$ending"} ;;
+    esac
+  done
+  # French has a space in front of the colon.
+  name=${name% }
+  name=${name%:}
+  name=${name% }
+  case "$name" in '' | *[[:space:]/]*) return 0 ;; esac
+
+  if [ "$name" != "$_BASHUNIT_RUNNER_MISSING_NAME" ]; then
+    _BASHUNIT_RUNNER_MISSING_NAME=$name
+    _BASHUNIT_RUNNER_MEANT_NAME=$(bashunit::suggest::closest_function "$name")
+  fi
+  if [ -n "$_BASHUNIT_RUNNER_MEANT_NAME" ]; then
+    _BASHUNIT_RUNNER_ERROR_TEXT_OUT="$_BASHUNIT_RUNNER_ERROR_TEXT_OUT, did you mean \
+'$_BASHUNIT_RUNNER_MEANT_NAME'?"
+  fi
 }
 
 # Splits one line, "<lead><file>: <context: >line <n>: <text>". The lead is what the

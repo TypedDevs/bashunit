@@ -71,7 +71,10 @@ function bashunit::main::exec_assert() {
   if ! type "$assert_fn" >/dev/null 2>&1; then
     assert_fn="assert_$assert_fn"
     if ! type "$assert_fn" >/dev/null 2>&1; then
-      echo "Function $original_assert_fn does not exist." 1>&2
+      local closest end="."
+      closest=$(bashunit::suggest::closest_assertion "$original_assert_fn")
+      [ -z "$closest" ] || end=", did you mean '$closest'?"
+      printf 'Function %s does not exist%s\n' "$original_assert_fn" "$end" >&2
       exit 127
     fi
   fi

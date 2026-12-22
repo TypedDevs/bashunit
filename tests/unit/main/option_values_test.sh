@@ -17,6 +17,7 @@ function option_values_expected() {
     awk '/^function bashunit::main::parse_test_([[:alpha:]_]+_option|options)\(\)/,/^}$/' src/main/test.sh
     awk '/^function bashunit::main::apply_suites\(\)/,/^}$/' src/main/test.sh
   } |
+    sed 's/ | --[a-z-]*=\*//' |
     awk '
       /^function bashunit::main::parse_test_options\(\)/ { argv_loop = 1 }
       /^}$/ { argv_loop = 0 }

@@ -103,6 +103,7 @@ function bu_ends_with_continuation(line,   lead, i, n) {
 # reference and carries the full explanation of the state machine (#1338).
 #
 # _bu_st[1.._bu_sp] is the context stack, innermost last: S single-quoted,
+# E single-quoted behind a dollar sign, where a backslash escapes the quote,
 # D double-quoted, A array literal, C command/process substitution,
 # R arithmetic paren, P other paren, Q case awaiting its subject,
 # H case header after its subject, K case expecting a pattern,
@@ -117,6 +118,7 @@ function bu_scan_reset() {
   _bu_command_start = 1
   _bu_sq = sprintf("%c", 39)
   _bu_special = "[" _bu_sq "\"\\\\#()<;&|]"
+  _bu_escaped_special = "[" _bu_sq "\\\\]"
   split("", _bu_st)
   split("", _bu_cont_depth)
 }
@@ -225,10 +227,11 @@ function bu_scan_line(line,   i, n, c, prev, top, body, rest, offset, lead, keyw
     # Skip ordinary text in one native scan, as the Bash reference does.
     rest = substr(line, i)
     if (top == "S") { offset = index(rest, _bu_sq) }
+    else if (top == "E") { offset = match(rest, _bu_escaped_special) }
     else if (top == "D") { offset = match(rest, /["\\$]/) }
     else { offset = match(rest, _bu_special) }
     head = offset ? substr(rest, 1, offset - 1) : rest
-    if (_bu_command_start && top != "S" && top != "D" && top != "A" &&
+    if (_bu_command_start && top != "S" && top != "E" && top != "D" && top != "A" &&
         top != "R") {
       bu_scan_words(head)
     }
@@ -238,8 +241,10 @@ function bu_scan_line(line,   i, n, c, prev, top, body, rest, offset, lead, keyw
     c = substr(line, i, 1)
     top = (_bu_sp > 0) ? _bu_st[_bu_sp] : ""
 
-    # Nothing but the closing quote is reported inside a single-quoted string.
-    if (top == "S") {
+    # Nothing but the closing quote is reported inside a single-quoted string,
+    # and a backslash with the next character when it is behind a dollar sign.
+    if (top == "E" && c != _bu_sq) { i++; continue }
+    if (top == "S" || top == "E") {
       if (c == _bu_sq) {
         _bu_sp--
         if (_bu_sp > 0 && _bu_st[_bu_sp] == "Q") { _bu_st[_bu_sp] = "H" }
@@ -254,7 +259,7 @@ function bu_scan_line(line,   i, n, c, prev, top, body, rest, offset, lead, keyw
     if (c == "\\") {
       if (i == n) { _bu_cont = 1 }
       else { _bu_command_start = 0 }
-      i++; prev = substr(line, i, 1); continue
+      i++; prev = c; continue
     }
 
     if (top == "D") {
@@ -277,7 +282,8 @@ function bu_scan_line(line,   i, n, c, prev, top, body, rest, offset, lead, keyw
     }
 
     if (c == _bu_sq) {
-      _bu_sp++; _bu_st[_bu_sp] = "S"
+      # Two dollar signs are the number of the process.
+      _bu_sp++; _bu_st[_bu_sp] = (match(head, /[$]+$/) && RLENGTH % 2) ? "E" : "S"
       if (top != "A" && top != "Q" && top != "H") { _bu_command_start = 0 }
       prev = c; continue
     }
@@ -363,7 +369,7 @@ function bu_scan_open(   k) {
   if (_bu_hd != "") { return 1 }
   for (k = _bu_sp; k > 0; k--) {
     if (_bu_st[k] == "C") { return 0 }
-    if (_bu_st[k] == "S" || _bu_st[k] == "D" || _bu_st[k] == "A") { return 1 }
+    if (_bu_st[k] == "S" || _bu_st[k] == "E" || _bu_st[k] == "D" || _bu_st[k] == "A") { return 1 }
   }
   return 0
 }
@@ -387,7 +393,7 @@ function bu_scan_span_state(after,   k, depth, c) {
   for (k = 1; k <= _bu_sp; k++) {
     c = _bu_st[k]
     if (c == "C") { depth++ }
-    else if (c == "S" || c == "D" || c == "A") {
+    else if (c == "S" || c == "E" || c == "D" || c == "A") {
       if (after) { _bu_after_span[depth] = 1 }
       else { _bu_before_span[depth] = 1 }
     }
