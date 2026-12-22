@@ -284,13 +284,11 @@ function test_run_removes_its_run_output_dir() {
   # Early-exit paths (no test run) must clean up via the EXIT trap.
   TMPDIR="$dir" ./bashunit --version >/dev/null 2>&1
 
-  local leftover=0
-  if [ -d "$dir/bashunit/run" ]; then
-    local entry
-    for entry in "$dir/bashunit/run"/*/*; do
-      [ -e "$entry" ] && leftover=$((leftover + 1))
-    done
-  fi
+  local leftover=0 entry
+  assert_directory_exists "$dir/bashunit-$EUID/bashunit/run"
+  for entry in "$dir/bashunit-$EUID/bashunit/run"/*/*; do
+    [ -e "$entry" ] && leftover=$((leftover + 1))
+  done
 
   assert_equals 0 "$leftover"
 }
@@ -541,7 +539,8 @@ function tear_down_after_script() { printf "parent teardown failure\n"; return 1
 
   local leftover=0
   local entry
-  for entry in "$dir/bashunit/run"/*/*; do
+  assert_directory_exists "$dir/bashunit-$EUID/bashunit/run"
+  for entry in "$dir/bashunit-$EUID/bashunit/run"/*/*; do
     [ -e "$entry" ] && leftover=$((leftover + 1))
   done
   assert_same 0 "$leftover"

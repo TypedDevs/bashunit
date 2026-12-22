@@ -97,7 +97,7 @@ The file is automatically deleted when bashunit completes.
 
 The directory is automatically deleted when bashunit completes.
 
-Temporary files and directories live under `$TMPDIR/bashunit`. When `TMPDIR` is not set, bashunit uses `/tmp/bashunit-<user id>/bashunit`. It creates these directories so only you can read them, and stops with an error if one is a link, belongs to another user, or lets another user write to it.
+Temporary files and directories live in `bashunit-<user id>`, inside `TMPDIR` or, when that is not set, inside `/tmp`. bashunit creates this directory so only you can read it, and stops with an error if it is a link, belongs to another user, or lets another user write to it.
 
 ## bashunit::is_command_available
 

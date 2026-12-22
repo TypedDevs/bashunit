@@ -12,7 +12,7 @@ function test_script_temp_files_are_cleaned_up_after_test_run() {
     tests/acceptance/fixtures/script_with_setup_temp_file.sh 2>&1)
 
   assert_contains "All tests passed" "$output"
-  assert_directory_exists "$temp_root/bashunit/tmp"
+  assert_directory_exists "$temp_root/bashunit-$EUID/bashunit/tmp"
   assert_empty "$(find "$temp_root" -name "*script-setup*")"
   # Empty directories stay, results of parallel workers must not.
   assert_empty "$(find "$temp_root" -type f)"
