@@ -47,6 +47,7 @@ These problems were already there, but the run could end with exit code 0.
 
 ### Added
 
+- A run ends with a list of functions that look like a test or a hook but do not run, such as `testLogin` or `setUp`, with the name that works. A run was green without them (#1569)
 - `--id path::function` runs one exact test function. Failure summaries print a rerun command to copy, and JSON discovery and results include the ID. `bashunit watch --id` reruns the test after each edit, even after a failure (#1489)
 - `--list` and `--dry-run` print JSON with `--output json` (#1490)
 - JSON reports include the run outcome and the failing assertion's location. Invalid arguments are reported as JSON too (#1491)

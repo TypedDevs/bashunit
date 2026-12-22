@@ -26,6 +26,7 @@ function bashunit::main::exec_tests() {
   # rerun cache to update. An empty selection is a valid answer to a query, so
   # this exits 0 where a real run would exit 1 with "No tests found".
   if bashunit::env::is_list_enabled; then
+    bashunit::console_results::print_lookalikes "$_BASHUNIT_RUNNER_LOOKALIKES" >&2
     bashunit::runner::list_render_summary
     bashunit::env::cleanup_run_output_dir
     if [ "$_BASHUNIT_LIST_INCOMPLETE" = true ]; then
@@ -220,6 +221,9 @@ function bashunit::main::print_run_results() {
     bashunit::console_results::print_risky_tests_and_reset
     bashunit::console_results::print_incomplete_tests_and_reset
     bashunit::console_results::print_skipped_tests_and_reset
+    bashunit::console_results::print_lookalikes "$_BASHUNIT_RUNNER_LOOKALIKES"
+  else
+    bashunit::console_results::print_lookalikes "$_BASHUNIT_RUNNER_LOOKALIKES" >&2
   fi
   bashunit::console_results::render_result
   _BASHUNIT_MAIN_EXIT_CODE=$?

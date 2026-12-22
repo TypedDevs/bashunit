@@ -30,11 +30,18 @@ All three Bash function forms are supported: `function name()`, `name()`, and `f
 
 ::: warning
 `test_` is matched literally, so `testRenderAllTests` (no underscore) and `TEST_upper`
-(uppercase) are **auxiliary functions**, not tests. bashunit does not warn about them: if the
-file also holds a real test, the run is green and simply contains fewer tests than you wrote.
-Check with [`--list`](/command-line#list) when a test you expected never appears in the output.
+(uppercase) are **auxiliary functions**, not tests. The same goes for hooks: `setUp` and
+`teardown` do not run, only the [names below](#set-up-function) do.
 
-This is also what lets a helper named `testdata_path` stay a helper.
+A run of all tests ends with a list of such functions when the file does not use them:
+
+```
+There is 1 function that looks like a test or a hook, but does not run:
+
+|tests/render_test.sh:12 testRenderAllTests: did you mean test_renderAllTests?
+```
+
+A function that the file calls, or code that it loads, is not listed. Neither is a helper such as `testdata_path`.
 :::
 
 ## Custom test titles

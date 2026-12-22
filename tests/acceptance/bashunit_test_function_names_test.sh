@@ -19,9 +19,10 @@ function set_up() {
   WORKDIR="$(bashunit::temp_dir)"
 }
 
+# Without stderr, which names the functions that look like a test.
 function _list() { # $1 = file contents
   printf '%s\n' "$1" >"$WORKDIR/n_test.sh"
-  (cd "$WORKDIR" && "$BASHUNIT_BIN" --no-parallel --list n_test.sh 2>&1) || true
+  (cd "$WORKDIR" && "$BASHUNIT_BIN" --no-parallel --list n_test.sh 2>/dev/null) || true
 }
 
 # The three definition *styles* are all fine -- `function name()`, `name()` and
