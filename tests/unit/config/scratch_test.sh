@@ -269,3 +269,14 @@ function test_secure_temp_root_refuses_writable_existing_roots_with_linked_child
     assert_empty "$(ls -A "$base/elsewhere")"
   done
 }
+
+function test_the_command_of_an_exit_trap_runs_only_in_the_shell_that_set_it() {
+  local output
+  output="$(
+    bashunit::env::own_exit_trap
+    (bashunit::env::on_own_exit echo "in a child")
+    bashunit::env::on_own_exit echo "in the shell itself"
+  )"
+
+  assert_same "in the shell itself" "$output"
+}

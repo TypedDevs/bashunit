@@ -293,13 +293,15 @@ _BASHUNIT_ENV_EXIT_DEPTH=0
 # Runs "$@" for an EXIT trap, but only in the shell that called own_exit_trap. Bash
 # 5.2 and newer run the trap in a child as well, when a signal stops the child right
 # after its start. The first command of the trap always succeeds there, even `false`,
-# so this has to be a `case`.
+# so this has to be a `case`. Bash 3.0 does it too, for a signal that has no trap,
+# but before the child has a depth of its own, so nothing tells them apart.
 function bashunit::env::on_own_exit() {
   case "$BASH_SUBSHELL" in
   "$_BASHUNIT_ENV_EXIT_DEPTH") "$@" ;;
   esac
 }
 
+# On Bash 3, a trap set in `$( )` needs an `exit` there, or it runs one level lower.
 function bashunit::env::own_exit_trap() {
   _BASHUNIT_ENV_EXIT_DEPTH=$BASH_SUBSHELL
 }

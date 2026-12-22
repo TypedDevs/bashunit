@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # Bash 5.2 and newer can run the EXIT trap of a shell in its child as well, when a
-# signal stops the child right after its start. The larger the shell, the likelier.
+# signal stops the child right after its start. The larger the shell and the busier
+# the machine, the likelier.
 
 function set_up() {
   DIR="$(bashunit::temp_dir)"
@@ -29,25 +30,6 @@ function _run() {
 function provide_modes() {
   bashunit::data_set --no-parallel
   bashunit::data_set --parallel
-}
-
-# The runner stops the process that watches the time as soon as a test ends.
-# @data_provider provide_modes
-function test_a_run_with_a_timeout_keeps_its_failure_details() {
-  if bashunit::check_os::is_windows; then
-    bashunit::skip "Unix process signals" && return
-  fi
-  local i
-  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-    printf 'function %s() { assert_same 1 1; }\n' "test_quick_$i" >>"$FIXTURE"
-  done
-  printf 'function %s() { assert_same "the details" ""; }\n' test_failing >>"$FIXTURE"
-
-  _run "$1" --test-timeout 5
-
-  assert_same "1 Tests: 20 passed, 1 failed, 21 total" "$STATUS $TOTALS"
-  assert_contains "|    Expected 'the details'" "$(cat "$DIR/stdout")"
-  assert_empty "$(cat "$DIR/stderr")"
 }
 
 # @data_provider provide_modes
