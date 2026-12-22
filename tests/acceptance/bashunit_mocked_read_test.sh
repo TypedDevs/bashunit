@@ -23,12 +23,14 @@ SH
 function _run() {
   local ticks=0
   STATUS=0
-  ./bashunit --skip-env-file --no-color "$@" "$FIXTURE" >"$DIR/output" 2>&1 &
+  NESTED_BASHUNIT="$PWD/bashunit" ./bashunit --skip-env-file --no-color "$@" "$FIXTURE" >"$DIR/output" 2>&1 &
   local pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     if [ "$ticks" -eq "$RUN_LIMIT" ]; then
       # bashunit stops its workers, which have process groups of their own.
       kill -TERM "$pid" 2>/dev/null || true
+    elif [ "$ticks" -eq "$((RUN_LIMIT + 100))" ]; then
+      kill -KILL "$pid" 2>/dev/null || true
     fi
     sleep 0.1
     ticks=$((ticks + 1))
@@ -58,6 +60,17 @@ function test_spy() {
   assert_have_been_called_times 1 read
   assert_have_been_called_with_any ls "-la"
 }
+function test_read_as_the_command_of_an_assertion() {
+  bashunit::spy read 1
+  assert_false read -r x
+  assert_false "eval read -r x"
+  assert_duration_less_than "read -r x" 5000
+  assert_have_been_called_times 3 read
+}
+function test_run_started_by_a_test() {
+  bashunit::mock read 1
+  assert_same 0 "$("$NESTED_BASHUNIT" --version >/dev/null 2>&1; echo $?)"
+}
 function answer_no() { eval "$2=no"; }
 function test_sequence() {
   bashunit::mock_sequence read answer_yes answer_no
@@ -75,7 +88,7 @@ SH
   _run "$1"
 
   assert_same 1 "$STATUS"
-  assert_contains "3 passed, 1 failed, 4 total" "$(printf '%s' "$OUTPUT" | tr -s ' ')"
+  assert_contains "5 passed, 1 failed, 6 total" "$(printf '%s' "$OUTPUT" | tr -s ' ')"
 }
 
 # @data_provider provide_modes

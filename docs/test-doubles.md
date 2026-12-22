@@ -124,6 +124,21 @@ test_example() {
 ```
 :::
 
+### Mocking `read`
+
+Mock `read` to fake user input. The double answers your code only: bashunit keeps reading with the real `read`, also inside a helper of yours whose name starts with `bashunit::`.
+
+```bash
+function ask_name() { read -r name; echo "Hello $name"; }
+function answer_ada() { eval "$2=Ada"; }
+
+function test_greets_the_user() {
+  bashunit::mock read answer_ada
+
+  assert_same "Hello Ada" "$(ask_name)"
+}
+```
+
 ## bashunit::mock_sequence
 > `bashunit::mock_sequence "command" <answer> [<answer>…]`
 
