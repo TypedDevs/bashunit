@@ -61,8 +61,8 @@ function test_a_shell_error_fails_a_test_that_goes_on() {
     status=0
     output="$(./bashunit --skip-env-file --no-color "$mode" "$dir/error_test.sh" 2>&1)" || status=$?
 
-    assert_same "$mode: 1" "$mode: $status"
     assert_contains "Error: Goes on" "$output"
+    assert_same "$mode: 1" "$mode: $status"
   done
 }
 
@@ -78,11 +78,16 @@ function provide_shell_errors() {
   bashunit::data_set '[ one -lt 2 ]'
   bashunit::data_set '[ one two three four ]'
   bashunit::data_set 'eval "if"'
+  bashunit::data_set 'echo $((1 +))'
+  bashunit::data_set 'echo $((1 / 0))'
+  bashunit::data_set 'echo $((08))'
+  bashunit::data_set 'words="a b"; echo text >$words'
   bashunit::data_set 'readonly fixed=1; fixed=2 || true'
 }
 
-# These programs report their own errors, and a test can expect them.
-function test_an_error_of_a_program_or_a_captured_one_does_not_fail_a_test() {
+# A program reports its own errors, and a test can expect one of the shell. For a
+# language that is not installed, Bash 5 prints a warning with an error text.
+function test_an_expected_error_or_a_warning_does_not_fail_a_test() {
   local dir output status=0
   dir="$(bashunit::temp_dir)"
   cat >"$dir/expected_test.sh" <<'SH'
@@ -99,10 +104,14 @@ function test_silenced() {
   ./no_such_file 2>/dev/null
   assert_command_not_found
 }
+function test_language_that_is_not_installed() {
+  LC_ALL=xx_XX.UTF-8
+  assert_same 1 1
+}
 SH
 
   output="$(./bashunit --skip-env-file --no-color --simple "$dir/expected_test.sh" 2>&1)" || status=$?
 
   assert_same 0 "$status"
-  assert_contains "3 passed, 3 total" "$(printf '%s' "$output" | tr -s ' ')"
+  assert_contains "4 passed, 4 total" "$(printf '%s' "$output" | tr -s ' ')"
 }

@@ -33,12 +33,17 @@ function bashunit::runner::load_translated_errors() {
   # shellcheck disable=SC2034 # Bash reads TEXTDOMAIN to find the catalog
   translated=$(
     TEXTDOMAIN=bash
+    # Bash 5.3 keeps some of them without the "%s: " in front.
     eval 'printf "%s\n" $" line " $"line %d: " \
-      $"%s: command not found" $"%s: unbound variable" $"%s: readonly variable" \
-      $"syntax error" $"syntax error: unexpected end of file" $"%s: bad substitution" \
+      $"%s: command not found" $"command not found" \
+      $"%s: unbound variable" $"%s: readonly variable" $"%s: bad substitution" \
+      $"syntax error" $"syntax error: unexpected end of file" \
+      $"syntax error: unexpected end of file from command on line %d" \
+      $"arithmetic syntax error: operand expected" \
       $"division by 0" $"value too great for base" $"too many arguments" \
       $"%s: integer expression expected" $"%s: integer expected" \
-      $"%s: cannot execute binary file" $"%s: ambiguous redirect"'
+      $"%s: cannot execute binary file" $"cannot execute" \
+      $"%s: ambiguous redirect" $"ambiguous redirect"'
     TEXTDOMAIN=libc
     eval 'printf "%s\n" $"Permission denied" $"No such file or directory" \
       $"Bad file descriptor" $"Argument list too long"'
@@ -79,6 +84,11 @@ function bashunit::runner::has_shell_error_prefix() {
 # The words are those of Bash 3.0 to 5.3, for example "integer expected" since
 # 5.3, and "cannot execute" for a missing interpreter since 5.2.
 function bashunit::runner::is_shell_error() {
+  case "$1" in
+  # Only a warning, although it ends with the text of an error.
+  *setlocale*LC_*) return 1 ;;
+  esac
+
   case "$1" in
   *"command not found"* | *"unbound variable"* | *"Permission denied"* | \
     *"No such file or directory"* | *"syntax error"* | *"bad substitution"* | \
