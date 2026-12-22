@@ -109,6 +109,7 @@ These problems were already there, but the run could end with exit code 0.
 - `at <file>:<line>` under a failure points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
 - `--output tap` keeps a number at the end of a name. `test_http_404` was printed as `Http` (#1570)
 - The lists of skipped and incomplete tests show backslashes as they are, for example in `C:\new` (#1570)
+- `bashunit watch` reacts to changes for `a_test.sh::test_one` and `a_test.sh:12`, for every path when there are several, and for `src/`, like `bashunit test --watch`. It ran once and then missed them (#1574)
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 - `--snapshot-prune` no longer deletes the snapshots under the current directory when the run selects no test files (#1528)
 - Two runs that end at the same time in one folder no longer garble the list for `--rerun-failed` (#1562)

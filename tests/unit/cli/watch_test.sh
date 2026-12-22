@@ -251,6 +251,68 @@ function test_watch_native_backends_keep_an_explicit_file_with_another_extension
   assert_have_been_called_with_args fswatch --recursive --one-event "$fixture"
 }
 
+# @data_provider provide_watched_paths
+function test_watch_reacts_to_the_files_behind_the_paths_of_the_run() {
+  local expected=$1 output
+  shift
+  function bashunit::watch::run() {
+    printf '%s\n' "$*"
+    printf '[%s]' "${_BASHUNIT_WATCH_PATHS[@]}"
+  }
+
+  output=$(bashunit::main::cmd_watch "$@")
+
+  assert_same "$*"$'\n'"$expected" "$output"
+}
+
+function provide_watched_paths() {
+  bashunit::data_set "[tests]" tests
+  bashunit::data_set "[a_test.sh]" a_test.sh::test_one
+  bashunit::data_set "[a_test.sh]" a_test.sh:12
+  bashunit::data_set "[a_test.sh][b_test.sh][src]" a_test.sh::test_one b_test.sh:3 src
+  bashunit::data_set "[tests/unit/]" "tests/unit/*_test.sh"
+  bashunit::data_set "[.]" "*_test.sh"
+}
+
+function test_watch_also_reacts_to_the_source_folder() {
+  local dir output
+  dir=$(bashunit::temp_dir)
+  mkdir "$dir/src"
+  bashunit::mock bashunit::watch::is_available echo fswatch
+  bashunit::mock bashunit::watch::run_tests true
+  function bashunit::watch::wait_for_change() {
+    printf '[%s]' "$@"
+    exit 0
+  }
+
+  output=$(cd "$dir" && bashunit::watch::run a_test.sh --simple)
+
+  assert_contains "[fswatch][a_test.sh][src]" "$output"
+}
+
+function test_poll_changes_looks_at_every_path() {
+  local dir sentinel
+  dir=$(bashunit::temp_dir)
+  sentinel="$dir/sentinel"
+  mkdir "$dir/src"
+  touch "$dir/a_test.sh" "$dir/src/app.sh"
+  touch -t 200001010000 "$sentinel" "$dir/a_test.sh"
+
+  assert_same "$dir/src/app.sh" "$(bashunit::watch::_poll_changes "$sentinel" "$dir/a_test.sh" "$dir/src")"
+}
+
+function test_wait_for_change_passes_every_path_on() {
+  bashunit::spy inotifywait
+  bashunit::spy fswatch
+
+  bashunit::watch::wait_for_change inotifywait tests src
+  bashunit::watch::wait_for_change fswatch tests src
+
+  assert_have_been_called_with_args inotifywait --quiet --recursive --event modify,create,delete,move \
+    --include '.*\.sh$' tests src
+  assert_have_been_called_with_args fswatch --recursive --include='.*\.sh$' --exclude='.*' --one-event tests src
+}
+
 function test_watch_preserves_an_early_test_file_exit_status() {
   local fixture status=0
   fixture=$(bashunit::temp_file)

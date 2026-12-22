@@ -349,12 +349,13 @@ EOF
 
 function bashunit::console_header::print_watch_help() {
   cat << 'ENDOFHELP'
-Usage: bashunit watch [path] [test-options]
+Usage: bashunit watch [path...] [test-options]
 
 Watch .sh files for changes and automatically re-run tests.
 
 Arguments:
-  [path]          Directory or file to watch and test (default: .)
+  [path...]       Directories or files to watch and test (default: .)
+                  A src/ directory is watched as well.
 
 Options:
   -h, --help      Show this help message
@@ -366,7 +367,8 @@ Requirements:
 
 Examples:
   bashunit watch                      Watch current directory
-  bashunit watch tests/               Watch the tests/ directory
+  bashunit watch tests/               Watch the tests/ and src/ directories
+  bashunit watch a_test.sh::test_one  Re-run one test when its file changes
   bashunit watch tests/ --filter user Watch and filter by name
   bashunit watch tests/ --simple      Watch with simple output
 ENDOFHELP
