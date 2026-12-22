@@ -250,7 +250,9 @@ The pattern may start with `-`.
 
 `pattern` is an ERE evaluated by `grep -E`. If it does not match as written, the value is
 retried with every newline replaced by a space, so a single-line pattern can match across
-lines: `assert_matches 'one two'` matches the two-line value `one\ntwo`.
+lines: `assert_matches 'one two'` matches the two-line value `one\ntwo`. A pattern with several
+lines matches as a whole: its line ends match those of the value, and `^` and `$` can stand at
+the start and the end of each line.
 
 - [assert_not_matches](#assert-not-matches) is the inverse of this assertion and takes the same arguments.
 
@@ -321,7 +323,7 @@ function test_failure() {
 ## assert_string_matches_format
 > `assert_string_matches_format "format" "value"`
 
-Reports an error if `value` does not match the `format` string. The format string uses PHPUnit-style placeholders:
+Reports an error if `value` does not match the `format` string as a whole, also when it has several lines. The format string uses PHPUnit-style placeholders:
 
 | Placeholder | Matches |
 |-------------|---------|
@@ -1118,9 +1120,9 @@ function test_failure() {
 ## assert_file_contains
 > `assert_file_contains "file" "search"`
 
-Reports an error if `file` does not contain the search string.
+Reports an error if `file` does not contain the search string, or if it does not exist.
 
-`search` is matched **literally** (`grep -F`); regex metacharacters have no special meaning.
+`search` is matched **literally**; regex metacharacters have no special meaning. It can have several lines.
 
 - [assert_file_not_contains](#assert-file-not-contains) is the inverse of this assertion and takes the same arguments.
 
@@ -1242,7 +1244,7 @@ function test_failure() {
 ## assert_is_file_empty
 > `assert_is_file_empty "file"`
 
-Reports an error if `file` is not empty.
+Reports an error if `file` is not empty, or if it does not exist.
 
 ::: code-group
 ```bash [Example]
@@ -1755,11 +1757,9 @@ function test_failed() {
 ## assert_file_not_contains
 > `assert_file_not_contains "file" "search"`
 
-Reports an error if `file` contains the search string.
+Reports an error if `file` contains the search string, or if it does not exist.
 
-`search` is matched as a **basic regular expression** (`grep`), unlike
-[assert_file_contains](#assert-file-contains) which matches literally, so
-`assert_file_not_contains file 'a.c'` fails on a file containing `abc`.
+`search` is matched **literally**; regex metacharacters have no special meaning. It can have several lines.
 
 - [assert_file_contains](#assert-file-contains) is the inverse of this assertion and takes the same arguments.
 
@@ -1985,7 +1985,7 @@ function test_failure() {
 ## assert_json_equals
 > `assert_json_equals "expected" "actual"`
 
-Reports an error if the two JSON strings are not structurally equal. Key order is ignored. Requires `jq` to be installed; if missing the test is skipped.
+Reports an error if the two JSON strings are not structurally equal, or if one of them is no JSON. Key order is ignored. Requires `jq` to be installed; if missing the test is skipped.
 
 ::: code-group
 ```bash [Example]
@@ -2021,7 +2021,7 @@ function test_failure() {
 ## assert_duration
 > `assert_duration "command" threshold_ms`
 
-Reports an error if `command` takes longer than `threshold_ms` milliseconds to execute. Uses the framework's portable clock internally.
+Reports an error if `command` takes longer than `threshold_ms` milliseconds to execute, or if it cannot run, such as a command that does not exist or has a syntax error. Uses the framework's portable clock internally.
 
 Requires `awk`, plus `bc` or `awk` for the arithmetic. Unlike the JSON assertions, the
 duration assertions do **not** skip when the tool is missing: the test is reported as an
@@ -2042,7 +2042,7 @@ function test_failure() {
 ## assert_duration_less_than
 > `assert_duration_less_than "command" threshold_ms`
 
-Reports an error if `command` takes `threshold_ms` milliseconds or more to execute. Stricter than [assert_duration](#assert-duration) which allows equal values.
+Reports an error if `command` takes `threshold_ms` milliseconds or more to execute, or if it cannot run. Stricter than [assert_duration](#assert-duration) which allows equal values.
 
 ::: code-group
 ```bash [Example]
@@ -2059,7 +2059,7 @@ function test_failure() {
 ## assert_duration_greater_than
 > `assert_duration_greater_than "command" threshold_ms`
 
-Reports an error if `command` completes in `threshold_ms` milliseconds or less. Useful for verifying that a command takes at least a minimum amount of time.
+Reports an error if `command` completes in `threshold_ms` milliseconds or less, or if it cannot run. Useful for verifying that a command takes at least a minimum amount of time.
 
 ::: code-group
 ```bash [Example]

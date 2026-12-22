@@ -13,6 +13,10 @@ A suite that passed with 0.53.0 can fail after this upgrade. bashunit now report
 These problems were already there, but the run could end with exit code 0.
 
 - A failed assertion in a subshell fails the test, for example in the loop of `list_files | while read -r file; do assert_file_exists "$file"; done` or in `( ... )`. The test passed when it had another assertion, and was risky otherwise. Passed assertions in there are counted as well (#1578)
+- `assert_is_file_empty` and `assert_file_not_contains` fail when the file does not exist or cannot be read, and `assert_duration` and its variants when the command does not exist or has a syntax error. A typo in the path or the command made them pass (#1579)
+- `assert_file_contains` and `assert_matches` look for all lines of a text or a pattern with several lines, and `assert_string_matches_format` compares all lines of the value. One of them was enough to pass (#1579)
+- `assert_json_equals` fails when both sides are empty, for example because the commands that should print them failed (#1579)
+- On macOS, `assert_file_not_contains` and `assert_not_matches` also look at lines with a byte that is not valid UTF-8, such as an accent saved as Latin-1. They passed when the text was in such a line, and `assert_file_contains` and `assert_matches` did not find it (#1579)
 - A test fails when the shell reports `Permission denied`, `No such file or directory`, `Is a directory`, `Not a directory`, `Bad file descriptor`, `Argument list too long`, `unary operator expected`, ``missing `]'`` or `integer expected` (Bash 5.3), or cannot run a script because its interpreter is missing. This includes `set_up`, `tear_down` and the scripts that a test calls. To test such an error on purpose, [capture or silence it](https://bashunit.com/test-files#shell-errors-in-a-test) (#1559, #1565)
 - The common shell errors count in every language. In languages other than English, only an error in the last command of a test did (#1559)
 - A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run (#1551)

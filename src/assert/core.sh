@@ -537,11 +537,72 @@ function assert_not_contains() {
   bashunit::state::add_assertions_passed
 }
 
+_BASHUNIT_ASSERT_PATTERN_OUT=""
+
+# For grep, each line of a pattern is one of its own, and one of them would be enough. So
+# this writes a pattern into the slot for a text that has \v in front of each line and at
+# the end: one that is a space for a pattern too. An anchor at the start or the end of a
+# line becomes that character.
+# Arguments: $1 - a pattern with several lines
+function bashunit::assert::_join_pattern_to_slot() {
+  local rest=$1 joined="" line
+  case "$rest" in ^*) joined=$'\v' rest=${rest#^} ;; esac
+  while :; do
+    case "$rest" in *$'\n'*) ;; *) break ;; esac
+    line=${rest%%$'\n'*}
+    rest=${rest#*$'\n'}
+    rest=${rest#^}
+    if bashunit::assert::_ends_with_anchor "$line"; then line=${line%\$}; fi
+    joined="$joined$line"$'\v'
+  done
+  if bashunit::assert::_ends_with_anchor "$rest"; then rest=${rest%\$}$'\v'; fi
+  _BASHUNIT_ASSERT_PATTERN_OUT=$joined$rest
+}
+
+# An odd number of backslashes makes the dollar sign a character of the text.
+function bashunit::assert::_ends_with_anchor() {
+  case "$1" in *\$) ;; *) return 1 ;; esac
+  local backslashes=${1%\$}
+  backslashes=${backslashes##*[!\\]}
+  [ $((${#backslashes} % 2)) -eq 0 ]
+}
+
 _BASHUNIT_ASSERT_GREP_COUNT_OUT=0
 
+# In a language with UTF-8, some greps find nothing in a line with another byte. Writes a
+# text without such bytes into _BASHUNIT_REPORTS_VALID_TEXT_OUT, or returns 1 when the text
+# has none.
+function bashunit::assert::_replace_other_bytes() {
+  # Alpine uses UTF-8 when none of them is set.
+  case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in C | POSIX) return 1 ;; esac
+  bashunit::reports::valid_text_to_slot "$1"
+  [ "$_BASHUNIT_REPORTS_VALID_TEXT_OUT" != "$1" ]
+}
+
+# Counts the lines of a text that match a pattern. Returns 1 when the pattern is wrong.
+# Arguments: $1 - the pattern, $2 - the text
 function bashunit::assert::_grep_count_to_slot() {
+  bashunit::assert::_grep_text_to_slot "$1" "$2" || return 1
+  if [ "$_BASHUNIT_ASSERT_GREP_COUNT_OUT" -eq 0 ] && bashunit::assert::_replace_other_bytes "$2"; then
+    bashunit::assert::_grep_text_to_slot "$1" "$_BASHUNIT_REPORTS_VALID_TEXT_OUT"
+  fi
+}
+
+function bashunit::assert::_grep_text_to_slot() {
   _BASHUNIT_ASSERT_GREP_COUNT_OUT=0
   local count rc=0
+  case "$1" in *$'\n'*)
+    bashunit::assert::_join_pattern_to_slot "$1"
+    count=$({
+      { printf '\n%s\n' "$2" | tr '\n' '\v' && echo; } |
+        "$GREP" -cE -e "$_BASHUNIT_ASSERT_PATTERN_OUT"
+    } 2>/dev/null) || rc=$?
+    _BASHUNIT_ASSERT_GREP_COUNT_OUT=${count:-0}
+    [ "$rc" -le 1 ]
+    return
+    ;;
+  esac
+
   # An empty value gives grep no line at all, so nothing could ever match it,
   # not even `^$`. One empty line lets the pattern decide.
   if [ -z "$2" ]; then
@@ -1480,6 +1541,29 @@ function bashunit::format_to_regex() {
   printf '%s' "^${regex}$"
 }
 
+# Whether a text matches a format as a whole. grep compares line by line, so the line ends
+# of a text with several lines become another character.
+# Arguments: $1 - the format, $2 - the text
+function bashunit::assert::_matches_format() {
+  local regex
+  regex="$(bashunit::format_to_regex "$1")"
+  regex=${regex//$'\n'/$'\v'}
+  if bashunit::assert::_is_line_like "$regex" "$2"; then
+    return 0
+  fi
+  bashunit::assert::_replace_other_bytes "$2" &&
+    bashunit::assert::_is_line_like "$regex" "$_BASHUNIT_REPORTS_VALID_TEXT_OUT"
+}
+
+function bashunit::assert::_is_line_like() {
+  local count
+  case "$2" in
+  *$'\n'*) count=$({ builtin printf '%s' "$2" | tr '\n' '\v' && echo; } | "$GREP" -cE -e "$1") || true ;;
+  *) count=$(builtin printf '%s\n' "$2" | "$GREP" -cE -e "$1") || true ;;
+  esac
+  [ "${count:-0}" -gt 0 ]
+}
+
 function assert_string_matches_format() {
   bashunit::assert::should_skip && return 0
   if [ "$#" -lt 2 ]; then
@@ -1491,10 +1575,7 @@ function assert_string_matches_format() {
   local actual="$2"
   local label_override="${3:-}"
 
-  local regex
-  regex="$(bashunit::format_to_regex "$format")"
-
-  if [ "$(builtin printf '%s' "$actual" | "$GREP" -cE "$regex" || true)" -eq 0 ]; then
+  if ! bashunit::assert::_matches_format "$format" "$actual"; then
     bashunit::assert::fail_with "${label_override:-}" "${actual}" "to match format" "${format}"
     return
   fi
@@ -1513,10 +1594,7 @@ function assert_string_not_matches_format() {
   local actual="$2"
   local label_override="${3:-}"
 
-  local regex
-  regex="$(bashunit::format_to_regex "$format")"
-
-  if [ "$(builtin printf '%s' "$actual" | "$GREP" -cE "$regex" || true)" -gt 0 ]; then
+  if bashunit::assert::_matches_format "$format" "$actual"; then
     bashunit::assert::fail_with "${label_override:-}" "${actual}" "to not match format" "${format}"
     return
   fi

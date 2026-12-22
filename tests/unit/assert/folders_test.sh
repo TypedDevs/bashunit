@@ -100,7 +100,7 @@ function test_unsuccessful_assert_is_directory_readable_when_a_file_is_given() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test "Unsuccessful assert is directory readable when a file is given" \
-    "$a_file" "to be readable, but it is not")" \
+    "$a_file" "to be readable, but it is not a directory")" \
     "$(assert_is_directory_readable "$a_file")"
 }
 
@@ -216,7 +216,7 @@ function test_unsuccessful_assert_is_directory_writable_when_a_file_is_given() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test "Unsuccessful assert is directory writable when a file is given" \
-    "$a_file" "to be writable, but it is not")" \
+    "$a_file" "to be writable, but it is not a directory")" \
     "$(assert_is_directory_writable "$a_file")"
 }
 
@@ -243,4 +243,23 @@ function test_unsuccessful_assert_is_directory_not_writable() {
   assert_same "$(bashunit::console_results::print_failed_test "Unsuccessful assert is directory not writable" \
     "$a_directory" "to not be writable, but it is")" \
     "$(assert_is_directory_not_writable "$a_directory")"
+}
+
+# @data_provider provide_assertions_about_a_folder
+function test_a_path_without_a_folder_fails_and_says_why() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  : >"$dir/file"
+
+  assert_assertion_fails_with "$2, but it does not exist" "$1" "$dir/missing"
+  assert_assertion_fails_with "$2, but it is not a directory" "$1" "$dir/file"
+}
+
+function provide_assertions_about_a_folder() {
+  bashunit::data_set assert_is_directory_empty "to be empty"
+  bashunit::data_set assert_is_directory_not_empty "to not be empty"
+  bashunit::data_set assert_is_directory_readable "to be readable"
+  bashunit::data_set assert_is_directory_not_readable "to not be readable"
+  bashunit::data_set assert_is_directory_writable "to be writable"
+  bashunit::data_set assert_is_directory_not_writable "to not be writable"
 }

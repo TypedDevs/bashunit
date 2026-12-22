@@ -67,4 +67,4 @@ A missing file fails the assertion and the message names its path.
 --------------
 > `assert_json_equals "expected" "actual"`
 
-Reports an error if the two JSON strings are not structurally equal. Key order is ignored. Requires `jq` to be installed; if missing the test is skipped.
+Reports an error if the two JSON strings are not structurally equal, or if one of them is no JSON. Key order is ignored. Requires `jq` to be installed; if missing the test is skipped.
