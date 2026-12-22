@@ -9,6 +9,7 @@ set -euo pipefail
 # tests/ is picked up by the real suite — so every run below passes explicit
 # file paths rather than the fixture directory.
 
+LIST_BASHUNIT="$PWD/bashunit"
 FIXTURES_PATH="./tests/acceptance/fixtures/list"
 ALPHA="$FIXTURES_PATH/alpha.sh"
 BETA="$FIXTURES_PATH/beta.sh"
@@ -305,4 +306,130 @@ function test_list_output_rejects_conflicting_explicit_formats_in_either_order()
   assert_same 1 "$code"
   assert_empty "$output"
   assert_contains '--output' "$(cat "$errors")"
+}
+
+# Lists a readable file next to one with a syntax error, into STDOUT, STDERR and
+# STATUS.
+function _list_with_a_broken_file() {
+  local dir="$1"
+  shift
+  printf '# @tag slow\nfunction %s() { assert_same 1 1; }\n' test_listed >"$dir/good.sh"
+  printf 'function %s( {\n' test_broken >"$dir/broken.sh"
+
+  STATUS=0
+  STDOUT="$(./bashunit --skip-env-file --no-color "$@" "$dir/broken.sh" "$dir/good.sh" 2>"$dir/stderr")" || STATUS=$?
+  STDERR="$(cat "$dir/stderr")"
+}
+
+function provide_list_modes() {
+  bashunit::data_set --no-parallel
+  bashunit::data_set --parallel
+}
+
+# @data_provider provide_list_modes
+function test_list_reports_a_broken_file_on_stderr_and_fails() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+
+  _list_with_a_broken_file "$dir" "$1" --list
+
+  assert_same 1 "$STATUS"
+  assert_same "$dir/good.sh::test_listed" "$STDOUT"
+  assert_contains "cannot load '$dir/broken.sh'" "$STDERR"
+  # The message of Bash itself, in any language.
+  assert_contains "$dir/broken.sh: " "$STDERR"
+}
+
+function test_json_list_reports_a_broken_file_on_stderr_and_fails() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+
+  _list_with_a_broken_file "$dir" --list --output json
+
+  assert_same 1 "$STATUS"
+  assert_contains '{"count":1,"tests":[{' "$STDOUT"
+  assert_not_contains "broken.sh" "$STDOUT"
+  assert_contains "cannot load '$dir/broken.sh'" "$STDERR"
+}
+
+function test_list_tags_reports_a_broken_file_on_stderr_and_fails() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+
+  _list_with_a_broken_file "$dir" --list-tags
+
+  assert_same 1 "$STATUS"
+  assert_same slow "$STDOUT"
+  assert_contains "cannot load '$dir/broken.sh'" "$STDERR"
+}
+
+# Listing loads the files, so their own output must not mix with the ids.
+function test_list_keeps_what_a_file_prints_while_loading_out_of_stdout() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  printf 'echo "loading fixtures"\nfunction %s() { assert_same 1 1; }\n' test_talkative >"$dir/loud.sh"
+
+  output="$(./bashunit --skip-env-file --list "$dir/loud.sh" 2>"$dir/stderr")"
+
+  assert_same "$dir/loud.sh::test_talkative" "$output"
+  assert_contains "loading fixtures" "$(cat "$dir/stderr")"
+}
+
+# A test file can use any descriptor and any stream while it loads.
+function test_list_survives_a_file_that_changes_its_descriptors() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  printf 'exec 3>&- 4>&- 5>&-\nexec 6>"%s/log"\nfunction %s() { assert_same 1 1; }\n' "$dir" test_closing >"$dir/a.sh"
+  printf 'function %s() { assert_same 1 1; }\n' test_next >"$dir/b.sh"
+
+  output="$(./bashunit --skip-env-file --list "$dir/a.sh" "$dir/b.sh" 2>/dev/null)"
+
+  assert_same "$dir/a.sh::test_closing"$'\n'"$dir/b.sh::test_next" "$output"
+  assert_empty "$(cat "$dir/log")"
+}
+
+# The process holds what the file had as stdout and stderr. A caller that reads
+# the list must not wait for it.
+function test_list_does_not_wait_for_a_process_that_a_file_starts() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  printf 'sleep 60 &\necho $! >"%s/pid"\nfunction %s() { assert_same 1 1; }\n' "$dir" test_serving >"$dir/a.sh"
+
+  output="$(./bashunit --skip-env-file --list "$dir/a.sh" 2>&1)"
+
+  assert_contains "$dir/a.sh::test_serving" "$output"
+  assert_successful_code "$(kill "$(cat "$dir/pid")")"
+}
+
+function test_list_keeps_notices_and_settings_out_of_stdout() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  printf 'function %s() { assert_same 1 1; }\n' test_plain >"$dir/a.sh"
+
+  assert_same "$dir/a.sh::test_plain" \
+    "$(./bashunit --skip-env-file --list --verbose "$dir/a.sh" 2>/dev/null)"
+
+  local document
+  document="$(cd "$dir" && "$LIST_BASHUNIT" --skip-env-file --list --list-format json --rerun-failed a.sh 2>/dev/null)"
+  assert_same '{"count":1' "${document%%,*}"
+}
+
+# The second call runs with the descriptors 3 to 9 in use, which moves the streams
+# that the error has to find again.
+function test_list_reports_a_file_that_calls_exit_with_what_it_printed() {
+  local dir errors status
+  dir="$(bashunit::temp_dir)"
+  printf 'echo "printed first"\nexit 3\n' >"$dir/leaving.sh"
+
+  status=0
+  errors="$(./bashunit --skip-env-file --no-color --list "$dir/leaving.sh" 2>&1 >/dev/null)" || status=$?
+  assert_same 3 "$status"
+  assert_contains "the run stopped while loading '$dir/leaving.sh'" "$errors"
+  assert_contains "printed first" "$errors"
+
+  status=0
+  errors="$(./bashunit --skip-env-file --no-color --list "$dir/leaving.sh" 2>&1 >/dev/null \
+    3</dev/null 4</dev/null 5</dev/null 6</dev/null 7</dev/null 8</dev/null 9</dev/null)" || status=$?
+  assert_same 3 "$status"
+  assert_contains "the run stopped while loading '$dir/leaving.sh'" "$errors"
 }

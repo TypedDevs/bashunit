@@ -217,7 +217,8 @@ function bashunit::env::find_free_fd() {
 # starts, and whoever reads our output would wait for that server.
 # Arguments: $1 - what is about to happen, to read before the file's name,
 #            $2 - the test file, $3 - the file taking the output,
-#            $4 - "all" when stdout is redirected too, "stderr" when it is not
+#            $4 - where stdout goes: "all" for the same file, "files" for one of
+#                 its own, "stderr" when only stderr is redirected
 ##
 function bashunit::env::enter_file_code() {
   bashunit::env::find_free_fd 3
@@ -233,6 +234,11 @@ function bashunit::env::enter_file_code() {
     local swap=$first
     first=$second
     second=$swap
+    # The second file takes the descriptor that the first one has left.
+    if [ "$4" = files ]; then
+      bashunit::env::find_free_fd $((first + 1))
+      second=$_BASHUNIT_ENV_FREE_FD_OUT
+    fi
   fi
   if [ "$4" = stderr ]; then
     second=$first
@@ -294,6 +300,9 @@ function bashunit::env::fail_ended_run() {
     "$_BASHUNIT_ENV_FILE_CODE" "$_BASHUNIT_ENV_FILE_CODE_FILE" "${_BASHUNIT_COLOR_DEFAULT}" >&2
   if [ -n "$_BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT" ]; then
     printf "%s\n" "$_BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT" >&2
+  fi
+  if bashunit::env::is_list_enabled && [ -s "$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT" ]; then
+    "$CAT" "$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT" >&2
   fi
   bashunit::env::leave_file_code
 
