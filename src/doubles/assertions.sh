@@ -60,7 +60,7 @@ function assert_have_been_called_with() {
   fi
 
   bashunit::spy::read_call_to_slots "${!file_var-}" "$index"
-  bashunit::spy::decode_raw_to_slot "${_BASHUNIT_SPY_CALL_OUT%%$'\x1e'*}"
+  bashunit::spy::decode_raw_to_slot "$_BASHUNIT_SPY_CALL_OUT"
   local raw=$_BASHUNIT_SPY_RAW_OUT
   local total=$_BASHUNIT_SPY_CALL_TOTAL_OUT
 
@@ -117,10 +117,7 @@ function assert_have_been_called_with_args() {
     bashunit::console_results::print_failed_test "$label" "$command" "to have been called" "once"
     return
   fi
-  local actual=""
-  case "$_BASHUNIT_SPY_CALL_OUT" in
-  *$'\x1e'*) actual=${_BASHUNIT_SPY_CALL_OUT#*$'\x1e'} ;;
-  esac
+  local actual=$_BASHUNIT_SPY_CALL_ARGS_OUT
 
   if [ "$expected" != "$actual" ]; then
     bashunit::state::add_assertions_failed
@@ -158,9 +155,9 @@ function assert_have_been_called_with_any() {
   local found=false
   local line
   if [ -f "${!file_var}" ]; then
-    while IFS= read -r line; do
+    while IFS=$'\x1e' read -r line _; do
       total=$((total + 1))
-      bashunit::spy::decode_raw_to_slot "${line%%$'\x1e'*}"
+      bashunit::spy::decode_raw_to_slot "$line"
       if [ "$_BASHUNIT_SPY_RAW_OUT" = "$expected" ]; then
         found=true
         break
