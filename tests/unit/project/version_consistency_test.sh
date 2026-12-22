@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 
-# The version is written in four places, and `release.sh` bumps all four
+# The version is written in five places, and `release.sh` bumps all of them
 # together (update_install_version, update_action_version,
-# update_package_json_version, plus BASHUNIT_VERSION in the entrypoint).
+# update_package_json_version, update_docs_action_tag, plus BASHUNIT_VERSION in
+# the entrypoint).
 #
-# Those updaters are tested against mock files, which proves the functions work
-# — not that the repo's own four copies currently agree. They can drift from a
+# Those updaters are tested against mock files, which proves the functions work,
+# not that the repo's own copies currently agree. They can drift from a
 # release that failed partway, a hand-edit, or a merge resolved the wrong way,
 # and each copy fails differently and quietly:
 #
 #   action.yml     every `TypedDevs/bashunit@v0` user installs an old binary
 #   install.sh     the documented curl-installer pins the wrong release
 #   package.json   npm publishes under a version that is not this code
+#   the docs       new projects follow the tag of an old major version
 #
 # None of that shows up in a test run, so check it here.
 
@@ -41,6 +43,13 @@ function test_the_installer_pins_the_current_version() {
     head -1 | "$GREP" -oE '[0-9]+\.[0-9]+\.[0-9]+')
 
   assert_same "$EXPECTED" "$pinned"
+}
+
+function test_the_docs_name_the_tag_of_the_current_major_version() {
+  local tags
+  tags=$("$GREP" -oE 'TypedDevs/bashunit@v[0-9]+' "$ROOT_DIR/docs/installation.md" | sort -u)
+
+  assert_same "TypedDevs/bashunit@v${EXPECTED%%.*}" "$tags"
 }
 
 function test_the_npm_package_declares_the_current_version() {

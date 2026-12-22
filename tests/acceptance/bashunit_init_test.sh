@@ -33,8 +33,45 @@ function test_bashunit_init_creates_github_workflow() {
   pushd "$TMP_DIR" >/dev/null
   "$BASHUNIT_PATH" init >"$TMP_DIR/init.log"
   assert_file_exists ".github/workflows/tests.yml"
-  assert_file_contains ".github/workflows/tests.yml" "TypedDevs/bashunit@"
+  # A project that starts with 1.2.0 has to get v1, and not the v0 of today.
+  assert_file_contains ".github/workflows/tests.yml" "TypedDevs/bashunit@v${BASHUNIT_VERSION%%.*}"
   popd >/dev/null
+}
+
+function test_bashunit_init_says_how_to_run_the_tests() {
+  local directory
+  for directory in tests "my tests"; do
+    pushd "$TMP_DIR" >/dev/null
+    local output
+    output="$("$BASHUNIT_PATH" init "$directory")"
+    popd >/dev/null
+
+    assert_contains "> bashunit initialized in $directory"$'\n'"> Run the tests: " "$output"
+    assert_contains "1 passed, 1 total" "$(cd "$TMP_DIR" && NO_COLOR=1 eval "${output##*"> Run the tests: "}" 2>&1)"
+  done
+}
+
+# A shell looks for a name without a slash in the PATH.
+function test_the_command_to_run_works_after_bash_bashunit() {
+  local output
+  printf 'function test_red() { assert_same 1 2; }\n' >"$TMP_DIR/red_test.sh"
+  cp "$BASHUNIT_PATH" "$TMP_DIR/bashunit"
+  ln -s "${BASHUNIT_PATH%/*}/src" "$TMP_DIR/src"
+
+  output="$(cd "$TMP_DIR" && bash bashunit init)"
+  assert_contains "> Run the tests: ./bashunit" "$output"
+
+  output="$(cd "$TMP_DIR" && NO_COLOR=1 bash bashunit --skip-env-file red_test.sh)" || true
+  assert_contains "Rerun: ./bashunit test --id red_test.sh::test_red" "$output"
+}
+
+function test_bashunit_init_starts_a_new_line_in_the_env_file() {
+  local file="$TMP_DIR/.env"
+  printf 'APP_MODE=dev' >"$file"
+
+  (cd "$TMP_DIR" && "$BASHUNIT_PATH" init) >/dev/null
+
+  assert_same 2 "$(grep -c '^[A-Z_]*=[^=]*$' "$file")"
 }
 
 function test_bashunit_init_does_not_overwrite_existing_workflow() {

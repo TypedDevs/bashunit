@@ -127,6 +127,25 @@ function test_update_action_version_changes_only_numeric_default() {
   rm -rf "$temp_dir"
 }
 
+function test_update_docs_action_tag_changes_every_mention() {
+  local temp_dir
+  temp_dir="$(bashunit::temp_dir)"
+  mkdir "$temp_dir/docs"
+  cp docs/installation.md "$temp_dir/docs/installation.md"
+
+  DRY_RUN=false
+  (
+    cd "$temp_dir" || return
+    release::update_docs_action_tag "12.3.0" 2>/dev/null
+  )
+
+  local mentions
+  mentions="$("$GREP" -o '[^ ]* *@v[0-9]*' "$temp_dir/docs/installation.md")"
+  assert_same "5" "$("$GREP" -c '@v12$' <<<"$mentions")"
+  # The other actions keep theirs.
+  assert_empty "$("$GREP" -v '@v12$' <<<"$mentions" | "$GREP" -v 'actions/[a-z-]*@v[0-9]')"
+}
+
 function test_update_package_json_version_changes_version_string() {
   local temp_dir
   temp_dir=$(mktemp -d)

@@ -1710,7 +1710,9 @@ bashunit init spec
 > Created tests/bootstrap.sh
 > Created tests/example_test.sh
 > Created .github/workflows/tests.yml
+> Created .env
 > bashunit initialized in tests
+> Run the tests: lib/bashunit
 ```
 :::
 
