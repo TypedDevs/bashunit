@@ -20,7 +20,7 @@ function _run_bench() {
   OUTPUT=$(./bashunit bench --skip-env-file --no-color "$@" 2>&1) || STATUS=$?
 }
 
-# Sends SIGTERM once the fixture has created $DIR/started.
+# Sends SIGTERM once the fixture has created $DIR/started, and creates $DIR/signalled then.
 function _interrupt() {
   STATUS=0
   ./bashunit "$@" >"$DIR/output" 2>&1 &
@@ -30,6 +30,7 @@ function _interrupt() {
     ticks=$((ticks + 1))
   done
   kill -TERM "$pid"
+  : >"$DIR/signalled"
   wait "$pid" 2>/dev/null || STATUS=$?
   OUTPUT=$(cat "$DIR/output")
 }
@@ -261,8 +262,10 @@ function test_a_signal_during_the_file_teardown_lets_it_finish_once() {
   {
     printf 'function %s() {\n  echo releasing >>"%s/log"\n  : >"%s/started"\n' \
       tear_down_after_script "$DIR" "$DIR"
-    printf '%s\n' '  local i=0' '  while [ "$i" -lt 10 ]; do sleep 0.05; i=$((i + 1)); done'
-    printf '  echo released >>"%s/log"\n}\n' "$DIR"
+    # Not for a fixed time, because the signal can be late on a busy machine.
+    printf '  local i=0\n  while [ ! -f "%s/signalled" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done\n' \
+      "$DIR"
+    printf '  sleep 0.1; echo released >>"%s/log"\n}\n' "$DIR"
   } >"$DIR/a_test.sh"
   printf 'function %s() { assert_same 1 1; }\n' test_before_teardown >>"$DIR/a_test.sh"
 
