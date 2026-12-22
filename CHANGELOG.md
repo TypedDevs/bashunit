@@ -13,6 +13,7 @@ A suite that passed with 0.53.0 can fail after this upgrade. bashunit now report
 These problems were already there, but the run ended with exit code 0.
 
 - With `--parallel`, a test fails when the shell reports an error, such as a missing command, when it misuses a bashunit function, such as `assert_same` with one argument, or when it is killed. It printed the error and counted as passed, or it counted as risky when it was killed. Sequential runs already failed, except for a killed test with `--test-timeout`
+- With `--parallel`, the run fails when one of its worker processes is killed, for example because the system runs out of memory. The tests of that worker were missing from the totals, and the run ended with `All tests passed`
 - In every run, a test also fails when the shell reports `Permission denied`, `No such file or directory`, `Is a directory`, `Not a directory`, `Bad file descriptor`, `Argument list too long`, `unary operator expected` or ``missing `]'``, and `integer expected` on Bash 5.3. This includes `set_up`, `tear_down` and the scripts that a test calls. bashunit did not know some of these errors, and looked for others in a spelling that Bash does not use. To test such an error on purpose, capture or silence stderr
 - The common shell errors count in every language. Only English ones did
 - A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run. It ended with `All tests passed`
@@ -69,6 +70,7 @@ These problems were already there, but the run ended with exit code 0.
 
 #### Parallel runs
 
+- With a relative `TMPDIR`, a test no longer goes missing when `set_up_before_script` changes the folder
 - A passing test that leaves a background process behind no longer fails when that process prints something late
 - With `--sandbox`, a blocked command only fails the test that called it
 - A test that prints the word `killed`, `segmentation fault` or `cannot allocate memory` no longer fails. This was wrong in sequential runs

@@ -425,6 +425,18 @@ function bashunit::runner::defer_until_file_teardown_ends() {
 # has none. Written by call_test_functions as it dispatches, read by the handler
 # below, which is the only frame that can reach them.
 _BASHUNIT_WORKER_TEST_PIDS=""
+# The test functions that got a worker, by the ordinal of their result.
+_BASHUNIT_WORKER_TEST_FNS=()
+
+_BASHUNIT_FILE_WORKER_END_MARKER=""
+
+# The last step of a file worker. Without the marker, the main process reports the
+# worker as killed.
+# Arguments: $1 - the status of the file teardown, $2 - the test file
+function bashunit::runner::end_file_worker() {
+  bashunit::runner::publish_file_hook_failure "$1" "$2"
+  : >"$_BASHUNIT_FILE_WORKER_END_MARKER"
+}
 
 # Exit handler of a file worker. A file teardown that calls `exit` ends the
 # worker before it can publish a status, so record the hook as failed here.
@@ -439,10 +451,12 @@ function bashunit::runner::fail_ended_file_hook() {
   bashunit::env::leave_file_code
 
   bashunit::runner::record_file_hook_failure 'tear_down_after_script' "$test_file" "$output" 1
-  bashunit::runner::publish_file_hook_failure 1 "$test_file"
+  bashunit::runner::end_file_worker 1 "$test_file"
 }
 
+# Arguments: $1 - the file that exists when this worker has reported everything
 function bashunit::runner::set_file_worker_traps() {
+  _BASHUNIT_FILE_WORKER_END_MARKER=$1
   trap 'bashunit::runner::cleanup_worker_on_signal' TERM
   bashunit::env::own_exit_trap
   trap 'bashunit::env::on_own_exit bashunit::runner::fail_ended_file_hook' EXIT

@@ -280,3 +280,16 @@ function test_the_command_of_an_exit_trap_runs_only_in_the_shell_that_set_it() {
 
   assert_same "in the shell itself" "$output"
 }
+
+# @data_provider provide_tmpdirs
+function test_the_temp_root_does_not_depend_on_the_current_folder() {
+  TMPDIR=$1 bashunit::env::default_temp_root
+
+  assert_same "$2/bashunit-${EUID:-0}" "$_BASHUNIT_ENV_TEMP_ROOT_OUT"
+}
+
+function provide_tmpdirs() {
+  bashunit::data_set "/var/tmp" "/var/tmp"
+  bashunit::data_set "relative/tmp" "$PWD/relative/tmp"
+  bashunit::data_set "C:/Temp" "C:/Temp"
+}
