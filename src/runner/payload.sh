@@ -14,7 +14,6 @@
 _BASHUNIT_RUNNER_FIELD_OUT=""
 _BASHUNIT_RUNNER_TOTAL_OUT=""
 _BASHUNIT_RUNNER_TYPE_OUT=""
-_BASHUNIT_RUNNER_OUTPUT_OUT=""
 _BASHUNIT_RUNNER_COUNTS_LINE_OUT=""
 _BASHUNIT_RUNNER_COUNTS_FAILED_OUT=0
 _BASHUNIT_RUNNER_COUNTS_PASSED_OUT=0
@@ -78,25 +77,8 @@ function bashunit::runner::compute_total_assertions() {
 # Writes the subshell type marker (text inside leading [...]) into _BASHUNIT_RUNNER_TYPE_OUT.
 # Arguments: $1 subshell_output
 function bashunit::runner::extract_subshell_type() {
-  local subshell_output=$1
-  local type="${subshell_output%%]*}"
-  _BASHUNIT_RUNNER_TYPE_OUT="${type#[}"
-}
-
-# Writes the subshell output (minus the leading [type] marker, with embedded
-# status markers replaced by newlines) into _BASHUNIT_RUNNER_OUTPUT_OUT.
-# Arguments: $1 subshell_output
-function bashunit::runner::format_subshell_output() {
-  local subshell_output=$1
-  local line="${subshell_output#*]}"
-  local type
-  for type in failed failure failed_snapshot skipped incomplete; do
-    # On Bash 3 the replacement takes seconds for a long text, even without a match.
-    case "$line" in
-    *"[$type]"*) line=${line//"[$type]"/$'\n'} ;;
-    esac
-  done
-  _BASHUNIT_RUNNER_OUTPUT_OUT=$line
+  local type="${1%%]*}"
+  _BASHUNIT_RUNNER_TYPE_OUT="${type#*[}"
 }
 
 _BASHUNIT_RUNNER_TEXT_OUT=""
@@ -167,10 +149,23 @@ EOF
   local lines count=0
   lines=()
   while IFS= read -r line; do
-    # Without the indentation, because TAP uses another one.
-    if [ "$next" -lt "$last" ] && [ "${line#"${line%%[![:space:]]*}"}" = "${failures[next]}" ]; then
-      next=$((next + 1))
-      continue
+    if [ "$next" -lt "$last" ]; then
+      # Without the indentation, because TAP uses another one.
+      if [ "${line#"${line%%[![:space:]]*}"}" = "${failures[next]}" ]; then
+        next=$((next + 1))
+        continue
+      fi
+      # The test did not end its line before the assertion failed.
+      case "${failures[next]}" in
+      *"✗"*)
+        case "$line" in
+        *"${failures[next]}")
+          line=${line%"${failures[next]}"}
+          next=$((next + 1))
+          ;;
+        esac
+        ;;
+      esac
     fi
     if bashunit::runner::is_simple_progress_output "$line"; then
       continue

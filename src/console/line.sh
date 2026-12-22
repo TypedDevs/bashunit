@@ -13,7 +13,7 @@ function bashunit::console_results::print_line() {
 
   ((_BASHUNIT_TOTAL_TESTS_COUNT++)) || true
 
-  bashunit::state::add_test_output "[$type]$line"
+  bashunit::state::add_test_output "$type" "$line"
 
   if bashunit::env::is_no_progress_enabled; then
     return

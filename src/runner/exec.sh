@@ -801,7 +801,7 @@ function bashunit::runner::run_test() {
 
   if bashunit::env::is_verbose_enabled; then
     bashunit::runner::print_verbose_test_summary \
-      "$test_file" "$fn_name" "$duration" "$attempt_display_output" "$test_execution_result"
+      "$test_file" "$fn_name" "$duration" "$_BASHUNIT_RUNNER_ATTEMPT_OUTPUT_OUT" "$test_execution_result"
   fi
 
   bashunit::runner::decode_subshell_output "$test_execution_result"
@@ -810,8 +810,8 @@ function bashunit::runner::run_test() {
   if [ -n "$subshell_output" ]; then
     bashunit::runner::extract_subshell_type "$subshell_output"
     local type=$_BASHUNIT_RUNNER_TYPE_OUT
-    bashunit::runner::format_subshell_output "$subshell_output"
-    subshell_output=$_BASHUNIT_RUNNER_OUTPUT_OUT
+    bashunit::state::plain_output_to_slot "$subshell_output"
+    subshell_output=$_BASHUNIT_STATE_PLAIN_OUTPUT_OUT
     if ! bashunit::env::is_failures_only_enabled; then
       bashunit::console_results::print_line "$type" "$subshell_output"
     fi
@@ -975,6 +975,7 @@ _BASHUNIT_RUNNER_ATTEMPT_FIRST_FAILURE_OUT=""
 _BASHUNIT_RUNNER_ATTEMPT_FAILED_ITERATION_OUT=0
 _BASHUNIT_RUNNER_ATTEMPT_ERROR_OUT=""
 _BASHUNIT_RUNNER_ATTEMPT_DISPLAY_OUT=""
+_BASHUNIT_RUNNER_ATTEMPT_OUTPUT_OUT=""
 _BASHUNIT_RUNNER_ATTEMPT_START_OUT=0
 
 _BASHUNIT_RUNNER_ATTEMPT_SEQ=0
@@ -1085,6 +1086,7 @@ function bashunit::runner::run_test_attempts() {
   _BASHUNIT_RUNNER_ATTEMPT_FAILED_ITERATION_OUT=$failed_iteration
   _BASHUNIT_RUNNER_ATTEMPT_ERROR_OUT=$attempt_runtime_error
   _BASHUNIT_RUNNER_ATTEMPT_DISPLAY_OUT=$attempt_display_output
+  _BASHUNIT_RUNNER_ATTEMPT_OUTPUT_OUT=$attempt_runtime_output
   _BASHUNIT_RUNNER_ATTEMPT_START_OUT=$start_time
 }
 
@@ -1269,8 +1271,8 @@ function bashunit::runner::report_passed_test() {
     bashunit::state::add_tests_flaky
     bashunit::runner::decode_subshell_output "$first_attempt_result"
     local first_failure=$_BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT
-    bashunit::runner::format_subshell_output "$first_failure"
-    first_failure=$_BASHUNIT_RUNNER_OUTPUT_OUT
+    bashunit::state::plain_output_to_slot "$first_failure"
+    first_failure=$_BASHUNIT_STATE_PLAIN_OUTPUT_OUT
     bashunit::reports::add_test_flaky \
       "$test_file" "$label" "$duration" "$total_assertions" "$first_failure" "$retries_used"
     bashunit::internal_log "Test flaky" "$label" "retries:$retries_used"

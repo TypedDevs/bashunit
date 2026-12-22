@@ -382,3 +382,24 @@ function test_add_and_get_tests_flaky() {
 
   assert_same "1" "$tests_flaky"
 }
+
+function test_plain_output_puts_every_result_on_its_own_line() {
+  local _BASHUNIT_TEST_OUTPUT=""
+  bashunit::state::add_test_output failed " line1"
+  bashunit::state::add_test_output skipped line2
+  bashunit::state::add_test_output snapshot $'line3\n'
+
+  bashunit::state::plain_output_to_slot "$_BASHUNIT_TEST_OUTPUT"
+
+  assert_same $' line1\nline2\nline3\n' "$_BASHUNIT_STATE_PLAIN_OUTPUT_OUT"
+}
+
+function test_plain_output_keeps_a_text_that_looks_like_a_type() {
+  local _BASHUNIT_TEST_OUTPUT=""
+  bashunit::state::add_test_output failed "got '[failed] job'"
+  bashunit::state::add_test_output skipped "[incomplete] job"
+
+  bashunit::state::plain_output_to_slot "$_BASHUNIT_TEST_OUTPUT"
+
+  assert_same $'got \x27[failed] job\x27\n[incomplete] job' "$_BASHUNIT_STATE_PLAIN_OUTPUT_OUT"
+}

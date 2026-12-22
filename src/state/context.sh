@@ -11,8 +11,39 @@ _BASHUNIT_CURRENT_TEST_INTERPOLATED_NAME=""
 _BASHUNIT_ASSERTION_FAILED_IN_TEST=0
 
 
+# Records a result that was printed. The separator tells its type from the same word
+# in the text of a failure.
+# Arguments: $1 - type, $2 - text
 function bashunit::state::add_test_output() {
-  _BASHUNIT_TEST_OUTPUT="$_BASHUNIT_TEST_OUTPUT$1"
+  _BASHUNIT_TEST_OUTPUT="$_BASHUNIT_TEST_OUTPUT"$'\x1e'"[$1]$2"
+}
+
+_BASHUNIT_STATE_PLAIN_OUTPUT_OUT=""
+
+# Writes the recorded results into the slot without their types, each on a line of
+# its own.
+# Arguments: $1 - what add_test_output recorded
+function bashunit::state::plain_output_to_slot() {
+  local text=${1#$'\x1e['*]} line next count=0 lines
+  lines=()
+  # Line by line, because on Bash 3 replacing in a long text takes minutes.
+  while IFS= read -r line; do
+    while :; do
+      case "$line" in
+      *$'\x1e['*']'*)
+        next=${line#*$'\x1e['}
+        line=${line%%$'\x1e['*}$'\n'${next#*]}
+        ;;
+      *) break ;;
+      esac
+    done
+    lines[count]=$line
+    count=$((count + 1))
+  done <<EOF
+$text
+EOF
+  local IFS=$'\n'
+  _BASHUNIT_STATE_PLAIN_OUTPUT_OUT="${lines[*]}"
 }
 
 

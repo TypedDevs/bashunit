@@ -226,6 +226,30 @@ function test_detect_runtime_error_ignores_only_the_warning_about_a_language() {
   assert_not_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
 }
 
+function test_locate_error_finds_the_place_around_a_long_text() {
+  local text="foo: command not found" long
+  long="$(printf '%09000d' 0)"
+
+  bashunit::runner::detect_runtime_error "${long}a_test.sh: line 3: $text"
+  bashunit::runner::locate_error "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" "${long}a_test.sh: line 3: $text" "a_test.sh"
+  assert_same "$text" "$_BASHUNIT_RUNNER_ERROR_TEXT_OUT"
+  assert_same "a_test.sh:3" "$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT"
+  assert_same "$long" "$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT"
+
+  # The long text can start like an error itself.
+  bashunit::runner::detect_runtime_error "note: line 5: x ${long}a_test.sh: line 3: $text"
+  bashunit::runner::locate_error "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" \
+    "note: line 5: x ${long}a_test.sh: line 3: $text" "a_test.sh"
+  assert_same "$text" "$_BASHUNIT_RUNNER_ERROR_TEXT_OUT"
+  assert_same "a_test.sh:3" "$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT"
+
+  bashunit::runner::detect_runtime_error "a_test.sh: line 3: $long: command not found"
+  bashunit::runner::locate_error "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" \
+    "a_test.sh: line 3: $long: command not found" "a_test.sh"
+  assert_same "$long: command not found" "$_BASHUNIT_RUNNER_ERROR_TEXT_OUT"
+  assert_same "a_test.sh:3" "$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT"
+}
+
 # @data_provider provide_errors_with_a_place
 function test_locate_error_splits_the_text_from_the_place() {
   local diagnostic=$1 text=$2 location=$3

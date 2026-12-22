@@ -45,8 +45,9 @@ function bashunit::state::encode_field() {
 # Arguments: $1 - the text, $2 - the extension of the file
 function bashunit::state::encode_text() {
   local marker=${_BASHUNIT_STATE_FAILURE_MARKER:-}
+  # Not readable after a `umask` of the test.
   if [ "${#1}" -gt 4096 ] && [ -n "$marker" ] &&
-    { builtin printf '%s' "$1" >"$marker.$2"; } 2>/dev/null; then
+    { builtin printf '%s' "$1" >"$marker.$2"; } 2>/dev/null && [ -r "$marker.$2" ]; then
     _BASHUNIT_STATE_ENCODED_OUT="@${marker##*/}.$2"
     return
   fi

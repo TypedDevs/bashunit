@@ -85,6 +85,7 @@ These problems were already there, but the run could end with exit code 0.
 - An error prints its output line by line, and what `set_up` prints stays on its own line. It was one long line that held the error twice (#1565)
 - A failed assertion that quotes a shell error, such as the captured output of a script, is no longer reported as an error too (#1565)
 - A test that only ends with a non-zero exit code says so. The reason was empty (#1565)
+- A failure shows a text that contains `[failed]`, `[skipped]` or `[incomplete]` as it is. These words were replaced by a line break (#1566)
 - An error in `set_up_before_script` or `tear_down_after_script` no longer points to a test of another file, and a test file with a syntax error says `Cannot load the file` instead of `Source` (#1565)
 - `at <file>:<line>` under a failure points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)

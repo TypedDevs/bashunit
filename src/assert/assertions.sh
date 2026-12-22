@@ -58,6 +58,7 @@ function bashunit::assert::_capture() {
   # Run the inner assertion unguarded: had an earlier assertion in this test
   # failed, it would otherwise skip and report no verdict at all.
   _BASHUNIT_ASSERTION_FAILED_IN_TEST=0
+  _BASHUNIT_TEST_OUTPUT=""
 
   "$@" >/dev/null 2>&1 || true
 
@@ -65,7 +66,8 @@ function bashunit::assert::_capture() {
   # visible in the counters read below.
   bashunit::assert::once_flush >/dev/null 2>&1
 
-  bashunit::str::strip_ansi_to_slot "${_BASHUNIT_TEST_OUTPUT#"$before_output"}"
+  bashunit::state::plain_output_to_slot "$_BASHUNIT_TEST_OUTPUT"
+  bashunit::str::strip_ansi_to_slot "$_BASHUNIT_STATE_PLAIN_OUTPUT_OUT"
   local output=$_BASHUNIT_STR_STRIPPED_OUT
 
   if [ "$_BASHUNIT_ASSERTIONS_FAILED" -gt "$before_failed" ]; then

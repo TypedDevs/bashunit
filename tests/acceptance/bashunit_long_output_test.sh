@@ -44,6 +44,42 @@ function test_a_failing_test_keeps_its_long_output_and_is_fast() {
 function provide_endings() {
   bashunit::data_set "assert_same 1 2" "✗ Failed: Long output"
   bashunit::data_set "no_such_command" "no_such_command: command not found"
+  bashunit::data_set "assert_same 1" "assert_same expects 2 arguments"
+}
+
+# A long line, as in the answer of a server, with the error right behind it.
+function test_an_error_after_a_long_line_is_found_and_fast() {
+  _run_long_output 'printf "%080000d" 7; no_such_command' --no-parallel
+
+  assert_same 1 "$STATUS"
+  assert_contains $'✗ Error: Long output\n    no_such_command: command not found\n    at ' "$OUTPUT"
+  assert_contains "a_test.sh:4"$'\n' "$OUTPUT"
+  assert_contains $'0007\n' "$OUTPUT"
+  assert_less_than 10 "$SECONDS"
+}
+
+# The text goes through a file, which the umask makes unreadable.
+function test_a_long_failure_keeps_its_text_after_a_umask() {
+  _run_long_output 'umask 777; assert_empty "$(printf "%5000s" end)"' --no-parallel
+
+  assert_same 1 "$STATUS"
+  assert_contains "✗ Failed: Long output"$'\n'"    Expected 'to be empty'"$'\n'"    but got  ' " "$OUTPUT"
+}
+
+function test_verbose_shows_the_wrong_use_of_an_assertion() {
+  _run_long_output 'assert_same 1' --verbose
+
+  assert_contains "bashunit: assertion usage error: assert_same expects 2 arguments" "$OUTPUT"
+}
+
+function test_several_long_failures_of_a_test_are_fast() {
+  BASHUNIT_STOP_ON_ASSERTION_FAILURE=false _run_long_output \
+    'local text; text="$(for ((i = 1; i <= 2000; i++)); do echo "text $i"; done)"
+  assert_same "$text" a; assert_same b "$text"' --no-parallel
+
+  assert_same 1 "$STATUS"
+  assert_contains "Assertions: 2 failed, 2 total" "$OUTPUT"
+  assert_less_than 15 "$SECONDS"
 }
 
 # The failure shows the text, so it is as long as the output above.

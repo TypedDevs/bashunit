@@ -52,13 +52,9 @@ function bashunit::spy::decode_raw_to_slot() {
   *) return 0 ;;
   esac
 
-  local part count=0 parts decoded
+  local part count=0 parts
   parts=()
-  decoded=()
-  IFS=% read -r -a parts <<EOF
-$1
-EOF
-  for part in "${parts[@]}"; do
+  while IFS= read -r -d % part; do
     if [ "$count" -gt 0 ]; then
       case "$part" in
       0A*) part=$'\n'"${part#0A}" ;;
@@ -66,11 +62,13 @@ EOF
       25*) part="%${part#25}" ;;
       esac
     fi
-    decoded[count]=$part
+    parts[count]=$part
     count=$((count + 1))
-  done
+  done <<EOF
+$1%
+EOF
   local IFS=
-  _BASHUNIT_SPY_RAW_OUT="${decoded[*]}"
+  _BASHUNIT_SPY_RAW_OUT="${parts[*]}"
 }
 
 
