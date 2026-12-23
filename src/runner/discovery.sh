@@ -405,12 +405,11 @@ function bashunit::runner::run_test_file() {
     # Run file teardown inside the worker, after its per-test workers finish,
     # so the parent cannot remove fixtures while tests are still reading them.
     {
-      # Ctrl-C reaches this frame as the SIGTERM main::cleanup pkills it with,
-      # and this is the only frame holding this file's hook.
+      # Ctrl-C reaches this frame as the SIGTERM of stop_file_workers, and this
+      # is the only frame holding this file's hook.
       bashunit::runner::set_file_worker_traps "$TEMP_DIR_PARALLEL_TEST_SUITE/$((worker_stderr_count - 1)).ended"
       # A group per test, so the handler above can signal a body subshell
-      # together with the command it is blocked on. Same reason and same idiom
-      # as run_with_timeout's watchdog.
+      # together with the command it is blocked on, as run_with_timeout does.
       set -m
       # An annotation abort is already recorded on both channels. This shell keeps
       # errexit off so teardown still runs. Do not wrap the call in ||, which makes
@@ -426,6 +425,7 @@ function bashunit::runner::run_test_file() {
       # nothing may come between it and the call above.
       bashunit::runner::end_file_worker "$?" "$test_file"
     } 2>"${worker_stderr_paths[worker_stderr_count - 1]}" &
+    _BASHUNIT_FILE_WORKER_PIDS="$_BASHUNIT_FILE_WORKER_PIDS $!" _BASHUNIT_FILE_TEARDOWN_PENDING=""
   else
     # Read after, never `call_test_functions || file_status=$?`: a command on
     # the left of `||` runs with errexit ignored, and bash carries that down

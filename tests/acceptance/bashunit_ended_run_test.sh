@@ -254,6 +254,86 @@ function provide_interrupted_phases() {
   bashunit::data_set --parallel test_interrupted
 }
 
+# Interrupts a file that has started two servers.
+# Arguments: $1 - the mode, $2 - the body of its tear_down_after_script
+function _interrupt_with_servers() {
+  {
+    printf 'function %s() {\n  sleep 30 & SERVER=$!\n  sleep 30 & echo "$SERVER $!" >"%s/pids"\n}\n' \
+      set_up_before_script "$DIR"
+    printf 'function %s() { %s; : >"%s/torn_down"; }\n' tear_down_after_script "$2" "$DIR"
+    printf 'function %s() { : >"%s/started"; sleep 30; }\n' test_with_a_server "$DIR"
+  } >"$DIR/a_test.sh"
+
+  _interrupt "$1" --skip-env-file --no-color "$DIR/a_test.sh"
+}
+
+# The ps of Alpine cannot look for one process.
+function _servers_left() {
+  ps -e -o pid= -o stat= | awk -v pids=" $(tr '\n' ' ' <"$DIR/pids") " '
+    index(pids, " " $1 " ") && $2 !~ /^Z/'
+}
+
+# As in a normal run, the teardown finds what the file has started. When the run had stopped the
+# server first, `kill` failed and ended the hook.
+# @data_provider provide_modes
+function test_an_interrupted_run_leaves_a_server_to_the_teardown_of_its_file() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+
+  _interrupt_with_servers "$1" 'kill "$SERVER"'
+
+  assert_same 1 "$STATUS"
+  assert_file_exists "$DIR/torn_down"
+  assert_not_contains "Tear down after script" "$OUTPUT"
+  # The run stops the other one.
+  assert_empty "$(_servers_left)"
+}
+
+# In a parallel run, the test has it as a child, and the worker of the file stops it.
+# @data_provider provide_modes
+function test_an_interrupted_run_stops_what_ignores_its_signal() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  local stubborn="bash -c 'trap \"\" TERM; echo \$\$ >>\"$DIR/pids\"; while :; do sleep 0.1; done' &"
+  {
+    printf 'function %s() { %s\n}\n' set_up_before_script "$stubborn"
+    printf 'function %s() { %s\n' test_with_a_stubborn_child "$stubborn"
+    printf '  while [ "$(wc -l <"%s")" -lt 2 ]; do sleep 0.05; done\n' "$DIR/pids"
+    printf '  : >"%s"; sleep 30\n}\n' "$DIR/started"
+  } >"$DIR/a_test.sh"
+
+  _interrupt "$1" --skip-env-file --no-color "$DIR/a_test.sh"
+
+  assert_same 1 "$STATUS"
+  assert_empty "$(_servers_left)"
+}
+
+function test_an_interrupted_run_stops_a_server_that_the_teardown_waits_for() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+
+  _interrupt_with_servers --no-parallel 'wait'
+
+  assert_same 1 "$STATUS"
+  assert_file_exists "$DIR/torn_down"
+  assert_empty "$(_servers_left)"
+}
+
+# @data_provider provide_modes
+function test_an_interrupted_run_stops_a_server_when_the_teardown_exits() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+
+  _interrupt_with_servers "$1" 'exit 1'
+
+  assert_same 1 "$STATUS"
+  assert_empty "$(_servers_left)"
+}
+
 # @data_provider provide_modes
 function test_a_signal_during_the_file_teardown_lets_it_finish_once() {
   if bashunit::check_os::is_windows; then
