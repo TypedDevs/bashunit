@@ -10,7 +10,7 @@ HAS_GIT=0
 
 function set_up_before_script() {
   INSTALL_ROOT_DIR="$(pwd)"
-  if bashunit::env::active_internet_connection; then
+  if has_internet_connection; then
     ACTIVE_INTERNET=0
   else
     ACTIVE_INTERNET=1

@@ -2,6 +2,14 @@
 # shellcheck disable=SC2317
 # shellcheck disable=SC2329
 
+# Arguments: $1 - a function of this file, which has a data provider
+function provider_data_for() {
+  bashunit::helper::build_provider_map "${BASH_SOURCE[0]}"
+  bashunit::helper::provider_for_function "$1"
+  [ -z "$_BASHUNIT_PROVIDER_FN_OUT" ] ||
+    bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT"
+}
+
 function fake_provider_data_string() {
   echo "data_provided"
 }
@@ -14,7 +22,7 @@ function test_get_provider_data() {
   }
 
   assert_same "data_provided" \
-    "$(bashunit::helper::get_provider_data "fake_function_get_provider_data" "${BASH_SOURCE[0]}")"
+    "$(provider_data_for "fake_function_get_provider_data")"
 }
 
 function fake_provider_data_array() {
@@ -32,7 +40,7 @@ function test_get_provider_data_array() {
 
   assert_same \
     "one two three ''" \
-    "$(bashunit::helper::get_provider_data "fake_function_get_provider_data_array" "${BASH_SOURCE[0]}")"
+    "$(provider_data_for "fake_function_get_provider_data_array")"
 }
 
 function test_get_provider_data_should_returns_empty_when_not_exists_provider_function() {
@@ -43,7 +51,7 @@ function test_get_provider_data_should_returns_empty_when_not_exists_provider_fu
   }
 
   assert_same "" \
-    "$(bashunit::helper::get_provider_data "fake_function_get_not_existing_provider_data" "${BASH_SOURCE[0]}")"
+    "$(provider_data_for "fake_function_get_not_existing_provider_data")"
 }
 
 FIXTURE_PROVIDER_MAP="$(dirname "${BASH_SOURCE[0]}")/../fixtures/provider_map/sample_providers.sh"

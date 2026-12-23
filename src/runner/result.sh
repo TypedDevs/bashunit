@@ -1,21 +1,5 @@
 #!/usr/bin/env bash
 
-function bashunit::runner::parse_result() {
-  local fn_name=$1
-  shift
-  local execution_result=$1
-  shift
-  local IFS=$' \t\n'
-  local -a args
-  args=("$@")
-
-  if bashunit::parallel::is_enabled; then
-    bashunit::runner::parse_result_parallel "$fn_name" "$execution_result" ${args+"${args[@]}"}
-  else
-    bashunit::runner::parse_result_sync "$fn_name" "$execution_result"
-  fi
-}
-
 _BASHUNIT_RUNNER_SUITE_DIR_OUT=""
 
 # The parent assigns a file ordinal before forking, keeping scratch names short and unique.

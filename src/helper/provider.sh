@@ -338,15 +338,3 @@ function bashunit::helper::split_provider_rows() {
     provider_data_count=$((provider_data_count + 1))
   done <<<"$1"
 }
-
-function bashunit::helper::get_provider_data() {
-  local function_name="$1"
-  local script="$2"
-
-  bashunit::helper::build_provider_map "$script"
-  bashunit::helper::provider_for_function "$function_name"
-
-  if [ -n "$_BASHUNIT_PROVIDER_FN_OUT" ]; then
-    bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT"
-  fi
-}

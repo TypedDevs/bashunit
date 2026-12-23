@@ -17,20 +17,8 @@ function bashunit::env::is_test_timeout_enabled() {
   [ "${BASHUNIT_TEST_TIMEOUT:-0}" -gt 0 ]
 }
 
-##
-# Prints the configured per-test timeout in seconds (0 when disabled).
-##
-function bashunit::env::test_timeout_secs() {
-  printf '%s' "${BASHUNIT_TEST_TIMEOUT:-0}"
-}
-
-##
-# Prints the number of extra attempts for a failed test (0 = no retry).
-# A non-numeric value is treated as 0.
-##
 # Validates BASHUNIT_RETRY into the integer global _BASHUNIT_RETRY_VALIDATED.
-# In-shell (no fork) so the per-test hot path can read the global instead of
-# capturing retry_count in a $(...) subshell every test.
+# In-shell (no fork), so the per-test hot path can read the global.
 _BASHUNIT_RETRY_VALIDATED=0
 _BASHUNIT_REPEAT_VALIDATED=1
 ##
@@ -50,11 +38,6 @@ function bashunit::env::resolve_retry_count() {
   '' | *[!0-9]*) _BASHUNIT_RETRY_VALIDATED=0 ;;
   *) _BASHUNIT_RETRY_VALIDATED="${BASHUNIT_RETRY:-0}" ;;
   esac
-}
-
-function bashunit::env::retry_count() {
-  bashunit::env::resolve_retry_count
-  printf '%s' "$_BASHUNIT_RETRY_VALIDATED"
 }
 
 ##
@@ -378,24 +361,6 @@ function bashunit::env::is_fail_on_flaky_enabled() {
 
 function bashunit::env::is_profile_enabled() {
   [ "$BASHUNIT_PROFILE" = "true" ]
-}
-
-function bashunit::env::active_internet_connection() {
-  if [ "${BASHUNIT_NO_NETWORK:-}" = "true" ]; then
-    return 1
-  fi
-
-  if command -v curl >/dev/null 2>&1; then
-    curl -sfI https://github.com >/dev/null 2>&1 && return 0
-  elif command -v wget >/dev/null 2>&1; then
-    wget -q --spider https://github.com && return 0
-  fi
-
-  if ping -c 1 -W 3 google.com &>/dev/null; then
-    return 0
-  fi
-
-  return 1
 }
 
 function bashunit::env::find_terminal_width() {
