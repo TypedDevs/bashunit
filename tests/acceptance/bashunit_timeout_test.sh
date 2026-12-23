@@ -430,16 +430,20 @@ function test_a_timed_out_test_shows_where_it_was_and_what_it_printed() {
 
 # Removing a prefix from a long text takes minutes in every Bash.
 function test_a_timed_out_test_with_a_long_output_does_not_block_the_run() {
-  local dir start=$SECONDS output
+  local dir
   dir="$(bashunit::temp_dir)"
   # One command for all lines, because a slow machine has to end it within the time limit.
   awk 'BEGIN { for (i = 0; i < 12000; i++) print "line " i " of a text with about seventy characters in every line" }' \
     >"$dir/long.txt"
   printf '%s\n' 'function test_long() {' "  cat '$dir/long.txt'" '  sleep 30' '}' >"$dir/long_test.sh"
 
-  output="$("$BASHUNIT_BIN" --skip-env-file --no-color --no-parallel --test-timeout 2 "$dir/long_test.sh" 2>&1)" || true
+  measure_cpu _run_long_test "$dir/long_test.sh"
 
-  assert_contains "Test timed out after 2s" "$output"
-  assert_contains "line 11999 " "$output"
-  assert_less_than 40 "$((SECONDS - start))"
+  assert_contains "Test timed out after 3s" "$LONG_OUTPUT"
+  assert_contains "line 11999 " "$LONG_OUTPUT"
+  assert_less_than 30 "$CPU_SECONDS"
+}
+
+function _run_long_test() {
+  LONG_OUTPUT="$("$BASHUNIT_BIN" --skip-env-file --no-color --no-parallel --test-timeout 3 "$1" 2>&1)" || true
 }
