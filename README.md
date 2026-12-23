@@ -91,6 +91,8 @@ The table shows one example from each assertion family. See [all assertions and 
 
 Installation instructions, feature references, and examples are at [bashunit.com](https://bashunit.com).
 
+If your tests use bats, the [migration guide](docs/migrating-from-bats.md) has a script that rewrites them, and a comparison of both.
+
 Shell tab-completion for bash and zsh is available under [`completions/`](completions/). See the [installation docs](https://bashunit.com/installation#shell-completion).
 
 The [AI agent guide](https://bashunit.com/ai-agents) covers machine-readable results and API mistakes that let generated tests pass without checking the intended behavior. Plain-text docs are available at [`llms.txt`](https://bashunit.com/llms.txt) and [`llms-full.txt`](https://bashunit.com/llms-full.txt), with an agent skill at [`bashunit-skill.md`](https://bashunit.com/bashunit-skill.md).
