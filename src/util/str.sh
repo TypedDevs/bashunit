@@ -121,13 +121,6 @@ function bashunit::str::strip_ansi_to_slot() {
   _BASHUNIT_STR_STRIPPED_OUT=$(printf '%s' "$input" | sed -E 's/\x1B\[[0-9;]*[mK]//g; s/[[:cntrl:]]//g')
 }
 
-# Strip ANSI escape codes and control characters, echoing the result.
-# Thin wrapper over the return-slot variant for callers that want stdout.
-function bashunit::str::strip_ansi() {
-  bashunit::str::strip_ansi_to_slot "$1"
-  echo "$_BASHUNIT_STR_STRIPPED_OUT"
-}
-
 _BASHUNIT_STR_CUT_OUT=""
 # The first byte of a letter with two, three and four bytes, and the ones that follow.
 # Not in the function: `declare -f` prints them as text that the awk of macOS refuses.

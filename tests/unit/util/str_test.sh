@@ -2,8 +2,13 @@
 
 # shellcheck disable=SC2155
 
+function _stripped() {
+  bashunit::str::strip_ansi_to_slot "$1"
+  echo "$_BASHUNIT_STR_STRIPPED_OUT"
+}
+
 function test_strip_ansi_plain_text_is_unchanged() {
-  assert_same "hello world" "$(bashunit::str::strip_ansi "hello world")"
+  assert_same "hello world" "$(_stripped "hello world")"
 }
 
 function test_strip_ansi_to_slot_plain_text_fast_path() {
@@ -34,26 +39,26 @@ function test_strip_ansi_to_slot_does_not_shadow_caller_input_local() {
 function test_strip_ansi_removes_color_codes() {
   local colored=$(printf "\033[32mok\033[0m")
 
-  assert_same "ok" "$(bashunit::str::strip_ansi "$colored")"
+  assert_same "ok" "$(_stripped "$colored")"
 }
 
 function test_strip_ansi_removes_control_chars() {
   local tabbed=$(printf "a\tb")
 
-  assert_same "ab" "$(bashunit::str::strip_ansi "$tabbed")"
+  assert_same "ab" "$(_stripped "$tabbed")"
 }
 
 function test_strip_ansi_empty_input() {
-  assert_same "" "$(bashunit::str::strip_ansi "")"
+  assert_same "" "$(_stripped "")"
 }
 
 function test_strip_ansi_glob_chars_are_unchanged() {
   # Glob metacharacters must not trigger the control-char slow path
-  assert_same "a*b?c[d]" "$(bashunit::str::strip_ansi "a*b?c[d]")"
+  assert_same "a*b?c[d]" "$(_stripped "a*b?c[d]")"
 }
 
 function test_strip_ansi_percent_is_unchanged() {
-  assert_same "100% done" "$(bashunit::str::strip_ansi "100% done")"
+  assert_same "100% done" "$(_stripped "100% done")"
 }
 
 function test_strip_ansi_keeps_a_literal_backslash_escape() {
@@ -61,14 +66,14 @@ function test_strip_ansi_keeps_a_literal_backslash_escape() {
   # `echo -e` and expand "\t" into a tab that sed then stripped -- so
   # assert_equals could not tell `a\tb` from a real tab, nor `C:\` from `C:\\`
   # (#1108). Normalizing ANSI and control bytes must not rewrite the text.
-  assert_same "col1\\tcol2" "$(bashunit::str::strip_ansi "col1\\tcol2")"
+  assert_same "col1\\tcol2" "$(_stripped "col1\\tcol2")"
 }
 
 function test_strip_ansi_still_strips_a_real_control_character() {
   local with_tab
   with_tab="$(printf 'col1\tcol2')"
 
-  assert_same "col1col2" "$(bashunit::str::strip_ansi "$with_tab")"
+  assert_same "col1col2" "$(_stripped "$with_tab")"
 }
 
 function _rpad() {

@@ -108,14 +108,12 @@ function test_coverage_get_tracked_files_returns_sorted_unique() {
 
 function test_coverage_path_to_filename_converts_slashes() {
   cd /tmp || return
-  local result
-  result=$(bashunit::coverage::path_to_filename '/tmp/src/lib/utils.sh')
-  assert_equals 'src_lib_utils_sh' "$result"
+  bashunit::coverage::path_to_filename_to_slot '/tmp/src/lib/utils.sh'
+  assert_equals 'src_lib_utils_sh' "$_BASHUNIT_COVERAGE_SAFE_NAME_OUT"
 }
 
 function test_coverage_path_to_filename_handles_dots() {
   cd /tmp || return
-  local result
-  result=$(bashunit::coverage::path_to_filename '/tmp/test.spec.sh')
-  assert_equals 'test_spec_sh' "$result"
+  bashunit::coverage::path_to_filename_to_slot '/tmp/test.spec.sh'
+  assert_equals 'test_spec_sh' "$_BASHUNIT_COVERAGE_SAFE_NAME_OUT"
 }
