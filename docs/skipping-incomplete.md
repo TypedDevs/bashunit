@@ -110,7 +110,7 @@ than passing, which is the only hint you get.
 
 ## Skip from a hook
 
-A skip in [`set_up`](/test-files#set-up-function) skips the test that is about to run. A skip in [`set_up_before_script`](/test-files#set-up-before-script-function) skips every test of the file. The conditional skips end the hook, too:
+A skip in [`set_up`](/test-files#set-up-function) skips the test that is about to run. A skip in [`set_up_before_script`](/test-files#set-up-before-script-function) skips every test of the file. The conditional skips end the hook, too. A skip in a [data provider](/data-providers) skips the test that uses it.
 
 ::: code-group
 ```bash [Example]

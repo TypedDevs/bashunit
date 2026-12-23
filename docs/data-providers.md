@@ -203,6 +203,18 @@ with more than 40 characters or several lines are cut.
 
 With `::1::` in the name of the test, the arguments stand there and are not repeated.
 
+## When a provider cannot give its rows
+
+A failed assertion or a [shell error](/test-files#shell-errors-in-a-test) in the provider fails the test, which does not run then:
+
+```[Output]
+✗ Error: Directory exists
+    data provider 'provider_directories' failed: an assertion in it failed
+    at example_test.sh:3
+```
+
+A [skip](/skipping-incomplete#skip-from-a-hook) in the provider skips the test, for example `bashunit::skip_unless_command docker`.
+
 ## Combining with other options
 
 | Option | Effect on a provider |

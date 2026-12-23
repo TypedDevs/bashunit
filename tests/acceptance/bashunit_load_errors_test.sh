@@ -224,6 +224,86 @@ function test_the_error_of_a_data_provider_is_complete() {
   assert_contains '"failure_location": { "file": "a_test.sh", "line": 3 }' "$OUTPUT"
 }
 
+# Its message became data, and the test could pass with it.
+# @data_provider provide_assertions_that_fail
+function test_a_failed_assertion_in_a_data_provider_fails_the_test() {
+  _file 'function rows() {' '  bashunit::data_set "a row"' "  $2" '}' '# @data_provider rows' \
+    'function test_with_rows() { assert_not_empty "$1"; }' 'function test_without_rows() { assert_same 1 1; }'
+
+  _run "$1" a_test.sh
+
+  assert_same 1 "$STATUS"
+  assert_contains "✗ Error: With rows
+    data provider 'rows' failed: an assertion in it failed
+    at a_test.sh:3" "$OUTPUT"
+  assert_contains "      ✗ Failed: Assert same
+          Expected 'ready'
+          but got  'asleep'
+          at a_test.sh:3" "$OUTPUT"
+  assert_contains "Tests:      1 passed, 1 failed, 2 total" "$OUTPUT"
+}
+
+function provide_assertions_that_fail() {
+  bashunit::data_set --no-parallel 'assert_same "ready" "asleep"'
+  bashunit::data_set --parallel 'assert_same "ready" "asleep"; return 0'
+  bashunit::data_set --no-parallel 'echo "asleep" | while read -r state; do assert_same "ready" "$state"; done'
+  bashunit::data_set --parallel '(assert_same "ready" "asleep")'
+}
+
+function test_a_failed_assertion_that_ends_the_data_provider_fails_the_test() {
+  _file 'function one_row() { bashunit::data_set "of the test before"; }' '# @data_provider one_row' \
+    'function test_before() { assert_not_empty "$1"; }' \
+    'function rows() {' '  bashunit::data_set 1' '  assert_same 1 2' '  exit 0' '}' '# @data_provider rows' \
+    'function test_with_rows() { assert_same 1 "$1"; }'
+
+  _run a_test.sh
+
+  assert_same 1 "$STATUS"
+  assert_contains $'failed: an assertion in it failed\n    at a_test.sh:6\n' "$OUTPUT"
+  assert_contains $'✗ Failed: Assert same\n' "$OUTPUT"
+}
+
+function test_a_data_provider_can_use_assertions() {
+  _file 'function rows() {' '  assert_same 1 1' '  bashunit::data_set "$(assert_same "x" "y")"' \
+    '  assert_same 1 2 >/dev/null || true' '}' \
+    '# @data_provider rows' 'function test_with_rows() { assert_contains "✗ Failed" "$1"; }'
+
+  _run a_test.sh
+
+  assert_same 0 "$STATUS"
+  assert_contains "Tests:      1 passed, 1 total" "$OUTPUT"
+  assert_contains "Assertions: 1 passed, 1 total" "$OUTPUT"
+}
+
+# @data_provider provide_modes
+function test_a_skip_in_a_data_provider_skips_the_test() {
+  _file 'function rows() { bashunit::data_set 1; bashunit::skip_if true "no docker"; bashunit::data_set 2; }' \
+    '# @data_provider rows' 'function test_with_rows() { assert_not_empty "$1"; }' \
+    'function other_rows() { bashunit::skip "no $NAME"; }' \
+    '# @data_provider other_rows' 'function test_with_other_rows() { assert_not_empty "$1"; }' \
+    'function test_without_rows() { assert_same 1 1; }'
+
+  NAME="Tom & \"Jerry\"" _run "$1" --detailed a_test.sh
+
+  assert_same 0 "$STATUS"
+  assert_contains $'Skipped: With rows    no docker\n' "$OUTPUT"
+  assert_contains $'Skipped: With other rows    no Tom & "Jerry"\n' "$OUTPUT"
+  assert_contains "Tests:      1 passed, 2 skipped, 3 total" "$OUTPUT"
+}
+
+function test_a_data_provider_that_starts_a_server_does_not_block_the_run() {
+  local start=$SECONDS
+  _file 'function rows() { sleep 30 & echo $! >>pids; bashunit::data_set 1; }' '# @data_provider rows' \
+    'function test_with_rows() { assert_same 1 "$1"; }'
+
+  _run a_test.sh
+
+  # shellcheck disable=SC2046
+  kill $(cat "$DIR/pids")
+  assert_same 0 "$STATUS"
+  assert_less_than 25 "$((SECONDS - start))"
+}
+
 function provide_modes() {
   bashunit::data_set --no-parallel
   bashunit::data_set --parallel

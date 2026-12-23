@@ -22,6 +22,7 @@ These problems were already there, but the run could end with exit code 0.
 - A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run (#1551)
 - A command that fails with a shell error while a test file or a benchmark loads fails the run with `Cannot load the file`, for example when the file sources a script that does not exist. The message was lost, and the tests ran without that script. An error that the file handles, as in `source ./optional.sh || true`, does not count (#1575)
 - A shell error in a data provider, such as a missing command, fails the test. It ran with the rows that were left (#1575)
+- A failed assertion in a data provider fails the test. Its message became rows of data, so a test that accepts any text passed (#1592)
 - A failed assertion also fails the test when the test sets its own `EXIT` trap, when it calls `exec` afterwards, or when `tear_down` calls `exit`. Sequential runs reported such a test as risky (#1553)
 - Doubles of shell commands no longer hide failures. A double of `:`, `exit` or `wait` in `set_up_before_script` did, and one of `printf` made `assert_string_not_matches_format` and a few other assertions pass (#1560)
 - `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was printed into the list, which also broke the output of `--list-format json` (#1554)
@@ -75,6 +76,7 @@ These problems were already there, but the run could end with exit code 0.
 - A `bashunit` hook for the [pre-commit](https://bashunit.com/installation#pre-commit) framework blocks a commit when a test fails (#1467)
 - A [guide](https://bashunit.com/migrating-from-bats) to move a bats suite to bashunit, with a script that rewrites the tests, `tools/bats-to-bashunit.sh` (#1585)
 - A skip in `set_up` skips the test, and one in `set_up_before_script` all tests of the file, for example `bashunit::skip_unless_command docker`. The first failed the test, and the second stopped the whole run or had no effect. A benchmark file can be skipped like this too (#1587)
+- A skip in a data provider skips the test. Its message was a row of data, and the test ran with it (#1592)
 - The line `# bashunit: errexit` at the top of a test file ends each of its tests and hooks at the first command or assertion that fails, as with `set -e`. Unlike `--strict`, it is for one file, and it allows unset variables (#1587)
 
 ### Changed
@@ -157,8 +159,8 @@ These problems were already there, but the run could end with exit code 0.
 - A failure shows a text that contains `[failed]`, `[skipped]` or `[incomplete]` as it is. These words were replaced by a line break (#1566)
 - An error in `set_up_before_script` or `tear_down_after_script` no longer points to a test of another file, and a test file with a syntax error says `Cannot load the file` instead of `Source` (#1565)
 - `at <file>:<line>` under a failure points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
-- A failed assertion in `set_up` or `tear_down` has the name of the test, and `at <file>:<line>` points to the line in the hook. It was called `Assert same`, for example, and pointed to the first line of the test (#1591)
-- A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function points to its line. It pointed to a test, sometimes of another file (#1591)
+- A failed assertion in `set_up` or `tear_down` has the name of the test, and `at <file>:<line>` points to the line in the hook. It was called `Assert same`, for example, and pointed to the first line of the test (#1592)
+- A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function points to its line. It pointed to a test, sometimes of another file (#1592)
 - `--output tap` keeps a number at the end of a name. `test_http_404` was printed as `Http` (#1570)
 - `--output tap` shows the reason of `bashunit::todo` behind `# TODO`. It was a part of the name (#1576)
 - `--output tap` prints one valid report in a parallel run. Every test had the number 1, the plan was `1..0`, and the lines of two failures could mix (#1581)
