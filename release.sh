@@ -1007,11 +1007,9 @@ function release::update_latest_branch() {
   local new_version=$1
 
   if [[ "$DRY_RUN" == true ]]; then
-    release::log_dry_run "Would update 'latest' branch:"
-    release::log_dry_run "  git checkout -B latest origin/latest"
+    release::log_dry_run "Would update 'latest' branch, in a temporary worktree:"
     release::log_dry_run "  git rebase $new_version"
-    release::log_dry_run "  git push origin latest --force"
-    release::log_dry_run "  git checkout main"
+    release::log_dry_run "  git push origin HEAD:refs/heads/latest --force-with-lease"
     return
   fi
 
@@ -1019,18 +1017,30 @@ function release::update_latest_branch() {
     release::log_warning "Skipping 'latest' branch update"
     echo ""
     echo "To update manually, run:"
-    echo -e "  ${BLUE}git fetch origin && git checkout -B latest origin/latest && git rebase $new_version \\"
-    echo -e "    && git push origin latest --force && git checkout main${NC}"
+    echo -e "  ${BLUE}git fetch origin && git worktree add --detach ../latest origin/latest && cd ../latest \\"
+    echo -e "    && git rebase $new_version && git push origin HEAD:refs/heads/latest --force-with-lease${NC}"
     return
   fi
 
   release::log_info "Updating 'latest' branch..."
-  # From origin, because the local branch can be old, and a fork can have one too.
-  git fetch origin latest
-  git checkout -B latest origin/latest
-  git rebase "$new_version"
-  git push origin latest --force
-  git checkout main
+  # In a worktree of its own, so the branches and files of this clone stay as they are.
+  local folder
+  folder="$(mktemp -d)/latest"
+  if ! {
+    git fetch origin latest &&
+      git worktree add --quiet --detach "$folder" origin/latest &&
+      git -C "$folder" rebase "$new_version" &&
+      git -C "$folder" push origin HEAD:refs/heads/latest --force-with-lease
+  }; then
+    release::log_error "$new_version is published, but the branch 'latest' is still the old one, and so are the docs"
+    if [[ -d "$folder" ]]; then
+      release::log_error "Finish the update in $folder, then run: git worktree remove --force $folder"
+    fi
+    # A return would restore the files from before the release.
+    exit "${EXIT_EXECUTION_ERROR:-2}"
+  fi
+  git worktree remove "$folder"
+  rmdir "${folder%/*}"
   release::log_success "Updated 'latest' branch - docs deployment triggered"
 }
 

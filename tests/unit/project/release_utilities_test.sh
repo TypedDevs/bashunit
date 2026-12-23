@@ -561,3 +561,37 @@ function test_update_latest_branch_keeps_what_only_the_remote_branch_has() {
   assert_same $'docs: fix\nrelease: 0.40.0' "$(git -C "$dir/origin.git" log --format=%s -2 latest)"
   rm -rf "$repo"
 }
+
+function test_update_latest_branch_leaves_the_branches_and_files_of_the_clone_alone() {
+  local dir repo own
+  dir="$(bashunit::temp_dir)"
+  repo="$(_latest_setup_repo "$dir")"
+  (
+    cd "$repo" || exit 1
+    git checkout -q latest && git commit -q --allow-empty -m "not pushed" && git checkout -q main
+    echo "not committed" >notes.md && git add notes.md
+  )
+  own="$(git -C "$repo" rev-parse latest)"
+
+  (cd "$repo" && FORCE_MODE=true release::update_latest_branch 0.40.0) >/dev/null 2>&1
+
+  assert_same "$(git -C "$repo" rev-parse 0.40.0)" "$(git -C "$dir/origin.git" rev-parse latest)"
+  assert_same "$own" "$(git -C "$repo" rev-parse latest)"
+  assert_same "A  notes.md" "$(git -C "$repo" status --porcelain)"
+  assert_same 1 "$(($(git -C "$repo" worktree list | wc -l)))"
+  rm -rf "$repo"
+}
+
+function test_update_latest_branch_says_what_is_left_to_do_when_it_fails() {
+  local dir repo output exit_code=0
+  dir="$(bashunit::temp_dir)"
+  repo="$(_latest_setup_repo "$dir")"
+
+  output=$(cd "$repo" && FORCE_MODE=true release::update_latest_branch 0.41.0 2>&1) || exit_code=$?
+
+  assert_same 2 "$exit_code"
+  assert_contains "0.41.0 is published, but the branch 'latest' is still the old one" "$output"
+  assert_contains "git worktree remove" "$output"
+  assert_same "main" "$(git -C "$repo" rev-parse --abbrev-ref HEAD)"
+  rm -rf "$repo"
+}

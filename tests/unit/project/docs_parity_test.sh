@@ -123,11 +123,21 @@ function test_every_flag_on_the_command_line_page_is_accepted_by_a_parser() {
 # "<page>#<anchor>" for each heading of the docs, spelled as the site does it.
 function _docs_anchors() {
   env LC_ALL=C awk '
-    FNR == 1 { page = FILENAME; sub(/.*\//, "", page); sub(/\.md$/, "", page); fenced = 0 }
-    /^ *```/ { fenced = !fenced; next }
-    fenced || !/^#+ / { next }
+    FNR == 1 { page = FILENAME; sub(/.*\//, "", page); sub(/\.md$/, "", page); fence = 0; split("", seen) }
+    match($0, /^ *```+/) {
+      marks = gsub(/`/, "`", $0)
+      if (!fence) fence = marks; else if (marks >= fence) fence = 0
+      next
+    }
+    fence || !/^#+ / { next }
     match($0, /\{#[^}]+\}/) { print page substr($0, RSTART + 1, RLENGTH - 2); next }
-    { gsub(/[^A-Za-z0-9]+/, "-"); gsub(/^-|-$/, ""); print page "#" tolower($0) }
+    {
+      gsub(/[^A-Za-z0-9]+/, "-")
+      gsub(/^-|-$/, "")
+      anchor = (/^[0-9]/ ? "_" : "") tolower($0)
+      print page "#" anchor (seen[anchor] ? "-" seen[anchor] : "")
+      seen[anchor]++
+    }
   ' docs/*.md | LC_ALL=C sort -u
 }
 
@@ -137,7 +147,7 @@ function _docs_links() {
     FNR == 1 { page = FILENAME; sub(/.*\//, "", page); sub(/\.md$/, "", page) }
     {
       rest = $0
-      while (match(rest, /\]\((https:\/\/bashunit\.com)?(\/[a-z0-9-]+)?#[^) ]+\)/)) {
+      while (match(rest, /\]\((https:\/\/bashunit\.com)?(\/[a-z0-9-]+)?#[^) ]+[) ]/)) {
         link = substr(rest, RSTART + 2, RLENGTH - 3)
         rest = substr(rest, RSTART + RLENGTH)
         sub(/^https:\/\/bashunit\.com/, "", link)
