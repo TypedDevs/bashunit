@@ -118,3 +118,8 @@ function test_nproc_defaults_to_four_when_output_is_not_numeric() {
 
   assert_same "4" "$(bashunit::check_os::nproc)"
 }
+
+function test_child_processes_get_no_functions_of_bashunit() {
+  assert_empty "$(bash -c 'compgen -A function bashunit::')"
+  assert_same "ok" "$(POSIXLY_CORRECT=1 bash -c 'echo ok' 2>&1)"
+}

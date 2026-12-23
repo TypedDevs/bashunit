@@ -112,6 +112,7 @@ These problems were already there, but the run could end with exit code 0.
 
 - A passing test that sets its own `EXIT` trap, also through a function that it calls, runs `tear_down` and counts as passed. It counted as risky, as did a passing test whose `tear_down` calls `exit` (#1553)
 - A passing test no longer fails in a sequential run because it prints `killed`, `segmentation fault` or `cannot allocate memory`, or in a parallel run because a background process that it leaves behind prints something late (#1552)
+- A script that a test starts with Bash in POSIX mode no longer prints `error importing function definition for 'bashunit::check_os::nproc'` and four similar lines (#1587)
 - A test can set `PATH` to see what its code does without a command. Such a test ended with `base64: command not found` when it failed, was skipped or set its own title (#1581)
 - A killed test no longer leaves its temporary files behind (#1553)
 - On Bash 5.2 and newer, `tear_down` no longer runs again for every process that a test stops right after starting it (#1561)
