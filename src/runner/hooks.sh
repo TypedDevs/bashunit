@@ -209,6 +209,44 @@ function bashunit::runner::print_unfinished_hook_output() {
   [ -z "$_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT" ] || builtin printf '%s\n' "$_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT"
 }
 
+# Whether this is the process of a <( ) or >( ). Bash before 4.4 does not count it as a
+# subshell, so there it is further away from the main shell than $BASH_SUBSHELL says. The hook
+# can have changed PATH, or have doubles of commands.
+function bashunit::runner::is_process_substitution() {
+  if [ "$((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))" -ge 404 ] ||
+    { [ ! -p /dev/fd/0 ] && [ ! -p /dev/fd/1 ]; }; then
+    return 1
+  fi
+  local level=0 pid
+  pid=$(exec /bin/sh -c 'echo "$PPID"')
+  while [ "${pid:-$$}" != "$$" ]; do
+    level=$((level + 1))
+    if [ -r "/proc/$pid/stat" ]; then
+      IFS=' ' builtin read -r _ _ _ pid _ <"/proc/$pid/stat"
+    else
+      pid=$("$_BASHUNIT_PS" -o ppid= -p "$pid" 2>/dev/null)
+      pid=${pid// /}
+    fi
+  done
+  [ "$level" -gt "$BASH_SUBSHELL" ]
+}
+
+# Runs in the ERR trap of a hook. A command that fails ends the function that runs it, then
+# the one that called this, and so on up to the hook. In a subshell, it ends that.
+# Arguments: $1 - status of the command, $2 - subshell level of the hook
+# Returns: the status where the function has to return with it, 0 where it goes on
+function bashunit::runner::hook_goes_on() {
+  if [ "$BASH_SUBSHELL" != "$2" ] || bashunit::runner::is_process_substitution; then
+    exit "$1"
+  fi
+  # The hook can have set it, and the shell has to survive the functions that return.
+  set +e
+  case "${FUNCNAME[1]:-}" in
+  bashunit::runner::execute_*_hook) ;;
+  *) return "$1" ;;
+  esac
+}
+
 function bashunit::runner::execute_file_hook() {
   local hook_name="$1"
   local test_file="$2"
@@ -222,47 +260,28 @@ function bashunit::runner::execute_file_hook() {
 
   bashunit::env::enter_file_code "running $hook_name in" "$test_file" "$hook_output_file" all
 
-  # Enable errtrace to catch any failing command in the hook.
-  # Using -E (errtrace) without -e (errexit) prevents the main process from
-  # exiting on source failures (Bash 3.2 doesn't trigger ERR trap with -eE).
-  # The ERR trap saves the exit status to a global variable, cleans up shell
-  # options, and returns from the hook function to prevent subsequent commands
-  # from executing.
-  # Variables set before the failure are preserved since we don't use a subshell.
-  _BASHUNIT_HOOK_ERR_STATUS=0
+  # The trap ends the hook at a command that fails. Not -e, which would end the run, and which
+  # Bash 3.2 ignores for a file that source does not find. Without a subshell, the variables
+  # of the hook stay.
   set -E
   if bashunit::env::is_strict_mode_enabled; then
     set -u
     bashunit::runner::set_reliable_pipefail
   fi
-  # Return from the failing hook frame, but not this executor. Bash 4+ also
-  # invokes ERR here after a non-zero hook return, and this frame must still
-  # record the file hook failure.
-  trap '_BASHUNIT_HOOK_ERR_STATUS=$?
-    if [ "${FUNCNAME[0]:-}" != "bashunit::runner::execute_file_hook" ]; then
-      set +Eu +o pipefail
-      trap - ERR
-      return $_BASHUNIT_HOOK_ERR_STATUS
-    fi' ERR
+  trap 'bashunit::runner::hook_goes_on $? '"$BASH_SUBSHELL"' || return' ERR
 
   {
     "$hook_name"
   } >"$hook_output_file" 2>&1
-  # Read $? as well as trap state. A failing cmd && var=x returns non-zero
-  # without firing ERR, since && lists are exempt.
   status=$?
-  bashunit::env::leave_file_code
-  if [ "$status" -eq 0 ]; then
-    status=$_BASHUNIT_HOOK_ERR_STATUS
-  fi
-  if [ "$status" -eq 0 ] && bashunit::env::file_code_failed_an_assertion; then
-    status=1
-  fi
-
-  # This hook's own trap replaced the file's.
-  _BASHUNIT_RUNNER_FILE_ERR_TRAP=""
   trap - ERR
   set +Eeu +o pipefail
+  # This hook's own trap replaced the file's.
+  _BASHUNIT_RUNNER_FILE_ERR_TRAP=""
+  bashunit::env::leave_file_code
+  if bashunit::env::file_code_failed_an_assertion && [ "$status" -eq 0 ]; then
+    status=1
+  fi
 
   bashunit::runner::read_hook_output_to_slot "$hook_output_file"
   hook_output=$_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT
@@ -346,39 +365,18 @@ function bashunit::runner::execute_test_hook() {
   hook_output_file=$_BASHUNIT_RUNNER_HOOK_FILE
   local _BASHUNIT_STATE_OUTPUT=$hook_output_file
 
-  # Enable errtrace to catch any failing command in the hook.
-  # Using -E (errtrace) without -e (errexit) prevents the subshell from
-  # exiting on source failures (Bash 3.2 doesn't trigger ERR trap with -eE).
-  # The ERR trap saves the exit status to a global variable, cleans up shell
-  # options, and returns from the hook function to prevent subsequent commands
-  # from executing.
-  # Variables set before the failure are preserved since we don't use a subshell.
-  _BASHUNIT_HOOK_ERR_STATUS=0
+  # As in execute_file_hook.
   set -E
   if bashunit::env::is_strict_mode_enabled; then
     set -u
     bashunit::runner::set_reliable_pipefail
   fi
-  # See the twin comment in execute_file_hook: conditional return keeps the
-  # early-exit semantics for intermediate failures without silently returning
-  # from THIS executor when the trap re-fires here on Bash >= 4.
-  trap '_BASHUNIT_HOOK_ERR_STATUS=$?
-    if [ "${FUNCNAME[0]:-}" != "bashunit::runner::execute_test_hook" ]; then
-      set +Eu +o pipefail
-      trap - ERR
-      return $_BASHUNIT_HOOK_ERR_STATUS
-    fi' ERR
+  trap 'bashunit::runner::hook_goes_on $? '"$BASH_SUBSHELL"' || return' ERR
 
   {
     "$hook_name"
   } >"$hook_output_file" 2>&1
-  # Real hook status from $?; the trap global alone misses failing
-  # `cmd && var=x` guards (&& lists are ERR-exempt).
   status=$?
-  if [ "$status" -eq 0 ]; then
-    status=$_BASHUNIT_HOOK_ERR_STATUS
-  fi
-
   trap - ERR
   set +Eu +o pipefail
 

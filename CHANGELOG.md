@@ -36,6 +36,7 @@ These problems were already there, but the run could end with exit code 0.
 - On Bash 3.0, tests with `::1::` in their name run. They were left out without a message (#1567)
 - With `--output tap`, a test that fails after `bashunit::skip` is `not ok`. It was `ok` with `# SKIP`, so a TAP reader took it for a skipped test (#1581)
 - `--output tap` ends with exit code 1 when no test ran, and with `--fail-on-flaky` when a test was flaky, like the other formats. It ended with 0 (#1581)
+- On Bash 3.2, which macOS has, and on Bash 4.0 to 4.3, a hook fails at a command substitution that fails, for example `TOKEN=$(get_token)`. It went on without the value and passed (#1587)
 - `assert_not_contains`, `assert_string_not_starts_with` and `assert_string_not_ends_with` see a newline at the end of the value when the text to exclude ends with one, for example `assert_not_contains $'\n' $'text\n'`. They passed, and `assert_contains` did not find such a text (#1587)
 
 #### Failures that parallel runs hid
@@ -119,6 +120,10 @@ These problems were already there, but the run could end with exit code 0.
 
 - The message of a failed hook is shown when it does not end with a newline, for example from `printf`. Only `Hook 'set_up' failed with exit code 1` was left of it (#1565)
 - What `set_up` or `tear_down` prints before it calls `exit` is shown as the reason of the failure. It was lost, and a failure in `set_up` pointed to a file that cannot be sourced (#1575)
+- On Bash 3.2, a hook can handle a function that fails in a command substitution, as in `version=$(get_version) || version=none`. `version` stayed empty (#1587)
+- Before Bash 4.4, a command that fails in `<(...)` no longer disturbs the hook around it, for example `done < <(grep x file)` without a match. In `set_up_before_script`, the rest of the run started a second time, and `tear_down` failed (#1587)
+- A hook ends when a function that it calls fails. It was reported as failed, but its other commands still ran (#1587)
+- On Bash 4.4 and newer, a file hook that uses `set -e` and fails no longer stops the run. Only its file fails (#1587)
 - Ctrl-C, SIGTERM and SIGHUP during a file hook stop the run, after the file's `tear_down_after_script`. The hook only failed, and the next file started (#1551)
 - After such a signal, a command that fails in `tear_down_after_script` ends the hook, as in a normal run. The hook went on, so a failed `cd` followed by `rm` could delete files in the wrong folder. With `--watch`, every hook but `tear_down` went on like this (#1551)
 - A signal while `tear_down_after_script` runs lets it finish before the run stops (#1551)
