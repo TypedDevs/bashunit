@@ -171,6 +171,17 @@ EOF
   assert_not_contains "The command 'cat'" "$output"
 }
 
+# Before Bash 4.2, they end the shell with the status of the command before them.
+# @data_provider provide_modes
+function test_a_silenced_error_of_source_or_eval_fails_the_test() {
+  local output
+  output=$(NO_COLOR=1 run_bashunit "$1" --detailed --strict \
+    tests/acceptance/fixtures/test_bashunit_silenced_errors.sh 2>&1) || true
+
+  assert_contains "2 passed, 3 failed, 5 total" "$output"
+  assert_not_contains "unreachable" "$output"
+}
+
 # Before Bash 4.2, such an expansion ends the shell with the status of the command before it.
 # @data_provider provide_modes
 function test_a_missing_required_value_fails_the_test() {

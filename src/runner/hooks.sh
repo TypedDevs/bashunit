@@ -19,12 +19,15 @@ function bashunit::runner::end_test() {
 }
 
 # Writes the status that the test ended with into the slot. Before Bash 4.2, "${name:?}" ends
-# it with the status of the command before it.
+# it with the status of the command before it, and with errexit also `source` and `eval` when
+# they cannot read a file or a text.
 # Arguments: $1 - the status, and in the EXIT trap the last command behind it
 function bashunit::runner::end_status_to_slot() {
   _BASHUNIT_RUNNER_END_STATUS_OUT=${1%% *}
   [ "$((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))" -lt 402 ] || return 0
-  case "$1" in "0 "*'${'*'?'*) _BASHUNIT_RUNNER_END_STATUS_OUT=1 ;; esac
+  case "$1" in
+  "0 "*'${'*'?'* | "0 source "* | "0 . "* | "0 eval "*) _BASHUNIT_RUNNER_END_STATUS_OUT=1 ;;
+  esac
 }
 
 # Runs tear_down and writes the result of the test, once.
