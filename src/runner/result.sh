@@ -182,6 +182,7 @@ _BASHUNIT_RUNNER_SOURCE_LINE_OUT=""
 # is no such line.
 # Arguments: $1 - "<file>:<line>"
 function bashunit::runner::source_line_to_slot() {
+  [ "$_BASHUNIT_BASH_READ_JOINS_LINES" = false ] || local LC_ALL=C
   local file=${1%:*}
   local wanted=${1##*:}
   _BASHUNIT_RUNNER_SOURCE_LINE_OUT=""
@@ -214,6 +215,7 @@ function bashunit::runner::get_error_source_context() {
 # mark, only the two before and the two behind it.
 # Arguments: $1 - test file, $2 - the line where the test starts, $3 - its failures
 function bashunit::runner::get_failure_source_context() {
+  [ "$_BASHUNIT_BASH_READ_JOINS_LINES" = false ] || local LC_ALL=C
   local file=$1
   local fn_line=$2
   local line_text line_num=0 stripped body failed=" " last_failed=0 number

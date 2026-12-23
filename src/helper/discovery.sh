@@ -332,8 +332,9 @@ function bashunit::helper::_count_tests_by_sourcing() {
         local -a functions_to_run=()
         # shellcheck disable=SC2206
         functions_to_run=($filtered_functions)
-        local provider_data_count=0
-        local fn_name line
+        # shellcheck disable=SC2034 # split_provider_rows also fills provider_data
+        local provider_data provider_data_count=0
+        local fn_name
         # Scan once; functions without a provider count as 1 with no fork.
         bashunit::helper::build_provider_map "$file"
         for fn_name in "${functions_to_run[@]+"${functions_to_run[@]}"}"; do
@@ -342,11 +343,8 @@ function bashunit::helper::_count_tests_by_sourcing() {
             count=$((count + 1))
             continue
           fi
-          provider_data_count=0
-          while IFS=" " read -r line; do
-            [ -z "$line" ] && continue
-            provider_data_count=$((provider_data_count + 1))
-          done <<<"$(bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT")"
+          bashunit::helper::split_provider_rows \
+            "$(bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT")"
 
           if [ "$provider_data_count" -eq 0 ]; then
             count=$((count + 1))

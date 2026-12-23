@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Prints the values of a row in base64, or with "nul" as they are, with "_" and a NUL behind
+# each. `read` can take a NUL for a part of an unfinished UTF-8 letter in front of it.
+# Arguments: $1 - the row, $2 - base64 (default) or nul
 function bashunit::runner::parse_data_provider_args() {
   local input="$1"
   local current_arg=""
@@ -46,7 +49,7 @@ function bashunit::runner::parse_data_provider_args() {
     fi
     for arg in "${eval_args[@]+"${eval_args[@]}"}"; do
       if [ "$output_format" = nul ]; then
-        printf '%s\0' "$arg"
+        printf '%s_\0' "$arg"
       else
         encoded_arg="$(bashunit::helper::encode_base64 "${arg}")"
         printf '%s\n' "$encoded_arg"
@@ -127,7 +130,7 @@ function bashunit::runner::parse_data_provider_args() {
   local arg
   for arg in ${args+"${args[@]}"}; do
     if [ "$output_format" = nul ]; then
-      printf '%s\0' "$arg"
+      printf '%s_\0' "$arg"
     else
       encoded_arg="$(bashunit::helper::encode_base64 "${arg}")"
       printf '%s\n' "$encoded_arg"

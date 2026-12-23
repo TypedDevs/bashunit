@@ -420,6 +420,7 @@ _BASHUNIT_CONSOLE_INDENTED_OUT=""
 # appending them one by one takes seconds for a long text.
 # Arguments: $1 - the text, $2 - the indentation
 function bashunit::console_results::indent_to_slot() {
+  [ "$_BASHUNIT_BASH_READ_JOINS_LINES" = false ] || local LC_ALL=C
   local line count=0 lines
   lines=()
   while IFS= read -r line; do

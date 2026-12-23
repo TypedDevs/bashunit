@@ -70,7 +70,7 @@ function set_up_before_script() { MKTEMP=unusable_provider_storage; }'
       printf '%s\n' 'function set_up_before_script() {
   function bashunit::runner::parse_data_provider_args() {
     rm -f "$provider_arg_file"
-    printf "%s\0" row
+    printf "%s_\0" row
   }
 }'
     fi

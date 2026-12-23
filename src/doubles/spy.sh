@@ -52,6 +52,7 @@ function bashunit::spy::decode_raw_to_slot() {
   *) return 0 ;;
   esac
 
+  [ "$_BASHUNIT_BASH_READ_JOINS_LINES" = false ] || local LC_ALL=C
   local part count=0 parts
   parts=()
   while IFS= read -r -d % part; do
@@ -248,6 +249,7 @@ function bashunit::doubles::record_call() {
   case "$raw" in
   *%* | *$'\n'* | *$'\x1e'*)
     # Line by line, because on Bash 3 replacing in a long text takes minutes.
+    [ "$_BASHUNIT_BASH_READ_JOINS_LINES" = false ] || local LC_ALL=C
     local line lines
     lines=()
     while IFS= read -r line; do

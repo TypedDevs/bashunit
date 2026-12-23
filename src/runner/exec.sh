@@ -49,17 +49,12 @@ function bashunit::runner::order_functions_for_script() {
 # run.
 # Arguments: $1 - test file, $2 - function
 function bashunit::runner::read_provider_rows() {
-  local line err_file=/dev/null errors=""
+  local err_file=/dev/null errors=""
   if bashunit::env::ensure_run_output_dir; then
     err_file="$_BASHUNIT_RUN_OUTPUT_DIR/provider_err_$_BASHUNIT_RUNNER_FILE_SLOT"
   fi
-  provider_data=()
-  provider_data_count=0
-  while IFS=" " read -r line; do
-    [ -z "$line" ] && continue
-    provider_data[provider_data_count]="$line"
-    provider_data_count=$((provider_data_count + 1))
-  done <<<"$(bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT" 2>"$err_file")"
+  bashunit::helper::split_provider_rows \
+    "$(bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT" 2>"$err_file")"
 
   # The rows can be incomplete after an error of the shell, such as a missing command.
   if [ -s "$err_file" ]; then
@@ -302,7 +297,7 @@ function bashunit::runner::call_test_functions() {
         if (bashunit::runner::parse_data_provider_args "$data" nul) >"$provider_arg_file"; then
           if {
             while IFS= read -r -d '' line; do
-              parsed_data[parsed_data_count]="$line"
+              parsed_data[parsed_data_count]="${line%_}"
               parsed_data_count=$((parsed_data_count + 1))
             done
           } <"$provider_arg_file"; then
@@ -461,6 +456,17 @@ function bashunit::runner::execute_test_body() {
   bashunit::runner::end_test $?
 }
 
+# Reads the output of a test into _BASHUNIT_RUNNER_EXEC_OUT, without its NUL characters.
+# Arguments: $1 - file descriptor
+function bashunit::runner::read_output() {
+  [ "$_BASHUNIT_BASH_READ_JOINS_LINES" = false ] || local LC_ALL=C
+  local chunk=""
+  while IFS= read -r -d '' -u "$1" chunk; do
+    _BASHUNIT_RUNNER_EXEC_OUT="$_BASHUNIT_RUNNER_EXEC_OUT$chunk"
+  done
+  _BASHUNIT_RUNNER_EXEC_OUT="$_BASHUNIT_RUNNER_EXEC_OUT$chunk"
+}
+
 # Waiting on a background body lets the runner handle signals before that body returns.
 function bashunit::runner::run_without_timeout() {
   _BASHUNIT_RUNNER_EXEC_OUT=""
@@ -490,11 +496,7 @@ function bashunit::runner::run_without_timeout() {
   local status=0
   wait "$_BASHUNIT_RUNNER_ACTIVE_TEST_PID" 2>/dev/null || status=$?
   _BASHUNIT_RUNNER_ACTIVE_TEST_PID=""
-  local capture_chunk=""
-  while IFS= read -r -d '' -u "$capture_fd" capture_chunk; do
-    _BASHUNIT_RUNNER_EXEC_OUT="$_BASHUNIT_RUNNER_EXEC_OUT$capture_chunk"
-  done
-  _BASHUNIT_RUNNER_EXEC_OUT="$_BASHUNIT_RUNNER_EXEC_OUT$capture_chunk"
+  bashunit::runner::read_output "$capture_fd"
   eval "exec $capture_fd<&-"
   while :; do
     case "$_BASHUNIT_RUNNER_EXEC_OUT" in
