@@ -119,18 +119,18 @@ function set_up_before_script() {
   bashunit::mock whoami <<<"whoami of a"
   bashunit::mock greet echo "greet of a"
   bashunit::mock_sequence uname one two
-  bashunit::spy hostname
+  bashunit::spy basename
 }
 function test_a_has_its_doubles() { assert_same "id of a whoami of a greet of a" "$(id) $(whoami) $(greet)"; }'
   _write b_test.sh 'function set_up_before_script() { greet >"$LOG"; }
 function test_b_commands() {
   assert_not_contains " of a" "$(id; whoami)"
-  assert_not_empty "$(uname)" "$(hostname)"
+  assert_not_empty "$(uname)" "$(basename a/b)"
 }
 function test_b_function() { assert_same "hello hello" "$(greet) $(cat "$LOG")"; }
 function test_b_has_no_spy() { assert_fails_with_no_spy; }
 function assert_fails_with_no_spy() {
-  assert_contains "create it first" "$(assert_have_been_called hostname)"
+  assert_contains "create it first" "$(assert_have_been_called basename)"
 }'
 
   LOG="$DIR/log" _run_dir "$1" --env "$DIR/bootstrap.sh"
@@ -170,19 +170,19 @@ function test_b_behind_a_skip() { assert_same 1 1; }' "$mode"
 function test_the_doubles_of_a_bootstrap_file_are_the_same_in_each_file() {
   _write bootstrap.sh 'bashunit::mock whoami <<<"nobody \$HOME"
 bashunit::mock id echo "no id"
-bashunit::spy hostname "echo no host"'
+bashunit::spy basename "echo no name"'
   _write a_test.sh 'function set_up_before_script() {
   bashunit::mock whoami echo "whoami of a"
   bashunit::unmock id
-  bashunit::spy hostname "echo host of a"
+  bashunit::spy basename "echo name of a"
 }
 function test_a_replaces_doubles() {
-  assert_same "whoami of a, host of a" "$(whoami), $(hostname)"
+  assert_same "whoami of a, name of a" "$(whoami), $(basename)"
   assert_not_same "no id" "$(id)"
 }'
   _write b_test.sh 'function test_b() {
-  assert_same "nobody \$HOME, no id, no host" "$(whoami), $(id), $(hostname)"
-  assert_have_been_called hostname
+  assert_same "nobody \$HOME, no id, no name" "$(whoami), $(id), $(basename)"
+  assert_have_been_called basename
 }
 function test_b_can_remove_them() {
   bashunit::unmock whoami
@@ -196,13 +196,13 @@ function test_b_can_remove_them() {
 
 # @data_provider provide_run_modes
 function test_a_spy_of_a_bootstrap_file_is_back_after_a_file_removed_it() {
-  _write bootstrap.sh 'bashunit::spy hostname "echo no host"
+  _write bootstrap.sh 'bashunit::spy basename "echo no name"
 bashunit::mock_sequence uname "echo one" "echo two"'
-  _write a_test.sh 'function set_up_before_script() { bashunit::unmock hostname; bashunit::unmock uname; }
-function test_a_has_the_commands() { assert_not_contains "no host" "$(hostname)$(uname)"; }'
+  _write a_test.sh 'function set_up_before_script() { bashunit::unmock basename; bashunit::unmock uname; }
+function test_a_has_the_commands() { assert_not_contains "no name" "$(basename a/b)$(uname)"; }'
   _write b_test.sh 'function test_b_has_the_spy() {
-  assert_same "no host x" "$(hostname x 2>&1)"
-  assert_have_been_called_with hostname x
+  assert_same "no name x" "$(basename x 2>&1)"
+  assert_have_been_called_with basename x
   assert_same "one two" "$(uname) $(uname)"
 }'
 
