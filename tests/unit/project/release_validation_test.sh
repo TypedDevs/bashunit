@@ -179,3 +179,34 @@ function provider_release::version_gt_false() {
   bashunit::data_set "0.29.0" "0.30.0"
   bashunit::data_set "0.99.99" "1.0.0"
 }
+
+##########################
+# Version of shfmt
+##########################
+
+function _check_shfmt_version() { # $1 = what `shfmt --version` prints
+  local dir
+  dir="$(bashunit::temp_dir)"
+  mkdir -p "$dir/.github/workflows"
+  echo '  go install mvdan.cc/sh/v3/cmd/shfmt@v3.13.1' >"$dir/.github/workflows/build.yml"
+  bashunit::mock shfmt <<<"$1"
+  (cd "$dir" && release::preflight::check_shfmt_version 2>&1)
+}
+
+# Go prints the version with a "v", Homebrew without it.
+function test_preflight_accepts_the_shfmt_that_builds_the_file_for_npm() {
+  assert_empty "$(_check_shfmt_version v3.13.1)"
+  assert_empty "$(_check_shfmt_version 3.13.1)"
+}
+
+function test_preflight_rejects_another_shfmt_than_the_one_for_npm() {
+  local output exit_code=0
+  output=$(_check_shfmt_version 3.15.0) || exit_code=$?
+
+  assert_same 1 "$exit_code"
+  assert_contains "shfmt is 3.15.0, but CI builds the file for npm with 3.13.1" "$output"
+}
+
+function test_the_workflow_that_builds_for_npm_names_its_shfmt() {
+  assert_matches '^[0-9]+\.[0-9]+\.[0-9]+$' "$(release::pinned_shfmt_version)"
+}

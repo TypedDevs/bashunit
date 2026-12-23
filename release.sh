@@ -247,6 +247,27 @@ function release::preflight::check_changelog_unreleased() {
   return 0
 }
 
+function release::pinned_shfmt_version() {
+  sed -n 's|.*cmd/shfmt@v\([0-9.]*\).*|\1|p' .github/workflows/build.yml | head -1
+}
+
+# npm gets the file that CI builds. With another shfmt, its checksum is not the one of
+# the release.
+function release::preflight::check_shfmt_version() {
+  release::log_verbose "Checking the version of shfmt..."
+  local pinned installed
+  pinned=$(release::pinned_shfmt_version)
+  installed=$(shfmt --version 2>/dev/null) || installed="not installed"
+  if [[ "${installed#v}" != "$pinned" ]]; then
+    release::error_with_suggestion \
+      "shfmt is $installed, but CI builds the file for npm with $pinned" \
+      "Install it: go install mvdan.cc/sh/v3/cmd/shfmt@v$pinned"
+    return 1
+  fi
+  release::log_verbose "shfmt is $pinned, as in CI"
+  return 0
+}
+
 function release::preflight::check_all() {
   local checks_passed=true
   local preflight_checks=(
@@ -257,6 +278,7 @@ function release::preflight::check_all() {
     "release::preflight::check_network"
     "release::preflight::check_required_files"
     "release::preflight::check_changelog_unreleased"
+    "release::preflight::check_shfmt_version"
   )
 
   release::log_info "Running pre-flight checks..."
