@@ -41,11 +41,19 @@ function test_json_escape_preserves_control_and_unicode_behavior() {
 }
 
 function test_json_escape_writes_all_control_characters_when_asked() {
-  local value=$'a"b\\c\t\r\n\001\033[31mred\177 \\n &\n\nend\n'
+  local value=$'a"b\\c\t\r\n\001\033[31mred \\n &\n\nend\n'
 
   bashunit::reports::__json_escape_to_slot "$value" true
 
-  assert_same 'a\"b\\c\t\r\n\u0001\u001b[31mred\u007f \\n &\n\nend\n' "$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
+  assert_same 'a\"b\\c\t\r\n\u0001\u001b[31mred \\n &\n\nend\n' "$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
+}
+
+function test_json_escape_writes_a_delete_character_when_asked() {
+  bashunit::skip_if '[ "$((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))" -eq 300 ]' "Bash 3.0 loses it in an argument"
+
+  bashunit::reports::__json_escape_to_slot $'a\177b' true
+
+  assert_same 'a\u007fb' "$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
 }
 
 # On Bash 3, replacing each quote of a long line takes minutes.

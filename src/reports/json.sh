@@ -22,8 +22,10 @@ function bashunit::reports::__json_escape_to_slot() {
     ;;
   esac
   # In a long text, Bash 3 takes minutes to replace what needs it. awk works in pieces, and
-  # without gsub, because awks differ in what a backslash means there.
-  _BASHUNIT_REPORTS_JSON_ESCAPE_OUT=$(printf '%s_\n' "$text" | env LC_ALL=C awk -v controls="${2:-false}" '
+  # without gsub, because awks differ in what a backslash means there. With BINMODE, the one
+  # of Git Bash keeps the \r of a line end.
+  _BASHUNIT_REPORTS_JSON_ESCAPE_OUT=$(printf '%s_\n' "$text" |
+    env LC_ALL=C awk -v BINMODE=3 -v controls="${2:-false}" '
     BEGIN {
       for (i = 1; i < 32; i++) code[sprintf("%c", i)] = sprintf("\\u%04x", i)
       code["\177"] = controls == "true" ? "\\u007f" : "\177"

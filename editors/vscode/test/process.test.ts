@@ -15,6 +15,12 @@ function isRunning(pid: number): boolean {
   }
 }
 
+/** A process that got a signal still has its number for a moment. */
+async function isGoneSoon(pid: number): Promise<boolean> {
+  for (let i = 0; i < 100 && isRunning(pid); i++) await sleep(50)
+  return !isRunning(pid)
+}
+
 test('passes on the output and the exit code', async () => {
   let output = ''
   const { finished } = start('echo one; echo two >&2; exit 3', (text) => (output += text))
@@ -35,7 +41,7 @@ test('also ends what the tests have started', { timeout: 10_000 }, async () => {
   })
   await finished
   assert.ok(pid > 0)
-  assert.equal(isRunning(pid), false)
+  assert.ok(await isGoneSoon(pid))
 })
 
 test('ends a test that ignores it by force, also when a later stop has more time', { timeout: 10_000 }, async () => {

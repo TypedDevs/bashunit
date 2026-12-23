@@ -17,7 +17,7 @@ function bashunit::reports::valid_text_to_slot() {
   *) return 0 ;;
   esac
   # The mark keeps line ends that are the last characters.
-  _BASHUNIT_REPORTS_VALID_TEXT_OUT=$(printf '%s_\n' "$1" | env LC_ALL=C awk '
+  _BASHUNIT_REPORTS_VALID_TEXT_OUT=$(printf '%s_\n' "$1" | env LC_ALL=C awk -v BINMODE=3 '
     BEGIN {
       next_byte = "[\200-\277]"
       letters = "[\001-\177]|[\302-\337]" next_byte

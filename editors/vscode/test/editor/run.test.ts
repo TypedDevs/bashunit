@@ -41,6 +41,10 @@ async function outcomesOf(include: vscode.TestItem[] | undefined): Promise<Map<s
   return outcomes
 }
 
+async function waitFor(condition: () => boolean): Promise<void> {
+  while (!condition()) await new Promise((resolve) => setTimeout(resolve, 50))
+}
+
 function item(file: string, name?: string): vscode.TestItem {
   const files = [...api.controller.items].map(([, entry]) => entry)
   const found = files.find((entry) => entry.label === file)
@@ -168,16 +172,22 @@ suite('The Test Explorer', () => {
     const runner = new Runner(api.controller, api.tree)
     const run = runner.run(new vscode.TestRunRequest([item('tests/slow_test.sh')]), NO_TOKEN)
     const pidFile = join(folder, 'pid')
-    while (!existsSync(pidFile) || readFileSync(pidFile, 'utf8') === '') {
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
+    await waitFor(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8') !== '')
 
     const start = Date.now()
     await runner.close()
     await run
 
     assert.ok(Date.now() - start < 4000)
-    assert.throws(() => process.kill(Number(readFileSync(pidFile, 'utf8')), 0), /ESRCH/)
+    const pid = Number(readFileSync(pidFile, 'utf8'))
+    // A process that got a signal still has its number for a moment.
+    await waitFor(() => {
+      try {
+        return !process.kill(pid, 0)
+      } catch {
+        return true
+      }
+    })
     assert.ok(existsSync(join(folder, 'teardown')))
     assert.deepEqual(reports(), before)
     rmSync(folder, { recursive: true })
