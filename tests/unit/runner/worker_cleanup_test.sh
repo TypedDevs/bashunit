@@ -59,3 +59,78 @@ function test_the_worker_handler_runs_the_file_teardown_only_once() {
 
   assert_same "file-teardown" "$(cat "$order")"
 }
+
+# The teardown of each worker has to end before the run does.
+function test_a_signal_handler_waits_for_every_job() {
+  local dir found
+  dir="$(bashunit::temp_dir)"
+
+  found=$(
+    for name in a b c; do
+      { sleep 0.1 && : >"$dir/$name"; } &
+    done
+    bashunit::runner::wait_for_jobs_in_handler
+    cd "$dir" && echo *
+  )
+
+  assert_same "a b c" "$found"
+}
+
+# Bash 5.3 can still list a process as running that has ended. A `wait` in the teardown of a
+# file would never return then.
+function test_a_signal_handler_forgets_a_process_that_has_ended() {
+  local pid
+  (exit 0) &
+  pid=$!
+  wait "$pid"
+  bashunit::spy disown
+
+  bashunit::runner::wait_in_handler "$pid"
+
+  assert_have_been_called_with_args disown "$pid"
+}
+
+function test_a_signal_handler_waits_for_a_process_that_runs() {
+  local file
+  file="$(bashunit::temp_dir)/ended"
+  bashunit::spy disown
+  { sleep 0.1 && : >"$file" && exit 3; } &
+
+  bashunit::runner::wait_in_handler $!
+
+  assert_file_exists "$file"
+  assert_not_called disown
+}
+
+function test_a_signal_handler_forgets_a_job_that_is_no_child() {
+  bashunit::mock jobs echo 1
+  bashunit::spy disown
+
+  bashunit::runner::wait_for_jobs_in_handler
+
+  assert_have_been_called_with_args disown 1
+}
+
+# A process needs a moment to end after its signal. The guard, which stops what does not end by
+# itself, must not run its whole time then. It is slow here to make this visible.
+function test_a_signal_handler_does_not_wait_for_the_guard_when_the_test_ends() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  local dir real_sleep=$_BASHUNIT_SLEEP
+  dir="$(bashunit::temp_dir)"
+  printf '#!/bin/sh\n[ "$1" != 2 ] || { "%s" 20; : >"%s"; exit; }\nexec "%s" "$1"\n' \
+    "$real_sleep" "$dir/guard" "$real_sleep" >"$dir/sleep"
+  chmod +x "$dir/sleep"
+  local _BASHUNIT_SLEEP="$dir/sleep" _BASHUNIT_RUN_OUTPUT_DIR="$dir/run"
+  {
+    sh -c "trap '\"$real_sleep\" 0.3; exit' TERM; : >'$dir/ready'; while :; do \"$real_sleep\" 0.05; done" &
+    "$real_sleep" 30
+  } 2>/dev/null &
+  local root=$!
+  while [ ! -f "$dir/ready" ]; do "$real_sleep" 0.05; done
+
+  bashunit::runner::stop_test_processes tree "$root"
+
+  assert_file_not_exists "$dir/guard"
+}

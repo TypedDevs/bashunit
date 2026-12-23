@@ -608,6 +608,33 @@ function bashunit::runner::signal_test_processes() {
   done
 }
 
+# Whether one of the processes still runs. The system can go on to list one that has ended, in
+# some containers for ever.
+# Arguments: $1 - group or tree, $2 - the processes
+function bashunit::runner::is_test_process_left() {
+  local kind="$1" pid state snapshot listed=""
+  local IFS=$' \t\n'
+  for pid in $2; do
+    if [ "$kind" = group ]; then
+      if builtin kill -0 -"$pid" 2>/dev/null; then return 0; fi
+    elif builtin kill -0 "$pid" 2>/dev/null; then
+      listed="$listed $pid "
+    fi
+  done
+  [ -n "$listed" ] || return 1
+  # Not -p, which the ps of Alpine does not have.
+  snapshot=$("$_BASHUNIT_PS" -e -o pid= -o stat= 2>/dev/null) || return 0
+  while read -r pid state; do
+    case "$listed" in *" $pid "*)
+      case "$state" in Z*) ;; *) return 0 ;; esac
+      ;;
+    esac
+  done <<PROCESSES
+$snapshot
+PROCESSES
+  return 1
+}
+
 function bashunit::runner::stop_test_processes() {
   local kind="$1" roots="$2" target_pids="$2" pid watchdog_pid cleanup_pending=false
   local IFS=$' \t\n'
@@ -635,14 +662,17 @@ function bashunit::runner::stop_test_processes() {
   set +m
   bashunit::runner::signal_test_processes TERM "$kind" "$target_pids"
   for pid in $roots; do
-    wait "$pid" 2>/dev/null || true
+    bashunit::runner::wait_in_handler "$pid"
   done
-  for pid in $target_pids; do
-    if [ "$kind" = group ]; then
-      if builtin kill -0 -"$pid" 2>/dev/null; then cleanup_pending=true; fi
-    elif builtin kill -0 "$pid" 2>/dev/null; then
+  # A process needs a moment to end after its signal.
+  local tries=0
+  while bashunit::runner::is_test_process_left "$kind" "$target_pids"; do
+    tries=$((tries + 1))
+    if [ "$tries" -gt 50 ]; then
       cleanup_pending=true
+      break
     fi
+    "$_BASHUNIT_SLEEP" 0.02
   done
   if [ "$cleanup_pending" = false ]; then
     if ! builtin kill -TERM -"$watchdog_pid" 2>/dev/null; then
@@ -661,7 +691,7 @@ function bashunit::runner::stop_active_test() {
   if [ -n "${_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID:-}" ]; then
     bashunit::runner::process_tree_to_slot "$_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID" || true
     bashunit::runner::signal_test_processes KILL tree "$_BASHUNIT_RUNNER_PROCESS_TREE_OUT"
-    wait "$_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID" 2>/dev/null || true
+    bashunit::runner::wait_in_handler "$_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID"
     _BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID=""
   fi
 }

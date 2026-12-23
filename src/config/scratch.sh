@@ -340,6 +340,10 @@ function bashunit::env::fail_ended_run() {
   if [ -n "${_BASHUNIT_AFTER_FILE_TEARDOWN:-}" ]; then
     eval "$_BASHUNIT_AFTER_FILE_TEARDOWN"
   fi
+  # A teardown after a signal ends here, before the handler has stopped the rest.
+  if [ -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ]; then
+    pkill -P $$
+  fi
   if bashunit::parallel::is_enabled; then
     # Files already running finish first, their hooks included.
     wait

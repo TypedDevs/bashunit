@@ -172,7 +172,7 @@ To leave a test file early without an error, use `return`. A run that finds no t
 
 If defined, `tear_down_after_script` runs once after the file finishes, including when `set_up_before_script` fails and prevents the tests from running. Use it to delete temporary files or release shared resources.
 
-An interrupted run (Ctrl-C, SIGTERM, or SIGHUP) still runs `tear_down` and `tear_down_after_script` and exits with status 1.
+An interrupted run (Ctrl-C, SIGTERM, or SIGHUP) still runs `tear_down` and `tear_down_after_script` and exits with status 1. What the file has started, such as a server, still runs at that time, so the hook can stop it as usual. After two seconds, or when the hook has ended, the run stops what is left of it.
 
 On interruption, per-test teardown gets a two-second grace period before any remaining test processes are stopped.
 

@@ -475,15 +475,15 @@ function bashunit::main::cleanup() {
   if bashunit::env::ensure_run_output_dir; then
     : >"$_BASHUNIT_RUN_OUTPUT_DIR/interrupted"
   fi
+  # The tests first, so that their tear_down runs before the one of the file, as in a normal
+  # run. Before the temp-file sweep, so a hook reading a bashunit::temp_file still finds it.
   bashunit::runner::stop_active_test
-  # Kill all child processes of this script
+  bashunit::runner::stop_file_workers
+  bashunit::runner::run_interrupted_file_teardown
+  # What is left of the child processes of this script, also what ignores the signal
+  bashunit::runner::stop_test_processes tree "$(jobs -pr)"
   pkill -P $$
-  wait || true
-  # After the kill, so the per-test tear_down that the test subshell's EXIT trap
-  # runs comes first, as it does in a normal run. Before the temp-file sweep, so
-  # a hook reading a bashunit::temp_file still finds it.
-  # Not `|| true`: the hook would go on after a command that fails.
-  bashunit::runner::run_pending_file_teardown
+  bashunit::runner::wait_for_jobs_in_handler
   bashunit::cleanup_script_temp_files
   if bashunit::parallel::is_enabled; then
     bashunit::parallel::cleanup

@@ -453,6 +453,29 @@ function bashunit::runner::run_pending_file_teardown() {
   bashunit::runner::run_tear_down_after_script "$test_file"
 }
 
+# The same for a signal handler. The hook still finds what the file has started, such as a
+# server that it stops. What is there after two seconds stops anyway: the hook can wait for it,
+# and a second Ctrl-C ends this shell at once.
+function bashunit::runner::run_interrupted_file_teardown() {
+  [ -n "$_BASHUNIT_FILE_TEARDOWN_PENDING" ] || return 0
+  local started guard_pid
+  started=$(jobs -pr)
+  # Its own process group keeps Ctrl-C away from the guard.
+  set -m
+  (
+    exec 3>&- 5>&-
+    "$_BASHUNIT_SLEEP" 2
+    bashunit::runner::signal_test_processes TERM tree "$started"
+  ) </dev/null >/dev/null 2>&1 &
+  guard_pid=$!
+  set +m
+  # A `wait` in the hook is not for the guard.
+  disown "$guard_pid" 2>/dev/null || true
+  # Not `|| true`: the hook would go on after a command that fails.
+  bashunit::runner::run_pending_file_teardown
+  builtin kill -TERM -"$guard_pid" 2>/dev/null || true
+}
+
 _BASHUNIT_FILE_TEARDOWN_RUNNING=false
 _BASHUNIT_AFTER_FILE_TEARDOWN=""
 
@@ -502,6 +525,22 @@ function bashunit::runner::set_file_worker_traps() {
   trap 'bashunit::runner::cleanup_worker_on_signal' TERM
   bashunit::env::own_exit_trap
   trap 'bashunit::env::on_own_exit bashunit::runner::fail_ended_file_hook' EXIT
+}
+
+# The file workers that this shell has started, for the handler below.
+_BASHUNIT_FILE_WORKER_PIDS=""
+
+# Stops them, and waits until each one has run the teardown of its file. `jobs` leaves out
+# those that have ended, because the system can have given their number to another process.
+function bashunit::runner::stop_file_workers() {
+  local IFS=$' \t\n' pid running=""
+  for pid in $(jobs -pr); do
+    case " $_BASHUNIT_FILE_WORKER_PIDS " in *" $pid "*) running="$running $pid" ;; esac
+  done
+  bashunit::runner::signal_test_processes TERM tree "$running"
+  for pid in $running; do
+    bashunit::runner::wait_in_handler "$pid"
+  done
 }
 
 # File workers receive TERM because background jobs may inherit ignored SIGINT.

@@ -4,7 +4,7 @@
 # releases what the interrupted file still owes, and exits.
 #
 # Every call runs inside a subshell: the function ends in `exit`, and pkill and
-# the three cleanup calls have to be replaced before they run for real. Left
+# the other cleanup calls have to be replaced before they run for real. Left
 # alone, cleanup_run_output_dir would delete the live run's own scratch
 # directory, which is the disappearing-scratch-dir shape of #1137.
 #
@@ -15,7 +15,7 @@
 #
 # Arguments: $1 - order log, $2 - "owed" to record a pending file teardown
 #
-# The definitions below shadow what cleanup calls, so shellcheck sees five
+# The definitions below shadow what cleanup calls, so shellcheck sees
 # functions nothing in this file invokes.
 # shellcheck disable=SC2329
 function _run_cleanup() {
@@ -24,7 +24,8 @@ function _run_cleanup() {
   CLEANUP_STATUS=0
   (
     function pkill() { printf 'pkill\n' >>"$order"; return 0; }
-    function bashunit::runner::stop_active_test() { :; }
+    function bashunit::runner::stop_active_test() { printf 'test\n' >>"$order"; }
+    function bashunit::runner::stop_file_workers() { printf 'workers\n' >>"$order"; }
     function bashunit::env::ensure_run_output_dir() { return 1; }
     function bashunit::cleanup_script_temp_files() { printf 'temp-files\n' >>"$order"; }
     function bashunit::parallel::cleanup() { :; }
@@ -45,11 +46,13 @@ function test_cleanup_runs_the_file_teardown_the_interrupted_run_still_owed() {
 
   _run_cleanup "$order" owed
 
-  # After pkill, so the per-test tear_down that a test subshell's EXIT trap runs
-  # comes first as it does in a normal run, and before the temp-file sweep, so a
-  # hook reading a bashunit::temp_file still finds it.
-  assert_same "pkill
+  # After the tests, so the per-test tear_down that a test subshell's EXIT trap runs
+  # comes first as it does in a normal run. Before pkill, so the hook can stop a server
+  # of the file, and before the temp-file sweep, so it still finds a bashunit::temp_file.
+  assert_same "test
+workers
 file-teardown
+pkill
 temp-files" "$(cat "$order")"
 }
 
@@ -59,7 +62,9 @@ function test_cleanup_runs_no_file_teardown_when_the_run_owes_none() {
 
   _run_cleanup "$order"
 
-  assert_same "pkill
+  assert_same "test
+workers
+pkill
 temp-files" "$(cat "$order")"
 }
 
