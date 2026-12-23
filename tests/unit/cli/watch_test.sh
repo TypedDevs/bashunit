@@ -238,6 +238,21 @@ function test_watch_ends_when_a_later_run_is_stopped() {
   assert_same "130 3" "$code $runs"
 }
 
+function test_watch_goes_on_when_a_later_run_is_killed() {
+  bashunit::mock bashunit::watch::is_available echo inotifywait
+  bashunit::mock bashunit::watch::wait_for_change true
+  function sleep() { :; }
+  local runs=0 code=0
+  function bashunit::watch::run_tests() {
+    runs=$((runs + 1))
+    case "$runs" in 1) ;; 2) return 137 ;; *) return 130 ;; esac
+  }
+
+  bashunit::watch::run "tests/" >/dev/null || code=$?
+
+  assert_same "130 3" "$code $runs"
+}
+
 # Editors save in steps: move the file away, then write the new one.
 function test_watch_runs_when_the_new_file_is_there() {
   local dir

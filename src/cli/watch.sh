@@ -82,10 +82,10 @@ function bashunit::watch::run() {
       "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
     bashunit::watch::wait_for_files "${_BASHUNIT_WATCH_PATHS[@]}"
     # The first run ended well, so the options are right. A later one can end with an error
-    # because a file is gone. Only a signal, such as Ctrl-C, ends the watch.
+    # because a file is gone. Only Ctrl-C, or another signal to the run, ends the watch.
     status=0
     bashunit::watch::run_tests "$path" "${extra_args[@]+"${extra_args[@]}"}" || status=$?
-    [ "$status" -lt 128 ] || return "$status"
+    [ "$status" -ne 130 ] || return "$status"
   done
 }
 

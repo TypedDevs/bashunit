@@ -1601,8 +1601,8 @@ extension. An explicit directory watches its `.sh` files while rerunning the
 selected ID.
 
 A path can name tests, as in `tests/login_test.sh::test_login` or
-`tests/login_test.sh:12`. A `src/` directory is watched as well, like with
-[`--watch`](#watch-mode).
+`tests/login_test.sh:12`. If there is a `src/` directory at the start, it is watched
+as well, like with [`--watch`](#watch-mode).
 
 Failed tests keep the watch loop running so the next edit can rerun them. So does a
 watched file that is gone for a while, for example when git changes the branch: the
