@@ -46,11 +46,6 @@ function bashunit::coverage::get_coverage_class() {
   echo "$_BASHUNIT_COVERAGE_CLASS_OUT"
 }
 
-function bashunit::coverage::get_color_for_class() {
-  bashunit::coverage::color_to_slot "$1"
-  printf '%s' "$_BASHUNIT_COVERAGE_COLOR_OUT"
-}
-
 # Calculate percentage from hit and executable counts
 function bashunit::coverage::calculate_percentage() {
   local hit="$1"

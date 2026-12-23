@@ -2,20 +2,9 @@
 
 # HTML coverage report: orchestration and shared helpers.
 
-# Escape HTML special characters.
-#
-# This cannot be `${text//&/&amp;}`. Bash 5.2 made a bare `&` in the
-# REPLACEMENT mean "the matched text", so `${text//</&lt;}` yields `<lt;`
-# there, while escaping it as `\&` to satisfy 5.2 emits a literal backslash on
-# 3.2. No single pattern-substitution form is right across the supported range,
-# and both failure modes are silent, so the escaping goes through a tool with
-# stable semantics.
-function bashunit::coverage::html_escape() {
-  local text="$1"
-  printf "%s" "$text" | sed "s/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g"
-}
-
 # Escape whole files in one awk pass to avoid a capture and sed per source line.
+# `${text//</&lt;}` cannot do it: since Bash 5.2, `&` means the matched text there,
+# and `\&` writes a backslash on 3.2.
 # Escape & in replacements because it is an awk replacement metacharacter.
 # shellcheck disable=SC2016
 _BASHUNIT_COVERAGE_AWK_HTML_ESCAPE='

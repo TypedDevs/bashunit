@@ -285,54 +285,23 @@ function test_coverage_is_executable_line_returns_false_for_done_with_append_red
   assert_equals "no" "$result"
 }
 
-# --- _ends_with_continuation (#722) -----------------------------------------
+# --- bu_ends_with_continuation (#722) ---------------------------------------
 
-function test_coverage_ends_with_continuation_true_for_single_trailing_backslash() {
-  local result
-  result=$(bashunit::coverage::_ends_with_continuation 'echo foo \' && echo "yes" || echo "no")
-  assert_equals "yes" "$result"
+function provide_line_ends() {
+  bashunit::data_set 1 'echo foo \'
+  bashunit::data_set 1 '  some_command --flag \'
+  bashunit::data_set 0 'echo foo'
+  bashunit::data_set 0 'echo foo \\'
+  bashunit::data_set 1 'echo foo \\\'
+  bashunit::data_set 0 'echo foo \ '
+  bashunit::data_set 0 '# a trailing slash in a comment \'
+  bashunit::data_set 0 ''
 }
 
-function test_coverage_ends_with_continuation_true_for_indented_continuation() {
-  local result
-  result=$(bashunit::coverage::_ends_with_continuation '  some_command --flag \' && echo "yes" || echo "no")
-  assert_equals "yes" "$result"
-}
-
-function test_coverage_ends_with_continuation_false_for_no_backslash() {
-  local result
-  result=$(bashunit::coverage::_ends_with_continuation 'echo foo' && echo "yes" || echo "no")
-  assert_equals "no" "$result"
-}
-
-function test_coverage_ends_with_continuation_false_for_escaped_backslash() {
-  local result
-  result=$(bashunit::coverage::_ends_with_continuation 'echo foo \\' && echo "yes" || echo "no")
-  assert_equals "no" "$result"
-}
-
-function test_coverage_ends_with_continuation_true_for_three_backslashes() {
-  local result
-  result=$(bashunit::coverage::_ends_with_continuation 'echo foo \\\' && echo "yes" || echo "no")
-  assert_equals "yes" "$result"
-}
-
-function test_coverage_ends_with_continuation_false_for_trailing_whitespace_after_backslash() {
-  local result
-  result=$(bashunit::coverage::_ends_with_continuation 'echo foo \ ' && echo "yes" || echo "no")
-  assert_equals "no" "$result"
-}
-
-function test_coverage_ends_with_continuation_false_for_comment_line() {
-  local result
-  result=$(bashunit::coverage::_ends_with_continuation '# a trailing slash in a comment \' && echo "yes" || echo "no")
-  assert_equals "no" "$result"
-}
-
-function test_coverage_ends_with_continuation_false_for_empty_line() {
-  local result
-  result=$(bashunit::coverage::_ends_with_continuation '' && echo "yes" || echo "no")
-  assert_equals "no" "$result"
+# @data_provider provide_line_ends
+function test_coverage_knows_lines_that_go_on_in_the_next_one() {
+  assert_same "$1" "$(printf '%s\n' "$2" |
+    "$AWK" "$(bashunit::coverage::awk_rules)"'{ print bu_ends_with_continuation($0) }')"
 }
 
 # --- get_all_line_hits continuation propagation (#722) ----------------------

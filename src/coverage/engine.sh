@@ -359,11 +359,6 @@ function bashunit::coverage::_resolve_output_files() {
   fi
 }
 
-# Invalidate earlier aggregation so the report can read all recorded hits.
-function bashunit::coverage::flush_buffer() {
-  bashunit::coverage::invalidate_hits_aggregation
-}
-
 function bashunit::coverage::aggregate_parallel() {
   bashunit::coverage::invalidate_hits_aggregation
   # Aggregate per-process coverage files created during parallel execution
