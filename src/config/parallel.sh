@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 function bashunit::parallel::mark_stop_on_failure() {
-  : >"$TEMP_FILE_PARALLEL_STOP_ON_FAILURE"
+  : >>"$TEMP_FILE_PARALLEL_STOP_ON_FAILURE"
 }
 
 function bashunit::parallel::must_stop_on_failure() {

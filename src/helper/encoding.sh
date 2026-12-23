@@ -16,7 +16,7 @@ function bashunit::helper::encode_base64() {
   elif [ -n "$_BASHUNIT_BASE64" ]; then
     printf '%s' "$value" | "$_BASHUNIT_BASE64" | bashunit::dependencies::run tr -d '\n'
   else
-    printf '%s' "$value" | openssl enc -base64 -A
+    printf '%s' "$value" | bashunit::dependencies::run openssl enc -base64 -A
   fi
 }
 
@@ -33,7 +33,7 @@ function bashunit::helper::decode_base64() {
   if [ -n "$_BASHUNIT_BASE64" ]; then
     printf '%s' "$value" | "$_BASHUNIT_BASE64" -d
   else
-    printf '%s' "$value" | openssl enc -d -base64
+    printf '%s' "$value" | bashunit::dependencies::run openssl enc -d -base64
   fi
 }
 

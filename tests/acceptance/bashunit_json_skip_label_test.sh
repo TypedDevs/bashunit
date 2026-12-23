@@ -17,11 +17,8 @@ function set_up_before_script() {
 function set_up() {
   WORKDIR="$(bashunit::temp_dir)"
   cat >"$WORKDIR/without-jq.sh" <<'ENV'
-function command() {
-  if [ "$#" -eq 2 ] && [ "$1" = -v ] && [ "$2" = jq ]; then
-    return 1
-  fi
-  builtin command "$@"
+function bashunit::dependencies::has() {
+  [ "$1" != jq ] && builtin type -P "$1" >/dev/null
 }
 ENV
 }

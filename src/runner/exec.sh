@@ -713,7 +713,7 @@ function bashunit::runner::stop_test_processes() {
   done
   if [ "$cleanup_pending" = false ]; then
     if ! builtin kill -TERM -"$watchdog_pid" 2>/dev/null; then
-      pkill -P "$watchdog_pid" 2>/dev/null || true
+      bashunit::dependencies::run pkill -P "$watchdog_pid" 2>/dev/null || true
       bashunit::runner::signal -TERM "$watchdog_pid" || true
     fi
   fi

@@ -10,7 +10,7 @@
 # assert_eq. More changes, if the name is long. A name with fewer words.
 # Arguments: $1 - the word
 function bashunit::suggest::closest() {
-  _BASHUNIT_SUGGEST_WORD="$1" env LC_ALL=C awk '
+  _BASHUNIT_SUGGEST_WORD="$1" bashunit::dependencies::run env LC_ALL=C awk '
     # How many changes turn a into b: a character more, less or different, or two that
     # changed places. Any number from "enough" on is good for the caller, so it only looks at
     # places that are less than that apart, and stops when two rows have nothing below it.

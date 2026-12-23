@@ -316,7 +316,7 @@ function bashunit::snapshot::match_with_placeholder() {
   local escaped=$(printf '%s' "$sanitized" | bashunit::dependencies::run sed -e 's/[.[\\^$*+?{}()|]/\\&/g')
   local regex="^${escaped//$token/(.|\\n)*}$"
 
-  if command -v perl >/dev/null 2>&1; then
+  if bashunit::dependencies::has_perl; then
     printf '%s' "$actual" | REGEX="$regex" bashunit::dependencies::run perl -0 -e '
       my $r = $ENV{REGEX};
       my $input = join("", <STDIN>);
@@ -332,7 +332,7 @@ function bashunit::snapshot::match_with_placeholder() {
   # the whole value as one record, so the anchors and the placeholder behave as
   # they do under perl.
   if bashunit::dependencies::has_awk; then
-    printf '%s' "$actual" | REGEX="$regex" awk '
+    printf '%s' "$actual" | REGEX="$regex" "$AWK" '
       BEGIN { RS = "\001"; re = ENVIRON["REGEX"] }
       { exit !($0 ~ re) }
     ' && return 0 || return 1

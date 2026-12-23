@@ -465,7 +465,7 @@ function assert_symlink_to() {
   fi
 
   local actual
-  actual=$(readlink "$path")
+  actual=$(bashunit::dependencies::run readlink "$path")
 
   if [ "$actual" != "$expected" ]; then
     bashunit::assert::fail_with "${3:-}" "${expected}" \

@@ -7,7 +7,8 @@ set -euo pipefail
 # as "$AWK".
 
 PROGRAMS="awk base64 basename bc cat cksum cp cut date diff dirname env find git grep head jq
-ls mkdir mktemp mv od perl ps rm sed sleep sort stat tail tee touch tr uname wc xargs"
+ln ls mkdir mktemp mv od openssl perl pgrep pkill ps readlink rm sed sleep sort stat tail tee
+touch tr uname wc xargs"
 
 # What runs before the test files, or without any.
 NOT_WITH_TEST_FILES="src/cli/ src/dev/ src/main/assert.sh src/main/watch.sh
@@ -24,7 +25,9 @@ function _calls_by_name() {
   # last quote of a line and end at a line that starts with a quote.
   env LC_ALL=C awk -v names="${names%|}" '
     BEGIN {
-      call = "(^|[|&;{!]|[$][(]|(^|[ \t])(then|do|else|if|while|until))[ \t]*(" names ")([ \t]|$)"
+      start = "(^|[|&;{!]|[$][(]|(^|[ \t])(then|do|else|if|while|until))[ \t]*"
+      assignments = "([A-Za-z_][A-Za-z_0-9]*=(\"[^\"]*\"|[^ (\"]*)+[ \t]+)*"
+      call = start assignments "(" names ")([ \t]|$)"
     }
     FNR == 1 { program = 0 }
     program { if ($0 ~ /^[ \t]*\047/) program = 0; else next }
@@ -63,8 +66,10 @@ command -v jq
 '
   mkdir -p "$dir"
 the date is late
+A="$1" B=2 awk 'END { print NR }'
+now=date
   sort | uniq) ;;
 SH
 
-  assert_same "2 3 4 10" "$(_calls_by_name "$file" | cut -d: -f2 | tr '\n' ' ' | sed 's/ $//')"
+  assert_same "2 3 4 10 12" "$(_calls_by_name "$file" | cut -d: -f2 | tr '\n' ' ' | sed 's/ $//')"
 }

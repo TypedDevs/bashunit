@@ -482,7 +482,7 @@ function bashunit::main::cleanup() {
   bashunit::runner::run_interrupted_file_teardown
   # What is left of the child processes of this script, also what ignores the signal
   bashunit::runner::stop_test_processes tree "$(jobs -pr)"
-  pkill -P $$
+  bashunit::dependencies::run pkill -P $$
   bashunit::runner::wait_for_jobs_in_handler
   bashunit::cleanup_script_temp_files
   if bashunit::parallel::is_enabled; then

@@ -182,6 +182,19 @@ function test_a_silenced_error_of_source_or_eval_fails_the_test() {
   assert_not_contains "unreachable" "$output"
 }
 
+function test_an_exit_with_zero_in_an_err_trap_passes_without_strict() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  cat >"$dir/trap_test.sh" <<'TEST'
+function test_eval() { assert_same 1 1; trap 'exit 0' ERR; eval '( exit 3 )'; }
+function test_source() { assert_same 1 1; trap 'exit 0' ERR; source ./no_such_file.sh 2>/dev/null; }
+TEST
+
+  output=$(NO_COLOR=1 run_bashunit --no-parallel "$dir/trap_test.sh" 2>&1) || true
+
+  assert_contains "2 passed, 2 total" "$output"
+}
+
 # Before Bash 4.2, such an expansion ends the shell with the status of the command before it.
 # @data_provider provide_modes
 function test_a_missing_required_value_fails_the_test() {

@@ -49,7 +49,9 @@ function assert_is_directory_empty() {
   local expected="$1"
 
   bashunit::assert::wrong_path_to_slot directory "$expected"
-  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ] || [ -n "$(bashunit::dependencies::run ls -A "$expected")" ]; then
+  local entries
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ] ||
+    ! entries=$(bashunit::dependencies::run ls -A "$expected") || [ -n "$entries" ]; then
     bashunit::assert::fail_with "${2:-}" "${expected}" \
       "to be empty, ${_BASHUNIT_ASSERT_WRONG_PATH_OUT:-but it is not}"
     return

@@ -49,6 +49,36 @@ function test_an_allowed_command_passes_under_sandbox() {
   assert_contains "1 passed" "$output"
 }
 
+# They need ls, diff and jq, which are not in the list of allowed commands.
+function test_assertions_work_under_sandbox() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  cat >"$dir/a_test.sh" <<'TEST'
+function test_folder() {
+  local folder
+  folder="$(bashunit::temp_dir)"
+  assert_is_directory_empty "$folder"
+  : >"$folder/file"
+  assert_is_directory_not_empty "$folder"
+  assert_files_equals "$folder/file" "$folder/file"
+}
+function test_json() { assert_json_equals '{"a":1}' '{ "a": 1 }'; }
+function test_full_folder() {
+  local folder
+  folder="$(bashunit::temp_dir)"
+  : >"$folder/file"
+  assert_is_directory_empty "$folder"
+}
+TEST
+
+  output=$(NO_COLOR=1 run_bashunit --no-parallel --sandbox "$dir/a_test.sh" 2>&1) || true
+
+  assert_contains "✓ Passed: Folder" "$output"
+  assert_contains "✗ Failed: Full folder" "$output"
+  assert_not_contains "✗ Failed: Json" "$output"
+  assert_not_contains "Sandbox:" "$output"
+}
+
 function test_builtins_are_unaffected_by_the_sandbox() {
   local output
   output=$(run_fixture "--sandbox" "test_sandbox_uses_builtins_only")

@@ -25,8 +25,12 @@ function bashunit::runner::end_test() {
 function bashunit::runner::end_status_to_slot() {
   _BASHUNIT_RUNNER_END_STATUS_OUT=${1%% *}
   [ "$((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))" -lt 402 ] || return 0
-  case "$1" in
-  "0 "*'${'*'?'* | "0 source "* | "0 . "* | "0 eval "*) _BASHUNIT_RUNNER_END_STATUS_OUT=1 ;;
+  local errexit=""
+  case "$-" in *e*) errexit=e ;; esac
+  case "$errexit$1" in
+  "0 "*'${'*'?'* | "e0 "*'${'*'?'* | "e0 source "* | "e0 . "* | "e0 eval "*)
+    _BASHUNIT_RUNNER_END_STATUS_OUT=1
+    ;;
   esac
 }
 

@@ -86,3 +86,39 @@ function test_helpers_do_not_use_the_double_of_a_program() {
   assert_same "----" "$(bashunit::print_line 4)"
   assert_file_exists "$(bashunit::temp_file)"
 }
+
+# A stub in PATH is another way to replace a program.
+function test_an_assertion_does_not_use_a_stub_in_the_path() {
+  mkdir "$DIR/bin"
+  printf '#!/bin/sh\necho 5\n' | tee "$DIR/bin/date" "$DIR/bin/diff" >"$DIR/bin/ls"
+  chmod +x "$DIR/bin/date" "$DIR/bin/diff" "$DIR/bin/ls"
+  local PATH="$DIR/bin:$PATH"
+
+  assert_assertion_passes assert_date_before 2024-01-02 2024-01-01
+  assert_assertion_fails assert_files_equals "$DIR/a" "$DIR/other"
+  assert_assertion_passes assert_is_directory_empty "$DIR/empty"
+}
+
+function test_assertions_find_their_programs_without_a_path() {
+  local PATH=/nowhere
+
+  assert_assertion_fails assert_is_directory_empty "$DIR/full"
+  assert_assertion_passes assert_files_equals "$DIR/a" "$DIR/same"
+}
+
+function test_a_folder_that_cannot_be_listed_is_not_empty() {
+  # shellcheck disable=SC2329 # The assertion calls it.
+  function bashunit::dependencies::run() { return 127; }
+
+  assert_assertion_fails assert_is_directory_empty "$DIR/full"
+}
+
+function test_the_target_of_a_link_is_read_with_a_double_of_readlink() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Git Bash copies instead of links" && return
+  fi
+  ln -s "$DIR/a" "$DIR/link"
+  bashunit::mock readlink echo /elsewhere
+
+  assert_symlink_to "$DIR/a" "$DIR/link"
+}

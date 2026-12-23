@@ -7,7 +7,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 ### Breaking changes
 
 - A double from `set_up_before_script`, or from the top level of a test file, ends with the file, as the docs say. It stayed active in all files behind it, so a file could pass or fail because of another one. For doubles in all files, use a [bootstrap file](https://bashunit.com/configuration#bootstrap) (#1595)
-- Assertions no longer use the doubles of a test. With a double of `diff`, `ls` or `jq`, `assert_files_equals`, `assert_is_directory_empty` and the JSON assertions could pass for the wrong reason (#1596)
+- Assertions no longer use the doubles of a test, or programs that it puts first in `PATH`. With a double of `diff`, `ls` or `jq`, `assert_files_equals`, `assert_is_directory_empty` and the JSON assertions could pass for the wrong reason (#1596)
 - With `--strict` on macOS, a test fails at `source missing.sh 2>/dev/null`. Before Bash 4.2, it ended there and passed (#1596)
 
 ### Changed
@@ -26,6 +26,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - On Windows, `--sandbox` blocks programs such as `curl.exe` when a test calls them as `curl` (#1595)
 - A double of `date`, `cat`, `stat`, `sed` or `tr` in a test no longer fails assertions such as `assert_date_equals`, or changes how a failure looks (#1596)
 - With `--test-timeout`, a double of `sleep`, `rm`, `cat` or `kill` in `set_up_before_script` no longer fails all tests of the file (#1596)
+- With `--sandbox`, the JSON assertions and those of folders work without `--sandbox-allow jq,ls` (#1596)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 
