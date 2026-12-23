@@ -497,7 +497,7 @@ function bashunit::console_results::print_worker_stderr() {
   local noise='child setpgid ('
 
   # Nothing but noise means no block at all, so a clean run stays quiet.
-  "$GREP" -qv "$noise" "$stderr_file" || return 0
+  bashunit::dependencies::run env LC_ALL=C "$GREP" -qv "$noise" "$stderr_file" || return 0
 
   # To stderr, which is where this text came from: on stdout it landed ahead of
   # the document `--output json|junit` promises that stream is, so a worker that
@@ -505,5 +505,6 @@ function bashunit::console_results::print_worker_stderr() {
   # unparseable.
   printf "\n%sStderr from %s%s\n" \
     "$_BASHUNIT_COLOR_SKIPPED" "$test_file" "$_BASHUNIT_COLOR_DEFAULT" >&2
-  "$GREP" -v "$noise" "$stderr_file" | bashunit::dependencies::run sed 's/^/|/' >&2
+  bashunit::dependencies::run env LC_ALL=C "$GREP" -v "$noise" "$stderr_file" |
+    bashunit::str::edit_bytes 's/^/|/' >&2
 }

@@ -145,6 +145,19 @@ function bashunit::str::print_quoted() {
   printf '%q' "$rest"
 }
 
+_BASHUNIT_STR_WORD_OUT=""
+
+# Writes a text as one word for the shell into the slot, for people to read. Bash 3.2 breaks
+# letters outside ASCII into bytes with %q, although the shell needs no quotes for them.
+function bashunit::str::word_to_slot() {
+  case "$1" in
+  '' | *[[:space:][:cntrl:]\"\'\\\$\`\&\|\;\(\)\<\>\*\?\[\]\{\}~#!^]*)
+    _BASHUNIT_STR_WORD_OUT=$(printf '%q' "$1")
+    ;;
+  *) _BASHUNIT_STR_WORD_OUT=$1 ;;
+  esac
+}
+
 _BASHUNIT_STR_CUT_OUT=""
 # The first byte of a letter with two, three and four bytes, and the ones that follow.
 # Not in the function: `declare -f` prints them as text that the awk of macOS refuses.

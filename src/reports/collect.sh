@@ -7,7 +7,7 @@
 # first step, so the definition of "what is an ANSI escape sequence" for
 # report output lives in exactly one place instead of one regex per format.
 function bashunit::reports::__strip_ansi() {
-  printf '%s' "$1" | bashunit::dependencies::run sed -e 's/\x1b\[[0-9;]*[a-zA-Z]//g'
+  printf '%s' "$1" | bashunit::str::edit_bytes $'s/\x1b\\[[0-9;]*[a-zA-Z]//g'
 }
 
 _BASHUNIT_REPORTS_TEST_FAILURE_LINES=()

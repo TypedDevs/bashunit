@@ -27,7 +27,7 @@ function bashunit::console_results::render_diff() {
   # `diff.external`/`GIT_EXTERNAL_DIFF`, which would replace this word-diff.
   bashunit::dependencies::run git diff --no-index --no-ext-diff --word-diff "$color_flag" \
     "$expected_file" "$actual_file" 2>/dev/null |
-    bashunit::dependencies::run tail -n +6 | bashunit::dependencies::run sed "s/^/    /" || true
+    bashunit::dependencies::run tail -n +6 | bashunit::str::edit_bytes "s/^/    /" || true
 }
 
 

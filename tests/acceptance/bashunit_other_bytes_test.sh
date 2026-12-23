@@ -63,3 +63,35 @@ EOF
   assert_contains "ok 1 - Shown reason # SKIP caf" \
     "$(run_bashunit --no-color --no-parallel --output tap "$DIR/a_test.sh")"
 }
+
+function provide_run_modes() {
+  bashunit::data_set --no-parallel
+  bashunit::data_set --parallel
+}
+
+# On macOS, sed and tr stop at such a byte. All that came behind it was missing in the lists
+# at the end of a run.
+# @data_provider provide_run_modes
+function test_the_details_of_all_tests_are_shown() {
+  _write_test_file <<'EOF'
+function test_a() { echo 'caf\351 a'; assert_same 'caf\351 x' b; }
+function test_b() { assert_same the_last value; }
+function test_c() { bashunit::skip 'caf\351 a'; }
+function test_d() { bashunit::skip "a later reason"; }
+EOF
+  local output
+  output=$(run_bashunit --no-color "$1" --show-skipped "$DIR/a_test.sh" 2>&1) || true
+
+  assert_contains "the_last" "${output#*There were 2 failures}"
+  assert_contains "a later reason" "${output#*There were 2 skipped tests}"
+  assert_not_contains "llegal byte" "$output"
+}
+
+function test_the_line_to_run_a_test_again_keeps_the_letters_of_its_name() {
+  echo 'function test_größe_and_schön() { assert_same 1 2; }' >"$DIR/a_test.sh"
+  local output
+  output=$(run_bashunit --no-color --no-parallel "$DIR/a_test.sh" 2>&1) || true
+
+  assert_contains "a_test.sh::test_größe_and_schön" "$output"
+  assert_not_contains "llegal byte" "$output"
+}

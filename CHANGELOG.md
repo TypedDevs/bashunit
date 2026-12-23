@@ -37,6 +37,8 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - A `~` in `bashunit::data_set` is no longer the home folder on Bash 3.2, the one of macOS (#1598)
 - Empty values at the end of `bashunit::data_set` are no longer lost next to a value with a control character and a `*`, `&`, `;` or `|` (#1598)
 - `assert_json_contains` finds a string with the text `null` (#1598)
+- On macOS, the lists of failed and skipped tests no longer end at a byte that is no character, such as one of Latin-1 (#1598)
+- The `Rerun:` line keeps letters such as `ß` in the name of a test on Bash 3.2 (#1598)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 
