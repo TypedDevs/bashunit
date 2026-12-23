@@ -55,7 +55,8 @@ function test_closest_is_fast_for_many_names() {
   measure_cpu _write_closest order_9999_of_a_customer_with_a_crat "$names"
 
   assert_same order_9999_of_a_customer_with_a_cart "$CLOSEST"
-  assert_less_than 2 "$CPU_SECONDS"
+  # One second with the awk of Alpine, and 25 when each name is compared to its end.
+  assert_less_than 10 "$CPU_SECONDS"
 }
 
 function _write_closest() {
