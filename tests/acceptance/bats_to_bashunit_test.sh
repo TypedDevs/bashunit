@@ -718,7 +718,7 @@ EOF
   rm "$DIR/a_test.sh"
   convert_test
   local output
-  output=$(run_bashunit --no-parallel "$DIR/a_test.sh" 2>&1 | strip_ansi)
+  output=$(run_bashunit --no-parallel "$DIR/a_test.sh" 2>&1 | strip_ansi) || true
   assert_contains "TEST_TMPDIR: " "$output"
   assert_contains "1 failed, 1 total" "$output"
 }
