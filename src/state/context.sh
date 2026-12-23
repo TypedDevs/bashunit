@@ -58,6 +58,7 @@ _BASHUNIT_STATE_PLAIN_OUTPUT_OUT=""
 # its own.
 # Arguments: $1 - what add_test_output recorded
 function bashunit::state::plain_output_to_slot() {
+  [ "$_BASHUNIT_BASH_READ_JOINS_LINES" = false ] || local LC_ALL=C
   local text=${1#$'\x1e['*]} line next count=0 lines
   lines=()
   # Line by line, because on Bash 3 replacing in a long text takes minutes.

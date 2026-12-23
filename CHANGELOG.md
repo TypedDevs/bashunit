@@ -139,6 +139,7 @@ These problems were already there, but the run could end with exit code 0.
 - `--output tap` has one line for each test. A test with a failed assertion and an error was there twice, `--repeat` added a line for each failed test, and `--failures-only` left out all tests (#1581)
 - `prove` and other TAP readers understand the reports. `--output tap` wrote the text of a failure as invalid YAML, where `prove` stopped reading, and `--report-tap` as one long line. Now it stands there line by line, together with what the test printed (#1581)
 - `--pass-with-no-tests` also works with `--output junit` (#1581)
+- With `--no-color` on Bash 5.0 to 5.2, a skipped test whose reason ends with a byte that is not UTF-8 is in the output. Its line was empty (#1581)
 - With `--output json`, `junit` and `tap`, stdout only has the document. What a test file or a bootstrap file prints while it loads stood in front of it, and with `junit` and `tap` also what `--verbose`, `--rerun-failed`, `--snapshot-report-unused` and `--snapshot-prune` print. So nothing could read it (#1581)
 - The lists of skipped and incomplete tests show backslashes as they are, for example in `C:\new` (#1570)
 - `bashunit watch` reacts to changes for `a_test.sh::test_one` and `a_test.sh:12`, for every path when there are several, and for `src/`, like `bashunit test --watch`. It ran once and then missed them (#1574)
