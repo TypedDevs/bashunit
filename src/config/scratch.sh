@@ -254,10 +254,13 @@ function bashunit::env::enter_file_code() {
   _BASHUNIT_ENV_FILE_CODE_FILE=$2
   _BASHUNIT_ENV_FILE_CODE_OUTPUT=$3
   _BASHUNIT_ENV_FILE_CODE=$1
-  _BASHUNIT_ASSERT_OUTPUT=$3
+  _BASHUNIT_STATE_OUTPUT=$3
   bashunit::state::set_test_row
 
   _BASHUNIT_ENV_FILE_CODE_FAILED_BEFORE=$_BASHUNIT_ASSERTIONS_FAILED
+  # The code of an earlier file can have had the same name for its output.
+  if [ -s "$3.subshells" ]; then : >"$3.subshells"; fi
+  bashunit::state::expect_subshells "$3.subshells"
   # A failed assertion in the code of an earlier file would skip the ones in this.
   _BASHUNIT_ASSERTION_FAILED_IN_TEST=0
 }
@@ -265,12 +268,13 @@ function bashunit::env::enter_file_code() {
 # An assertion records its failure and returns, so the status of the code that
 # just ran does not show it.
 function bashunit::env::file_code_failed_an_assertion() {
+  bashunit::state::collect_from_subshells
   [ "$_BASHUNIT_ASSERTIONS_FAILED" -gt "$_BASHUNIT_ENV_FILE_CODE_FAILED_BEFORE" ]
 }
 
 function bashunit::env::leave_file_code() {
   _BASHUNIT_ENV_FILE_CODE=""
-  _BASHUNIT_ASSERT_OUTPUT=""
+  _BASHUNIT_STATE_OUTPUT=""
 }
 
 ##

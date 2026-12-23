@@ -8,5 +8,6 @@
 source "$BASHUNIT_ROOT_DIR/src/state/counters.sh"
 source "$BASHUNIT_ROOT_DIR/src/state/duplicates.sh"
 source "$BASHUNIT_ROOT_DIR/src/state/context.sh"
+source "$BASHUNIT_ROOT_DIR/src/state/subshells.sh"
 source "$BASHUNIT_ROOT_DIR/src/state/payload.sh"
 source "$BASHUNIT_ROOT_DIR/src/state/parallel.sh"

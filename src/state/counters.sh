@@ -98,7 +98,9 @@ function bashunit::state::add_assertions_passed() {
   if [ "${_BASHUNIT_ASSERT_ONCE_ACTIVE:-0}" -eq 1 ]; then
     bashunit::assert::once_is_absorbing && return 0
   fi
-  ((_BASHUNIT_ASSERTIONS_PASSED++)) || true
+  # One command for both, because this runs for every assertion.
+  ((_BASHUNIT_ASSERTIONS_PASSED++, BASH_SUBSHELL == _BASHUNIT_STATE_SUBSHELL_DEPTH)) ||
+    bashunit::state::leave_in_subshell passed 1
 }
 
 
@@ -113,12 +115,16 @@ _BASHUNIT_STATE_FAILURE_MARKER=""
 _BASHUNIT_STATE_TEST_DEPTH=""
 
 function bashunit::state::add_assertions_failed() {
+  # First what failed before, in the order of the test.
+  bashunit::state::collect_from_subshells
   ((_BASHUNIT_ASSERTIONS_FAILED++)) || true
+  bashunit::state::leave_in_subshell failed 1
   bashunit::state::leave_failure_marker
 }
 
 function bashunit::state::leave_failure_marker() {
-  if [ -n "$_BASHUNIT_STATE_FAILURE_MARKER" ] && [ "$BASH_SUBSHELL" = "$_BASHUNIT_STATE_TEST_DEPTH" ]; then
+  if [ -n "$_BASHUNIT_STATE_FAILURE_MARKER" ] &&
+    { [ "$BASH_SUBSHELL" = "$_BASHUNIT_STATE_TEST_DEPTH" ] || bashunit::state::is_lost_in_subshell; }; then
     : 2>/dev/null >"$_BASHUNIT_STATE_FAILURE_MARKER" || true
   fi
 }
@@ -131,6 +137,7 @@ function bashunit::state::get_assertions_skipped() {
 
 function bashunit::state::add_assertions_skipped() {
   ((_BASHUNIT_ASSERTIONS_SKIPPED++)) || true
+  bashunit::state::leave_in_subshell skipped 1
 }
 
 
@@ -141,6 +148,7 @@ function bashunit::state::get_assertions_incomplete() {
 
 function bashunit::state::add_assertions_incomplete() {
   ((_BASHUNIT_ASSERTIONS_INCOMPLETE++)) || true
+  bashunit::state::leave_in_subshell incomplete 1
 }
 
 
@@ -151,6 +159,7 @@ function bashunit::state::get_assertions_snapshot() {
 
 function bashunit::state::add_assertions_snapshot() {
   ((_BASHUNIT_ASSERTIONS_SNAPSHOT++)) || true
+  bashunit::state::leave_in_subshell snapshot 1
 }
 
 

@@ -12,6 +12,7 @@ A suite that passed with 0.53.0 can fail after this upgrade. bashunit now report
 
 These problems were already there, but the run could end with exit code 0.
 
+- A failed assertion in a subshell fails the test, for example in the loop of `list_files | while read -r file; do assert_file_exists "$file"; done` or in `( ... )`. The test passed when it had another assertion, and was risky otherwise. Passed assertions in there are counted as well (#1578)
 - A test fails when the shell reports `Permission denied`, `No such file or directory`, `Is a directory`, `Not a directory`, `Bad file descriptor`, `Argument list too long`, `unary operator expected`, ``missing `]'`` or `integer expected` (Bash 5.3), or cannot run a script because its interpreter is missing. This includes `set_up`, `tear_down` and the scripts that a test calls. To test such an error on purpose, [capture or silence it](https://bashunit.com/test-files#shell-errors-in-a-test) (#1559, #1565)
 - The common shell errors count in every language. In languages other than English, only an error in the last command of a test did (#1559)
 - A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run (#1551)

@@ -59,6 +59,7 @@ function bashunit::state::export_subshell_context() {
   local encoded_test_title
   local encoded_test_hook_message
 
+  bashunit::state::collect_from_subshells
   bashunit::state::encode_text "$_BASHUNIT_TEST_OUTPUT" output
   encoded_test_output=$_BASHUNIT_STATE_ENCODED_OUT
   bashunit::state::encode_field "$_BASHUNIT_TEST_TITLE"

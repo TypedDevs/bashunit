@@ -54,7 +54,7 @@ Sixteen, in load order. The order is the dependency layering: leaves first.
 | 4 | `api/` | 5 | 205 | the surface a user's test file calls (except assertions) |
 | 5 | `config/` | 7 | 1629 | `BASHUNIT_*` defaults, scratch dirs, parallel mode, rerun cache, named suites |
 | 6 | `coverage/` | 16 | 3277 | line/branch tracking, diff coverage and the five report formats |
-| 7 | `state/` | 6 | 474 | counters, per-test context, result payload, parallel aggregation |
+| 7 | `state/` | 7 | 474 | counters, per-test context, result payload, parallel aggregation |
 | 8 | `console/` | 9 | 1278 | everything printed: palette, header, per-test lines, totals |
 | 9 | `helper/` | 10 | 1789 | naming, discovery, data providers, tags, per-test annotations, encoding |
 | 10 | `cli/` | 5 | 445 | the `doc`/`init`/`upgrade`/`watch` subcommand implementations |

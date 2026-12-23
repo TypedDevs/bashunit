@@ -375,7 +375,7 @@ function bashunit::runner::execute_test_body() {
   # execute_test_hook, the redirect leaks into the EXIT trap,
   # causing export_subshell_context output to be lost.
   exec 5>&1
-  _BASHUNIT_ASSERT_OUTPUT="test"
+  _BASHUNIT_STATE_OUTPUT="test"
   # Keep the path in a variable and the trap body single-quoted. Trap evaluation
   # must expand filename data without evaluating embedded command substitutions.
   _BASHUNIT_RUNNER_EXIT_FILE=$test_file
@@ -384,6 +384,7 @@ function bashunit::runner::execute_test_body() {
   _BASHUNIT_RUNNER_TEAR_DOWN_STARTED=false
   _BASHUNIT_RUNNER_RESULT_WRITTEN=false
   _BASHUNIT_STATE_TEST_DEPTH=$BASH_SUBSHELL
+  bashunit::state::expect_subshells "$_BASHUNIT_STATE_FAILURE_MARKER.subshells"
   bashunit::env::own_exit_trap
   # shellcheck disable=SC2154 # assigned inside the trap body, read by cleanup_on_exit (runner/hooks.sh)
   trap 'exit_code=$? _BASHUNIT_RUNNER_CLEANING_UP=true

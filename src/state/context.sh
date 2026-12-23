@@ -46,6 +46,10 @@ function bashunit::state::set_test_row() {
 # Arguments: $1 - type, $2 - text
 function bashunit::state::add_test_output() {
   _BASHUNIT_TEST_OUTPUT="$_BASHUNIT_TEST_OUTPUT"$'\x1e'"[$1]$2"
+  if [ "$BASH_SUBSHELL" != "$_BASHUNIT_STATE_SUBSHELL_DEPTH" ]; then
+    bashunit::state::leave_in_subshell line "${_BASHUNIT_TEST_FAILURE_LINE:-}"
+    bashunit::state::leave_text_in_subshell output $'\x1e'"[$1]$2"
+  fi
 }
 
 _BASHUNIT_STATE_PLAIN_OUTPUT_OUT=""
