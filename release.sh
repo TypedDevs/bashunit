@@ -1032,15 +1032,17 @@ function release::update_latest_branch() {
       git -C "$folder" rebase "$new_version" &&
       git -C "$folder" push origin HEAD:refs/heads/latest --force-with-lease
   }; then
-    release::log_error "$new_version is published, but the branch 'latest' is still the old one, and so are the docs"
+    release::log_error "The branch 'latest' is still the old one, and so are the docs"
     if [[ -d "$folder" ]]; then
-      release::log_error "Finish the update in $folder, then run: git worktree remove --force $folder"
+      release::log_error "Finish the rebase in $folder, then run there:"
+      release::log_error "  git push origin HEAD:refs/heads/latest --force-with-lease"
+      release::log_error "After that: git worktree remove --force $folder"
     fi
     # A return would restore the files from before the release.
     exit "${EXIT_EXECUTION_ERROR:-2}"
   fi
-  git worktree remove "$folder"
-  rmdir "${folder%/*}"
+  git worktree remove --force "$folder" || true
+  rmdir "${folder%/*}" || true
   release::log_success "Updated 'latest' branch - docs deployment triggered"
 }
 

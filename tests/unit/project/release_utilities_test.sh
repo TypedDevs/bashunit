@@ -533,20 +533,21 @@ function _latest_setup_repo() {
 }
 
 function test_update_latest_branch_when_a_fork_has_this_branch_too() {
-  local dir repo
+  local dir repo output
   dir="$(bashunit::temp_dir)"
   repo="$(_latest_setup_repo "$dir")"
   git -C "$repo" branch -q -D latest
 
-  (cd "$repo" && FORCE_MODE=true release::update_latest_branch 0.40.0) >/dev/null 2>&1
+  output=$(cd "$repo" && FORCE_MODE=true release::update_latest_branch 0.40.0 2>&1) || true
 
+  assert_contains "Updated 'latest' branch" "$output"
   assert_same "$(git -C "$repo" rev-parse 0.40.0)" "$(git -C "$dir/origin.git" rev-parse latest)"
   assert_same "main" "$(git -C "$repo" rev-parse --abbrev-ref HEAD)"
   rm -rf "$repo"
 }
 
 function test_update_latest_branch_keeps_what_only_the_remote_branch_has() {
-  local dir repo
+  local dir repo output
   dir="$(bashunit::temp_dir)"
   repo="$(_latest_setup_repo "$dir")"
   (
@@ -556,14 +557,15 @@ function test_update_latest_branch_keeps_what_only_the_remote_branch_has() {
     git push -q origin latest
   ) >/dev/null 2>&1
 
-  (cd "$repo" && FORCE_MODE=true release::update_latest_branch 0.40.0) >/dev/null 2>&1
+  output=$(cd "$repo" && FORCE_MODE=true release::update_latest_branch 0.40.0 2>&1) || true
 
+  assert_contains "Updated 'latest' branch" "$output"
   assert_same $'docs: fix\nrelease: 0.40.0' "$(git -C "$dir/origin.git" log --format=%s -2 latest)"
   rm -rf "$repo"
 }
 
 function test_update_latest_branch_leaves_the_branches_and_files_of_the_clone_alone() {
-  local dir repo own
+  local dir repo own output
   dir="$(bashunit::temp_dir)"
   repo="$(_latest_setup_repo "$dir")"
   (
@@ -573,8 +575,9 @@ function test_update_latest_branch_leaves_the_branches_and_files_of_the_clone_al
   )
   own="$(git -C "$repo" rev-parse latest)"
 
-  (cd "$repo" && FORCE_MODE=true release::update_latest_branch 0.40.0) >/dev/null 2>&1
+  output=$(cd "$repo" && FORCE_MODE=true release::update_latest_branch 0.40.0 2>&1) || true
 
+  assert_contains "Updated 'latest' branch" "$output"
   assert_same "$(git -C "$repo" rev-parse 0.40.0)" "$(git -C "$dir/origin.git" rev-parse latest)"
   assert_same "$own" "$(git -C "$repo" rev-parse latest)"
   assert_same "A  notes.md" "$(git -C "$repo" status --porcelain)"
@@ -590,8 +593,8 @@ function test_update_latest_branch_says_what_is_left_to_do_when_it_fails() {
   output=$(cd "$repo" && FORCE_MODE=true release::update_latest_branch 0.41.0 2>&1) || exit_code=$?
 
   assert_same 2 "$exit_code"
-  assert_contains "0.41.0 is published, but the branch 'latest' is still the old one" "$output"
-  assert_contains "git worktree remove" "$output"
+  assert_contains "The branch 'latest' is still the old one" "$output"
+  assert_contains "git push origin HEAD:refs/heads/latest" "$output"
   assert_same "main" "$(git -C "$repo" rev-parse --abbrev-ref HEAD)"
   rm -rf "$repo"
 }
