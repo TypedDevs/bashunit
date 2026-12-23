@@ -100,11 +100,6 @@ _BASHUNIT_ASSERT_JOINED_OUT=""
 # Join positional args into _BASHUNIT_ASSERT_JOINED_OUT with no fork.
 # Output matches $(printf '%s\n' "$@") exactly: newline-joined, trailing
 # newlines stripped (as command substitution strips them).
-# Callers pass their variadic "actual" as "${arr[@]+"${arr[@]}"}": an assertion
-# invoked with no actual value leaves that array empty, and a bare
-# "${arr[@]}" on an empty array is an unbound-variable error under `set -u`
-# (i.e. --strict) on Bash < 4.4. The guard makes an empty actual join to ""
-# on every supported Bash instead of aborting the test only on Bash 3.x.
 function bashunit::assert::join_to_slot() {
   local IFS=$'\n'
   local joined="$*"
@@ -119,10 +114,19 @@ function bashunit::assert::join_to_slot() {
   _BASHUNIT_ASSERT_JOINED_OUT=$joined
 }
 
-# Resolve assertion label: use custom label if provided, otherwise derive from test function name
-function bashunit::assert::label() {
-  bashunit::assert::label_to_slot "${1:-}"
-  builtin echo "$_BASHUNIT_ASSERT_LABEL_OUT"
+# The same for a text that is searched. Its newlines at the end stay when the text to find
+# ends with one.
+# Arguments: $1 - the text to find, $2... - the actual values
+function bashunit::assert::join_for_search_to_slot() {
+  local expected=$1
+  shift
+  case "$expected" in
+  *$'\n')
+    local IFS=$'\n'
+    _BASHUNIT_ASSERT_JOINED_OUT="$*"
+    ;;
+  *) bashunit::assert::join_to_slot "$@" ;;
+  esac
 }
 
 function bashunit::fail() {
@@ -425,13 +429,11 @@ function assert_contains() {
     bashunit::assert::usage_error "${FUNCNAME[0]}" 2 "expected, actual" "$#"
     return 2
   fi
-  local IFS=$' \t\n'
 
   local expected="$1"
-  local -a actual_arr
-  actual_arr=("${@:2}")
+  shift
   local label_override=""
-  bashunit::assert::join_to_slot "${actual_arr[@]+"${actual_arr[@]}"}"
+  bashunit::assert::join_for_search_to_slot "$expected" "$@"
   local actual=$_BASHUNIT_ASSERT_JOINED_OUT
 
   case "$actual" in
@@ -519,12 +521,10 @@ function assert_not_contains() {
     bashunit::assert::usage_error "${FUNCNAME[0]}" 2 "expected, actual" "$#"
     return 2
   fi
-  local IFS=$' \t\n'
 
   local expected="$1"
-  local -a actual_arr
-  actual_arr=("${@:2}")
-  bashunit::assert::join_to_slot "${actual_arr[@]+"${actual_arr[@]}"}"
+  shift
+  bashunit::assert::join_for_search_to_slot "$expected" "$@"
   local actual=$_BASHUNIT_ASSERT_JOINED_OUT
 
   case "$actual" in
@@ -627,12 +627,10 @@ function assert_matches() {
     bashunit::assert::usage_error "${FUNCNAME[0]}" 2 "pattern, actual" "$#"
     return 2
   fi
-  local IFS=$' \t\n'
 
   local expected="$1"
-  local -a actual_arr
-  actual_arr=("${@:2}")
-  bashunit::assert::join_to_slot "${actual_arr[@]+"${actual_arr[@]}"}"
+  shift
+  bashunit::assert::join_to_slot "$@"
   local actual=$_BASHUNIT_ASSERT_JOINED_OUT
 
   if ! bashunit::assert::_grep_count_to_slot "$expected" "$actual" ||
@@ -651,12 +649,10 @@ function assert_not_matches() {
     bashunit::assert::usage_error "${FUNCNAME[0]}" 2 "pattern, actual" "$#"
     return 2
   fi
-  local IFS=$' \t\n'
 
   local expected="$1"
-  local -a actual_arr
-  actual_arr=("${@:2}")
-  bashunit::assert::join_to_slot "${actual_arr[@]+"${actual_arr[@]}"}"
+  shift
+  bashunit::assert::join_to_slot "$@"
   local actual=$_BASHUNIT_ASSERT_JOINED_OUT
 
   if ! bashunit::assert::_grep_count_to_slot "$expected" "$actual" ||
@@ -946,12 +942,10 @@ function assert_string_starts_with() {
     bashunit::assert::usage_error "${FUNCNAME[0]}" 2 "expected, actual" "$#"
     return 2
   fi
-  local IFS=$' \t\n'
 
   local expected="$1"
-  local -a actual_arr
-  actual_arr=("${@:2}")
-  bashunit::assert::join_to_slot "${actual_arr[@]+"${actual_arr[@]}"}"
+  shift
+  bashunit::assert::join_for_search_to_slot "$expected" "$@"
   local actual=$_BASHUNIT_ASSERT_JOINED_OUT
 
   case "$actual" in
@@ -972,12 +966,10 @@ function assert_string_not_starts_with() {
     bashunit::assert::usage_error "${FUNCNAME[0]}" 2 "expected, actual" "$#"
     return 2
   fi
-  local IFS=$' \t\n'
 
   local expected="$1"
-  local -a actual_arr
-  actual_arr=("${@:2}")
-  bashunit::assert::join_to_slot "${actual_arr[@]+"${actual_arr[@]}"}"
+  shift
+  bashunit::assert::join_for_search_to_slot "$expected" "$@"
   local actual=$_BASHUNIT_ASSERT_JOINED_OUT
 
   case "$actual" in
@@ -997,12 +989,10 @@ function assert_string_ends_with() {
     bashunit::assert::usage_error "${FUNCNAME[0]}" 2 "expected, actual" "$#"
     return 2
   fi
-  local IFS=$' \t\n'
 
   local expected="$1"
-  local -a actual_arr
-  actual_arr=("${@:2}")
-  bashunit::assert::join_to_slot "${actual_arr[@]+"${actual_arr[@]}"}"
+  shift
+  bashunit::assert::join_for_search_to_slot "$expected" "$@"
   local actual=$_BASHUNIT_ASSERT_JOINED_OUT
 
   case "$actual" in
@@ -1023,12 +1013,10 @@ function assert_string_not_ends_with() {
     bashunit::assert::usage_error "${FUNCNAME[0]}" 2 "expected, actual" "$#"
     return 2
   fi
-  local IFS=$' \t\n'
 
   local expected="$1"
-  local -a actual_arr
-  actual_arr=("${@:2}")
-  bashunit::assert::join_to_slot "${actual_arr[@]+"${actual_arr[@]}"}"
+  shift
+  bashunit::assert::join_for_search_to_slot "$expected" "$@"
   local actual=$_BASHUNIT_ASSERT_JOINED_OUT
 
   case "$actual" in

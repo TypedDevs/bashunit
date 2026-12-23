@@ -274,6 +274,27 @@ function test_assert_string_ends_with_ignores_trailing_newlines_in_haystack() {
   assert_empty "$(assert_string_ends_with "bar" "foobar"$'\n\n\n')"
 }
 
+function test_a_newline_at_the_end_is_found_when_it_is_part_of_the_text_to_find() {
+  assert_empty "$(assert_contains $'bar\n' $'foobar\n')"
+  assert_empty "$(assert_contains $'\nbar\n' $'foo\nbar\n\n')"
+  assert_empty "$(assert_contains $'bar\nbaz\n' "foobar" $'baz\n')"
+  assert_empty "$(assert_string_ends_with $'bar\n' $'foobar\n')"
+  assert_empty "$(assert_string_starts_with $'foo\n' $'foo\n')"
+}
+
+function test_a_newline_at_the_end_fails_the_opposite_assertions() {
+  assert_not_empty "$(assert_not_contains $'bar\n' $'foobar\n')"
+  assert_not_empty "$(assert_not_contains $'\n' $'foobar\n')"
+  assert_not_empty "$(assert_string_not_ends_with $'bar\n' $'foobar\n')"
+  assert_not_empty "$(assert_string_not_starts_with $'foo\n' $'foo\n')"
+}
+
+function test_a_newline_at_the_end_that_is_not_there_is_not_found() {
+  assert_not_empty "$(assert_contains $'bar\n' "foobar")"
+  assert_not_empty "$(assert_string_ends_with $'bar\n\n' $'foobar\n')"
+  assert_empty "$(assert_not_contains $'bar\n' "foobar")"
+}
+
 function test_assert_contains_preserves_internal_newlines_in_haystack() {
   assert_empty "$(assert_contains "b" "a"$'\n'"b"$'\n'"c")"
 }

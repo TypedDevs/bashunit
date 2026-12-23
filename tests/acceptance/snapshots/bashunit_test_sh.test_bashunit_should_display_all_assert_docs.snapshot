@@ -44,6 +44,8 @@ fails; only the tab itself is stripped.
 
 Reports an error if `needle` is not a substring of `haystack`.
 
+Newlines at the end of `haystack` count only when `needle` ends with one.
+
 - assert_not_contains is the inverse of this assertion and takes the same arguments.
 
 
@@ -87,7 +89,9 @@ the start and the end of each line.
 --------------
 > `assert_string_starts_with "needle" "haystack"...`
 
-Reports an error if `haystack` does not starts with `needle`.
+Reports an error if `haystack` does not start with `needle`.
+
+Newlines at the end of `haystack` count only when `needle` ends with one.
 
 - assert_string_not_starts_with is the inverse of this assertion and takes the same arguments.
 
@@ -96,7 +100,9 @@ Reports an error if `haystack` does not starts with `needle`.
 --------------
 > `assert_string_ends_with "needle" "haystack"...`
 
-Reports an error if `haystack` does not ends with `needle`.
+Reports an error if `haystack` does not end with `needle`.
+
+Newlines at the end of `haystack` count only when `needle` ends with one.
 
 - assert_string_not_ends_with is the inverse of this assertion and takes the same arguments.
 

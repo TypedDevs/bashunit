@@ -188,6 +188,8 @@ function test_failure() {
 
 Reports an error if `needle` is not a substring of `haystack`.
 
+Newlines at the end of `haystack` count only when `needle` ends with one.
+
 - [assert_not_contains](#assert-not-contains) is the inverse of this assertion and takes the same arguments.
 
 ::: code-group
@@ -285,7 +287,9 @@ and the pattern is a fixed substring or a glob, prefer
 ## assert_string_starts_with
 > `assert_string_starts_with "needle" "haystack"...`
 
-Reports an error if `haystack` does not starts with `needle`.
+Reports an error if `haystack` does not start with `needle`.
+
+Newlines at the end of `haystack` count only when `needle` ends with one.
 
 - [assert_string_not_starts_with](#assert-string-not-starts-with) is the inverse of this assertion and takes the same arguments.
 
@@ -304,7 +308,9 @@ function test_failure() {
 ## assert_string_ends_with
 > `assert_string_ends_with "needle" "haystack"...`
 
-Reports an error if `haystack` does not ends with `needle`.
+Reports an error if `haystack` does not end with `needle`.
+
+Newlines at the end of `haystack` count only when `needle` ends with one.
 
 - [assert_string_not_ends_with](#assert-string-not-ends-with) is the inverse of this assertion and takes the same arguments.
 
