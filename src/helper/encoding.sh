@@ -12,9 +12,9 @@ function bashunit::helper::encode_base64() {
   fi
 
   if [ "$_BASHUNIT_BASE64_WRAP_FLAG" = true ]; then
-    printf '%s' "$value" | base64 -w 0
-  elif command -v base64 >/dev/null; then
-    printf '%s' "$value" | base64 | tr -d '\n'
+    printf '%s' "$value" | "$_BASHUNIT_BASE64" -w 0
+  elif [ -n "$_BASHUNIT_BASE64" ]; then
+    printf '%s' "$value" | "$_BASHUNIT_BASE64" | tr -d '\n'
   else
     printf '%s' "$value" | openssl enc -base64 -A
   fi
@@ -30,8 +30,8 @@ function bashunit::helper::decode_base64() {
     return
   fi
 
-  if command -v base64 >/dev/null; then
-    printf '%s' "$value" | base64 -d
+  if [ -n "$_BASHUNIT_BASE64" ]; then
+    printf '%s' "$value" | "$_BASHUNIT_BASE64" -d
   else
     printf '%s' "$value" | openssl enc -d -base64
   fi

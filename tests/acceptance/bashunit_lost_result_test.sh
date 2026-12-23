@@ -185,3 +185,25 @@ function test_a_test_that_sets_an_exit_trap_and_times_out_runs_tear_down() {
   assert_contains "timed out" "$OUTPUT"
   assert_file_exists "$DIR/torn_down"
 }
+
+# Such a test sees what its code does without a command.
+# @data_provider provide_runs
+function test_the_result_does_not_need_the_path_of_the_test() {
+  cat >"$FIXTURE" <<'EOF'
+function set_up() { readonly PATH=/none; }
+function test_path_fails() { assert_same expected actual; }
+function test_path_title() { bashunit::set_test_title "Own title" && assert_same 1 1; }
+function test_path_skip() { bashunit::skip "no reason"; }
+function test_path_todo() { bashunit::todo "write it"; }
+EOF
+
+  _run "$@"
+
+  assert_not_contains "command not found" "$OUTPUT"
+  assert_contains "✗ Failed: Path fails
+    Expected 'expected'" "$OUTPUT"
+  assert_contains "✓ Passed: Own title" "$OUTPUT"
+  assert_contains "↷ Skipped: Path skip    no reason" "$OUTPUT"
+  assert_contains "✒ Incomplete: Path todo    write it" "$OUTPUT"
+  assert_same "1 Tests: 1 passed, 1 skipped, 1 incomplete, 1 failed, 4 total" "$STATUS $TOTALS"
+}

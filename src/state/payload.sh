@@ -5,8 +5,10 @@
 # Cache base64 -w flag support (Alpine needs -w 0, macOS does not support -w).
 # Scrape `base64 --help` once and match with a shell `case` instead of piping
 # into a `grep` fork — same detection, one fewer fork per cold start.
-_bashunit_base64_help="$(base64 --help 2>&1 || true)"
-case "$_bashunit_base64_help" in
+# Its path is the first line, because a test can change PATH.
+_bashunit_base64_help="$(if builtin type -P base64; then base64 --help 2>&1; fi || true)"
+_BASHUNIT_BASE64=${_bashunit_base64_help%%$'\n'*}
+case "${_bashunit_base64_help#"$_BASHUNIT_BASE64"}" in
 *-w*) _BASHUNIT_BASE64_WRAP_FLAG=true ;;
 *) _BASHUNIT_BASE64_WRAP_FLAG=false ;;
 esac
@@ -32,9 +34,9 @@ function bashunit::state::encode_field() {
   fi
   if [ "$_BASHUNIT_BASE64_WRAP_FLAG" = true ]; then
     # Alpine requires the -w 0 option to avoid wrapping
-    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | command base64 -w 0)
+    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | "${_BASHUNIT_BASE64:-base64}" -w 0)
   else
-    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | command base64)
+    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | "${_BASHUNIT_BASE64:-base64}")
   fi
 }
 
