@@ -508,3 +508,56 @@ function test_create_tags_returns_clean_name_when_major_tag_already_exists() {
   cd "$origin" || return 1
   rm -rf "$repo"
 }
+
+##########################
+# update_latest_branch tests
+##########################
+
+# A repository with the release 0.40.0 and two remotes that have a branch latest.
+function _latest_setup_repo() {
+  local repo
+  repo="$(_create_tags_setup_repo)"
+  (
+    cd "$repo" || exit 1
+    git branch -M main
+    git branch latest
+    git clone -q --bare . "$1/origin.git"
+    git clone -q --bare . "$1/fork.git"
+    git remote add origin "$1/origin.git"
+    git remote add fork "$1/fork.git"
+    git fetch -q --all
+    git commit -q --allow-empty -m "release: 0.40.0"
+    git tag 0.40.0
+  ) >/dev/null 2>&1
+  echo "$repo"
+}
+
+function test_update_latest_branch_when_a_fork_has_this_branch_too() {
+  local dir repo
+  dir="$(bashunit::temp_dir)"
+  repo="$(_latest_setup_repo "$dir")"
+  git -C "$repo" branch -q -D latest
+
+  (cd "$repo" && FORCE_MODE=true release::update_latest_branch 0.40.0) >/dev/null 2>&1
+
+  assert_same "$(git -C "$repo" rev-parse 0.40.0)" "$(git -C "$dir/origin.git" rev-parse latest)"
+  assert_same "main" "$(git -C "$repo" rev-parse --abbrev-ref HEAD)"
+  rm -rf "$repo"
+}
+
+function test_update_latest_branch_keeps_what_only_the_remote_branch_has() {
+  local dir repo
+  dir="$(bashunit::temp_dir)"
+  repo="$(_latest_setup_repo "$dir")"
+  (
+    git clone -q -b latest "$dir/origin.git" "$dir/other" && cd "$dir/other" || exit 1
+    echo "fixed" >docs.md && git add docs.md
+    git -c user.name=other -c user.email=other@bashunit.dev -c commit.gpgsign=false commit -q -m "docs: fix"
+    git push -q origin latest
+  ) >/dev/null 2>&1
+
+  (cd "$repo" && FORCE_MODE=true release::update_latest_branch 0.40.0) >/dev/null 2>&1
+
+  assert_same $'docs: fix\nrelease: 0.40.0' "$(git -C "$dir/origin.git" log --format=%s -2 latest)"
+  rm -rf "$repo"
+}

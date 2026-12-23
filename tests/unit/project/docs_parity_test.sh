@@ -119,3 +119,38 @@ function test_every_flag_on_the_command_line_page_is_accepted_by_a_parser() {
 
   assert_empty "$unknown"
 }
+
+# "<page>#<anchor>" for each heading of the docs, spelled as the site does it.
+function _docs_anchors() {
+  env LC_ALL=C awk '
+    FNR == 1 { page = FILENAME; sub(/.*\//, "", page); sub(/\.md$/, "", page); fenced = 0 }
+    /^ *```/ { fenced = !fenced; next }
+    fenced || !/^#+ / { next }
+    match($0, /\{#[^}]+\}/) { print page substr($0, RSTART + 1, RLENGTH - 2); next }
+    { gsub(/[^A-Za-z0-9]+/, "-"); gsub(/^-|-$/, ""); print page "#" tolower($0) }
+  ' docs/*.md | LC_ALL=C sort -u
+}
+
+# "<page>#<anchor>" for each link to a heading of the docs.
+function _docs_links() {
+  env LC_ALL=C awk '
+    FNR == 1 { page = FILENAME; sub(/.*\//, "", page); sub(/\.md$/, "", page) }
+    {
+      rest = $0
+      while (match(rest, /\]\((https:\/\/bashunit\.com)?(\/[a-z0-9-]+)?#[^) ]+\)/)) {
+        link = substr(rest, RSTART + 2, RLENGTH - 3)
+        rest = substr(rest, RSTART + RLENGTH)
+        sub(/^https:\/\/bashunit\.com/, "", link)
+        print (link ~ /^#/ ? page : "") (link ~ /^\// ? substr(link, 2) : link)
+      }
+    }
+  ' docs/*.md README.md CHANGELOG.md | LC_ALL=C sort -u
+}
+
+# A link to a heading that is gone opens the top of the page, and the build of the site
+# does not notice it.
+function test_every_link_to_a_heading_of_the_docs_finds_it() {
+  assert_greater_than 100 "$(_docs_links | wc -l)"
+
+  assert_empty "$(LC_ALL=C comm -13 <(_docs_anchors) <(_docs_links))"
+}

@@ -795,8 +795,8 @@ function release::get_contributors() {
 
   # Get GitHub handles of commit authors since previous version
   # Uses HEAD since the new version tag doesn't exist yet
-  gh api "/repos/${GITHUB_REPO_PATH}/compare/${prev_version}...HEAD" \
-    --jq '.commits[].author.login' 2>/dev/null | sort -u | grep -v '^$' || true
+  gh api --paginate "/repos/${GITHUB_REPO_PATH}/compare/${prev_version}...HEAD?per_page=100" \
+    --jq '.commits[].author.login // empty' 2>/dev/null | sort -u | grep -v '^$' || true
 }
 
 function release::generate_release_notes() {
@@ -986,7 +986,7 @@ function release::update_latest_branch() {
 
   if [[ "$DRY_RUN" == true ]]; then
     release::log_dry_run "Would update 'latest' branch:"
-    release::log_dry_run "  git checkout latest"
+    release::log_dry_run "  git checkout -B latest origin/latest"
     release::log_dry_run "  git rebase $new_version"
     release::log_dry_run "  git push origin latest --force"
     release::log_dry_run "  git checkout main"
@@ -997,13 +997,15 @@ function release::update_latest_branch() {
     release::log_warning "Skipping 'latest' branch update"
     echo ""
     echo "To update manually, run:"
-    echo -e "  ${BLUE}git checkout latest && git rebase $new_version \\"
+    echo -e "  ${BLUE}git fetch origin && git checkout -B latest origin/latest && git rebase $new_version \\"
     echo -e "    && git push origin latest --force && git checkout main${NC}"
     return
   fi
 
   release::log_info "Updating 'latest' branch..."
-  git checkout latest
+  # From origin, because the local branch can be old, and a fork can have one too.
+  git fetch origin latest
+  git checkout -B latest origin/latest
   git rebase "$new_version"
   git push origin latest --force
   git checkout main
