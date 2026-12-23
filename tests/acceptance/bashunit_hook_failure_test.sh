@@ -107,7 +107,7 @@ function provide_assertions_with_more_functions() {
 function _run_hook_commands() {
   LOG="$(bashunit::temp_file)" HOOK_STATUS=0
   HOOK_OUTPUT=$(LOG="$LOG" FAILING_HOOK="$1" HOW="$2" NO_COLOR=1 run_bashunit --no-parallel --detailed \
-    tests/acceptance/fixtures/test_bashunit_hook_commands.sh 2>&1) || HOOK_STATUS=$?
+    "${3:-tests/acceptance/fixtures/test_bashunit_hook_commands.sh}" 2>&1) || HOOK_STATUS=$?
 }
 
 function test_a_hook_can_handle_a_failed_command_substitution() {
@@ -129,6 +129,19 @@ function test_a_hook_ends_at_the_command_that_fails() {
   assert_not_contains "went on" "$(cat "$LOG")"
   assert_contains "$1: default, default, fallback, status 1" "$(cat "$LOG")"
   assert_contains "Hook '$1' failed with exit code 3" "$HOOK_OUTPUT"
+}
+
+# @data_provider provide_hooks
+function test_a_hook_ends_at_a_failed_assertion_with_errexit() {
+  local fixture
+  fixture="$(bashunit::temp_dir)/errexit_test.sh"
+  { echo "# bashunit: errexit" && cat tests/acceptance/fixtures/test_bashunit_hook_commands.sh; } >"$fixture"
+
+  _run_hook_commands "$1" assertion "$fixture"
+
+  assert_same 1 "$HOOK_STATUS"
+  assert_not_contains "went on" "$(cat "$LOG")"
+  assert_contains "Failed: Assert same" "$HOOK_OUTPUT"
 }
 
 function test_a_hook_with_its_own_errexit_does_not_end_the_run() {

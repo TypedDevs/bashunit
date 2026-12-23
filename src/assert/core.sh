@@ -81,6 +81,15 @@ function bashunit::assert::fail_with() {
   bashunit::assert::mark_failed
   shift
   bashunit::console_results::print_failed_test "$_BASHUNIT_ASSERT_LABEL_OUT" "$@"
+  bashunit::assert::status_of_failure
+}
+
+# In a file with errexit, a failed assertion is a command that fails, so it ends the test.
+function bashunit::assert::status_of_failure() {
+  # The metadata of a file is read behind its set_up_before_script.
+  [ -z "$_BASHUNIT_ENV_FILE_CODE" ] ||
+    bashunit::helper::build_provider_map "$_BASHUNIT_ENV_FILE_CODE_FILE" || true
+  [ "$_BASHUNIT_PROVIDER_MAP_ERREXIT" != true ] || ! bashunit::env::is_stop_on_assertion_failure_enabled
 }
 
 _BASHUNIT_ASSERT_JOINED_OUT=""
@@ -127,6 +136,7 @@ function bashunit::fail() {
   local label=$_BASHUNIT_HELPER_NORMALIZED_OUT
   bashunit::assert::mark_failed
   bashunit::console_results::print_failure_message "${label}" "$message"
+  bashunit::assert::status_of_failure
 }
 
 _BASHUNIT_ASSERT_BOOL_EXIT_OUT=0
@@ -287,14 +297,7 @@ function bashunit::run_command_or_eval() {
 }
 
 function bashunit::handle_bool_assertion_failure() {
-  local expected="$1"
-  local got="$2"
-  bashunit::helper::find_test_function_name_to_slot
-  bashunit::helper::normalize_test_function_name_to_slot "$_BASHUNIT_HELPER_TESTFN_OUT"
-  local label=$_BASHUNIT_HELPER_NORMALIZED_OUT
-
-  bashunit::assert::mark_failed
-  bashunit::console_results::print_failed_test "$label" "$expected" "but got " "$got"
+  bashunit::assert::fail_with "" "$1" "but got " "$2"
 }
 
 function assert_same() {

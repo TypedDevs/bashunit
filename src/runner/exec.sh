@@ -456,13 +456,7 @@ function bashunit::runner::execute_test_body() {
     bashunit::runner::end_test "$setup_exit_code"
   fi
 
-  # Apply shell mode setting for test execution
-  if bashunit::env::is_strict_mode_enabled; then
-    set -eu
-    bashunit::runner::set_reliable_pipefail
-  else
-    set +euo pipefail
-  fi
+  bashunit::runner::set_shell_mode
 
   # 2>&1: Redirects the std-error (FD 2) to the std-output (FD 1).
   # points to the original std-output.
@@ -1270,7 +1264,17 @@ function bashunit::runner::report_test_error() {
     location=$_BASHUNIT_RUNNER_STOPPED_LOCATION_OUT
   fi
   if [ -z "$error_message" ]; then
-    error_message="The last command of the test failed with exit code $test_exit_code"
+    local failed_command=""
+    if [ -s "$_BASHUNIT_STATE_FAILURE_MARKER.command" ]; then
+      bashunit::runner::read_failed_command "$_BASHUNIT_STATE_FAILURE_MARKER.command"
+      failed_command=$_BASHUNIT_RUNNER_STOPPED_COMMAND_OUT
+      location=$_BASHUNIT_RUNNER_STOPPED_LOCATION_OUT
+    fi
+    if [ -n "$failed_command" ]; then
+      error_message="The command '$failed_command' failed with exit code $test_exit_code"
+    else
+      error_message="The last command of the test failed with exit code $test_exit_code"
+    fi
   fi
   error_message="$error_message${repeat_note:+ $repeat_note}"
 

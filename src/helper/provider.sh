@@ -46,6 +46,8 @@ _BASHUNIT_PROVIDER_FN_OUT=""
 # Set true when the scanned file carries the "# bashunit: no-parallel-tests"
 # opt-out; detected in the same awk pass to avoid a per-file grep fork.
 _BASHUNIT_PROVIDER_MAP_NO_PARALLEL=false
+# The same for "# bashunit: errexit".
+_BASHUNIT_PROVIDER_MAP_ERREXIT=false
 # Every function the scanned file defines at column 0, space-separated, and
 # whether the file could also define one out of the scan's sight. The header
 # counts a file's tests from these instead of sourcing it a second time and
@@ -70,7 +72,7 @@ function bashunit::helper::build_provider_map() {
     _BASHUNIT_PROVIDER_MAP_INDEXED=false
     _BASHUNIT_PROVIDER_MAP_FNS=()
     _BASHUNIT_PROVIDER_MAP_PROVIDERS=()
-    _BASHUNIT_PROVIDER_MAP_NO_PARALLEL=false
+    _BASHUNIT_PROVIDER_MAP_NO_PARALLEL=false _BASHUNIT_PROVIDER_MAP_ERREXIT=false
     bashunit::helper::annotations_reset
     return
   fi
@@ -117,7 +119,7 @@ function bashunit::helper::build_provider_map() {
   _BASHUNIT_PROVIDER_MAP_INDEXED=false
   _BASHUNIT_PROVIDER_MAP_FNS=()
   _BASHUNIT_PROVIDER_MAP_PROVIDERS=()
-  _BASHUNIT_PROVIDER_MAP_NO_PARALLEL=false
+  _BASHUNIT_PROVIDER_MAP_NO_PARALLEL=false _BASHUNIT_PROVIDER_MAP_ERREXIT=false
   _BASHUNIT_PROVIDER_MAP_TEST_FNS=""
   _BASHUNIT_PROVIDER_MAP_DYNAMIC=false
 
@@ -133,7 +135,11 @@ function bashunit::helper::build_provider_map() {
       can_cache=true
     fi
     local awk_program="$_BASHUNIT_HELPER_AWK_DEFINED_NAME"'
-    /^# bashunit: no-parallel-tests/ { no_parallel = 1; next }
+    /^#[[:space:]]*bashunit:[[:space:]]*(no-parallel-tests|errexit)([[:space:],]|$)/ {
+      if (/no-parallel-tests/) { no_parallel = 1 }
+      if (/[[:space:],:]errexit([[:space:],]|$)/) { errexit = 1 }
+      next
+    }
     /^[[:space:]]*#[[:space:]]*@?data_provider[[:space:]]+/ {
       p = $0
       sub(/^[[:space:]]*#[[:space:]]*@?data_provider[[:space:]]+/, "", p)
@@ -241,6 +247,7 @@ function bashunit::helper::build_provider_map() {
     }
     END {
       printf "@@no_parallel@@\t%d\n", no_parallel
+      if (errexit) { printf "@@errexit@@\t1\n" }
       if (dynamic) { printf "@@dynamic@@\t1\n" }
       else { printf "@@testfns@@\t%s\n", top_level_fns }
     }
@@ -261,29 +268,24 @@ function bashunit::helper::build_provider_map() {
 
   # A here-string avoids the descriptor leak from process substitution on Bash 3.
   while IFS=$'\t' read -r fn provider annot_timeout annot_retry annot_skip annot_reason; do
-    [ -z "$fn" ] && continue
-    if [ "$fn" = "@@no_parallel@@" ]; then
-      [ "$provider" = "1" ] && _BASHUNIT_PROVIDER_MAP_NO_PARALLEL=true
-      continue
-    fi
-    if [ "$fn" = "@@testfns@@" ]; then
-      _BASHUNIT_PROVIDER_MAP_TEST_FNS="$provider"
-      continue
-    fi
-    if [ "$fn" = "@@dynamic@@" ]; then
-      _BASHUNIT_PROVIDER_MAP_DYNAMIC=true
-      continue
-    fi
-    if [ "$fn" = "@@annot@@" ]; then
+    case "$fn" in
+    '') ;;
+    @@no_parallel@@) [ "$provider" != 1 ] || _BASHUNIT_PROVIDER_MAP_NO_PARALLEL=true ;;
+    @@errexit@@) _BASHUNIT_PROVIDER_MAP_ERREXIT=true ;;
+    @@testfns@@) _BASHUNIT_PROVIDER_MAP_TEST_FNS="$provider" ;;
+    @@dynamic@@) _BASHUNIT_PROVIDER_MAP_DYNAMIC=true ;;
+    @@annot@@)
       [ "$annot_timeout" = "@@none@@" ] && annot_timeout=""
       [ "$annot_retry" = "@@none@@" ] && annot_retry=""
       bashunit::helper::annotations_record \
         "$provider" "$annot_timeout" "$annot_retry" "$annot_skip" "${annot_reason%_}"
-      continue
-    fi
-    _BASHUNIT_PROVIDER_MAP_FNS[count]="$fn"
-    _BASHUNIT_PROVIDER_MAP_PROVIDERS[count]="$provider"
-    count=$((count + 1))
+      ;;
+    *)
+      _BASHUNIT_PROVIDER_MAP_FNS[count]="$fn"
+      _BASHUNIT_PROVIDER_MAP_PROVIDERS[count]="$provider"
+      count=$((count + 1))
+      ;;
+    esac
   done <<<"$scan_rows"
 
   if bashunit::helper::metadata_index_build PROVIDER \

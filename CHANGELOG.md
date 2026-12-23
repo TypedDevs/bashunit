@@ -56,6 +56,7 @@ These problems were already there, but the run could end with exit code 0.
 - A test file that several paths name runs once, for example with `tests tests/a_test.sh`. It ran once per path, so the totals can be lower (#1568)
 - `--filter` with `path::name` or `path:line` runs the tests that match both. The part behind the path had no effect (#1568)
 - `--rerun-failed` with paths replays only the failures in these paths, or runs all their tests when none failed there. It ignored the paths and replayed every failure (#1568)
+- With `--strict`, an `ERR` trap that a test sets also runs for commands in functions and in `$(...)`, as with `set -E`. Up to Bash 4.0, a test that uses `set +e` finds 0 in `PIPESTATUS` after a command that fails (#1587)
 - On macOS with Bash 3.2, the snapshot of a test with an accent in its name gets the same file name as on other systems, with `_` for the accent. Record it again, or rename the file (#1577)
 
 ### Added
@@ -70,12 +71,14 @@ These problems were already there, but the run could end with exit code 0.
 - The JUnit, JSON and TAP reports say why a test was skipped, or what is left to do in one with `bashunit::todo` (#1581)
 - A `bashunit` hook for the [pre-commit](https://bashunit.com/installation#pre-commit) framework blocks a commit when a test fails (#1467)
 - A skip in `set_up` skips the test, and one in `set_up_before_script` all tests of the file, for example `bashunit::skip_unless_command docker`. The first failed the test, and the second stopped the whole run or had no effect. A benchmark file can be skipped like this too (#1587)
+- The line `# bashunit: errexit` at the top of a test file ends each of its tests and hooks at the first command or assertion that fails, as with `set -e`. Unlike `--strict`, it is for one file, and it allows unset variables (#1587)
 
 ### Changed
 
 - `--parallel` works on every Linux, such as Amazon Linux, Fedora, RHEL, openSUSE and NixOS. Without `apt` or `apk` on the system, the tests ran one after another (#1573)
 - A shell error says what went wrong and where, and the summary shows that line of code, for example `kubectl: command not found` at `src/deploy.sh:14`. It named the line of the test function and showed the assertions of the test instead (#1565)
 - A test that runs into its timeout shows the last command it started, the line, and what it printed until then, also its failed assertions. Only the timeout itself was reported (#1575)
+- With `--strict`, a test that a failing command ended names that command and its line, for example `The command 'grep -q ready app.log' failed with exit code 1`. It said that the last command failed, at the first line of the test (#1587)
 - A failing row of a data provider shows its values like a passing one, for example `✗ Failed: Adds ('2', '2', '5')`. So does a row with an error, and one that is skipped, incomplete or risky. Values are cut after 40 characters or the first line, also in passing rows (#1570)
 - The reports name each row of a data provider, for example `Adds ('2', '2', '5')`. All rows had the same name, and GitLab only shows the first of several tests with one name (#1581)
 - `assert_contains`, `bashunit::fail` and others print a text with several lines as it is, below its label. `assert_contains` cut it to its first line, and a word diff below marked almost everything as different (#1570)

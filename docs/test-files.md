@@ -102,6 +102,33 @@ definition styles are recognised. A value that is not a non-negative integer
 silently falling back to the default — the run would otherwise not be the one
 the annotation asked for.
 
+## Stop a test at a failing command
+
+By default, a test goes on after a command that fails. The assertions and the last command decide whether it passes. With the line `# bashunit: errexit` at the top of a file, each test of this file ends at the first command or assertion that fails, as with `set -e`:
+
+::: code-group
+```bash [Example]
+#!/usr/bin/env bash
+# bashunit: errexit
+
+function test_deploy() {
+  cp config.example.json config.json
+  ./deploy.sh config.json
+
+  assert_file_exists release.txt
+}
+```
+```[Output]
+✗ Error: Deploy
+    The command './deploy.sh config.json' failed with exit code 3
+    at tests/deploy_test.sh:6
+```
+:::
+
+[`--strict`](/command-line#strict-mode) does this for every file, and also fails a test for an unset variable and for a failing command in a pipe.
+
+A hook, such as `set_up`, always ends at a command that fails. With `# bashunit: errexit`, it also ends at a failed assertion. Bash 3, which macOS has, does not notice a subshell that fails, so add a `return` there: `(cd app && make) || return`.
+
 ## `set_up` function
 
 If defined, `set_up` runs before each test in the file. Use it to set variables or create files and directories the test needs.
