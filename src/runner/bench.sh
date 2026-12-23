@@ -6,6 +6,7 @@ function bashunit::runner::load_bench_files() {
   local IFS=$' \t\n'
   local -a files
   files=("$@")
+  bashunit::doubles::remember_bootstrap
 
   local bench_file
   for bench_file in "${files[@]+"${files[@]}"}"; do
@@ -38,7 +39,7 @@ function bashunit::runner::load_bench_files() {
         message="Failed to source '$bench_file' (exit $source_status)"
       fi
       bashunit::runner::record_file_hook_failure "source" "$bench_file" "$message" 1 true
-      bashunit::runner::clean_set_up_and_tear_down_after_script
+      bashunit::runner::clean_file_hooks_and_doubles
       bashunit::cleanup_script_temp_files
       bashunit::runner::restore_workdir
       continue
@@ -67,7 +68,7 @@ function bashunit::runner::load_bench_files() {
       # Setup may have acquired resources before it failed. Pair every setup
       # invocation with teardown, as the per-test lifecycle already does.
       bashunit::runner::run_tear_down_after_script "$bench_file"
-      bashunit::runner::clean_set_up_and_tear_down_after_script
+      bashunit::runner::clean_file_hooks_and_doubles
       bashunit::cleanup_script_temp_files
       bashunit::runner::restore_workdir
       continue
@@ -81,7 +82,7 @@ function bashunit::runner::load_bench_files() {
       bench_status=$?
     fi
     bashunit::runner::run_tear_down_after_script "$bench_file"
-    bashunit::runner::clean_set_up_and_tear_down_after_script
+    bashunit::runner::clean_file_hooks_and_doubles
     bashunit::cleanup_script_temp_files
     bashunit::runner::restore_workdir
     # Invalid annotations abort after file teardown, before settings could measure

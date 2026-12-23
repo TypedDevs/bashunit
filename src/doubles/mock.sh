@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Mocks: replacing a command's behaviour, and the registry the runner unwinds after each test.
+# Mocks: replacing a command's behaviour, and the registry the runner empties after each file.
 
 declare -a _BASHUNIT_MOCKED_FUNCTIONS=()
 declare -a _BASHUNIT_MOCK_OUTPUT_COMMANDS=()
@@ -31,49 +31,99 @@ function bashunit::doubles::variable_to_slot() {
   _BASHUNIT_DOUBLES_VARIABLE_OUT=$variable
 }
 
-function bashunit::unmock() {
+# Brings back what a double has replaced. The recorded calls stay on disk, because other
+# shells can still use the double: the tests of a file in a parallel run, or the next test
+# after an unmock. They go with the other temporary files.
+# Arguments: $1 - the command
+# Returns: 1 when there is no double of it
+function bashunit::doubles::remove() {
   local command=$1
   local i registered=false
   for i in "${!_BASHUNIT_MOCKED_FUNCTIONS[@]}"; do
     if [ "${_BASHUNIT_MOCKED_FUNCTIONS[$i]:-}" = "$command" ]; then
-      unset "_BASHUNIT_MOCKED_FUNCTIONS[$i]"
+      builtin unset "_BASHUNIT_MOCKED_FUNCTIONS[$i]"
       registered=true
     fi
   done
-  if [ "$registered" = false ]; then
-    return 0
-  fi
+  [ "$registered" = true ] || return 1
 
   local variable
   bashunit::doubles::variable_to_slot "$command"
   variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
   local original_var="_BASHUNIT_DOUBLE_${variable}_ORIGINAL"
   local exported_var="_BASHUNIT_DOUBLE_${variable}_EXPORTED"
-  local saved_var="_BASHUNIT_DOUBLE_${variable}_SAVED"
-  unset -f "$command"
+  builtin unset -f "$command"
   if [ -n "${!original_var-}" ]; then
-    eval "${!original_var}"
-    if [ "${!exported_var-}" = true ]; then
+    # Not `builtin eval`, which ends a shell with errexit at a syntax error, even here.
+    if ! eval "${!original_var}" 2>/dev/null; then
+      printf "bashunit: the function '%s' is gone, Bash %s cannot read it again after its double\n" \
+        "$command" "$BASH_VERSION" >&2
+    elif [ "${!exported_var-}" = true ]; then
       export -f "${command?}"
     fi
   fi
-  unset "$original_var" "$exported_var" "$saved_var"
-  # Sandbox commands must return to their blocking shim after the override ends.
-  bashunit::sandbox::restore_shim "$command"
+  builtin unset "$original_var" "$exported_var" "_BASHUNIT_DOUBLE_${variable}_SAVED"
 
-  local times_file_var="_BASHUNIT_SPY_${variable}_TIMES_FILE"
-  local params_file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
   for i in "${!_BASHUNIT_MOCK_OUTPUT_COMMANDS[@]}"; do
     if [ "${_BASHUNIT_MOCK_OUTPUT_COMMANDS[$i]}" = "$command" ]; then
-      unset "_BASHUNIT_MOCK_OUTPUT_${i}" "_BASHUNIT_MOCK_OUTPUT_COMMANDS[$i]"
+      builtin unset "_BASHUNIT_MOCK_OUTPUT_${i}" "_BASHUNIT_MOCK_OUTPUT_COMMANDS[$i]"
     fi
   done
-  local sequence_file_var="_BASHUNIT_MOCK_${variable}_SEQUENCE_FILE"
-  [ -f "${!sequence_file_var-}" ] && rm -f "${!sequence_file_var}"
-  unset "$sequence_file_var"
-  [ -f "${!times_file_var-}" ] && rm -f "${!times_file_var}"
-  [ -f "${!params_file_var-}" ] && rm -f "${!params_file_var}"
-  unset "$times_file_var" "$params_file_var"
+  builtin unset "_BASHUNIT_MOCK_${variable}_SEQUENCE_FILE" \
+    "_BASHUNIT_SPY_${variable}_TIMES_FILE" "_BASHUNIT_SPY_${variable}_PARAMS_FILE"
+}
+
+function bashunit::unmock() {
+  bashunit::doubles::remove "$1" || return 0
+  # Sandbox commands must return to their blocking shim after the override ends.
+  bashunit::sandbox::restore_shim "$1"
+}
+
+# The commands that make the doubles of a bootstrap file again.
+_BASHUNIT_DOUBLES_OF_BOOTSTRAP=""
+
+# Remembers the doubles that are there before the first test file.
+function bashunit::doubles::remember_bootstrap() {
+  _BASHUNIT_DOUBLES_OF_BOOTSTRAP=""
+  local command code="" i variable name
+  for command in ${_BASHUNIT_MOCKED_FUNCTIONS[@]+"${_BASHUNIT_MOCKED_FUNCTIONS[@]}"}; do
+    bashunit::helper::is_function "$command" || continue
+    bashunit::doubles::variable_to_slot "$command"
+    variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
+    for i in "${!_BASHUNIT_MOCK_OUTPUT_COMMANDS[@]}"; do
+      if [ "${_BASHUNIT_MOCK_OUTPUT_COMMANDS[$i]}" = "$command" ]; then
+        name="_BASHUNIT_MOCK_OUTPUT_${i}"
+        code="$code
+export $name=$(printf '%q' "${!name-}")
+_BASHUNIT_MOCK_OUTPUT_COMMANDS[$i]=$(printf '%q' "$command")"
+      fi
+    done
+    for name in "_BASHUNIT_MOCK_${variable}_SEQUENCE_FILE" \
+      "_BASHUNIT_SPY_${variable}_TIMES_FILE" "_BASHUNIT_SPY_${variable}_PARAMS_FILE"; do
+      [ -z "${!name-}" ] || code="$code
+export $name=$(printf '%q' "${!name}")"
+    done
+    for name in "_BASHUNIT_DOUBLE_${variable}_ORIGINAL" "_BASHUNIT_DOUBLE_${variable}_EXPORTED" \
+      "_BASHUNIT_DOUBLE_${variable}_SAVED"; do
+      code="$code
+$name=$(printf '%q' "${!name-}")"
+    done
+    code="$code
+$(bashunit::helper::function_source "$command")
+export -f $(printf '%q' "$command")
+_BASHUNIT_MOCKED_FUNCTIONS[\${#_BASHUNIT_MOCKED_FUNCTIONS[@]}]=$(printf '%q' "$command")"
+  done
+  _BASHUNIT_DOUBLES_OF_BOOTSTRAP=$code
+}
+
+# Ends the doubles of a test file. Those of a bootstrap file are again as they were before.
+function bashunit::doubles::end_test_file() {
+  local command
+  for command in ${_BASHUNIT_MOCKED_FUNCTIONS[@]+"${_BASHUNIT_MOCKED_FUNCTIONS[@]}"}; do
+    bashunit::doubles::remove "$command" || true
+  done
+  _BASHUNIT_MOCKED_FUNCTIONS=()
+  [ -z "$_BASHUNIT_DOUBLES_OF_BOOTSTRAP" ] || eval "$_BASHUNIT_DOUBLES_OF_BOOTSTRAP"
 }
 
 function bashunit::doubles::save_original() {
@@ -96,8 +146,10 @@ function bashunit::doubles::save_original() {
       fi
     done < <(declare -F)
   fi
-  # Remember absence too, so repeated doubles keep the first original.
+  # Remember absence too, so repeated doubles keep the first original. Only in this shell:
+  # another run that a test starts would take it for the original of its own double.
   export "$original_var=$original" "$exported_var=$original_exported" "$saved_var=true"
+  export -n "${original_var?}" "${exported_var?}" "${saved_var?}"
 }
 
 

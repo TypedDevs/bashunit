@@ -683,8 +683,10 @@ function bashunit::runner::clean_script_test_functions() {
   done
 }
 
-function bashunit::runner::clean_set_up_and_tear_down_after_script() {
-  bashunit::internal_log "clean_set_up_and_tear_down_after_script"
+function bashunit::runner::clean_file_hooks_and_doubles() {
+  bashunit::internal_log "clean_file_hooks_and_doubles"
+  # Before the hooks, because the end of the double of a hook brings that hook back.
+  bashunit::doubles::end_test_file
   bashunit::helper::unset_if_exists 'set_up'
   bashunit::helper::unset_if_exists 'tear_down'
   bashunit::helper::unset_if_exists 'set_up_before_script'

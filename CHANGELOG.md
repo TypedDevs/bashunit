@@ -4,6 +4,10 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ## Unreleased
 
+### Breaking changes
+
+- A double from `set_up_before_script`, or from the top level of a test file, ends with the file, as the docs say. It stayed active in all files behind it, so a file could pass or fail because of another one. For doubles in all files, use a [bootstrap file](https://bashunit.com/configuration#bootstrap) (#1595)
+
 ### Changed
 
 - Reports of a parallel run list the tests in the order of the files, as in a sequential run. The HTML report has one table per file again (#1594)
@@ -17,6 +21,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - Values of data providers keep their control characters, such as those of colors, next to `&`, `|`, `;` or `*` (#1594)
 - The JUnit report of benchmarks is valid when their path has an `&` (#1594)
 - A double of `awk`, `mkdir` or `perl` in `set_up_before_script` no longer ends the run, or loses its tests with `--parallel` (#1594)
+- On Windows, `--sandbox` blocks programs such as `curl.exe` when a test calls them as `curl` (#1595)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 

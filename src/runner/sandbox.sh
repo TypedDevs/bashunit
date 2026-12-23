@@ -158,6 +158,8 @@ function bashunit::sandbox::prepare() {
         [ -x "$entry" ] || continue
       fi
       name=${entry##*/}
+      # Git Bash lists whoami.exe, and runs it as whoami.
+      case "$name" in *.exe) [ "$link_allowed" = true ] || name=${name%.exe} ;; esac
       if bashunit::sandbox::is_allowed "$name"; then
         if [ "$link_allowed" = true ] && [ ! -e "$dir/$name" ]; then
           ln -s "$entry" "$dir/$name" 2>/dev/null || true

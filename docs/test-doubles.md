@@ -212,7 +212,8 @@ function test_example() {
 You rarely need to call it, because doubles are cleaned up for you:
 
 - A double created **inside a test** is removed after that test. There is no need to unmock in `tear_down`, and nothing leaks into the next test.
-- A double created in **`set_up_before_script`** stays in place for every test in the file — that is the point of declaring it there.
+- A double created in **`set_up_before_script`** stays in place for every test in the file, and ends with the file.
+- A double created in a [bootstrap file](/configuration#bootstrap) is there in every file. When a test file replaces or removes it, that ends with the file, too.
 
 Each test runs in its own subshell, so `bashunit::unmock` only affects the test that calls it. Calling it on a `set_up_before_script` double suspends that double for the current test; the following tests still see it.
 

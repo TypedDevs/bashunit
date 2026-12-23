@@ -95,3 +95,190 @@ SH
 
   assert_contains "3 failed, 3 total" "$(printf '%s' "$output" | tr -s ' ')"
 }
+
+# Writes a file into DIR. Arguments: $1 - its name, $2 - its text
+function _write() {
+  printf '%s\n' "$2" >"$DIR/$1"
+}
+
+# Runs the tests in DIR. Arguments: $1 - the mode, more options behind it
+function _run_dir() {
+  RUN_STATUS=0
+  RUN_OUTPUT=$(./bashunit --skip-env-file --no-color "$@" "$DIR" 2>&1) || RUN_STATUS=$?
+}
+
+function set_up() {
+  DIR="$(bashunit::temp_dir)"
+}
+
+# @data_provider provide_run_modes
+function test_the_doubles_of_a_file_end_with_the_file() {
+  _write bootstrap.sh 'function greet() { echo "hello"; }'
+  _write a_test.sh 'bashunit::mock id echo "id of a"
+function set_up_before_script() {
+  bashunit::mock whoami <<<"whoami of a"
+  bashunit::mock greet echo "greet of a"
+  bashunit::mock_sequence uname one two
+  bashunit::spy basename
+}
+function test_a_has_its_doubles() { assert_same "id of a whoami of a greet of a" "$(id) $(whoami) $(greet)"; }'
+  _write b_test.sh 'function set_up_before_script() { greet >"$LOG"; }
+function test_b_commands() {
+  assert_not_contains " of a" "$(id; whoami)"
+  assert_not_empty "$(uname)" "$(basename a/b)"
+}
+function test_b_function() { assert_same "hello hello" "$(greet) $(cat "$LOG")"; }
+function test_b_has_no_spy() { assert_fails_with_no_spy; }
+function assert_fails_with_no_spy() {
+  assert_contains "create it first" "$(assert_have_been_called basename)"
+}'
+
+  LOG="$DIR/log" _run_dir "$1" --env "$DIR/bootstrap.sh"
+
+  assert_contains "4 passed, 4 total" "$RUN_OUTPUT"
+  assert_same 0 "$RUN_STATUS"
+}
+
+function provide_run_modes() {
+  bashunit::data_set --no-parallel
+  bashunit::data_set --parallel
+}
+
+# @data_provider provide_files_that_end_early
+function test_the_doubles_of_a_file_that_ends_early_end_too() {
+  _write a_test.sh "bashunit::mock whoami echo 'whoami of a'
+$1"
+  _write b_test.sh 'function test_b() { assert_not_same "whoami of a" "$(whoami)"; }'
+
+  _run_dir "$2" --filter test_b
+
+  assert_contains "Passed: B" "$RUN_OUTPUT"
+}
+
+function provide_files_that_end_early() {
+  local mode
+  for mode in --no-parallel --parallel; do
+    bashunit::data_set 'function test_left_out_by_the_filter() { assert_same 1 1; }' "$mode"
+    bashunit::data_set 'function set_up_before_script() { return 1; }
+function test_b_behind_a_failure() { assert_same 1 1; }' "$mode"
+    bashunit::data_set 'function set_up_before_script() { bashunit::skip; }
+function test_b_behind_a_skip() { assert_same 1 1; }' "$mode"
+  done
+}
+
+# @data_provider provide_run_modes
+function test_the_doubles_of_a_bootstrap_file_are_the_same_in_each_file() {
+  _write bootstrap.sh 'bashunit::mock whoami <<<"nobody \$HOME"
+bashunit::mock id echo "no id"
+bashunit::spy basename "echo no name"'
+  _write a_test.sh 'function set_up_before_script() {
+  bashunit::mock whoami echo "whoami of a"
+  bashunit::unmock id
+  bashunit::spy basename "echo name of a"
+}
+function test_a_replaces_doubles() {
+  assert_same "whoami of a, name of a" "$(whoami), $(basename)"
+  assert_not_same "no id" "$(id)"
+}'
+  _write b_test.sh 'function test_b() {
+  assert_same "nobody \$HOME, no id, no name" "$(whoami), $(id), $(basename)"
+  assert_have_been_called basename
+}
+function test_b_can_remove_them() {
+  bashunit::unmock whoami
+  assert_not_contains nobody "$(whoami)"
+}'
+
+  _run_dir "$1" --env "$DIR/bootstrap.sh"
+
+  assert_contains "3 passed, 3 total" "$RUN_OUTPUT"
+}
+
+# @data_provider provide_run_modes
+function test_a_spy_of_a_bootstrap_file_is_back_after_a_file_removed_it() {
+  _write bootstrap.sh 'bashunit::spy basename "echo no name"
+bashunit::mock_sequence uname "echo one" "echo two"'
+  _write a_test.sh 'function set_up_before_script() { bashunit::unmock basename; bashunit::unmock uname; }
+function test_a_has_the_commands() { assert_not_contains "no name" "$(basename a/b)$(uname)"; }'
+  _write b_test.sh 'function test_b_has_the_spy() {
+  assert_same "no name x" "$(basename x 2>&1)"
+  assert_have_been_called_with basename x
+  assert_same "one two" "$(uname) $(uname)"
+}'
+
+  _run_dir "$1" --env "$DIR/bootstrap.sh"
+
+  assert_contains "2 passed, 2 total" "$RUN_OUTPUT"
+}
+
+function test_a_double_of_a_hook_does_not_bring_the_hook_into_the_next_file() {
+  _write a_test.sh 'function tear_down() { echo x >>"$LOG"; }
+bashunit::spy tear_down
+function test_a_with_a_spy() { assert_same 1 1; }'
+  _write b_test.sh 'function test_b_without_a_hook() { assert_same 1 1; }'
+
+  LOG="$DIR/log" _run_dir --no-parallel
+
+  assert_contains "2 passed, 2 total" "$RUN_OUTPUT"
+  assert_file_not_exists "$DIR/log"
+}
+
+function test_a_double_of_unset_does_not_keep_the_others() {
+  _write a_test.sh 'function set_up_before_script() {
+  bashunit::mock whoami echo "whoami of a"
+  bashunit::mock unset true
+}
+function test_a_with_unset() { assert_same "whoami of a" "$(whoami)"; }'
+  _write b_test.sh 'function test_b_after_unset() { assert_not_same "whoami of a" "$(whoami)"; }'
+
+  _run_dir --no-parallel
+
+  assert_contains "2 passed, 2 total" "$RUN_OUTPUT"
+}
+
+function test_a_bootstrap_file_can_remove_its_own_double() {
+  _write bootstrap.sh 'bashunit::mock whoami echo x; unset -f whoami'
+  _write a_test.sh 'function test_a_without_double() { assert_not_same x "$(whoami)"; }'
+
+  _run_dir --no-parallel --env "$DIR/bootstrap.sh"
+
+  assert_contains "1 passed, 1 total" "$RUN_OUTPUT"
+  assert_not_contains "not a function" "$RUN_OUTPUT"
+}
+
+# The main shell is at the next file while these tests still run.
+function test_tests_of_a_parallel_run_keep_the_calls_of_a_spy_for_the_file() {
+  _write a_test.sh 'function set_up_before_script() { bashunit::spy ping; ping before; }
+function test_slow() {
+  sleep 0.5
+  assert_have_been_called_with ping before
+}'
+  _write b_test.sh 'function test_b() { assert_same 1 1; }'
+
+  _run_dir --parallel
+
+  assert_contains "2 passed, 2 total" "$RUN_OUTPUT"
+}
+
+# @data_provider provide_run_modes
+function test_the_sandbox_blocks_a_command_again_when_its_double_ends() {
+  _write a_test.sh 'function set_up_before_script() { bashunit::mock whoami echo "whoami of a"; }
+function test_a_in_the_sandbox() { assert_same "whoami of a" "$(whoami)"; }'
+  _write b_test.sh 'function test_b() { assert_not_empty "$(whoami)"; }'
+
+  _run_dir "$1" --sandbox
+
+  assert_contains "'whoami' is not mocked and not allowed" "$RUN_OUTPUT"
+  assert_contains "1 passed, 1 failed, 2 total" "$RUN_OUTPUT"
+}
+
+function test_the_doubles_of_a_benchmark_file_end_with_the_file() {
+  _write a_bench.sh 'function set_up_before_script() { bashunit::mock whoami echo "whoami of a"; }
+function bench_a() { whoami; }'
+  _write b_bench.sh 'function bench_b() { whoami >"$LOG"; }'
+
+  LOG="$DIR/log" ./bashunit bench "$DIR" >/dev/null 2>&1
+
+  assert_file_exists "$DIR/log"
+  assert_file_not_contains "$DIR/log" "whoami of a"
+}
