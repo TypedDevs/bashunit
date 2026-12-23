@@ -257,7 +257,10 @@ function bashunit::console_results::print_failed_test() {
   # BASHUNIT_NO_DIFF). Between a text and what it should contain, it would only
   # mark everything as different.
   local compared=false show_diff=false
-  [ "$failure_condition_message" != "but got " ] || compared=true
+  if [ "$failure_condition_message" = "but got " ]; then
+    compared=true
+    bashunit::state::leave_compared_values "$expected" "$actual"
+  fi
   case "$expected$actual" in
   *$'\n'*)
     if [ "$compared" = true ] && bashunit::env::is_diff_enabled && bashunit::dependencies::has_git; then

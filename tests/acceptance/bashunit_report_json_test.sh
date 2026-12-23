@@ -223,3 +223,47 @@ function test_json_failure_location_points_to_the_mismatched_snapshot_assertion(
   assert_same 1 "$code"
   assert_contains "\"file\": \"$fixture\", \"line\": 2" "$output"
 }
+
+# @data_provider provide_json_id_modes
+function test_json_has_both_values_of_the_first_failed_comparison() {
+  local snapshot output
+  snapshot="$(bashunit::temp_file)"
+  echo "old text" >"$snapshot"
+
+  output=$(SNAPSHOT="$snapshot" run_bashunit "$1" --output json \
+    tests/acceptance/fixtures/test_bashunit_compared_values.sh) || true
+
+  # From "...::test_name" ... to the values, or to "retries" without them.
+  assert_same 'test_values_are_no_comparison
+test_values_are_the_same
+test_values_behind_captured_failures "expected": "first", "actual": "actual",
+test_values_in_a_subshell "expected": "inner", "actual": "",
+test_values_of_a_snapshot "expected": "old text", "actual": "new text",
+test_values_with_special_characters "expected": "a \"quoted\"\ttext\n", "actual": "a\\b",' \
+    "$(sed -n 's/^.*::\(test_values_[a-z_]*\)".*"failure_location": [^}]*},\{0,1\}\(.*\) "retries".*$/\1\2/p
+      s/^.*::\(test_values_[a-z_]*\)".*"failure_location": null, "retries".*$/\1/p' <<<"$output" | LC_ALL=C sort)"
+}
+
+# The values belong to the failure that the message and the line are about.
+function test_json_has_no_values_of_a_later_failure() {
+  local file output
+  file="$(bashunit::temp_dir json_later)/later_test.sh"
+  cat >"$file" <<'EOF'
+function test_two_failures() {
+  assert_contains "x" "abc"
+  assert_same "expected" "actual"
+}
+function test_a_command_and_the_hook() {
+  assert_same 1 1
+  return 3
+}
+function test_only_the_hook() { assert_same 1 1; }
+function tear_down() { assert_same "expected in the hook" "actual"; }
+EOF
+
+  output=$(run_bashunit --no-parallel --run-all --output json "$file") || true
+
+  assert_not_contains '"expected": "expected"' "$output"
+  assert_same 1 "$(grep -c '"expected": ' <<<"$output")"
+  assert_contains '::test_only_the_hook"' "$(grep '"expected": "expected in the hook"' <<<"$output")"
+}

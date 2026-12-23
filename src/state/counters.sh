@@ -21,76 +21,57 @@ function bashunit::state::get_tests_passed() {
   echo "$_BASHUNIT_TESTS_PASSED"
 }
 
-
 function bashunit::state::add_tests_passed() {
   ((_BASHUNIT_TESTS_PASSED++)) || true
 }
-
 
 function bashunit::state::get_tests_failed() {
   echo "$_BASHUNIT_TESTS_FAILED"
 }
 
-
 function bashunit::state::add_tests_failed() {
   ((_BASHUNIT_TESTS_FAILED++)) || true
 }
-
 
 function bashunit::state::get_tests_skipped() {
   echo "$_BASHUNIT_TESTS_SKIPPED"
 }
 
-
 function bashunit::state::add_tests_skipped() {
   ((_BASHUNIT_TESTS_SKIPPED++)) || true
 }
-
 
 function bashunit::state::get_tests_incomplete() {
   echo "$_BASHUNIT_TESTS_INCOMPLETE"
 }
 
-
 function bashunit::state::add_tests_incomplete() {
   ((_BASHUNIT_TESTS_INCOMPLETE++)) || true
 }
-
 
 function bashunit::state::get_tests_snapshot() {
   echo "$_BASHUNIT_TESTS_SNAPSHOT"
 }
 
-
 function bashunit::state::add_tests_snapshot() {
   ((_BASHUNIT_TESTS_SNAPSHOT++)) || true
 }
-
 
 function bashunit::state::get_tests_risky() {
   echo "$_BASHUNIT_TESTS_RISKY"
 }
 
-
 function bashunit::state::add_tests_risky() {
   ((_BASHUNIT_TESTS_RISKY++)) || true
 }
-
 
 function bashunit::state::get_tests_flaky() {
   echo "$_BASHUNIT_TESTS_FLAKY"
 }
 
-
 function bashunit::state::add_tests_flaky() {
   ((_BASHUNIT_TESTS_FLAKY++)) || true
 }
-
-
-function bashunit::state::get_assertions_passed() {
-  echo "$_BASHUNIT_ASSERTIONS_PASSED"
-}
-
 
 function bashunit::state::add_assertions_passed() {
   # Cheap global test first: the function call only happens while a
@@ -103,11 +84,9 @@ function bashunit::state::add_assertions_passed() {
     bashunit::state::leave_in_subshell passed 1
 }
 
-
 function bashunit::state::get_assertions_failed() {
   echo "$_BASHUNIT_ASSERTIONS_FAILED"
 }
-
 
 # File that says the running test failed, and the subshell depth of that test. The
 # counters are lost when the test ends without writing its result.
@@ -123,17 +102,27 @@ function bashunit::state::add_assertions_failed() {
 }
 
 function bashunit::state::leave_failure_marker() {
-  if [ -n "$_BASHUNIT_STATE_FAILURE_MARKER" ] &&
-    { [ "$BASH_SUBSHELL" = "$_BASHUNIT_STATE_TEST_DEPTH" ] || bashunit::state::is_lost_in_subshell; }; then
-    : 2>/dev/null >"$_BASHUNIT_STATE_FAILURE_MARKER" || true
+  local file=$_BASHUNIT_STATE_FAILURE_MARKER
+  if bashunit::state::is_failure_of_test; then
+    [ ! -f "$file" ] || file=$file.more
+    : 2>/dev/null >"$file" || true
   fi
 }
 
-
-function bashunit::state::get_assertions_skipped() {
-  echo "$_BASHUNIT_ASSERTIONS_SKIPPED"
+# Whether a failure counts here. Not when the test captures it, to look at its text.
+function bashunit::state::is_failure_of_test() {
+  [ -n "$_BASHUNIT_STATE_FAILURE_MARKER" ] &&
+    { [ "$BASH_SUBSHELL" = "$_BASHUNIT_STATE_TEST_DEPTH" ] || bashunit::state::is_lost_in_subshell; }
 }
 
+# Keeps both values for the JSON report when the first failure of the test compared them.
+# Arguments: $1 - expected, $2 - actual
+function bashunit::state::leave_compared_values() {
+  local file=$_BASHUNIT_STATE_FAILURE_MARKER
+  if bashunit::reports::has_json && bashunit::state::is_failure_of_test && [ ! -f "$file.more" ]; then
+    { builtin printf '%s_' "$2" >|"$file.actual" && builtin printf '%s_' "$1" >|"$file.expected"; } 2>/dev/null || true
+  fi
+}
 
 # The first reason of each kind in the running test, for the reports.
 _BASHUNIT_TEST_SKIP_REASON=""
@@ -149,12 +138,6 @@ function bashunit::state::add_assertions_skipped() {
   fi
 }
 
-
-function bashunit::state::get_assertions_incomplete() {
-  echo "$_BASHUNIT_ASSERTIONS_INCOMPLETE"
-}
-
-
 # Arguments: $1 - what is left to do, if known
 function bashunit::state::add_assertions_incomplete() {
   ((_BASHUNIT_ASSERTIONS_INCOMPLETE++)) || true
@@ -165,15 +148,8 @@ function bashunit::state::add_assertions_incomplete() {
   fi
 }
 
-
-function bashunit::state::get_assertions_snapshot() {
-  echo "$_BASHUNIT_ASSERTIONS_SNAPSHOT"
-}
-
-
 function bashunit::state::add_assertions_snapshot() {
   ((_BASHUNIT_ASSERTIONS_SNAPSHOT++)) || true
   bashunit::state::leave_in_subshell snapshot 1
 }
-
 

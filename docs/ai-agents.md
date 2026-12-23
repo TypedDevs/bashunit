@@ -34,6 +34,7 @@ message and the exact source line:
   "tests": [
     { "file": "tests/math_test.sh", "name": "Passes", "status": "passed", "duration_ms": 9, "message": "" },
     { "file": "tests/math_test.sh", "name": "Fails", "status": "failed", "duration_ms": 15,
+      "expected": "a", "actual": "b",
       "message": "✗ Failed: Fails\n    Expected 'a'\n    but got  'b'\n    at tests/math_test.sh:7" }
   ]
 }

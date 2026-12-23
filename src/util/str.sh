@@ -251,13 +251,6 @@ function bashunit::str::rpad_to_slot() {
   _BASHUNIT_STR_RPAD_OUT="${result_left_text}${_BASHUNIT_STR_SPACES:0:$remaining_space} $right_word"
 }
 
-# Pads and echoes the result. Thin wrapper over the return-slot variant, the
-# same shape strip_ansi has over strip_ansi_to_slot.
-function bashunit::str::rpad() {
-  bashunit::str::rpad_to_slot "$@"
-  echo "$_BASHUNIT_STR_RPAD_OUT"
-}
-
 ##
 # Escapes $1 for HTML: &, <, > and ". Multi-line input keeps its lines.
 #

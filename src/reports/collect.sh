@@ -21,6 +21,8 @@ _BASHUNIT_REPORTS_TEST_FAILURES=()
 _BASHUNIT_REPORTS_TEST_LINES=()
 _BASHUNIT_REPORTS_TEST_RETRIES=()
 _BASHUNIT_REPORTS_TEST_OUTPUTS=()
+# Where the values of a failed comparison are, see leave_compared_values.
+_BASHUNIT_REPORTS_TEST_COMPARED=()
 
 # The captured output of the test about to be recorded. The runner sets this
 # once per test before the add_test_* dispatch, so the report writers can carry
@@ -82,14 +84,17 @@ function bashunit::reports::is_enabled() {
     bashunit::reports::needs_durations
 }
 
+function bashunit::reports::has_json() {
+  [ -n "${BASHUNIT_REPORT_JSON:-}" ] || bashunit::env::is_json_output_enabled
+}
+
 # Returns 0 when a report is requested that says how long a test took: any but TAP.
 function bashunit::reports::needs_durations() {
   [ -n "${BASHUNIT_LOG_JUNIT:-}" ] ||
     [ -n "${BASHUNIT_REPORT_HTML:-}" ] ||
     [ -n "${BASHUNIT_LOG_GHA:-}" ] ||
-    [ -n "${BASHUNIT_REPORT_JSON:-}" ] ||
+    bashunit::reports::has_json ||
     [ -n "${BASHUNIT_REPORT_MD:-}" ] ||
-    bashunit::env::is_json_output_enabled ||
     bashunit::env::is_junit_output_enabled ||
     bashunit::env::should_append_step_summary ||
     bashunit::env::should_print_gha_annotations
@@ -124,6 +129,11 @@ function bashunit::reports::add_test() {
     "$file":*) line="${_BASHUNIT_TEST_LOCATION##*:}" ;;
   esac
 
+  local compared=""
+  if [ -n "${_BASHUNIT_REPORTS_CURRENT_FUNCTION:-}" ] && [ -f "$_BASHUNIT_STATE_FAILURE_MARKER.expected" ]; then
+    compared=$_BASHUNIT_STATE_FAILURE_MARKER
+  fi
+
   # Sidecars avoid Bash 3's bytewise read on large diagnostics.
   if bashunit::parallel::is_enabled; then
     local file_order="00000000${_BASHUNIT_REPORTS_FILE_ORDINAL:-0}"
@@ -157,7 +167,7 @@ function bashunit::reports::add_test() {
     fi
     if [ "$write_failed" = false ]; then
       printf '%s\0' "$file" "$test_name" "$status" "$duration" "$assertions" "$line" "$retries" \
-        "$has_failure" "$has_output" "${_BASHUNIT_REPORTS_CURRENT_FUNCTION:-}" "$failure_line" \
+        "$has_failure" "$has_output" "${_BASHUNIT_REPORTS_CURRENT_FUNCTION:-}" "$failure_line" "$compared" \
         >"$record" 2>/dev/null || write_failed=true
     fi
     if [ "$write_failed" = false ]; then
@@ -169,6 +179,7 @@ function bashunit::reports::add_test() {
     fi
   fi
 
+  _BASHUNIT_REPORTS_TEST_COMPARED[${#_BASHUNIT_REPORTS_TEST_FILES[@]}]=$compared
   _BASHUNIT_REPORTS_TEST_FAILURE_LINES[${#_BASHUNIT_REPORTS_TEST_FILES[@]}]="$failure_line"
   _BASHUNIT_REPORTS_TEST_FUNCTIONS[${#_BASHUNIT_REPORTS_TEST_FILES[@]}]="${_BASHUNIT_REPORTS_CURRENT_FUNCTION:-}"
   _BASHUNIT_REPORTS_TEST_FILES[${#_BASHUNIT_REPORTS_TEST_FILES[@]}]="$file"
@@ -216,10 +227,10 @@ function bashunit::reports::load_spooled() {
   _BASHUNIT_REPORTS_TEST_FAILURES=()
   _BASHUNIT_REPORTS_TEST_LINES=()
   _BASHUNIT_REPORTS_TEST_RETRIES=()
-  _BASHUNIT_REPORTS_TEST_OUTPUTS=()
+  _BASHUNIT_REPORTS_TEST_OUTPUTS=() _BASHUNIT_REPORTS_TEST_COMPARED=()
 
   local record_token record file test_name status duration assertions failure_message line retries test_output
-  local has_failure has_output test_function failure_line
+  local has_failure has_output test_function failure_line compared
   while IFS= read -r record_token; do
     case "$record_token" in
       *[!0-9]* | "")
@@ -247,7 +258,8 @@ function bashunit::reports::load_spooled() {
         IFS= read -r -d '' has_failure &&
         IFS= read -r -d '' has_output &&
         IFS= read -r -d '' test_function &&
-        { IFS= read -r -d '' failure_line || failure_line=""; }
+        { IFS= read -r -d '' failure_line || failure_line=""; } &&
+        { IFS= read -r -d '' compared || compared=""; }
     } <"$record"; then
       :
     else
@@ -277,7 +289,7 @@ function bashunit::reports::load_spooled() {
       continue
     fi
     local n=${#_BASHUNIT_REPORTS_TEST_FILES[@]}
-    _BASHUNIT_REPORTS_TEST_FAILURE_LINES[n]=$failure_line
+    _BASHUNIT_REPORTS_TEST_FAILURE_LINES[n]=$failure_line _BASHUNIT_REPORTS_TEST_COMPARED[n]=$compared
     _BASHUNIT_REPORTS_TEST_FUNCTIONS[n]=$test_function
     _BASHUNIT_REPORTS_TEST_FILES[n]=$file
     _BASHUNIT_REPORTS_TEST_NAMES[n]=$test_name

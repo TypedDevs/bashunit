@@ -71,10 +71,15 @@ function test_strip_ansi_still_strips_a_real_control_character() {
   assert_same "col1col2" "$(bashunit::str::strip_ansi "$with_tab")"
 }
 
+function _rpad() {
+  bashunit::str::rpad_to_slot "$@"
+  echo "$_BASHUNIT_STR_RPAD_OUT"
+}
+
 function test_rpad_default_width_padding_and_empty_left_text() {
   export TERMINAL_WIDTH=30
 
-  local actual=$(bashunit::str::rpad "" "right-text")
+  local actual=$(_rpad "" "right-text")
 
   assert_same "                    right-text" "$actual"
 }
@@ -82,38 +87,38 @@ function test_rpad_default_width_padding_and_empty_left_text() {
 function test_rpad_default_width_padding() {
   export TERMINAL_WIDTH=30
 
-  local actual=$(bashunit::str::rpad "input" "right-text")
+  local actual=$(_rpad "input" "right-text")
 
   assert_same "input               right-text" "$actual"
 }
 
 function test_rpad_custom_width_padding_1_digit() {
-  local actual=$(bashunit::str::rpad "input" "1" 20)
+  local actual=$(_rpad "input" "1" 20)
 
   assert_same "input              1" "$actual"
 }
 
 function test_rpad_custom_width_padding_2_digit() {
-  local actual=$(bashunit::str::rpad "input" "10" 20)
+  local actual=$(_rpad "input" "10" 20)
 
   assert_same "input             10" "$actual"
 }
 
 function test_rpad_custom_width_padding_3_digit() {
-  local actual=$(bashunit::str::rpad "input" "100" 20)
+  local actual=$(_rpad "input" "100" 20)
 
   assert_same "input            100" "$actual"
 }
 
 function test_rpad_custom_width_padding_text_too_long() {
-  local actual=$(bashunit::str::rpad "very long text too large" "100" 20)
+  local actual=$(_rpad "very long text too large" "100" 20)
 
   assert_same "very long tex... 100" "$actual"
 }
 
 function test_rpad_custom_width_padding_text_too_long_and_special_chars() {
   local txt=$(printf "%s%s%s%s" "$_BASHUNIT_COLOR_PASSED" "ok: " "$_BASHUNIT_COLOR_DEFAULT" "very long text as well")
-  local actual=$(bashunit::str::rpad "$txt" "100" 20)
+  local actual=$(_rpad "$txt" "100" 20)
 
   assert_same \
     "$(printf "%sok: %svery long... 100" "$_BASHUNIT_COLOR_PASSED" "$_BASHUNIT_COLOR_DEFAULT")" \
@@ -126,14 +131,14 @@ function test_rpad_does_not_exit_under_set_e() {
   local actual
   actual=$(
     set -e
-    bashunit::str::rpad "input" "1" 20
+    _rpad "input" "1" 20
   )
 
   assert_same "input              1" "$actual"
 }
 
 function test_rpad_width_smaller_than_right_word() {
-  local actual=$(bashunit::str::rpad "foo" "verylongword" 5)
+  local actual=$(_rpad "foo" "verylongword" 5)
 
   assert_same "... verylongword" "$actual"
 }
@@ -164,50 +169,6 @@ function test_strip_ansi_to_slot_long_input_matches_short_path() {
   bashunit::str::strip_ansi_to_slot "$long_input"
 
   assert_same "$short_expected" "$_BASHUNIT_STR_STRIPPED_OUT"
-}
-
-# rpad runs once per passing test on Bash 5, where per-test timing is on, and
-# the `$( )` around it was the whole cost -- the function itself is already
-# fork-free (#1348). The slot variant has to produce exactly what the capture
-# produced, trailing newline stripped, on every shape rpad handles.
-function _rpad_slot_matches_capture() { # $1..$3 = rpad arguments
-  local captured
-  captured="$(bashunit::str::rpad "$@")"
-  bashunit::str::rpad_to_slot "$@"
-  assert_same "$captured" "$_BASHUNIT_STR_RPAD_OUT"
-}
-
-function test_rpad_to_slot_matches_rpad_for_plain_text() {
-  _rpad_slot_matches_capture "input" "right-text" 40
-}
-
-function test_rpad_to_slot_matches_rpad_for_empty_left_text() {
-  _rpad_slot_matches_capture "" "right-text" 40
-}
-
-function test_rpad_to_slot_matches_rpad_for_ansi_coloured_text() {
-  _rpad_slot_matches_capture "$(printf '\033[32mgreen\033[0m text')" "12ms" 40
-}
-
-# strip_ansi_to_slot changes strategy above 1024 characters, and rpad measures
-# the visible width through it.
-function test_rpad_to_slot_matches_rpad_for_a_long_string() {
-  local long=""
-  local i=0
-  while [ $i -lt 130 ]; do
-    long="${long}0123456789"
-    i=$((i + 1))
-  done
-
-  _rpad_slot_matches_capture "$long" "12ms" 60
-}
-
-function test_rpad_to_slot_matches_rpad_when_truncating() {
-  _rpad_slot_matches_capture "a-fairly-long-test-name-that-will-not-fit" "12ms" 20
-}
-
-function test_rpad_to_slot_matches_rpad_when_width_is_smaller_than_right_word() {
-  _rpad_slot_matches_capture "input" "right-text" 3
 }
 
 # --- the version-gated lpad helper ----------------------------------------
