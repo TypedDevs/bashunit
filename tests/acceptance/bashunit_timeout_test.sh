@@ -432,9 +432,10 @@ function test_a_timed_out_test_shows_where_it_was_and_what_it_printed() {
 function test_a_timed_out_test_with_a_long_output_does_not_block_the_run() {
   local dir start=$SECONDS output
   dir="$(bashunit::temp_dir)"
-  printf '%s\n' 'function test_long() {' '  local i' \
-    '  for ((i = 0; i < 12000; i++)); do echo "line $i of a text with about seventy characters in every line"; done' \
-    '  sleep 30' '}' >"$dir/long_test.sh"
+  # One command for all lines, because a slow machine has to end it within the time limit.
+  awk 'BEGIN { for (i = 0; i < 12000; i++) print "line " i " of a text with about seventy characters in every line" }' \
+    >"$dir/long.txt"
+  printf '%s\n' 'function test_long() {' "  cat '$dir/long.txt'" '  sleep 30' '}' >"$dir/long_test.sh"
 
   output="$("$BASHUNIT_BIN" --skip-env-file --no-color --no-parallel --test-timeout 2 "$dir/long_test.sh" 2>&1)" || true
 
