@@ -363,6 +363,8 @@ function test_a_signal_stops_a_run_that_a_teardown_ended() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "Unix process signals" && return
   fi
+  # The signal can come before the first beat on a busy machine.
+  : >"$DIR/beats"
   local in_teardown=":" in_test=":"
   if [ "$1" = during_teardown ]; then
     in_teardown=": >\"$DIR/started\"; sleep 0.5"
