@@ -105,6 +105,8 @@ These problems were already there, but the run could end with exit code 0.
 
 - `assert_less_than`, `assert_greater_than` and their `_or_equal_` forms compare decimals and reject non-numeric values with one usage error. `assert_array_length` and `assert_line_count` do the same for non-numeric expected values (#1473)
 - A test can mock `read` without hanging the run, for example in a file with a `tear_down` (#1555)
+- A failed spy or snapshot assertion skips the assertions behind it, like every other assertion, and none of them runs behind a failed one. So a test that already failed no longer records a snapshot (#1587)
+- A failed spy assertion in a helper function shows the name of the test. It showed the name of the function (#1587)
 - Doubles of similar names, such as the command `docker-compose` and a function `docker_compose`, are independent. They shared their recorded calls and their original (#1577)
 - On the Bash 3.2 that macOS ships, a name with an accent can be mocked and spied (#1577)
 

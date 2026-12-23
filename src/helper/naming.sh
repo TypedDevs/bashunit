@@ -3,57 +3,27 @@
 # Resolving and normalising test-function and variable names.
 
 
-#
-# Walks up the call stack to find the first function that looks like a test function.
-# A test function is one that starts with "test_" or "test" (camelCase).
-# If no test function is found, falls back to the caller of the assertion function.
-# Arguments: $1 - optional fallback depth (default: 2, i.e., the caller of the assertion)
-# Returns: the test function name, or fallback function name
-#
 _BASHUNIT_HELPER_TESTFN_OUT=""
 
-
-#
-# Return-slot variant of find_test_function_name: writes the result into
-# _BASHUNIT_HELPER_TESTFN_OUT with no fork. Must be called at the SAME stack
-# depth the echoing version would be captured at, so the fallback_depth default
-# keeps pointing at the caller of the assertion (see the echoing wrapper below).
-#
+# Walks up the call stack to the first function that looks like a test, which starts with
+# "test_" or "test" (camelCase). Without one, as in a hook, it is the first function behind
+# the caller that is not part of bashunit.
 function bashunit::helper::find_test_function_name_to_slot() {
-  local fallback_depth="${1:-2}"
   local i
   for ((i = 0; i < ${#FUNCNAME[@]}; i++)); do
-    local fn="${FUNCNAME[$i]}"
-    case "$fn" in
-    test_* | test[A-Z]*)
-      _BASHUNIT_HELPER_TESTFN_OUT=$fn
-      return
-      ;;
+    _BASHUNIT_HELPER_TESTFN_OUT=${FUNCNAME[$i]}
+    case "$_BASHUNIT_HELPER_TESTFN_OUT" in
+    test_* | test[A-Z]*) return ;;
     esac
   done
-  _BASHUNIT_HELPER_TESTFN_OUT=${FUNCNAME[$fallback_depth]:-}
-}
-
-
-function bashunit::helper::find_test_function_name() {
-  local fallback_depth="${1:-2}"
-  local i
-  for ((i = 0; i < ${#FUNCNAME[@]}; i++)); do
-    local fn="${FUNCNAME[$i]}"
-    # Check if function starts with "test_" or "test" followed by uppercase.
-    # Pure-bash globs avoid forking echo+grep on every call-stack frame (hot path).
-    case "$fn" in
-    test_* | test[A-Z]*)
-      echo "$fn"
-      return
-      ;;
+  for ((i = 2; i < ${#FUNCNAME[@]}; i++)); do
+    _BASHUNIT_HELPER_TESTFN_OUT=${FUNCNAME[$i]}
+    case "$_BASHUNIT_HELPER_TESTFN_OUT" in
+    bashunit::*) ;;
+    *) return ;;
     esac
   done
-  # No test function found, use fallback (caller of the assertion)
-  # FUNCNAME[0] = bashunit::helper::find_test_function_name
-  # FUNCNAME[1] = the assertion function (e.g., assert_same)
-  # FUNCNAME[2] = caller of the assertion
-  echo "${FUNCNAME[$fallback_depth]:-}"
+  _BASHUNIT_HELPER_TESTFN_OUT=""
 }
 
 # Arguments: $1 - eg: "test_some_logic_camelCase"

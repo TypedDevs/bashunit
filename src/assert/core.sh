@@ -55,20 +55,14 @@ _BASHUNIT_ASSERT_LABEL_OUT=""
 
 # Resolve assertion label into the slot _BASHUNIT_ASSERT_LABEL_OUT with no fork:
 # use custom label if provided, otherwise derive from the test function name.
-#
-# $2 is the frame to fall back to when no test_* function is on the stack. It
-# defaults to 2 (the caller of this function), so any wrapper that adds a frame
-# between the assertion and this call must pass its own depth -- otherwise the
-# fallback reports the wrapper's name instead of the assertion's.
-# Arguments: $1 - custom label (optional), $2 - fallback depth (default 2)
+# Without a test, as in a hook, the label is the assertion.
+# Arguments: $1 - custom label (optional)
 function bashunit::assert::label_to_slot() {
-  local custom_label="${1:-}"
-  local fallback_depth="${2:-2}"
-  if [ -n "$custom_label" ]; then
-    _BASHUNIT_ASSERT_LABEL_OUT=$custom_label
+  if [ -n "${1:-}" ]; then
+    _BASHUNIT_ASSERT_LABEL_OUT=$1
     return
   fi
-  bashunit::helper::find_test_function_name_to_slot "$fallback_depth"
+  bashunit::helper::find_test_function_name_to_slot
   bashunit::helper::normalize_test_function_name_to_slot "$_BASHUNIT_HELPER_TESTFN_OUT"
   _BASHUNIT_ASSERT_LABEL_OUT=$_BASHUNIT_HELPER_NORMALIZED_OUT
 }
@@ -79,17 +73,11 @@ function bashunit::assert::label_to_slot() {
 # label_to_slot + mark_failed + print_failed_test sequence every assertion
 # repeats.
 #
-# The fallback depth is 3, not label_to_slot's default 2, to account for this
-# extra stack frame: when no test_* frame is on the stack the label must still
-# resolve to the *assertion* that called this helper. Guarded by the
-# "labelled with its own name" tests in
-# tests/acceptance/bashunit_hook_failure_test.sh.
-#
 # Arguments: $1 - label override (empty to derive), then those of print_failed_test
 #            after the name
 ##
 function bashunit::assert::fail_with() {
-  bashunit::assert::label_to_slot "${1:-}" 3
+  bashunit::assert::label_to_slot "${1:-}"
   bashunit::assert::mark_failed
   shift
   bashunit::console_results::print_failed_test "$_BASHUNIT_ASSERT_LABEL_OUT" "$@"

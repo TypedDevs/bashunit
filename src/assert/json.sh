@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 
-# Skip JSON assertions when jq is unavailable. The explicit frame depth
-# follows test -> assert_json_* -> require_jq so the skip names the test.
+# Skip JSON assertions when jq is unavailable.
 # Returns 0 with jq available, 1 after marking the test skipped.
 function bashunit::assert_json::require_jq() {
   if ! command -v jq >/dev/null 2>&1; then
-    bashunit::skip::__mark "jq is required for JSON assertions" 3
+    bashunit::skip::__mark "jq is required for JSON assertions"
     return 1
   fi
   return 0

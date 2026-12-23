@@ -64,13 +64,8 @@ function _write_failing_hook_fixture() {
   echo "$dir/$name"
 }
 
-# An assertion that fails inside `set_up` runs with no `test_*` frame on the
-# call stack, so its label falls back to `FUNCNAME[$fallback_depth]` -- the
-# assertion function's own name. That makes the label sensitive to how many
-# frames sit between the assertion and the label resolver, so any helper
-# factored out of the assertion bodies has to compensate for the frame it adds.
-# Nothing else pins this: the `-a` standalone path sets a custom title, which
-# short-circuits the fallback entirely.
+# An assertion that fails inside `set_up` runs without a test function on the call stack, so
+# its label is the name of the assertion.
 function test_assertion_failing_in_a_hook_is_labelled_with_its_own_name() {
   local fixture
   fixture="$(_write_failing_hook_fixture \
@@ -86,14 +81,11 @@ function test_assertion_failing_in_a_hook_is_labelled_with_its_own_name() {
   assert_contains "expected-from-hook" "$output"
 }
 
-# Companion to the above for a multi-branch assertion: assert_arrays_equal used
-# to resolve its label through the echoing `bashunit::assert::label` wrapper,
-# whose extra frame made the fallback report the wrapper's own name
-# ("Bashunit::assert::label") instead of the assertion's.
-function test_array_assertion_failing_in_a_hook_is_labelled_with_its_own_name() {
+# These report their failure through more functions of bashunit than the others.
+# @data_provider provide_assertions_with_more_functions
+function test_other_assertions_failing_in_a_hook_are_labelled_with_their_own_name() {
   local fixture
-  fixture="$(_write_failing_hook_fixture \
-    'assert_arrays_equal "a" -- "b"' "array_label_fallback_test.sh")"
+  fixture="$(_write_failing_hook_fixture "$1" "label_test.sh")"
 
   local output
   local exit_code=0
@@ -101,8 +93,14 @@ function test_array_assertion_failing_in_a_hook_is_labelled_with_its_own_name() 
     "$fixture" 2>&1) || exit_code=$?
 
   assert_general_error "" "" "$exit_code"
-  assert_contains "Failed: Assert arrays equal" "$output"
-  assert_not_contains "Bashunit::assert::label" "$output"
+  assert_contains "Failed: $2" "$output"
+  assert_not_contains "Bashunit::" "$output"
+}
+
+function provide_assertions_with_more_functions() {
+  bashunit::data_set 'assert_arrays_equal "a" -- "b"' "Assert arrays equal"
+  bashunit::data_set 'assert_have_been_called_with no_spy "a"' "Assert have been called with"
+  bashunit::data_set 'assert_date_equals "no date" "2024-01-01"' "Assert date equals"
 }
 
 # Arguments: $1 - the hook that fails (or none), $2 - how
