@@ -39,7 +39,7 @@ test('reads the rows of a report', () => {
 })
 
 test('names what is wrong with a report', () => {
-  assert.throws(() => parseReport('{"summary": {}, "tests": []}'), /needs a bashunit after version 0\.53\.0/)
+  assert.throws(() => parseReport('{"summary": {}, "tests": []}'), /needs bashunit 0\.54\.0 or newer/)
   assert.throws(() => parseReport('[]'), /The report is no object/)
   assert.throws(() => parseReport(report(row({ status: 'lost' }))), /unknown status 'lost'/)
   assert.throws(() => parseReport(report({ status: 'passed' })), /no file or name/)

@@ -33,7 +33,7 @@ bashunit reports failures that it used to hide, so a suite that passed with 0.53
 - `--skip-env-file` and `--no-color` work in the released `bashunit` file, where they did nothing (#1549)
 - Only functions that start with lowercase `test_` run, also after `shopt -s nocasematch` (#1546)
 - A file that several paths name runs once. `--filter` and `--rerun-failed` respect the paths you give (#1568)
-- With `--strict`, your `ERR` traps also run in functions and in `$(...)` (#1587)
+- With `--strict`, your `ERR` traps also run in functions and in `$(...)`. Up to Bash 4.0, `PIPESTATUS` has a 0 for a command that fails behind `set +e` (#1587)
 - On macOS, snapshots of tests with an accent in their name get a new file name. Record them again (#1577)
 
 ### Added
@@ -103,7 +103,7 @@ bashunit reports failures that it used to hide, so a suite that passed with 0.53
 - `--rerun-failed` keeps its list when two runs end at the same time (#1562)
 - `--snapshot-prune` deletes nothing when no test file is selected (#1528)
 - Report and coverage options refuse to overwrite a shell script (#1475)
-- On Bash 3.0, `install.sh` stops when the download fails, and `--changed` names an unknown git ref (#1549)
+- On Bash 3.0, `--strict` sees failures in hooks, `install.sh` stops when the download fails, and `--changed` names an unknown git ref (#1549)
 
 ### Security
 

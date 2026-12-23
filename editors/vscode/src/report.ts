@@ -29,7 +29,7 @@ export function parseReport(text: string): Report {
   const tests = document.tests ?? []
   // Version 0.53.0 and older do not write it.
   if (typeof document.outcome !== 'string') {
-    throw new Error('The extension needs a bashunit after version 0.53.0.')
+    throw new Error('The extension needs bashunit 0.54.0 or newer.')
   }
   if (!Array.isArray(tests)) throw new Error('The report has no list of tests.')
   return { outcome: document.outcome, rows: tests.map(parseRow) }
