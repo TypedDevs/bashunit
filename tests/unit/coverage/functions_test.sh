@@ -180,8 +180,8 @@ bare_liner|3|3" "$result"
   rm -f "$temp_file"
 }
 
-# The three declaration spellings bash accepts, plus an indented one: `name()`,
-# `function name()` and `function name` with no parentheses at all.
+# The three declaration spellings bash accepts, `name()`, `function name()` and
+# `function name` with no parentheses at all, and the names that it accepts.
 function test_coverage_extract_functions_accepts_every_declaration_spelling() {
   local temp_file
   temp_file=$(mktemp)
@@ -199,6 +199,20 @@ function no_parens {
   indented() {
     echo "d"
   }
+function on_the_next_line
+{
+  echo "e"
+}
+with-dash() {
+  echo "f"
+}
+function with.dot { echo "g"; }
+año_nuevo() { # with a comment
+  echo "h"
+}
+9lives() {
+  echo "i"
+}
 FIXTURE
 
   local result
@@ -207,7 +221,12 @@ FIXTURE
   assert_same "bare|2|4
 keyword|5|7
 no_parens|8|10
-indented|11|13" "$result"
+indented|11|13
+on_the_next_line|14|17
+with-dash|18|20
+with.dot|21|21
+año_nuevo|22|24
+9lives|25|27" "$result"
 
   rm -f "$temp_file"
 }
@@ -231,18 +250,19 @@ FIXTURE
   rm -f "$temp_file"
 }
 
-# A name is only a name inside [a-zA-Z0-9_:] and starting with a letter or `_`,
-# and the declaration must continue with `()` or `{` -- a call is not a
-# definition.
+# A declaration needs `()` or `function`: a call is not a definition, also not one
+# with braces.
 function test_coverage_extract_functions_rejects_non_declarations() {
   local temp_file
   temp_file=$(mktemp)
   cat >"$temp_file" <<'FIXTURE'
 #!/usr/bin/env bash
-9lives() {
-  echo "starts with a digit"
-}
 call_me arg
+mkdir {src,lib}
+cat {a,b} |
+  sort
+list=()
+functions {a}
 real_fn() {
   echo "yes"
 }
@@ -251,7 +271,7 @@ FIXTURE
   local result
   result=$(bashunit::coverage::extract_functions "$temp_file")
 
-  assert_same "real_fn|6|8" "$result"
+  assert_same "real_fn|8|10" "$result"
 
   rm -f "$temp_file"
 }

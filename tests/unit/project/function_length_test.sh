@@ -11,7 +11,8 @@ function set_up_before_script() {
 
 # One "<name> <lines> <file>" line per shell function under $1/src.
 function _function_lengths() { # $1 = dir holding src/
-  find "$1/src" -name '*.sh' -type f -print0 | xargs -0 awk "$_BASHUNIT_COVERAGE_AWK_FUNCTIONS"'
+  local rules=$_BASHUNIT_COVERAGE_AWK_RULES$_BASHUNIT_COVERAGE_AWK_FUNCTIONS
+  find "$1/src" -name '*.sh' -type f -print0 | xargs -0 awk "$rules"'
     function emit_file(file, lastline,   i) {
       bu_fn_finish(lastline)
       sub(/^.*\/src\//, "src/", file)
