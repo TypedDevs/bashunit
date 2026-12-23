@@ -404,8 +404,8 @@ human-readable console rendering. Supported values:
 
 For every format but `text` the header, progress, summary, coverage table and
 slowest-tests table are suppressed, so stdout holds nothing but the report and
-can be piped straight into a parser. Diagnostics keep going to stderr, and the
-exit code is the one the run would produce anyway.
+can be piped straight into a parser. Diagnostics, and what a file prints while
+it loads, go to stderr. The exit code is the one the run would produce anyway.
 
 `--output` and the file reporters (`--report-json`, `--report-junit`) are
 independent: asking for both in the same run prints the document **and** writes

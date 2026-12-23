@@ -65,7 +65,7 @@ function bashunit::main::require_test_files_or_exit() {
   # empty selection, without discovery falling back to the default suite.
   if [ "$_BASHUNIT_MAIN_TEST_FILES_COUNT" -eq 0 ] && [ "${_BASHUNIT_MAIN_PATHS_GIVEN:-false}" != true ]; then
     local message="Error: At least one file path is required."
-    if bashunit::env::is_json_output_enabled && ! bashunit::env::is_list_enabled; then
+    if bashunit::env::is_machine_output_enabled && ! bashunit::env::is_list_enabled; then
       _BASHUNIT_TEST_ARGUMENT_ERRORS=true bashunit::main::abort_argument_error '%s\n' "$message"
     fi
     printf '%s%s%s\n' "$_BASHUNIT_COLOR_FAILED" "$message" "$_BASHUNIT_COLOR_DEFAULT"
@@ -260,7 +260,7 @@ function bashunit::main::write_reports() {
   fi
 
   local snapshot_output_fd=1
-  if bashunit::env::is_json_output_enabled; then snapshot_output_fd=2; fi
+  if bashunit::env::is_machine_output_enabled; then snapshot_output_fd=2; fi
   if bashunit::env::is_snapshot_report_unused_enabled; then
     bashunit::snapshot::report_unused ${_BASHUNIT_MAIN_TEST_FILES[@]+"${_BASHUNIT_MAIN_TEST_FILES[@]}"} \
       >&"$snapshot_output_fd"

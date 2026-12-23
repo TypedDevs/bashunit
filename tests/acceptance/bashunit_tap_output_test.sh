@@ -186,6 +186,50 @@ function test_the_reader_of_perl_reads_every_result() {
   done
 }
 
+# @data_provider provide_documents
+function test_what_a_file_prints_while_it_loads_is_not_in_the_document() {
+  local dir mode output text
+  dir="$(bashunit::temp_dir)"
+  printf '%s\n' 'echo "starts to load"' 'function test_loaded() { assert_same 1 1; }' >"$dir/loud_test.sh"
+  printf 'echo "boots"\n' >"$dir/bootstrap.sh"
+  printf 'echo "has settings"\n' >"$dir/settings.sh"
+
+  for mode in --no-parallel --parallel; do
+    output="$(BASHUNIT_BOOTSTRAP="$dir/bootstrap.sh" ./bashunit --skip-env-file "$mode" \
+      --boot "$dir/settings.sh" --output "$1" "$dir" 2>"$dir/errors")"
+
+    assert_string_starts_with "$2" "$output"
+    for text in "starts to load" "boots" "has settings"; do
+      assert_not_contains "$text" "$output"
+      assert_file_contains "$dir/errors" "$text"
+    done
+  done
+}
+
+# @data_provider provide_documents
+function test_what_other_options_print_is_not_in_the_document() {
+  local root=$PWD dir mode output
+  dir="$(bashunit::temp_dir)"
+  printf 'function test_options() { assert_same 1 1; }\n' >"$dir/a_test.sh"
+
+  for mode in --no-parallel --parallel; do
+    output="$(cd "$dir" && "$root/bashunit" --skip-env-file "$mode" --verbose --snapshot-report-unused \
+      --output "$1" a_test.sh 2>/dev/null)"
+
+    assert_string_starts_with "$2" "$output"
+    assert_not_contains "Filter:" "$output"
+    assert_not_contains "unused snapshots" "$output"
+    assert_string_starts_with "$2" "$(cd "$dir" && "$root/bashunit" --skip-env-file "$mode" --rerun-failed \
+      --output "$1" a_test.sh 2>/dev/null)"
+  done
+}
+
+function provide_documents() {
+  bashunit::data_set json "{"
+  bashunit::data_set junit "<?xml"
+  bashunit::data_set tap "TAP version 13"
+}
+
 # @data_provider provide_formats
 function test_the_exit_code_is_the_same_in_every_format() {
   local dir mode
