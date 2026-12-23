@@ -1,5 +1,24 @@
 #!/usr/bin/env bash
 
+_BASHUNIT_ASSERT_WRONG_PATH_OUT=""
+
+# Writes into the slot why there is nothing to look at behind a path, or nothing. Without
+# this, a wrong path passes an assertion that something is empty or not there.
+# Arguments: $1 - what it should be: "file", "directory", or "text" for all that is no
+#            directory, such as the output of a command in <(ls); $2 - the path
+function bashunit::assert::wrong_path_to_slot() {
+  _BASHUNIT_ASSERT_WRONG_PATH_OUT=""
+  if [ ! -e "$2" ]; then
+    _BASHUNIT_ASSERT_WRONG_PATH_OUT="but it does not exist"
+    return
+  fi
+  case "$1" in
+  file) [ -f "$2" ] || _BASHUNIT_ASSERT_WRONG_PATH_OUT="but it is not a file" ;;
+  text) [ ! -d "$2" ] || _BASHUNIT_ASSERT_WRONG_PATH_OUT="but it is a directory" ;;
+  directory) [ -d "$2" ] || _BASHUNIT_ASSERT_WRONG_PATH_OUT="but it is not a directory" ;;
+  esac
+}
+
 function assert_file_exists() {
   bashunit::assert::should_skip && return 0
 
@@ -48,36 +67,15 @@ function assert_is_file_empty() {
 
   local expected="$1"
 
-  if [ -s "$expected" ]; then
-    bashunit::assert::fail_with "${3:-}" "${expected}" "to be empty, but it is not"
+  bashunit::assert::wrong_path_to_slot text "$expected"
+  if [ -s "$expected" ] || [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
+    bashunit::assert::fail_with "${3:-}" "${expected}" \
+      "to be empty, ${_BASHUNIT_ASSERT_WRONG_PATH_OUT:-but it is not}"
     return
   fi
 
   bashunit::state::add_assertions_passed
 }
-
-##
-# The permission and emptiness checks for files, mirroring the directory
-# family in folders.sh.
-#
-# They distinguish three failures where the folder assertions collapse two: a
-# path that does not exist, a path that exists but is not a file, and a file
-# whose mode is wrong. "not readable" for a path that was never created sends
-# the reader to check permissions on something that is not there.
-#
-# Arguments: $1 - path, $2 - optional label override
-##
-function bashunit::assert::file_state() {
-  local path=$1
-  if [ ! -e "$path" ]; then
-    _BASHUNIT_ASSERT_FILE_STATE_OUT="missing"
-  elif [ ! -f "$path" ]; then
-    _BASHUNIT_ASSERT_FILE_STATE_OUT="not-a-file"
-  else
-    _BASHUNIT_ASSERT_FILE_STATE_OUT="file"
-  fi
-}
-_BASHUNIT_ASSERT_FILE_STATE_OUT=""
 
 function assert_is_file_readable() {
   bashunit::assert::should_skip && return 0
@@ -88,17 +86,11 @@ function assert_is_file_readable() {
   fi
 
   local expected="$1"
-  bashunit::assert::file_state "$expected"
-  case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
-  missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be readable, but it does not exist"
+  bashunit::assert::wrong_path_to_slot file "$expected"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to be readable, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
     return
-    ;;
-  not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be readable, but it is not a file"
-    return
-    ;;
-  esac
+  fi
 
   if [ ! -r "$expected" ]; then
     bashunit::assert::fail_with "${2:-}" "${expected}" "to be readable, but it is not"
@@ -117,17 +109,11 @@ function assert_is_file_not_readable() {
   fi
 
   local expected="$1"
-  bashunit::assert::file_state "$expected"
-  case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
-  missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be readable, but it does not exist"
+  bashunit::assert::wrong_path_to_slot file "$expected"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be readable, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
     return
-    ;;
-  not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be readable, but it is not a file"
-    return
-    ;;
-  esac
+  fi
 
   if [ -r "$expected" ]; then
     bashunit::assert::fail_with "${2:-}" "${expected}" "to not be readable, but it is"
@@ -146,17 +132,11 @@ function assert_is_file_writable() {
   fi
 
   local expected="$1"
-  bashunit::assert::file_state "$expected"
-  case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
-  missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be writable, but it does not exist"
+  bashunit::assert::wrong_path_to_slot file "$expected"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to be writable, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
     return
-    ;;
-  not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be writable, but it is not a file"
-    return
-    ;;
-  esac
+  fi
 
   if [ ! -w "$expected" ]; then
     bashunit::assert::fail_with "${2:-}" "${expected}" "to be writable, but it is not"
@@ -175,17 +155,11 @@ function assert_is_file_not_writable() {
   fi
 
   local expected="$1"
-  bashunit::assert::file_state "$expected"
-  case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
-  missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be writable, but it does not exist"
+  bashunit::assert::wrong_path_to_slot file "$expected"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be writable, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
     return
-    ;;
-  not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be writable, but it is not a file"
-    return
-    ;;
-  esac
+  fi
 
   if [ -w "$expected" ]; then
     bashunit::assert::fail_with "${2:-}" "${expected}" "to not be writable, but it is"
@@ -204,17 +178,11 @@ function assert_is_file_executable() {
   fi
 
   local expected="$1"
-  bashunit::assert::file_state "$expected"
-  case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
-  missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be executable, but it does not exist"
+  bashunit::assert::wrong_path_to_slot file "$expected"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to be executable, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
     return
-    ;;
-  not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be executable, but it is not a file"
-    return
-    ;;
-  esac
+  fi
 
   if [ ! -x "$expected" ]; then
     bashunit::assert::fail_with "${2:-}" "${expected}" "to be executable, but it is not"
@@ -233,17 +201,11 @@ function assert_is_file_not_executable() {
   fi
 
   local expected="$1"
-  bashunit::assert::file_state "$expected"
-  case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
-  missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be executable, but it does not exist"
+  bashunit::assert::wrong_path_to_slot file "$expected"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be executable, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
     return
-    ;;
-  not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be executable, but it is not a file"
-    return
-    ;;
-  esac
+  fi
 
   if [ -x "$expected" ]; then
     bashunit::assert::fail_with "${2:-}" "${expected}" "to not be executable, but it is"
@@ -262,17 +224,11 @@ function assert_is_file_not_empty() {
   fi
 
   local expected="$1"
-  bashunit::assert::file_state "$expected"
-  case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
-  missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be empty, but it does not exist"
+  bashunit::assert::wrong_path_to_slot file "$expected"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be empty, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
     return
-    ;;
-  not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be empty, but it is not a file"
-    return
-    ;;
-  esac
+  fi
 
   if [ ! -s "$expected" ]; then
     bashunit::assert::fail_with "${2:-}" "${expected}" "to not be empty, but it is"
@@ -290,7 +246,9 @@ function assert_files_equals() {
   local file
   for file in "$expected" "$actual"; do
     if [ ! -f "$file" ]; then
-      bashunit::assert::fail_with "" "$file" "to exist, but it does not"
+      local reason="to exist, but it does not"
+      [ ! -e "$file" ] || reason="to be a file, but it is not"
+      bashunit::assert::fail_with "" "$file" "$reason"
       return
     fi
   done
@@ -312,7 +270,9 @@ function assert_files_not_equals() {
   local file
   for file in "$expected" "$actual"; do
     if [ ! -f "$file" ]; then
-      bashunit::assert::fail_with "" "$file" "to exist, but it does not"
+      local reason="to exist, but it does not"
+      [ ! -e "$file" ] || reason="to be a file, but it is not"
+      bashunit::assert::fail_with "" "$file" "$reason"
       return
     fi
   done
@@ -332,36 +292,63 @@ function assert_files_not_equals() {
   bashunit::state::add_assertions_passed
 }
 
+_BASHUNIT_ASSERT_SEARCH_OUT=""
+
+# Writes into the slot whether a file has a text, "found" or "missing", or why nobody can
+# tell. Otherwise, a file that cannot be read is one without the text.
+# Arguments: $1 - the file, or "-" for the standard input, $2 - the text
+function bashunit::assert::search_file_to_slot() {
+  if [ "$1" != - ]; then
+    bashunit::assert::wrong_path_to_slot text "$1"
+    if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
+      _BASHUNIT_ASSERT_SEARCH_OUT="to be a file, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
+      return
+    fi
+  fi
+  local status=0 content
+  case "$2" in
+  *$'\n'*)
+    # For grep, each line would be a text of its own. The "x" keeps the last line ends.
+    if { content=$("$CAT" -- "$1" && builtin printf x); } 2>/dev/null; then
+      case "${content%x}" in *"$2"*) ;; *) status=1 ;; esac
+    else
+      status=2
+    fi
+    ;;
+  *)
+    # -F, because the text is no pattern: `a.c` does not match `abc`. With `-e` and `--`,
+    # a text and a file can start with a dash. In the C locale, because the grep of macOS
+    # finds nothing in a line with a byte that is not UTF-8.
+    /usr/bin/env LC_ALL=C "$GREP" -F -q -e "$2" -- "$1" 2>/dev/null || status=$?
+    ;;
+  esac
+  case "$status" in
+  0) _BASHUNIT_ASSERT_SEARCH_OUT=found ;;
+  1) _BASHUNIT_ASSERT_SEARCH_OUT=missing ;;
+  *) _BASHUNIT_ASSERT_SEARCH_OUT="to be readable, but it is not" ;;
+  esac
+}
+
 function assert_file_contains() {
   bashunit::assert::should_skip && return 0
 
-  local file="$1"
-  local string="$2"
-
-  # `-e` and `--`: a needle starting with a dash is a pattern, not an option,
-  # and a file named like one is still a file.
-  if ! grep -F -q -e "$string" -- "$file"; then
-    bashunit::assert::fail_with "" "${file}" "to contain" "${string}"
-    return
-  fi
-
-  bashunit::state::add_assertions_passed
+  bashunit::assert::search_file_to_slot "$1" "$2"
+  case "$_BASHUNIT_ASSERT_SEARCH_OUT" in
+  found) bashunit::state::add_assertions_passed ;;
+  missing) bashunit::assert::fail_with "" "$1" "to contain" "$2" ;;
+  *) bashunit::assert::fail_with "" "$1" "$_BASHUNIT_ASSERT_SEARCH_OUT" ;;
+  esac
 }
 
 function assert_file_not_contains() {
   bashunit::assert::should_skip && return 0
 
-  local file="$1"
-  local string="$2"
-
-  # -F for the same reason assert_file_contains uses it: the needle is a
-  # literal, so `a.c` must not match `abc` here either.
-  if grep -F -q -e "$string" -- "$file"; then
-    bashunit::assert::fail_with "" "${file}" "to not contain" "${string}"
-    return
-  fi
-
-  bashunit::state::add_assertions_passed
+  bashunit::assert::search_file_to_slot "$1" "$2"
+  case "$_BASHUNIT_ASSERT_SEARCH_OUT" in
+  missing) bashunit::state::add_assertions_passed ;;
+  found) bashunit::assert::fail_with "" "$1" "to not contain" "$2" ;;
+  *) bashunit::assert::fail_with "" "$1" "$_BASHUNIT_ASSERT_SEARCH_OUT" ;;
+  esac
 }
 
 ##

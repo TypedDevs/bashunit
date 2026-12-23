@@ -88,17 +88,19 @@ function assert_json_equals() {
   local expected="$1"
   local actual="$2"
 
-  # jq -S prints nothing (not an error message) on invalid JSON, so its exit
-  # code -- not just its output -- has to gate the comparison: two inputs that
-  # both fail to parse would otherwise both sort to "" and compare equal,
-  # reporting unparseable input as matching JSON instead of failing.
-  local expected_sorted actual_valid=true expected_valid=true
-  expected_sorted=$(builtin printf '%s' "$expected" | jq -S '.' 2>/dev/null) || expected_valid=false
-  local actual_sorted
-  actual_sorted=$(builtin printf '%s' "$actual" | jq -S '.' 2>/dev/null) || actual_valid=false
+  # jq prints nothing for a text that is no JSON, or for no text at all, so two of them
+  # would be equal.
+  local side sorted expected_sorted=""
+  for side in "$expected" "$actual"; do
+    sorted=$(builtin printf '%s' "$side" | jq -S '.' 2>/dev/null) || sorted=""
+    if [ -z "$sorted" ]; then
+      bashunit::assert::fail_with "" "$side" "to be valid JSON"
+      return
+    fi
+    expected_sorted=${expected_sorted:-$sorted}
+  done
 
-  if [ "$expected_valid" = false ] || [ "$actual_valid" = false ] ||
-    [ "$expected_sorted" != "$actual_sorted" ]; then
+  if [ "$expected_sorted" != "$sorted" ]; then
     bashunit::assert::fail_with "" "${expected}" "but got " "${actual}"
     return
   fi

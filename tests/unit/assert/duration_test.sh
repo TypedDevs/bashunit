@@ -22,6 +22,53 @@ function test_unsuccessful_assert_duration_exceeds_threshold() {
     "$(assert_duration "fake_slow_command" 1000)"
 }
 
+# @data_provider provide_duration_assertions
+function test_a_command_that_cannot_run_fails() {
+  local file
+  file="$(bashunit::temp_file)"
+
+  assert_assertion_fails_with "exit status 127, which Bash uses for a command it cannot find" \
+    "$1" "missing_command 1" "$2"
+  # Git Bash can run every file.
+  if ! bashunit::check_os::is_windows; then
+    assert_assertion_fails_with "exit status 126, which Bash uses for a command it cannot execute" \
+      "$1" "'$file'" "$2"
+  fi
+  assert_assertion_fails_with "to run, but it has a syntax error" "$1" "if true; then" "$2"
+  assert_assertion_fails_with "to run, but it has a syntax error" "$1" "echo 'one" "$2"
+}
+
+# @data_provider provide_duration_assertions
+function test_how_a_command_ends_does_not_matter_for_its_duration() {
+  # Some systems only have a clock with full seconds.
+  bashunit::mock bashunit::clock::now _next_time
+  TICKS="$(bashunit::temp_file)"
+
+  assert_assertion_passes "$1" "false" "$2"
+  assert_assertion_passes "$1" "exit 3" "$2"
+}
+
+# Ten milliseconds later with each call.
+function _next_time() {
+  echo x >>"$TICKS"
+  echo "$(($(wc -l <"$TICKS") * 10000000))"
+}
+
+function test_the_duration_of_unusual_commands() {
+  function own_command() { [ "$1 $VALUE" = "one two" ]; }
+  local VALUE=two command
+  for command in "" "# only a comment" "own_command one && sleep 0" $'cat <<X\ntext\nX' "{ sleep 0; }" \
+    $'shopt -s extglob\necho !(a)' "echo a \\"; do
+    assert_assertion_passes assert_duration "$command" 5000
+  done
+}
+
+function provide_duration_assertions() {
+  bashunit::data_set assert_duration 5000
+  bashunit::data_set assert_duration_less_than 5000
+  bashunit::data_set assert_duration_greater_than 0
+}
+
 function test_successful_assert_duration_less_than() {
   assert_empty "$(assert_duration_less_than "sleep 0" 5000)"
 }

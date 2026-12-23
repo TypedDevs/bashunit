@@ -83,6 +83,83 @@ function test_unsuccessful_assert_is_file_empty() {
     "$(assert_is_file_empty "$a_file")"
 }
 
+# A typo in the path would make them pass otherwise.
+# @data_provider provide_assertions_about_a_file
+function test_a_path_without_a_file_fails() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  ln -s nowhere "$dir/link"
+
+  assert_assertion_fails_with "$2, but it does not exist" "$1" "$dir/missing" "text"
+  assert_assertion_fails_with "$2, but it does not exist" "$1" "$dir/link" "text"
+  assert_assertion_fails_with "$2, but it is a directory" "$1" "$dir" "text"
+}
+
+function provide_assertions_about_a_file() {
+  bashunit::data_set assert_is_file_empty "to be empty"
+  bashunit::data_set assert_file_contains "to be a file"
+  bashunit::data_set assert_file_not_contains "to be a file"
+}
+
+function test_a_folder_is_no_file_to_compare() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  echo text >"$dir/a"
+
+  assert_assertion_fails_with "$dir'    to be a file, but it is not" assert_files_equals "$dir/a" "$dir"
+  assert_assertion_fails_with "$dir'    to be a file, but it is not" assert_files_not_equals "$dir" "$dir/a"
+}
+
+function test_the_output_of_a_command_is_a_file_for_the_content_assertions() {
+  assert_file_contains <(echo "some text") "text"
+  assert_file_not_contains <(echo "some text") "other"
+  assert_file_contains - "text" <<<"some text"
+  assert_file_not_contains /dev/stdin "other" <<<"some text"
+}
+
+# grep takes each line of a text as one of its own, so one of them was enough.
+function test_a_text_with_several_lines_is_in_the_file_as_a_whole() {
+  local file
+  file="$(bashunit::temp_file)"
+  printf 'one\ntwo\nthree\n' >"$file"
+
+  assert_file_contains "$file" $'one\ntwo'
+  assert_file_contains "$file" $'three\n'
+  assert_file_contains - $'two\nthree' <"$file"
+  assert_file_not_contains "$file" $'two\none'
+  assert_file_not_contains "$file" $'three\n\n'
+  assert_assertion_fails_with "to contain" assert_file_contains "$file" $'one\nmissing'
+  assert_assertion_fails_with "to contain" assert_file_contains "$file" $'missing\n'
+  assert_assertion_fails_with "to not contain" assert_file_not_contains "$file" $'one\ntwo'
+}
+
+# In a language with UTF-8, the grep of macOS finds nothing in a line with another byte.
+function test_a_line_with_other_bytes_is_searched() {
+  local LC_ALL=${LC_ALL:-} file
+  if bashunit::check_os::is_macos; then LC_ALL=en_US.UTF-8; fi
+  file="$(bashunit::temp_file)"
+  printf 'one\ncaf\351 ERROR\ntwo \303\261\n' >"$file"
+
+  assert_file_contains "$file" "ERROR"
+  assert_file_contains "$file" $'\351 ERROR'
+  assert_file_contains "$file" "ñ"
+  assert_file_contains "$file" $'ERROR\ntwo'
+  assert_assertion_fails_with "to not contain" assert_file_not_contains "$file" "ERROR"
+}
+
+function test_the_content_assertions_fail_for_a_file_that_cannot_be_read() {
+  local file
+  file="$(bashunit::temp_file)"
+  chmod 000 "$file"
+  if [ -r "$file" ]; then
+    bashunit::skip "this user can read every file" && return
+  fi
+
+  assert_assertion_fails_with "to be readable, but it is not" assert_file_contains "$file" "text"
+  assert_assertion_fails_with "to be readable, but it is not" assert_file_contains "$file" $'two\nlines'
+  assert_assertion_fails_with "to be readable, but it is not" assert_file_not_contains "$file" "text"
+}
+
 function test_successful_assert_files_equals() {
   local expected actual
   expected="$(bashunit::temp_file expected)"

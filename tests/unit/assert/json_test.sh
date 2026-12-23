@@ -76,32 +76,16 @@ function test_unsuccessful_assert_json_equals() {
     "$(assert_json_equals "$expected" "$actual")"
 }
 
-# jq -S silently produces empty output (not a parse-error message) on invalid
-# JSON; without checking its exit code, two differently-invalid or identically
-# unparseable inputs both sort to "" and compare equal, turning "not JSON at
-# all" into a false pass.
-function test_unsuccessful_assert_json_equals_when_expected_is_invalid_json() {
+# jq prints nothing for invalid JSON or for no text at all, for example when the command
+# failed that should print it. Two of them compared as equal.
+function test_assert_json_equals_fails_when_one_side_is_no_json() {
   if [ "$_JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
-  local expected='not json'
-  local actual='{"a":1}'
 
-  assert_same \
-    "$(bashunit::console_results::print_failed_test \
-      "Unsuccessful assert json equals when expected is invalid json" \
-      "$expected" "but got " "$actual")" \
-    "$(assert_json_equals "$expected" "$actual")"
-}
-
-function test_unsuccessful_assert_json_equals_when_both_sides_are_invalid_json() {
-  if [ "$_JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
-  local expected='not json'
-  local actual='also not json'
-
-  assert_same \
-    "$(bashunit::console_results::print_failed_test \
-      "Unsuccessful assert json equals when both sides are invalid json" \
-      "$expected" "but got " "$actual")" \
-    "$(assert_json_equals "$expected" "$actual")"
+  assert_assertion_fails_with "'no json'    to be valid JSON" assert_json_equals 'no json' '{"a":1}'
+  assert_assertion_fails_with "'no json'    to be valid JSON" assert_json_equals '{"a":1}' 'no json'
+  assert_assertion_fails_with "'no json'    to be valid JSON" assert_json_equals 'no json' 'no json'
+  assert_assertion_fails_with "''    to be valid JSON" assert_json_equals '' ''
+  assert_assertion_fails_with "''    to be valid JSON" assert_json_equals '{"a":1}' ''
 }
 
 function test_successful_assert_json_key_not_exists() {
