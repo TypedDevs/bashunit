@@ -116,6 +116,7 @@ function bashunit::runner::load_test_files() {
   # file hook, and `set_up`, replace either one.
   local bootstrap_err_trap=""
   case "$-" in *E*) bootstrap_err_trap=$(trap -p ERR) ;; esac
+  bashunit::doubles::remember_bootstrap
 
   local test_file source_err_file source_status
   for test_file in "${files[@]+"${files[@]}"}"; do
@@ -312,7 +313,7 @@ function bashunit::runner::run_test_file() {
       message="Failed to source '$test_file' (exit $source_status, $source_bytes bytes, no stderr)"
     fi
     bashunit::runner::record_load_failure "$test_file" "$message"
-    bashunit::runner::clean_set_up_and_tear_down_after_script
+    bashunit::runner::clean_file_hooks_and_doubles
     # Unconditional, unlike the sweeps further down: the file dispatched no
     # worker, and --parallel --list never reaches the end-of-run sweep that
     # would otherwise own its ids.
@@ -344,7 +345,7 @@ function bashunit::runner::run_test_file() {
   fi
   if [ -z "$functions_for_script" ]; then
     bashunit::runner::clean_script_test_functions "$_script_fns_to_clean"
-    bashunit::runner::clean_set_up_and_tear_down_after_script
+    bashunit::runner::clean_file_hooks_and_doubles
     bashunit::runner::restore_workdir
     return 0
   fi
@@ -354,7 +355,7 @@ function bashunit::runner::run_test_file() {
   if bashunit::env::is_list_enabled; then
     bashunit::runner::list_functions "$test_file" "$functions_for_script"
     bashunit::runner::clean_script_test_functions "$_script_fns_to_clean"
-    bashunit::runner::clean_set_up_and_tear_down_after_script
+    bashunit::runner::clean_file_hooks_and_doubles
     bashunit::runner::restore_workdir
     return 0
   fi
@@ -386,7 +387,7 @@ function bashunit::runner::run_test_file() {
     # Same cleanup as the success path: without it the file's test functions
     # leak into the next iteration's counts and the main shell.
     bashunit::runner::clean_script_test_functions "$_script_fns_to_clean"
-    bashunit::runner::clean_set_up_and_tear_down_after_script
+    bashunit::runner::clean_file_hooks_and_doubles
     if ! bashunit::parallel::is_enabled; then
       bashunit::cleanup_script_temp_files
     fi
@@ -443,7 +444,7 @@ function bashunit::runner::run_test_file() {
   # The sequential hook is complete. Parallel teardown belongs to the worker.
   _BASHUNIT_FILE_TEARDOWN_PENDING=""
   bashunit::runner::clean_script_test_functions "$_script_fns_to_clean"
-  bashunit::runner::clean_set_up_and_tear_down_after_script
+  bashunit::runner::clean_file_hooks_and_doubles
   if ! bashunit::parallel::is_enabled; then
     bashunit::cleanup_script_temp_files
   fi

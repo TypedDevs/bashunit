@@ -4,6 +4,10 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ## Unreleased
 
+### Breaking changes
+
+- A double from `set_up_before_script`, or from the top level of a test file, ends with the file, as the docs say. It stayed active in all files behind it, so a file could pass or fail because of another one. For doubles in all files, use a [bootstrap file](https://bashunit.com/configuration#bootstrap) (#1595)
+
 ### Changed
 
 - Reports of a parallel run list the tests in the order of the files, as in a sequential run. The HTML report has one table per file again (#1594)
