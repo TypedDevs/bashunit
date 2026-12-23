@@ -4,6 +4,19 @@
 
 _BASHUNIT_TOTAL_TESTS_COUNT=0
 
+# Bash writes each line of a text on its own, so in a parallel run, the lines of another
+# worker could get in between.
+function bashunit::console_results::print_in_one_piece() {
+  case "$1" in
+  *$'\n'*)
+    if bashunit::parallel::is_enabled && "$CAT" <<<"$1"; then
+      return 0
+    fi
+    ;;
+  esac
+  printf '%s\n' "$1"
+}
+
 # Emit one progress entry in verbose, simple or TAP mode. Rendering stays in
 # console code so state owns counters and payloads without a parallel call cycle.
 # Arguments are the test type and an already formatted line.
@@ -31,7 +44,7 @@ function bashunit::console_results::print_line() {
   fi
 
   if ! bashunit::env::is_simple_output_enabled; then
-    printf "%s\n" "$line"
+    bashunit::console_results::print_in_one_piece "$line"
     return
   fi
 

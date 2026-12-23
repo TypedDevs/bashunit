@@ -208,12 +208,11 @@ function test_detect_runtime_error_is_fast_for_a_large_output() {
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
     output="$output"$'\n'"$output"
   done
-  local SECONDS=0
 
-  bashunit::runner::detect_runtime_error "$output"
+  measure_cpu bashunit::runner::detect_runtime_error "$output"
 
   assert_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
-  assert_less_than 5 "$SECONDS"
+  assert_less_than 5 "$CPU_SECONDS"
 }
 
 function test_detect_runtime_error_ignores_only_the_warning_about_a_language() {

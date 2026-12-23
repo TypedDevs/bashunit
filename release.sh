@@ -418,6 +418,7 @@ function release::sandbox::create() {
   if [ ! -f "$SANDBOX_DIR/bashunit" ]; then
     release::log_error "Failed to copy the project into the sandbox: $SANDBOX_DIR"
     release::log_error "Neither the tar pipe nor the cp fallback produced a usable copy."
+    rmdir "$SANDBOX_DIR" 2>/dev/null || true
     # Default the constant: when release.sh is sourced from a function (the unit
     # tests do), its top-level `declare -r` is function-local and long gone by
     # now — a bare `exit $EXIT_EXECUTION_ERROR` would then exit 0 and turn this

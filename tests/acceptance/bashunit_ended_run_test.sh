@@ -396,14 +396,16 @@ function test_a_process_left_by_a_file_hook_does_not_hold_the_output_open() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "Background processes are slow to start under Git Bash" && return
   fi
-  printf 'function %s() { sleep 30 & }\nfunction %s() { assert_same 1 1; }\n' \
-    set_up_before_script test_served >"$DIR/a_test.sh"
+  printf 'function %s() { sleep 200 & echo $! >"%s"; }\nfunction %s() { assert_same 1 1; }\n' \
+    set_up_before_script "$DIR/pid" test_served >"$DIR/a_test.sh"
 
   local started=$SECONDS
   _run --no-parallel "$DIR/a_test.sh"
 
   assert_same 0 "$STATUS"
-  assert_less_than 25 "$((SECONDS - started))"
+  # Many seconds, because other tests can keep the machine busy.
+  assert_less_than 190 "$((SECONDS - started))"
+  kill "$(cat "$DIR/pid")"
 }
 
 # --- ERR traps ----------------------------------------------------------------

@@ -44,6 +44,51 @@ function bashunit::runner::order_functions_for_script() {
   _BASHUNIT_RUNNER_ORDERED_FNS_OUT="${ordered[*]+${ordered[*]}}"
 }
 
+# Runs the data provider _BASHUNIT_PROVIDER_FN_OUT. Fills provider_data and
+# provider_data_count of the caller, or returns 1 after it reported why the test cannot
+# run.
+# Arguments: $1 - test file, $2 - function
+function bashunit::runner::read_provider_rows() {
+  local line err_file=/dev/null errors=""
+  if bashunit::env::ensure_run_output_dir; then
+    err_file="$_BASHUNIT_RUN_OUTPUT_DIR/provider_err_$_BASHUNIT_RUNNER_FILE_SLOT"
+  fi
+  provider_data=()
+  provider_data_count=0
+  while IFS=" " read -r line; do
+    [ -z "$line" ] && continue
+    provider_data[provider_data_count]="$line"
+    provider_data_count=$((provider_data_count + 1))
+  done <<<"$(bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT" 2>"$err_file")"
+
+  # The rows can be incomplete after an error of the shell, such as a missing command.
+  if [ -s "$err_file" ]; then
+    bashunit::runner::drop_readonly_errors_to_slot "$(<"$err_file")" "$1"
+    errors=$_BASHUNIT_RUNNER_LOAD_OUTPUT_OUT
+  fi
+  if [ -n "$errors" ] && bashunit::runner::has_error "$errors"; then
+    bashunit::runner::locate_hook_error "$errors" "$errors" "$1" source
+    # Claim an ordinal the same way the dispatch branches do, so the .result
+    # file the reporter writes cannot collide with a worker's.
+    _test_ordinal=$((_test_ordinal + 1))
+    _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
+    bashunit::runner::report_provider_error "$1" "$2" \
+      "data provider '$_BASHUNIT_PROVIDER_FN_OUT' failed: $_BASHUNIT_RUNNER_ERROR_TEXT_OUT" \
+      "$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT" "$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT"
+    return 1
+  fi
+  [ -z "$errors" ] || printf '%s\n' "$errors" >&2
+
+  # No data sets means that no test runs, so it would leave the run without a trace
+  # and the summary would blame a missing test rather than the provider.
+  if [ "$provider_data_count" -eq 0 ]; then
+    _test_ordinal=$((_test_ordinal + 1))
+    _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
+    bashunit::runner::report_unusable_provider "$1" "$2" "$_BASHUNIT_PROVIDER_FN_OUT"
+    return 1
+  fi
+}
+
 function bashunit::runner::report_unusable_provider() {
   local test_file="$1"
   local fn_name="$2"
@@ -64,20 +109,28 @@ function bashunit::runner::report_unusable_provider() {
   bashunit::runner::report_provider_error "$test_file" "$fn_name" "$reason"
 }
 
+# Arguments: $1 - test file, $2 - function, $3 - reason, $4 - the place of the error, if
+#            it is known, $5 - what the provider printed besides
 function bashunit::runner::report_provider_error() {
   local test_file="$1"
   local fn_name="$2"
   local reason="$3"
-  local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$fn_name"
+  local location=${4:-}
+  local other_output=${5:-}
+  local message="$reason${location:+ ($location)}"
+  [ -z "$other_output" ] || message="$message"$'\n'"$other_output"
+  local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$fn_name" _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=""
+  [ "${location%:*}" != "$test_file" ] || _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=${location##*:}
 
   bashunit::state::add_tests_failed
   bashunit::helper::normalize_test_function_name_to_slot "$fn_name"
   local label=$_BASHUNIT_HELPER_NORMALIZED_OUT
   bashunit::runner::function_location_to_slot "$fn_name" "$test_file"
-  bashunit::console_results::print_error_test "$label" "$reason" "" "$_BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT"
-  bashunit::reports::add_test_failed "$test_file" "$label" 0 0 "$reason"
-  bashunit::runner::write_failure_result_output \
-    "$test_file" "$fn_name" "$_BASHUNIT_CONSOLE_ERROR_OUT" "" "$fn_name" unknown
+  bashunit::console_results::print_error_test "$label" "$reason" "$other_output" \
+    "${location:-$_BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT}"
+  bashunit::reports::add_test_failed "$test_file" "$label" 0 0 "$message"
+  bashunit::runner::write_failure_result_output "$test_file" "$fn_name" "$_BASHUNIT_CONSOLE_ERROR_OUT" \
+    "$other_output" "$fn_name" "${location:-unknown}"
 
   # Under --parallel the per-file loop is a background subshell, so the counter
   # above dies with it and only .result files reach the aggregate. Without this
@@ -217,25 +270,7 @@ function bashunit::runner::call_test_functions() {
       continue
     fi
 
-    provider_data=()
-    provider_data_count=0
-    local line
-    while IFS=" " read -r line; do
-      [ -z "$line" ] && continue
-      provider_data[provider_data_count]="$line"
-      provider_data_count=$((provider_data_count + 1))
-    done <<<"$(bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT")"
-
-    # No data sets means the per-data-set loop below never runs, so the test
-    # would leave the run without a trace and the summary would blame a missing
-    # test rather than the provider that produced nothing.
-    if [ "$provider_data_count" -eq 0 ]; then
-      # Claim an ordinal the same way the dispatch branches do, so the .result
-      # file the reporter writes cannot collide with a worker's.
-      _test_ordinal=$((_test_ordinal + 1))
-      _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
-      bashunit::runner::report_unusable_provider \
-        "$script" "$fn_name" "$_BASHUNIT_PROVIDER_FN_OUT"
+    if ! bashunit::runner::read_provider_rows "$script" "$fn_name"; then
       unset -v fn_name
       continue
     fi
@@ -361,7 +396,10 @@ function bashunit::runner::execute_test_body() {
   # TERM must end the test like any other end, so timed-out tests run teardown.
   # Use 143 for SIGTERM. The watchdog's subsequent group SIGKILL still bounds
   # teardown time, since a stuck hook cannot outlive the timeout grace.
-  trap 'if [ "$_BASHUNIT_RUNNER_CLEANING_UP" != true ] ||
+  # On Bash 3, only the first words of the trap still see the command that was running.
+  trap 'for _BASHUNIT_RUNNER_STOPPED_COMMAND in "$BASH_COMMAND"; do break; done
+    bashunit::runner::note_stopped_command
+    if [ "$_BASHUNIT_RUNNER_CLEANING_UP" != true ] ||
       { [ ! -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ] &&
         [ ! -f "${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-}" ]; }; then
       bashunit::runner::end_test 143
@@ -631,6 +669,25 @@ function bashunit::runner::build_timeout_result() {
 ##TEST_HOOK_FAILURE=##TEST_HOOK_MESSAGE=##TEST_TITLE=##TEST_OUTPUT=##"
 }
 
+# Makes the captured output of a timed-out test end with a result. When its tear_down
+# ended in time, there is one, with the assertions before the timeout.
+function bashunit::runner::require_timeout_result() {
+  case "$_BASHUNIT_RUNNER_EXEC_OUT" in
+  *'##ASSERTIONS_FAILED='*'##TEST_EXIT_CODE='*'##'*) ;;
+  *)
+    _BASHUNIT_RUNNER_EXEC_OUT="$_BASHUNIT_RUNNER_EXEC_OUT"$'\n'"$(bashunit::runner::build_timeout_result)"
+    return 0
+    ;;
+  esac
+  local before=${_BASHUNIT_RUNNER_EXEC_OUT%'##ASSERTIONS_FAILED='*}
+  bashunit::runner::result_to_slot "$_BASHUNIT_RUNNER_EXEC_OUT" "$before"
+  local result=$_BASHUNIT_RUNNER_RESULT_OUT
+  case "$result" in *$'\n'*) result=${result%%$'\n'*} ;; esac
+  # The body can have passed, with a tear_down that was too slow.
+  result="${result%%'##TEST_EXIT_CODE='*}##TEST_EXIT_CODE=124##${result#*'##TEST_EXIT_CODE='*'##'}"
+  _BASHUNIT_RUNNER_EXEC_OUT=$before$result
+}
+
 ##
 # Runs the test body with a watchdog that kills it after BASHUNIT_TEST_TIMEOUT
 # seconds. The body runs as a backgrounded job in its own process group (set -m)
@@ -728,12 +785,13 @@ function bashunit::runner::run_with_timeout() {
   wait "$watchdog_pid" 2>/dev/null
   _BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID=""
 
+  _BASHUNIT_RUNNER_EXEC_OUT="$(cat "$out_file" 2>/dev/null)"
   if [ -f "$marker_file" ]; then
     _BASHUNIT_RUNNER_TIMED_OUT="true"
-    _BASHUNIT_RUNNER_EXEC_OUT="$(bashunit::runner::build_timeout_result)"
+    bashunit::runner::read_stopped_command "$marker_file"
+    bashunit::runner::require_timeout_result
   else
     _BASHUNIT_RUNNER_TIMED_OUT="false"
-    _BASHUNIT_RUNNER_EXEC_OUT="$(cat "$out_file" 2>/dev/null)"
     bashunit::runner::require_result "$status"
   fi
 
@@ -858,6 +916,9 @@ function bashunit::runner::record_test_result() {
   bashunit::runner::extract_encoded_field "$test_execution_result" "TEST_HOOK_MESSAGE"
   bashunit::runner::decode_text_to_slot "$_BASHUNIT_RUNNER_FIELD_OUT"
   local hook_message=$_BASHUNIT_RUNNER_TEXT_OUT
+  if [ "$timed_out" = true ]; then
+    hook_failure="" hook_message=""
+  fi
 
   local test_title=""
   [ -n "$encoded_test_title" ] && test_title="$(bashunit::helper::decode_base64 "$encoded_test_title")"
@@ -877,13 +938,15 @@ function bashunit::runner::record_test_result() {
   # an execution error. An independently detected runtime error still wins.
   local exit_code_is_unexplained=false
   if [ "$test_exit_code" -ne 0 ] &&
-    [ "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT" -eq 0 ]; then
+    { [ "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT" -eq 0 ] || [ "$timed_out" = true ]; }; then
     exit_code_is_unexplained=true
   fi
 
   if [ -n "$runtime_error" ] || [ "$exit_code_is_unexplained" = true ]; then
     local failed_assertions=""
-    [ "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT" -eq 0 ] || failed_assertions=$subshell_output
+    if [ "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT" -gt 0 ] || [ "$timed_out" = true ]; then
+      failed_assertions=$subshell_output
+    fi
     bashunit::runner::report_test_error "$test_file" "$fn_name" "$label" "$duration" \
       "$total_assertions" "$runtime_error" "$runtime_output" "$test_exit_code" \
       "$hook_failure" "$hook_message" "$timed_out" "$repeat_note" "$failed_assertions"
@@ -1057,6 +1120,8 @@ function bashunit::runner::run_test_attempts() {
         "$_BASHUNIT_RUNNER_COUNTS_EXIT_CODE_OUT"
       local attempt_runtime_error=$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT
       local attempt_display_output=$_BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT
+      # An error did not end a timed-out test, so it stays in the output.
+      [ "$timed_out" != true ] || attempt_runtime_error="" attempt_display_output=$attempt_runtime_output
       # Mirror the commit-phase failure test exactly (runtime error, non-zero exit,
       # or a failed assertion); snapshot/incomplete/skipped/risky are not failures.
       if [ -z "$attempt_runtime_error" ] &&
@@ -1125,6 +1190,10 @@ function bashunit::runner::report_test_error() {
   if [ -n "$failed_assertions" ]; then
     runtime_output="$(bashunit::runner::extract_assertion_runtime_output "$runtime_output" "$failed_assertions")"
   fi
+  if [ "$timed_out" = true ]; then
+    bashunit::runner::drop_stop_message_to_slot "$runtime_output"
+    runtime_output=$_BASHUNIT_RUNNER_STOPPED_OUTPUT_OUT
+  fi
   if [ -n "$hook_message" ] && { [ -n "$hook_failure" ] || [ -z "$runtime_error" ]; }; then
     bashunit::runner::locate_hook_error "$hook_message" "$runtime_output" "$test_file"
   else
@@ -1152,8 +1221,9 @@ function bashunit::runner::report_test_error() {
 
   # A test that exceeded BASHUNIT_TEST_TIMEOUT gets a clear, specific message.
   if [ "$timed_out" = "true" ]; then
-    error_message="Test timed out after ${_BASHUNIT_RUNNER_TIMEOUT_SECS}s"
-    location=""
+    local command=$_BASHUNIT_RUNNER_STOPPED_COMMAND_OUT
+    error_message="Test timed out after ${_BASHUNIT_RUNNER_TIMEOUT_SECS}s${command:+, last command: '$command'}"
+    location=$_BASHUNIT_RUNNER_STOPPED_LOCATION_OUT
   fi
   if [ -z "$error_message" ]; then
     error_message="The last command of the test failed with exit code $test_exit_code"

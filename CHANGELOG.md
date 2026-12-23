@@ -15,6 +15,8 @@ These problems were already there, but the run could end with exit code 0.
 - A test fails when the shell reports `Permission denied`, `No such file or directory`, `Is a directory`, `Not a directory`, `Bad file descriptor`, `Argument list too long`, `unary operator expected`, ``missing `]'`` or `integer expected` (Bash 5.3), or cannot run a script because its interpreter is missing. This includes `set_up`, `tear_down` and the scripts that a test calls. To test such an error on purpose, [capture or silence it](https://bashunit.com/test-files#shell-errors-in-a-test) (#1559, #1565)
 - The common shell errors count in every language. In languages other than English, only an error in the last command of a test did (#1559)
 - A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function fails the run (#1551)
+- A command that fails with a shell error while a test file or a benchmark loads fails the run with `Cannot load the file`, for example when the file sources a script that does not exist. The message was lost, and the tests ran without that script. An error that the file handles, as in `source ./optional.sh || true`, does not count (#1575)
+- A shell error in a data provider, such as a missing command, fails the test. It ran with the rows that were left (#1575)
 - A failed assertion also fails the test when the test sets its own `EXIT` trap, when it calls `exec` afterwards, or when `tear_down` calls `exit`. Sequential runs reported such a test as risky (#1553)
 - Doubles of shell commands no longer hide failures. A double of `:`, `exit` or `wait` in `set_up_before_script` did, and one of `printf` made `assert_string_not_matches_format` and a few other assertions pass (#1560)
 - `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was printed into the list, which also broke the output of `--list-format json` (#1554)
@@ -59,6 +61,7 @@ These problems were already there, but the run could end with exit code 0.
 
 - `--parallel` works on every Linux, such as Amazon Linux, Fedora, RHEL, openSUSE and NixOS. Without `apt` or `apk` on the system, the tests ran one after another (#1573)
 - A shell error says what went wrong and where, and the summary shows that line of code, for example `kubectl: command not found` at `src/deploy.sh:14`. It named the line of the test function and showed the assertions of the test instead (#1565)
+- A test that runs into its timeout shows the last command it started, the line, and what it printed until then, also its failed assertions. Only the timeout itself was reported (#1575)
 - A failing row of a data provider shows its values like a passing one, for example `✗ Failed: Adds ('2', '2', '5')`. So does a row with an error, and one that is skipped, incomplete or risky. Values are cut after 40 characters or the first line, also in passing rows (#1570)
 - `assert_contains`, `bashunit::fail` and others print a text with several lines as it is, below its label. `assert_contains` cut it to its first line, and a word diff below marked almost everything as different (#1570)
 - When two compared values look the same because they differ only in spaces, colors or invisible characters, such as a carriage return, the failure spells them out (#1570)
@@ -92,6 +95,7 @@ These problems were already there, but the run could end with exit code 0.
 #### Hooks and signals
 
 - The message of a failed hook is shown when it does not end with a newline, for example from `printf`. Only `Hook 'set_up' failed with exit code 1` was left of it (#1565)
+- What `set_up` or `tear_down` prints before it calls `exit` is shown as the reason of the failure. It was lost, and a failure in `set_up` pointed to a file that cannot be sourced (#1575)
 - Ctrl-C, SIGTERM and SIGHUP during a file hook stop the run, after the file's `tear_down_after_script`. The hook only failed, and the next file started (#1551)
 - After such a signal, a command that fails in `tear_down_after_script` ends the hook, as in a normal run. The hook went on, so a failed `cd` followed by `rm` could delete files in the wrong folder. With `--watch`, every hook but `tear_down` went on like this (#1551)
 - A signal while `tear_down_after_script` runs lets it finish before the run stops (#1551)
@@ -113,12 +117,16 @@ These problems were already there, but the run could end with exit code 0.
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 - `--snapshot-prune` no longer deletes the snapshots under the current directory when the run selects no test files (#1528)
 - Two runs that end at the same time in one folder no longer garble the list for `--rerun-failed` (#1562)
+- In a parallel run, a hook that deletes the temp folder of bashunit no longer keeps the next test file from running (#1575)
 - Named suites keep their configured paths when another option takes a value, such as `--filter probe` or `--changed HEAD` (#1540)
 - `path:line` runs the test at that line and no other. It also ran tests with a longer name, and picked another test for a name with `::1::` or a definition without `()` (#1567)
 - The settings of a benchmark, such as `# @revs`, work without the `function` keyword (#1567)
 - Coverage sees the end of a string such as `$'it\'s'`. The lines behind it counted as covered together, up to the next quote (#1571)
 - `--list`, `--dry-run` and `--list-tags` print only the list to stdout. What a test file prints while it loads, the settings of `--verbose` and the notice of `--rerun-failed` go to stderr. A listing no longer waits for a process that a test file starts while it loads (#1554)
 - Times are right on a Linux with BusyBox and without `apk`, in a Bash older than 5. bashunit took seconds for nanoseconds there (#1573)
+- What a test file or a data provider prints to stderr is shown once. bashunit left it out, or printed it twice when it had to load the file to count its tests (#1575)
+- In a parallel run, the lines of two tests that fail at the same moment no longer mix (#1575)
+- In a parallel run, a `tear_down_after_script` that stops a process no longer prints lines such as `[1]+ Terminated sleep 1` (#1575)
 
 #### Bash 3.0
 

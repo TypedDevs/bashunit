@@ -404,6 +404,7 @@ function bashunit::main::exec_benchmarks() {
   bashunit::main::trap_signals
   bashunit::console_header::print_version_with_env "$filter" "${bench_files[@]}"
 
+  bashunit::runner::load_translated_errors
   bashunit::runner::load_bench_files "$filter" "${bench_files[@]}"
 
   # Missing paths and files without bench_ functions must fail as empty runs,

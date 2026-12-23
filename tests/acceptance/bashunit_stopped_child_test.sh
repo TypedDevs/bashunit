@@ -67,3 +67,19 @@ SH
   assert_same "0 Tests: 1 passed, 1 total" "$STATUS $TOTALS"
   assert_empty "$(cat "$DIR/stderr")"
 }
+
+# With job control, Bash can print "[1]+ Terminated sleep 1" for a process that the hook
+# stops. This depends on the moment, so ask for the option.
+# @data_provider provide_modes
+function test_a_file_hook_runs_without_job_control() {
+  cat >>"$FIXTURE" <<'SH'
+function set_up_before_script() { echo "options: $-" >>"$OPTIONS_LOG"; }
+function tear_down_after_script() { echo "options: $-" >>"$OPTIONS_LOG"; }
+function test_two() { assert_same 1 1; }
+SH
+
+  OPTIONS_LOG="$DIR/log" _run "$1"
+
+  assert_same 2 "$(grep -c "^options: " "$DIR/log")"
+  assert_not_matches "^options: .*m" "$(cat "$DIR/log")"
+}

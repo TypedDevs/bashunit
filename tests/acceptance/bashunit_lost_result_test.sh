@@ -15,6 +15,10 @@ function _run_body() {
   printf 'function %s() { %s; }\nfunction %s() { %s; }\n' \
     test_lost "$1" tear_down "$2" >"$FIXTURE"
   shift 2
+  _run "$@"
+}
+
+function _run() {
   STATUS=0
   OUTPUT=$(./bashunit --skip-env-file --no-color "$@" "$FIXTURE" 2>&1) || STATUS=$?
   TOTALS=$(printf '%s\n' "$OUTPUT" | grep '^Tests:' | tr -s ' ')
@@ -90,6 +94,26 @@ function test_an_exit_in_tear_down_keeps_the_result() {
   _run_body "assert_same 1 1" "exit 3" "$@"
   assert_same "1 Tests: 1 failed, 1 total" "$STATUS ${TOTALS/0 passed, /}"
   assert_contains "Hook 'tear_down' called exit with status 3" "$OUTPUT"
+}
+
+# @data_provider provide_runs
+function test_an_exit_in_a_hook_keeps_what_the_hook_printed() {
+  _run_body "assert_same 1 1" "echo cannot stop the server; exit 3" "$@"
+  assert_same "1 Tests: 1 failed, 1 total" "$STATUS ${TOTALS/0 passed, /}"
+  assert_contains $'✗ Error: Tear down\n    cannot stop the server\n' "$OUTPUT"
+
+  _run_body "assert_same 1 1" "echo server was not running; exit 0" "$@" -vvv
+  assert_same "0 Tests: 1 passed, 1 total" "$STATUS $TOTALS"
+  assert_contains "server was not running" "$OUTPUT"
+
+  printf 'function %s() { %s; }\n' set_up "echo the database is down; exit 3" test_after_exit : >"$FIXTURE"
+  _run "$@"
+  assert_same "1 Tests: 1 failed, 1 total" "$STATUS ${TOTALS/0 passed, /}"
+  assert_contains $'✗ Error: Set up\n    the database is down\n' "$OUTPUT"
+
+  printf 'function %s() { %s; }\n' set_up "exit 3" test_after_silent_exit : >"$FIXTURE"
+  _run "$@"
+  assert_contains $'✗ Error: Set up\n    Hook \'set_up\' called exit with status 3\n' "$OUTPUT"
 }
 
 # @data_provider provide_runs

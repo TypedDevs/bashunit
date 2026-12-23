@@ -55,12 +55,14 @@ function bashunit::runner::cleanup_on_exit() {
   # output reaches test_execution_result.
   if [ "${_BASHUNIT_SETUP_COMPLETED:-true}" != "true" ]; then
     exec 1>&5
-    if [ "$exit_code" -eq 0 ]; then
-      exit_code=1
-    fi
+    bashunit::runner::print_unfinished_hook_output
     if [ -z "${_BASHUNIT_TEST_HOOK_FAILURE:-}" ]; then
       bashunit::state::set_test_hook_failure "set_up"
-      bashunit::state::set_test_hook_message "Hook 'set_up' failed unexpectedly (e.g., source of non-existent file)"
+      bashunit::state::set_test_hook_message \
+        "${_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT:-Hook 'set_up' called exit with status $exit_code}"
+    fi
+    if [ "$exit_code" -eq 0 ]; then
+      exit_code=1
     fi
   fi
 
@@ -68,9 +70,11 @@ function bashunit::runner::cleanup_on_exit() {
   if [ "$_BASHUNIT_RUNNER_TEAR_DOWN_STARTED" = true ]; then
     # tear_down called exit, with its output still redirected.
     exec 1>&5
+    bashunit::runner::print_unfinished_hook_output
     if [ "$exit_code" -ne 0 ]; then
       bashunit::state::set_test_hook_failure "tear_down"
-      bashunit::state::set_test_hook_message "Hook 'tear_down' called exit with status $exit_code"
+      bashunit::state::set_test_hook_message \
+        "${_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT:-Hook 'tear_down' called exit with status $exit_code}"
     fi
     teardown_status=$exit_code
     exit_code=$_BASHUNIT_RUNNER_TEST_STATUS
@@ -124,7 +128,7 @@ function bashunit::runner::record_file_hook_failure() {
   bashunit::state::add_tests_failed
   local error=$reason location="" other_output=$hook_output
   if [ -z "$reason" ]; then
-    bashunit::runner::locate_hook_error "$hook_output" "$hook_output" "$test_file"
+    bashunit::runner::locate_hook_error "$hook_output" "$hook_output" "$test_file" "$hook_name"
     error=$_BASHUNIT_RUNNER_ERROR_TEXT_OUT
     location=$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT
     other_output=$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT
@@ -197,6 +201,12 @@ function bashunit::runner::read_hook_output_to_slot() {
   local IFS=$'\n'
   bashunit::str::trim_newlines_to_slot "${lines[*]-}"
   _BASHUNIT_RUNNER_HOOK_OUTPUT_OUT=$_BASHUNIT_STR_TRIMMED_OUT
+}
+
+# Prints what a hook printed that did not return, because it called exit or was stopped.
+function bashunit::runner::print_unfinished_hook_output() {
+  bashunit::runner::read_hook_output_to_slot "$_BASHUNIT_RUNNER_HOOK_FILE"
+  [ -z "$_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT" ] || builtin printf '%s\n' "$_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT"
 }
 
 function bashunit::runner::execute_file_hook() {
@@ -535,6 +545,10 @@ function bashunit::runner::run_tear_down_after_script() {
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then
     bashunit::coverage::enable_trap
   fi
+
+  # A worker has job control on for its tests. With it, Bash can print a line for a process
+  # that the hook stops.
+  set +m
 
   # Execute the hook
   _BASHUNIT_FILE_TEARDOWN_RUNNING=true
