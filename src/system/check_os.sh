@@ -99,8 +99,3 @@ bashunit::check_os::init
 
 export _BASHUNIT_OS
 export _BASHUNIT_DISTRO
-export -f bashunit::check_os::nproc
-export -f bashunit::check_os::is_alpine
-export -f bashunit::check_os::is_busybox
-export -f bashunit::check_os::is_ubuntu
-export -f bashunit::check_os::is_nixos

@@ -290,6 +290,8 @@ function test_the_temp_root_does_not_depend_on_the_current_folder() {
 
 function provide_tmpdirs() {
   bashunit::data_set "/var/tmp" "/var/tmp"
+  bashunit::data_set "/var/tmp/" "/var/tmp"
+  bashunit::data_set "/" ""
   bashunit::data_set "relative/tmp" "$PWD/relative/tmp"
   bashunit::data_set "C:/Temp" "C:/Temp"
 }

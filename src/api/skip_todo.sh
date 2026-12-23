@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
 
+# Whether a skip has ended a hook of the file, which then returns the status of a failure.
+_BASHUNIT_HOOK_ENDED_BY_SKIP=false
+
 ##
-# Marks the running test skipped. The label is read `depth` frames up the
-# stack, so every public helper states its own distance to the test function.
-# Arguments: $1 - reason (optional), $2 - stack depth of the test function
+# Marks the running test skipped, whichever hook or helper function asks for it.
+# In a hook of the file there is no test to show yet.
+# Arguments: $1 - reason (optional)
 ##
 function bashunit::skip::__mark() {
-  local reason=${1-}
-  local depth=${2:-2}
-  local label
-  # :- so a helper called from outside a test (a sourced file's top level) does
-  # not abort the run with an unbound FUNCNAME entry under strict mode.
-  label="$(bashunit::helper::normalize_test_function_name "${FUNCNAME[$depth]:-}")"
+  if [ -n "$_BASHUNIT_HOOK_DEPTH" ]; then
+    bashunit::state::add_assertions_skipped "${1-}"
+    return
+  fi
 
-  bashunit::skip::__mark_with_label "$label" "$reason"
+  bashunit::helper::normalize_test_function_name_to_slot "${_BASHUNIT_TEST_LOCATION_FN:-}"
+  bashunit::skip::__mark_with_label "$_BASHUNIT_HELPER_NORMALIZED_OUT" "${1-}"
 }
 
 ##
@@ -29,7 +31,7 @@ function bashunit::skip::__mark_with_label() {
 }
 
 ##
-# Marks the test skipped and ends it.
+# Marks the test or the hook skipped and ends it.
 #
 # A Bash 3.0 function cannot return on its caller's behalf, but the test body
 # runs inside the capture subshell (bashunit::runner::execute_test_body), and
@@ -41,12 +43,28 @@ function bashunit::skip::__mark_with_label() {
 # Arguments: $1 - reason (optional)
 ##
 function bashunit::skip::__mark_and_stop() {
-  bashunit::skip::__mark "${1-}" 3
+  bashunit::skip::__mark "${1-}"
+  if [ "$BASH_SUBSHELL" = "$_BASHUNIT_HOOK_DEPTH" ]; then
+    # A hook of the file runs in the shell of the run, so it must return. This status makes
+    # each function up to the hook return in turn, and must not end the shell.
+    _BASHUNIT_HOOK_ENDED_BY_SKIP=true
+    trap '[ "${FUNCNAME[0]:-}" = bashunit::runner::execute_file_hook ] || return 1' ERR
+    set +e
+    return 1
+  fi
   bashunit::runner::end_test 0
 }
 
 function bashunit::skip() {
-  bashunit::skip::__mark "${1-}" 2
+  bashunit::skip::__mark "${1-}"
+}
+
+# Runs a condition as a shell command. The "if" belongs inside: Bash 3 takes a condition that
+# fails in an eval for an error of the hook around it.
+function bashunit::skip::__holds() {
+  eval "if $1
+  then return 0; fi"
+  return 1
 }
 
 ##
@@ -58,11 +76,8 @@ function bashunit::skip() {
 # Arguments: $1 - condition, $2 - reason (optional)
 ##
 function bashunit::skip_if() {
-  local condition=${1-}
-  local reason=${2-}
-
-  if eval "$condition"; then
-    bashunit::skip::__mark_and_stop "$reason"
+  if bashunit::skip::__holds "${1-}"; then
+    bashunit::skip::__mark_and_stop "${2-}"
   fi
 }
 
@@ -71,14 +86,11 @@ function bashunit::skip_if() {
 # Arguments: $1 - condition, $2 - reason (optional)
 ##
 function bashunit::skip_unless() {
-  local condition=${1-}
-  local reason=${2-}
-
-  if eval "$condition"; then
+  if bashunit::skip::__holds "${1-}"; then
     return 0
   fi
 
-  bashunit::skip::__mark_and_stop "$reason"
+  bashunit::skip::__mark_and_stop "${2-}"
 }
 
 ##
@@ -138,10 +150,9 @@ function bashunit::skip_on() {
 
 function bashunit::todo() {
   local pending=${1-}
-  local label
-  label="$(bashunit::helper::normalize_test_function_name "${FUNCNAME[1]}")"
+  bashunit::helper::normalize_test_function_name_to_slot "${_BASHUNIT_TEST_LOCATION_FN:-}"
 
-  bashunit::console_results::print_incomplete_test "${label}" "${pending}"
+  bashunit::console_results::print_incomplete_test "$_BASHUNIT_HELPER_NORMALIZED_OUT" "${pending}"
 
   bashunit::state::add_assertions_incomplete "${pending}"
 }

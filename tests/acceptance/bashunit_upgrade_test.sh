@@ -10,7 +10,7 @@ HAS_DOWNLOADER=false
 HAS_GIT=false
 
 function set_up_before_script() {
-  if bashunit::env::active_internet_connection; then
+  if has_internet_connection; then
     ACTIVE_INTERNET=true
   fi
 

@@ -1,38 +1,54 @@
 #!/usr/bin/env bash
 
-# What a test was doing when its time ran out.
+# What a test was doing when its time ran out, or when a command that failed ended it.
 
 _BASHUNIT_RUNNER_STOPPED_COMMAND=""
 
-# Writes the command, and a line for each function call, into the file that marks the
-# timeout. Runs in the TERM trap of the test, which can have mocked every command.
+# Runs in the TERM trap of the test.
 function bashunit::runner::note_stopped_command() {
-  local file=${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-} i
-  if [ ! -f "$file" ] || [ -s "$file" ]; then
-    return 0
+  local file=${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-}
+  if [ -f "$file" ] && [ ! -s "$file" ]; then
+    bashunit::runner::write_stopped_command "$file"
   fi
+}
+
+# Runs in the ERR trap of the test, and notes the command that ends it. A failure in a subshell
+# ends that one only, and nothing ends the test without errexit.
+function bashunit::runner::note_failure() {
+  case "$-" in *e*) ;; *) return 0 ;; esac
+  if [ "$BASH_SUBSHELL" = "$_BASHUNIT_STATE_TEST_DEPTH" ] && [ -n "$_BASHUNIT_STATE_FAILURE_MARKER" ]; then
+    _BASHUNIT_RUNNER_STOPPED_COMMAND=$_BASHUNIT_FAILED
+    bashunit::runner::write_stopped_command "$_BASHUNIT_STATE_FAILURE_MARKER.command"
+  fi
+}
+
+# Writes the command, and a line for each function call, into a file. Called by a trap of the
+# test, which can have mocked every command.
+# Arguments: $1 - the file
+function bashunit::runner::write_stopped_command() {
   # On Bash 3, the search for the end of the line takes long in a long text.
-  local command=${_BASHUNIT_RUNNER_STOPPED_COMMAND:0:400}
+  local command=${_BASHUNIT_RUNNER_STOPPED_COMMAND:0:400} i
   {
     builtin printf '%s\n' "${command%%$'\n'*}"
-    for ((i = 1; i < ${#FUNCNAME[@]}; i++)); do
+    for ((i = 2; i < ${#FUNCNAME[@]}; i++)); do
       builtin printf '%s %s %s\n' "${BASH_LINENO[i - 1]}" "${FUNCNAME[i]}" "${BASH_SOURCE[i]}"
     done
-  } >"$file"
+  } 2>/dev/null >|"$1" || true
 }
 
 _BASHUNIT_RUNNER_STOPPED_COMMAND_OUT=""
 _BASHUNIT_RUNNER_STOPPED_LOCATION_OUT=""
 
-# Reads the file of note_stopped_command into the slots: the command, and the line of the
+# Reads the file of write_stopped_command into the slots: the command, and the line of the
 # test or of a function that it called.
-# Arguments: $1 - the file
+# Arguments: $1 - the file, $2 - "failed" for a command that failed: Bash 4 knows its line
 function bashunit::runner::read_stopped_command() {
   _BASHUNIT_RUNNER_STOPPED_COMMAND_OUT=""
   _BASHUNIT_RUNNER_STOPPED_LOCATION_OUT=""
-  local command="" own="" function="" function_file="" call="" line name file
+  local command="" own="" function="" function_file="" function_line="" call="" line name file
   {
     IFS= read -r command || return 0
+    [ "${2:-}" != failed ] || command=${command#* }
     while IFS=' ' read -r line name file; do
       case "$name" in
       bashunit::* | assert*)
@@ -45,7 +61,7 @@ function bashunit::runner::read_stopped_command() {
           call="$file:$line"
           break
         fi
-        function=$name function_file=$file
+        function=$name function_file=$file function_line=$line
         ;;
       esac
     done
@@ -69,8 +85,48 @@ function bashunit::runner::read_stopped_command() {
   esac
   if bashunit::runner::find_command_line "$function" "$function_file" "$command"; then
     _BASHUNIT_RUNNER_STOPPED_LOCATION_OUT="$function_file:$_BASHUNIT_RUNNER_COMMAND_LINE_OUT"
+  elif [ "${2:-}" = failed ] && [ "${BASH_VERSINFO[0]}" -ge 4 ]; then
+    _BASHUNIT_RUNNER_STOPPED_LOCATION_OUT="$function_file:$function_line"
   else
     _BASHUNIT_RUNNER_STOPPED_LOCATION_OUT=$call
+  fi
+}
+
+# The same for a command that failed, with the number of commands in its pipeline in front.
+# Bash does not name a pipeline or the call of a function that returned the status, but their
+# line, so that line is shown. For an assertion of the project, it is the line of the test, as
+# for those of bashunit.
+# Arguments: $1 - the file
+function bashunit::runner::read_failed_command() {
+  _BASHUNIT_RUNNER_STOPPED_COMMAND_OUT=""
+  _BASHUNIT_RUNNER_STOPPED_LOCATION_OUT=""
+  local commands="" command="" line="" name="" file="" needed_version=0
+  {
+    IFS=' ' read -r commands command || return 0
+    IFS=' ' read -r line name file || return 0
+    case "$commands $command" in
+    '1 return' | '1 return '* | '0 return' | '0 return '*)
+      # An older Bash has forgotten the line by then, but not where the other functions are called.
+      needed_version=404
+      while [ "$name" != "${name#assert}" ]; do
+        needed_version=300
+        IFS=' ' read -r line name file || return 0
+      done
+      ;;
+    '0 '* | '1 '*) ;;
+    *) needed_version=500 ;;
+    esac
+  } <"$1"
+
+  # The test itself returned it.
+  [ "$name" != bashunit::runner::execute_test_body ] || return 0
+  if [ "$needed_version" -eq 0 ]; then
+    bashunit::runner::read_stopped_command "$1" failed
+  elif [ "$((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))" -ge "$needed_version" ]; then
+    bashunit::runner::source_line_to_slot "$file:$line"
+    bashunit::str::cut_to_slot "$_BASHUNIT_RUNNER_SOURCE_LINE_OUT" 80
+    _BASHUNIT_RUNNER_STOPPED_COMMAND_OUT=$_BASHUNIT_STR_CUT_OUT
+    _BASHUNIT_RUNNER_STOPPED_LOCATION_OUT="$file:$line"
   fi
 }
 

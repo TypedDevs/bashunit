@@ -15,6 +15,21 @@ function run_bashunit() {
   ./bashunit --env "$TEST_ENV_FILE" "$@"
 }
 
+# Whether a test can reach GitHub. CI sets BASHUNIT_NO_NETWORK.
+function has_internet_connection() {
+  if [ "${BASHUNIT_NO_NETWORK:-}" = "true" ]; then
+    return 1
+  fi
+
+  if command -v curl >/dev/null 2>&1; then
+    curl -sfI https://github.com >/dev/null 2>&1 && return 0
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q --spider https://github.com && return 0
+  fi
+
+  ping -c 1 -W 3 google.com &>/dev/null
+}
+
 # Runs a command and writes the CPU seconds that it took into CPU_SECONDS. For time
 # limits: in a parallel run of the whole suite, a test mostly waits for its turn, so
 # the time on the clock says little about its speed.

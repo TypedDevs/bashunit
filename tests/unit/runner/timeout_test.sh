@@ -91,6 +91,103 @@ function test_a_command_with_an_unknown_line_gets_the_line_of_the_call() {
   assert_same "sleep 9 at " "$STOPPED"
 }
 
+# Arguments: $@ - lines that note_failure wrote
+function _read_failed() {
+  printf '%s\n' "$@" >"$FILE.note"
+  bashunit::runner::read_failed_command "$FILE.note"
+  FAILED="$_BASHUNIT_RUNNER_STOPPED_COMMAND_OUT at $_BASHUNIT_RUNNER_STOPPED_LOCATION_OUT"
+}
+
+function test_a_failed_command_is_named_with_its_line() {
+  _write_code
+  # shellcheck source=/dev/null
+  source "$FILE"
+
+  _read_failed '1 sleep 3' "8 stopped_indented $FILE" '3 test_failed a_test.sh'
+  assert_same "sleep 3 at $FILE:9" "$FAILED"
+
+  # The function has this command twice, and only Bash 4 knows which one it was.
+  _read_failed '1 sleep 5' "16 stopped_indented $FILE" '3 test_failed a_test.sh'
+  if [ "${BASH_VERSINFO[0]}" -ge 4 ]; then
+    assert_same "sleep 5 at $FILE:16" "$FAILED"
+  else
+    assert_same "sleep 5 at a_test.sh:3" "$FAILED"
+  fi
+}
+
+function test_a_function_that_returned_a_status_is_named_with_its_call() {
+  _write_code
+
+  local call="sleep 3 # { at $FILE:9"
+  # An older Bash has forgotten the line of the call by then.
+  if [ "$((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))" -lt 404 ]; then
+    call=" at "
+  fi
+
+  _read_failed '1 return 2' "9 stopped_indented $FILE" '3 test_failed a_test.sh'
+  assert_same "$call" "$FAILED"
+
+  _read_failed '1 return' "9 stopped_indented $FILE" '3 test_failed a_test.sh'
+  assert_same "$call" "$FAILED"
+}
+
+function test_an_assertion_of_the_project_is_named_with_its_call_in_the_test() {
+  _write_code
+
+  _read_failed '1 return 1' '3 assert_output ./helper.sh' '5 assert_success ./helper.sh' "9 test_failed $FILE" \
+    '3 bashunit::runner::execute_test_body src/exec.sh'
+  assert_same "sleep 3 # { at $FILE:9" "$FAILED"
+}
+
+function test_a_failed_command_with_the_word_return_is_named_itself() {
+  _write_code
+  # shellcheck source=/dev/null
+  source "$FILE"
+
+  _read_failed '1 curl --silent " return 1"' "13 stopped_indented $FILE" '3 test_failed a_test.sh'
+  assert_same "curl --silent \" return 1\" at $FILE:13" "$FAILED"
+}
+
+function test_no_command_is_named_when_the_test_returned_the_status() {
+  _read_failed '1 return 3' '3 bashunit::runner::execute_test_body src/exec.sh' '5 main bashunit'
+  assert_same " at " "$FAILED"
+
+  _read_failed
+  assert_same " at " "$FAILED"
+}
+
+function test_a_failure_in_a_subshell_is_not_noted() {
+  local _BASHUNIT_STATE_FAILURE_MARKER=$FILE _BASHUNIT_STATE_TEST_DEPTH=$BASH_SUBSHELL
+  local _BASHUNIT_FAILED="1 sleep 1"
+
+  set -e
+  (bashunit::runner::note_failure)
+  assert_file_not_exists "$FILE.command"
+
+  bashunit::runner::note_failure
+  assert_file_contains "$FILE.command" "sleep 1"
+}
+
+function test_a_failure_without_errexit_is_not_noted() {
+  local _BASHUNIT_STATE_FAILURE_MARKER=$FILE _BASHUNIT_STATE_TEST_DEPTH=$BASH_SUBSHELL
+
+  set +e
+  bashunit::runner::note_failure
+
+  assert_file_not_exists "$FILE.command"
+}
+
+function test_a_pipeline_is_named_with_its_line() {
+  _write_code
+
+  _read_failed '2 cat' "9 stopped_indented $FILE" '3 test_failed a_test.sh'
+  if [ "${BASH_VERSINFO[0]}" -ge 5 ]; then
+    assert_same "sleep 3 # { at $FILE:9" "$FAILED"
+  else
+    assert_same " at " "$FAILED"
+  fi
+}
+
 function test_nothing_is_named_when_only_bashunit_was_running() {
   _read_stopped 'cat x' '1 bashunit::runner::run_tear_down src/hooks.sh' '3 bashunit::runner::run src/exec.sh'
   assert_same " at " "$STOPPED"

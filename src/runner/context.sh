@@ -44,6 +44,25 @@ function bashunit::runner::set_reliable_pipefail() {
   fi
 }
 
+# Applies the shell mode of a test: strict, errexit when its file asks for it, or neither.
+# Bash does not tell which command ended a test, so a trap notes it.
+function bashunit::runner::set_shell_mode() {
+  set +euo pipefail
+  if bashunit::env::is_strict_mode_enabled; then
+    set -u
+    bashunit::runner::set_reliable_pipefail
+  elif [ "$_BASHUNIT_PROVIDER_MAP_ERREXIT" != true ]; then
+    return 0
+  fi
+  # The file can have set such a trap itself. The first words of this one still see the command,
+  # and up to Bash 5.0, a second line would count for the line of the command.
+  if [ -z "$_BASHUNIT_RUNNER_FILE_ERR_TRAP" ]; then
+    set -E
+    trap 'for _BASHUNIT_FAILED in "${#PIPESTATUS[@]} $BASH_COMMAND"; do break; done; bashunit::runner::note_failure' ERR
+  fi
+  set -e
+}
+
 # Caches BASHUNIT_COVERAGE into _BASHUNIT_COVERAGE_ON ("1"|"0") so hot-path checks
 # avoid a function dispatch per call. Call once after arg parsing; tests that
 # toggle BASHUNIT_COVERAGE mid-run must call this again to refresh.

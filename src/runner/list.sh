@@ -14,11 +14,6 @@
 _BASHUNIT_LIST_JSON_ITEMS=""
 _BASHUNIT_LIST_COUNT=0
 
-function bashunit::runner::list_reset() {
-  _BASHUNIT_LIST_JSON_ITEMS=""
-  _BASHUNIT_LIST_COUNT=0
-}
-
 _BASHUNIT_LIST_INCOMPLETE=false
 
 # Arguments: $1 - a test file that cannot be loaded, $2 - the error

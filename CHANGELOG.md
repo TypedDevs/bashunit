@@ -36,6 +36,8 @@ These problems were already there, but the run could end with exit code 0.
 - On Bash 3.0, tests with `::1::` in their name run. They were left out without a message (#1567)
 - With `--output tap`, a test that fails after `bashunit::skip` is `not ok`. It was `ok` with `# SKIP`, so a TAP reader took it for a skipped test (#1581)
 - `--output tap` ends with exit code 1 when no test ran, and with `--fail-on-flaky` when a test was flaky, like the other formats. It ended with 0 (#1581)
+- On Bash 3.2, which macOS has, and on Bash 4.0 to 4.3, a hook fails at a command substitution that fails, for example `TOKEN=$(get_token)`. It went on without the value and passed (#1587)
+- `assert_not_contains`, `assert_string_not_starts_with` and `assert_string_not_ends_with` see a newline at the end of the value when the text to exclude ends with one, for example `assert_not_contains $'\n' $'text\n'`. They passed, and `assert_contains` did not find such a text (#1587)
 
 #### Failures that parallel runs hid
 
@@ -54,6 +56,7 @@ These problems were already there, but the run could end with exit code 0.
 - A test file that several paths name runs once, for example with `tests tests/a_test.sh`. It ran once per path, so the totals can be lower (#1568)
 - `--filter` with `path::name` or `path:line` runs the tests that match both. The part behind the path had no effect (#1568)
 - `--rerun-failed` with paths replays only the failures in these paths, or runs all their tests when none failed there. It ignored the paths and replayed every failure (#1568)
+- With `--strict`, an `ERR` trap that a test sets also runs for commands in functions and in `$(...)`, as with `set -E`. Up to Bash 4.0, a test that uses `set +e` finds 0 in `PIPESTATUS` after a command that fails (#1587)
 - On macOS with Bash 3.2, the snapshot of a test with an accent in its name gets the same file name as on other systems, with `_` for the accent. Record it again, or rename the file (#1577)
 
 ### Added
@@ -67,12 +70,15 @@ These problems were already there, but the run could end with exit code 0.
 - JSON reports include the run outcome and the failing assertion's location. Invalid arguments are reported as JSON too (#1491)
 - The JUnit, JSON and TAP reports say why a test was skipped, or what is left to do in one with `bashunit::todo` (#1581)
 - A `bashunit` hook for the [pre-commit](https://bashunit.com/installation#pre-commit) framework blocks a commit when a test fails (#1467)
+- A skip in `set_up` skips the test, and one in `set_up_before_script` all tests of the file, for example `bashunit::skip_unless_command docker`. The first failed the test, and the second stopped the whole run or had no effect. A benchmark file can be skipped like this too (#1587)
+- The line `# bashunit: errexit` at the top of a test file ends each of its tests and hooks at the first command or assertion that fails, as with `set -e`. Unlike `--strict`, it is for one file, and it allows unset variables (#1587)
 
 ### Changed
 
 - `--parallel` works on every Linux, such as Amazon Linux, Fedora, RHEL, openSUSE and NixOS. Without `apt` or `apk` on the system, the tests ran one after another (#1573)
 - A shell error says what went wrong and where, and the summary shows that line of code, for example `kubectl: command not found` at `src/deploy.sh:14`. It named the line of the test function and showed the assertions of the test instead (#1565)
 - A test that runs into its timeout shows the last command it started, the line, and what it printed until then, also its failed assertions. Only the timeout itself was reported (#1575)
+- With `--strict`, a test that a failing command ended names that command and its line, for example `The command 'grep -q ready app.log' failed with exit code 1`. It said that the last command failed, at the first line of the test (#1587)
 - A failing row of a data provider shows its values like a passing one, for example `✗ Failed: Adds ('2', '2', '5')`. So does a row with an error, and one that is skipped, incomplete or risky. Values are cut after 40 characters or the first line, also in passing rows (#1570)
 - The reports name each row of a data provider, for example `Adds ('2', '2', '5')`. All rows had the same name, and GitLab only shows the first of several tests with one name (#1581)
 - `assert_contains`, `bashunit::fail` and others print a text with several lines as it is, below its label. `assert_contains` cut it to its first line, and a word diff below marked almost everything as different (#1570)
@@ -102,6 +108,8 @@ These problems were already there, but the run could end with exit code 0.
 
 - `assert_less_than`, `assert_greater_than` and their `_or_equal_` forms compare decimals and reject non-numeric values with one usage error. `assert_array_length` and `assert_line_count` do the same for non-numeric expected values (#1473)
 - A test can mock `read` without hanging the run, for example in a file with a `tear_down` (#1555)
+- A failed spy or snapshot assertion skips the assertions behind it, like every other assertion, and none of them runs behind a failed one. So a test that already failed no longer records a snapshot (#1587)
+- A failed spy assertion in a helper function shows the name of the test. It showed the name of the function (#1587)
 - Doubles of similar names, such as the command `docker-compose` and a function `docker_compose`, are independent. They shared their recorded calls and their original (#1577)
 - On the Bash 3.2 that macOS ships, a name with an accent can be mocked and spied (#1577)
 
@@ -109,6 +117,8 @@ These problems were already there, but the run could end with exit code 0.
 
 - A passing test that sets its own `EXIT` trap, also through a function that it calls, runs `tear_down` and counts as passed. It counted as risky, as did a passing test whose `tear_down` calls `exit` (#1553)
 - A passing test no longer fails in a sequential run because it prints `killed`, `segmentation fault` or `cannot allocate memory`, or in a parallel run because a background process that it leaves behind prints something late (#1552)
+- On macOS, `bashunit::temp_dir` and `bashunit::temp_file` return a path without `//`, which is the same as `$PWD` after a `cd` (#1587)
+- A script that a test starts with Bash in POSIX mode no longer prints `error importing function definition for 'bashunit::check_os::nproc'` and four similar lines (#1587)
 - A test can set `PATH` to see what its code does without a command. Such a test ended with `base64: command not found` when it failed, was skipped or set its own title (#1581)
 - A killed test no longer leaves its temporary files behind (#1553)
 - On Bash 5.2 and newer, `tear_down` no longer runs again for every process that a test stops right after starting it (#1561)
@@ -118,6 +128,13 @@ These problems were already there, but the run could end with exit code 0.
 
 - The message of a failed hook is shown when it does not end with a newline, for example from `printf`. Only `Hook 'set_up' failed with exit code 1` was left of it (#1565)
 - What `set_up` or `tear_down` prints before it calls `exit` is shown as the reason of the failure. It was lost, and a failure in `set_up` pointed to a file that cannot be sourced (#1575)
+- On Bash 3.2, a hook can handle a function that fails in a command substitution, as in `version=$(get_version) || version=none`. `version` stayed empty (#1587)
+- Before Bash 4.4, a command that fails in `<(...)` no longer disturbs the hook around it, for example `done < <(grep x file)` without a match. In `set_up_before_script`, the rest of the run started a second time, and `tear_down` failed (#1587)
+- A hook ends when a function that it calls fails. It was reported as failed, but its other commands still ran (#1587)
+- On Bash 4.4 and newer, a file hook that uses `set -e` and fails no longer stops the run. Only its file fails (#1587)
+- On Bash 3, `bashunit::skip_if` and `bashunit::skip_unless` no longer fail a hook when their condition is false (#1587)
+- A test with `# @skip` runs neither `tear_down` nor its data provider, and counts once. A provider that failed also failed the test (#1587)
+- A skip or `bashunit::todo` in a helper function shows the name of the test. It showed the name of the function (#1587)
 - Ctrl-C, SIGTERM and SIGHUP during a file hook stop the run, after the file's `tear_down_after_script`. The hook only failed, and the next file started (#1551)
 - After such a signal, a command that fails in `tear_down_after_script` ends the hook, as in a normal run. The hook went on, so a failed `cd` followed by `rm` could delete files in the wrong folder. With `--watch`, every hook but `tear_down` went on like this (#1551)
 - A signal while `tear_down_after_script` runs lets it finish before the run stops (#1551)

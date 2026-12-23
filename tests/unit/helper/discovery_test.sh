@@ -232,6 +232,21 @@ function test_find_total_tests_simple_file() {
   assert_same "2" "$(helpers_test::find_total_in_subshell "" "$file")"
 }
 
+function test_find_total_tests_counts_a_skipped_test_once() {
+  local file
+  file="$(bashunit::temp_file)"
+  cat >"$file" <<'EOF'
+function provide_three() { echo 1; echo 2; echo 3; }
+# @skip not now
+# @data_provider provide_three
+function test_skipped_with_rows() { :; }
+# @data_provider provide_three
+function test_with_rows() { :; }
+EOF
+
+  assert_same "4" "$(helpers_test::find_total_in_subshell "" "$file")"
+}
+
 function test_find_total_tests_simple_file_bash() {
   local file
   file="$(bashunit::current_dir)/../fixtures/find_total_tests/simple_fixture.bash"

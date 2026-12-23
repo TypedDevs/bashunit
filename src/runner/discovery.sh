@@ -260,6 +260,7 @@ function bashunit::runner::begin_test_file() {
   local test_file=$1
 
   unset BASHUNIT_CURRENT_TEST_ID
+  _BASHUNIT_TEST_LOCATION_FN=""
   bashunit::helper::generate_id "${test_file}"
   export BASHUNIT_CURRENT_SCRIPT_ID="$_BASHUNIT_HELPER_ID_OUT"
   scripts_ids[scripts_ids_count]="${BASHUNIT_CURRENT_SCRIPT_ID}"

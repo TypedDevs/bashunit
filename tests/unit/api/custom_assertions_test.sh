@@ -127,14 +127,6 @@ function test_assertion_failed_uses_the_optional_label_over_the_test_name() {
     "Assertion failed uses the optional label" "$_BASHUNIT_ASSERT_INNER_OUTPUT_OUT"
 }
 
-function test_helper_find_test_function_name_finds_test() {
-  # Test that bashunit::helper::find_test_function_name correctly finds the test function
-  local found_name
-  found_name="$(bashunit::helper::find_test_function_name)"
-
-  assert_same "test_helper_find_test_function_name_finds_test" "$found_name"
-}
-
 function test_helper_find_test_function_name_to_slot_finds_test() {
   bashunit::helper::find_test_function_name_to_slot
 
@@ -165,9 +157,9 @@ function test_assert_label_to_slot_derives_from_test_name() {
 }
 
 function test_helper_find_test_function_name_from_nested_function() {
-  # Test that bashunit::helper::find_test_function_name works from nested functions
   _inner_function() {
-    bashunit::helper::find_test_function_name
+    bashunit::helper::find_test_function_name_to_slot
+    echo "$_BASHUNIT_HELPER_TESTFN_OUT"
   }
 
   local found_name
@@ -179,7 +171,8 @@ function test_helper_find_test_function_name_from_nested_function() {
 function test_helper_find_test_function_name_detects_camelcase_frame() {
   # A camelCase frame (testXxx) must be detected, not just snake_case (test_xxx)
   testCamelCaseInner() {
-    bashunit::helper::find_test_function_name
+    bashunit::helper::find_test_function_name_to_slot
+    echo "$_BASHUNIT_HELPER_TESTFN_OUT"
   }
 
   local found_name
@@ -191,7 +184,8 @@ function test_helper_find_test_function_name_detects_camelcase_frame() {
 function test_helper_find_test_function_name_from_deeply_nested() {
   # Test from deeply nested functions
   _level3() {
-    bashunit::helper::find_test_function_name
+    bashunit::helper::find_test_function_name_to_slot
+    echo "$_BASHUNIT_HELPER_TESTFN_OUT"
   }
 
   _level2() {

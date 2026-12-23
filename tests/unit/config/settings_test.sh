@@ -155,39 +155,6 @@ function provide_test_timeout_enabled() {
   bashunit::data_set "5" "enabled"
 }
 
-function test_test_timeout_secs_returns_the_configured_value() {
-  local original="${BASHUNIT_TEST_TIMEOUT:-0}"
-  export BASHUNIT_TEST_TIMEOUT="7"
-
-  local result
-  result=$(bashunit::env::test_timeout_secs)
-
-  export BASHUNIT_TEST_TIMEOUT="$original"
-  assert_equals "7" "$result"
-}
-
-function test_retry_count_returns_the_configured_value() {
-  local original="${BASHUNIT_RETRY:-0}"
-  export BASHUNIT_RETRY="3"
-
-  local result
-  result=$(bashunit::env::retry_count)
-
-  export BASHUNIT_RETRY="$original"
-  assert_equals "3" "$result"
-}
-
-function test_retry_count_treats_non_numeric_as_zero() {
-  local original="${BASHUNIT_RETRY:-0}"
-  export BASHUNIT_RETRY="abc"
-
-  local result
-  result=$(bashunit::env::retry_count)
-
-  export BASHUNIT_RETRY="$original"
-  assert_equals "0" "$result"
-}
-
 function test_resolve_retry_count_writes_configured_value_to_global() {
   local original="${BASHUNIT_RETRY:-0}"
   export BASHUNIT_RETRY="3"
@@ -280,20 +247,6 @@ function machine_output_formats_provider() {
   echo "junit 0"
   echo "text 1"
   echo "'' 1"
-}
-
-function test_active_internet_connection_returns_failure_when_no_network() {
-  local original="${BASHUNIT_NO_NETWORK:-}"
-  export BASHUNIT_NO_NETWORK="true"
-
-  if bashunit::env::active_internet_connection; then
-    export BASHUNIT_NO_NETWORK="$original"
-    bashunit::fail "Expected active_internet_connection to fail when BASHUNIT_NO_NETWORK=true"
-    return
-  fi
-
-  export BASHUNIT_NO_NETWORK="$original"
-  assert_successful_code 0
 }
 
 function test_find_terminal_width_returns_a_number() {

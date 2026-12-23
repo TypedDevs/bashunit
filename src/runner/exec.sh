@@ -255,9 +255,9 @@ function bashunit::runner::call_test_functions() {
       break
     fi
 
-    # No data provider found: run once without forking to capture provider output.
+    # No data provider needed: run once without forking to capture provider output.
     bashunit::helper::provider_for_function "$fn_name"
-    if [ -z "$_BASHUNIT_PROVIDER_FN_OUT" ]; then
+    if [ -z "$_BASHUNIT_PROVIDER_FN_OUT" ] || bashunit::runner::is_skipped "$fn_name"; then
       _test_ordinal=$((_test_ordinal + 1))
       _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
       bashunit::runner::dispatch_test "$in_workers" "$script" "$fn_name"
@@ -342,6 +342,19 @@ function bashunit::runner::call_test_functions() {
   fi
 }
 
+_BASHUNIT_RUNNER_SKIP_REASON_OUT=""
+
+# Whether a test is skipped before it runs: by its annotation, or by the hook of its file.
+# Writes the reason into the slot.
+# Arguments: $1 - the test function
+function bashunit::runner::is_skipped() {
+  bashunit::helper::annotations_for_function "$1"
+  _BASHUNIT_RUNNER_SKIP_REASON_OUT=$_BASHUNIT_ANNOT_REASON_OUT
+  [ "$_BASHUNIT_ANNOT_SKIP_OUT" != true ] || return 0
+  _BASHUNIT_RUNNER_SKIP_REASON_OUT=$_BASHUNIT_HOOK_SKIP_REASON
+  [ "$_BASHUNIT_FILE_SKIPPED" = true ]
+}
+
 _BASHUNIT_RUNNER_EXEC_OUT=""
 _BASHUNIT_RUNNER_ACTIVE_TEST_PID=""
 _BASHUNIT_RUNNER_ACTIVE_TEST_KIND=tree
@@ -383,6 +396,7 @@ function bashunit::runner::execute_test_body() {
   _BASHUNIT_RUNNER_CLEANING_UP=false
   _BASHUNIT_RUNNER_TEAR_DOWN_STARTED=false
   _BASHUNIT_RUNNER_RESULT_WRITTEN=false
+  _BASHUNIT_SETUP_COMPLETED=not_started
   _BASHUNIT_STATE_TEST_DEPTH=$BASH_SUBSHELL
   bashunit::state::expect_subshells "$_BASHUNIT_STATE_FAILURE_MARKER.subshells"
   bashunit::env::own_exit_trap
@@ -420,11 +434,10 @@ function bashunit::runner::execute_test_body() {
   # the reports by the same path bashunit::skip uses, and not even set_up runs.
   # It must precede _BASHUNIT_SETUP_COMPLETED=false: cleanup_on_exit reads that
   # flag as "the subshell died inside set_up" and would report a hook failure.
-  bashunit::helper::annotations_for_function "$fn_name"
-  if [ "$_BASHUNIT_ANNOT_SKIP_OUT" = true ]; then
+  # The same goes for a file that set_up_before_script skipped.
+  if bashunit::runner::is_skipped "$fn_name"; then
     bashunit::helper::normalize_test_function_name_to_slot "$fn_name"
-    bashunit::skip::__mark_with_label \
-      "$_BASHUNIT_HELPER_NORMALIZED_OUT" "$_BASHUNIT_ANNOT_REASON_OUT"
+    bashunit::skip::__mark_with_label "$_BASHUNIT_HELPER_NORMALIZED_OUT" "$_BASHUNIT_RUNNER_SKIP_REASON_OUT"
     exit 0
   fi
 
@@ -439,17 +452,11 @@ function bashunit::runner::execute_test_body() {
   bashunit::runner::run_set_up "$test_file"
   setup_exit_code=$?
   _BASHUNIT_SETUP_COMPLETED=true
-  if [ $setup_exit_code -ne 0 ]; then
+  if [ $setup_exit_code -ne 0 ] || [ "$_BASHUNIT_ASSERTIONS_SKIPPED" -gt 0 ]; then
     bashunit::runner::end_test "$setup_exit_code"
   fi
 
-  # Apply shell mode setting for test execution
-  if bashunit::env::is_strict_mode_enabled; then
-    set -eu
-    bashunit::runner::set_reliable_pipefail
-  else
-    set +euo pipefail
-  fi
+  bashunit::runner::set_shell_mode
 
   # 2>&1: Redirects the std-error (FD 2) to the std-output (FD 1).
   # points to the original std-output.
@@ -1257,7 +1264,17 @@ function bashunit::runner::report_test_error() {
     location=$_BASHUNIT_RUNNER_STOPPED_LOCATION_OUT
   fi
   if [ -z "$error_message" ]; then
-    error_message="The last command of the test failed with exit code $test_exit_code"
+    local failed_command=""
+    if [ -s "$_BASHUNIT_STATE_FAILURE_MARKER.command" ]; then
+      bashunit::runner::read_failed_command "$_BASHUNIT_STATE_FAILURE_MARKER.command"
+      failed_command=$_BASHUNIT_RUNNER_STOPPED_COMMAND_OUT
+      location=$_BASHUNIT_RUNNER_STOPPED_LOCATION_OUT
+    fi
+    if [ -n "$failed_command" ]; then
+      error_message="The command '$failed_command' failed with exit code $test_exit_code"
+    else
+      error_message="The last command of the test failed with exit code $test_exit_code"
+    fi
   fi
   error_message="$error_message${repeat_note:+ $repeat_note}"
 

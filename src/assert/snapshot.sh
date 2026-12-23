@@ -284,9 +284,14 @@ function bashunit::snapshot::assert() {
     printf '%s\n' "$snapshot_file" >>"${SNAPSHOT_USED_OUTPUT_PATH:-/dev/null}" 2>/dev/null || true
   fi
 
+  bashunit::assert::should_skip && return 0
+
   if [ ! -f "$snapshot_file" ]; then
     if ! bashunit::env::is_snapshot_create_enabled; then
-      bashunit::snapshot::fail_missing "$snapshot_file" "$test_fn"
+      # The path is derived from the names of the file and the function, so a reader
+      # cannot tell otherwise which file to commit.
+      bashunit::assert::fail_with "" "$snapshot_file" \
+        "to exist; record it with a run without" "--no-snapshot-create"
       return
     fi
     bashunit::snapshot::initialize "$snapshot_file" "$actual"
@@ -298,20 +303,6 @@ function bashunit::snapshot::assert() {
   fi
 
   bashunit::snapshot::compare "$actual" "$snapshot_file" "$test_fn"
-}
-
-# Fails because the snapshot has to exist already (--no-snapshot-create). The
-# resolved path goes in the message: it is derived from the test file and
-# function name, so a reader cannot otherwise tell which file to commit.
-function bashunit::snapshot::fail_missing() {
-  local path="$1"
-  local func_name="$2"
-  local label
-  label=$(bashunit::helper::normalize_test_function_name "$func_name")
-
-  bashunit::state::add_assertions_failed
-  bashunit::console_results::print_failed_test "$label" "$path" \
-    "to exist; record it with a run without" "--no-snapshot-create"
 }
 
 function bashunit::snapshot::match_with_placeholder() {
@@ -469,7 +460,9 @@ function bashunit::snapshot::compare() {
   esac
 
   local label=$(bashunit::helper::normalize_test_function_name "$func_name")
+  # Not mark_failed: a bashunit::assert_once would replace the difference by its label.
   bashunit::state::add_assertions_failed
+  bashunit::state::mark_assertion_failed_in_test
   bashunit::console_results::print_failed_snapshot_test "$label" "$snapshot_path" "$actual"
   return 1
 }

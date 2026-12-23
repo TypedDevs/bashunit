@@ -6,7 +6,9 @@
 # directory or redirect this user's files. TMPDIR can be shared as well, and
 # older versions leave a "bashunit" there that the umask may have opened to others.
 function bashunit::env::default_temp_root() {
-  _BASHUNIT_ENV_TEMP_ROOT_OUT="${TMPDIR:-/tmp}/bashunit-${EUID:-0}"
+  _BASHUNIT_ENV_TEMP_ROOT_OUT=${TMPDIR:-/tmp}
+  # On macOS it ends with a slash.
+  _BASHUNIT_ENV_TEMP_ROOT_OUT="${_BASHUNIT_ENV_TEMP_ROOT_OUT%/}/bashunit-${EUID:-0}"
   # A hook can change the folder, and a relative path would lead elsewhere then.
   case "$_BASHUNIT_ENV_TEMP_ROOT_OUT" in
   /* | [A-Za-z]:*) ;;

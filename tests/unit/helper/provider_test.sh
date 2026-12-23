@@ -2,6 +2,14 @@
 # shellcheck disable=SC2317
 # shellcheck disable=SC2329
 
+# Arguments: $1 - a function of this file, which has a data provider
+function provider_data_for() {
+  bashunit::helper::build_provider_map "${BASH_SOURCE[0]}"
+  bashunit::helper::provider_for_function "$1"
+  [ -z "$_BASHUNIT_PROVIDER_FN_OUT" ] ||
+    bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT"
+}
+
 function fake_provider_data_string() {
   echo "data_provided"
 }
@@ -14,7 +22,7 @@ function test_get_provider_data() {
   }
 
   assert_same "data_provided" \
-    "$(bashunit::helper::get_provider_data "fake_function_get_provider_data" "${BASH_SOURCE[0]}")"
+    "$(provider_data_for "fake_function_get_provider_data")"
 }
 
 function fake_provider_data_array() {
@@ -32,7 +40,7 @@ function test_get_provider_data_array() {
 
   assert_same \
     "one two three ''" \
-    "$(bashunit::helper::get_provider_data "fake_function_get_provider_data_array" "${BASH_SOURCE[0]}")"
+    "$(provider_data_for "fake_function_get_provider_data_array")"
 }
 
 function test_get_provider_data_should_returns_empty_when_not_exists_provider_function() {
@@ -43,7 +51,7 @@ function test_get_provider_data_should_returns_empty_when_not_exists_provider_fu
   }
 
   assert_same "" \
-    "$(bashunit::helper::get_provider_data "fake_function_get_not_existing_provider_data" "${BASH_SOURCE[0]}")"
+    "$(provider_data_for "fake_function_get_not_existing_provider_data")"
 }
 
 FIXTURE_PROVIDER_MAP="$(dirname "${BASH_SOURCE[0]}")/../fixtures/provider_map/sample_providers.sh"
@@ -100,6 +108,40 @@ function test_build_provider_map_flags_no_parallel_marker() {
 
   assert_same "true" "$_BASHUNIT_PROVIDER_MAP_NO_PARALLEL"
   rm -f "$file"
+}
+
+function test_build_provider_map_reads_the_errexit_line_of_each_file() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  printf '#!/usr/bin/env bash\n# bashunit: errexit\nfunction test_foo() { :; }\n' >"$dir/with"
+  printf '#!/usr/bin/env bash\nfunction test_foo() { :; }\n' >"$dir/without"
+
+  bashunit::helper::build_provider_map "$dir/with"
+  assert_same "true" "$_BASHUNIT_PROVIDER_MAP_ERREXIT"
+
+  bashunit::helper::build_provider_map "$dir/without"
+  assert_same "false" "$_BASHUNIT_PROVIDER_MAP_ERREXIT"
+}
+
+# @data_provider provide_directives
+function test_build_provider_map_reads_each_spelling_of_a_directive() {
+  local file
+  file="$(bashunit::temp_file)"
+  printf '#!/usr/bin/env bash\n%s\nfunction test_foo() { :; }\n' "$1" >"$file"
+
+  bashunit::helper::build_provider_map "$file"
+
+  assert_same "$2" "$_BASHUNIT_PROVIDER_MAP_ERREXIT $_BASHUNIT_PROVIDER_MAP_NO_PARALLEL"
+}
+
+function provide_directives() {
+  bashunit::data_set "# bashunit: errexit" "true false"
+  bashunit::data_set "#bashunit:errexit" "true false"
+  bashunit::data_set "# bashunit: errexit, no-parallel-tests" "true true"
+  bashunit::data_set "# bashunit: no-parallel-tests errexit" "true true"
+  bashunit::data_set "# bashunit: no-parallel-tests, they share a file" "false true"
+  bashunit::data_set "# bashunit: errexits" "false false"
+  bashunit::data_set "# bashunit: runs this without errexit" "false false"
 }
 
 function test_build_provider_map_no_parallel_marker_defaults_false() {

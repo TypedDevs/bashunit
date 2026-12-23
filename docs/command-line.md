@@ -1422,6 +1422,10 @@ By default, tests run in permissive mode which allows:
 
 With `--strict`, your tests run with bash strict mode enabled, catching
 potential issues like uninitialized variables and unchecked command failures.
+The error names the command that failed and its line.
+
+To stop at a failing command only, and only in one file, see
+[Stop a test at a failing command](/test-files#stop-a-test-at-a-failing-command).
 
 ::: code-group
 ```bash [Example]

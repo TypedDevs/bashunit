@@ -64,13 +64,8 @@ function _write_failing_hook_fixture() {
   echo "$dir/$name"
 }
 
-# An assertion that fails inside `set_up` runs with no `test_*` frame on the
-# call stack, so its label falls back to `FUNCNAME[$fallback_depth]` -- the
-# assertion function's own name. That makes the label sensitive to how many
-# frames sit between the assertion and the label resolver, so any helper
-# factored out of the assertion bodies has to compensate for the frame it adds.
-# Nothing else pins this: the `-a` standalone path sets a custom title, which
-# short-circuits the fallback entirely.
+# An assertion that fails inside `set_up` runs without a test function on the call stack, so
+# its label is the name of the assertion.
 function test_assertion_failing_in_a_hook_is_labelled_with_its_own_name() {
   local fixture
   fixture="$(_write_failing_hook_fixture \
@@ -86,14 +81,11 @@ function test_assertion_failing_in_a_hook_is_labelled_with_its_own_name() {
   assert_contains "expected-from-hook" "$output"
 }
 
-# Companion to the above for a multi-branch assertion: assert_arrays_equal used
-# to resolve its label through the echoing `bashunit::assert::label` wrapper,
-# whose extra frame made the fallback report the wrapper's own name
-# ("Bashunit::assert::label") instead of the assertion's.
-function test_array_assertion_failing_in_a_hook_is_labelled_with_its_own_name() {
+# These report their failure through more functions of bashunit than the others.
+# @data_provider provide_assertions_with_more_functions
+function test_other_assertions_failing_in_a_hook_are_labelled_with_their_own_name() {
   local fixture
-  fixture="$(_write_failing_hook_fixture \
-    'assert_arrays_equal "a" -- "b"' "array_label_fallback_test.sh")"
+  fixture="$(_write_failing_hook_fixture "$1" "label_test.sh")"
 
   local output
   local exit_code=0
@@ -101,6 +93,116 @@ function test_array_assertion_failing_in_a_hook_is_labelled_with_its_own_name() 
     "$fixture" 2>&1) || exit_code=$?
 
   assert_general_error "" "" "$exit_code"
-  assert_contains "Failed: Assert arrays equal" "$output"
-  assert_not_contains "Bashunit::assert::label" "$output"
+  assert_contains "Failed: $2" "$output"
+  assert_not_contains "Bashunit::" "$output"
+}
+
+function provide_assertions_with_more_functions() {
+  bashunit::data_set 'assert_arrays_equal "a" -- "b"' "Assert arrays equal"
+  bashunit::data_set 'assert_have_been_called_with no_spy "a"' "Assert have been called with"
+  bashunit::data_set 'assert_date_equals "no date" "2024-01-01"' "Assert date equals"
+}
+
+# Arguments: $1 - the hook that fails (or none), $2 - how
+function _run_hook_commands() {
+  LOG="$(bashunit::temp_file)" HOOK_STATUS=0
+  HOOK_OUTPUT=$(LOG="$LOG" FAILING_HOOK="$1" HOW="$2" NO_COLOR=1 run_bashunit --no-parallel --detailed \
+    "${3:-tests/acceptance/fixtures/test_bashunit_hook_commands.sh}" 2>&1) || HOOK_STATUS=$?
+}
+
+function test_a_hook_can_handle_a_failed_command_substitution() {
+  _run_hook_commands none none
+
+  assert_same 0 "$HOOK_STATUS"
+  assert_same "set_up_before_script: default, default, fallback, status 1
+set_up: default, default, fallback, status 1
+test
+tear_down: default, default, fallback, status 1
+tear_down_after_script: default, default, fallback, status 1" "$(cat "$LOG")"
+}
+
+# @data_provider provide_hooks_and_failures
+function test_a_hook_ends_at_the_command_that_fails() {
+  _run_hook_commands "$1" "$2"
+
+  assert_same 1 "$HOOK_STATUS"
+  assert_not_contains "went on" "$(cat "$LOG")"
+  assert_contains "$1: default, default, fallback, status 1" "$(cat "$LOG")"
+  assert_contains "Hook '$1' failed with exit code 3" "$HOOK_OUTPUT"
+}
+
+# @data_provider provide_hooks
+function test_a_hook_ends_at_a_failed_assertion_with_errexit() {
+  local fixture
+  fixture="$(bashunit::temp_dir)/errexit_test.sh"
+  { echo "# bashunit: errexit" && cat tests/acceptance/fixtures/test_bashunit_hook_commands.sh; } >"$fixture"
+
+  _run_hook_commands "$1" assertion "$fixture"
+
+  assert_same 1 "$HOOK_STATUS"
+  assert_not_contains "went on" "$(cat "$LOG")"
+  assert_contains "Failed: Assert same" "$HOOK_OUTPUT"
+}
+
+function test_a_hook_with_its_own_errexit_does_not_end_the_run() {
+  local dir hook output
+  dir="$(bashunit::temp_dir)"
+  for hook in set_up_before_script set_up tear_down tear_down_after_script; do
+    printf 'function %s() { set -euo pipefail; false; echo "%s"; }\nfunction test_%s() { assert_same 1 1; }\n' \
+      "$hook" "went on" "$hook" >"$dir/${hook}_test.sh"
+  done
+  echo 'function test_last() { assert_same 1 1; }' >"$dir/zz_test.sh"
+
+  output=$(NO_COLOR=1 run_bashunit --no-parallel --detailed "$dir" 2>&1) || true
+
+  assert_not_contains "went on" "$output"
+  assert_contains "✓ Passed: Last" "$output"
+  assert_contains "2 passed, 4 failed, 6 total" "$output"
+}
+
+function provide_hooks() {
+  bashunit::data_set set_up_before_script
+  bashunit::data_set set_up
+  bashunit::data_set tear_down
+  bashunit::data_set tear_down_after_script
+}
+
+# Such as "rm" behind a "cd" that failed. Bash 3.0 and 3.1 have no trap in subshells.
+# @data_provider provide_hooks
+function test_a_subshell_of_a_hook_ends_at_the_command_that_fails() {
+  bashunit::skip_if '((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 302))' "needs Bash 3.2"
+
+  _run_hook_commands "$1" subshell
+
+  assert_not_contains "behind the failure" "$(cat "$LOG")"
+}
+
+# Bash before 4.4 takes such a process for the shell of the hook, which then ran everything
+# behind the hook a second time.
+# @data_provider provide_processes
+function test_a_failed_process_substitution_does_not_end_a_hook() {
+  _run_hook_commands none "$1"
+
+  assert_same 0 "$HOOK_STATUS"
+  assert_same "set_up_before_script: read one
+set_up: read one
+test
+tear_down: read one
+tear_down_after_script: read one" "$(grep "read\|test$" "$LOG")"
+  assert_contains "1 passed, 1 total" "$HOOK_OUTPUT"
+}
+
+function provide_processes() {
+  bashunit::data_set processes
+  bashunit::data_set processes_without_programs
+}
+
+function provide_hooks_and_failures() {
+  local hook
+  for hook in set_up_before_script set_up tear_down tear_down_after_script; do
+    bashunit::data_set "$hook" substitution
+    bashunit::data_set "$hook" helper
+    bashunit::data_set "$hook" loop
+    bashunit::data_set "$hook" output
+  done
 }

@@ -109,34 +109,30 @@ function bashunit::date::to_epoch() {
   return 1
 }
 
-_BASHUNIT_DATE_EPOCH_OUT=""
+_BASHUNIT_DATE_EPOCHS_OUT=()
 
-# Resolve a date into _BASHUNIT_DATE_EPOCH_OUT, failing the assertion and
-# returning 1 for invalid input. Check status before arithmetic, since invalid
-# raw text can trigger shell errors or compare equal after coercion to zero.
-# All callers read the dedicated slot immediately, avoiding named-outvar
-# collisions with dynamically scoped locals.
-# Callers use || return 0 so an assertion failure does not also become a
-# non-zero test-function exit reported as a runtime error.
-function bashunit::date::_epoch_or_fail() {
-  local input=$1
-  local epoch
-  if epoch="$(bashunit::date::to_epoch "$input")"; then
-    _BASHUNIT_DATE_EPOCH_OUT=$epoch
-    return 0
-  fi
-  bashunit::assert::fail_with "" "${input}" "to be a valid date"
-  return 1
+# Resolves the dates into _BASHUNIT_DATE_EPOCHS_OUT, or fails the assertion at the first
+# invalid one: a calculation with it could print an error, or take it for a zero.
+function bashunit::date::_epochs_or_fail() {
+  local input epoch
+  _BASHUNIT_DATE_EPOCHS_OUT=()
+  for input in "$@"; do
+    if ! epoch="$(bashunit::date::to_epoch "$input")"; then
+      bashunit::assert::fail_with "" "$input" "to be a valid date"
+      return 1
+    fi
+    _BASHUNIT_DATE_EPOCHS_OUT[${#_BASHUNIT_DATE_EPOCHS_OUT[@]}]=$epoch
+  done
 }
 
 function assert_date_equals() {
   bashunit::assert::should_skip && return 0
 
-  local expected actual
-  bashunit::date::_epoch_or_fail "$1" || return 0
-  expected=$_BASHUNIT_DATE_EPOCH_OUT
-  bashunit::date::_epoch_or_fail "$2" || return 0
-  actual=$_BASHUNIT_DATE_EPOCH_OUT
+  if ! bashunit::date::_epochs_or_fail "$1" "$2"; then
+    bashunit::assert::status_of_failure
+    return
+  fi
+  local expected=${_BASHUNIT_DATE_EPOCHS_OUT[0]} actual=${_BASHUNIT_DATE_EPOCHS_OUT[1]}
 
   if [ "$actual" -ne "$expected" ]; then
     bashunit::assert::fail_with "" "${actual}" "to be equal to" "${expected}"
@@ -149,11 +145,11 @@ function assert_date_equals() {
 function assert_date_before() {
   bashunit::assert::should_skip && return 0
 
-  local expected actual
-  bashunit::date::_epoch_or_fail "$1" || return 0
-  expected=$_BASHUNIT_DATE_EPOCH_OUT
-  bashunit::date::_epoch_or_fail "$2" || return 0
-  actual=$_BASHUNIT_DATE_EPOCH_OUT
+  if ! bashunit::date::_epochs_or_fail "$1" "$2"; then
+    bashunit::assert::status_of_failure
+    return
+  fi
+  local expected=${_BASHUNIT_DATE_EPOCHS_OUT[0]} actual=${_BASHUNIT_DATE_EPOCHS_OUT[1]}
 
   if [ "$actual" -ge "$expected" ]; then
     bashunit::assert::fail_with "" "${actual}" "to be before" "${expected}"
@@ -166,11 +162,11 @@ function assert_date_before() {
 function assert_date_after() {
   bashunit::assert::should_skip && return 0
 
-  local expected actual
-  bashunit::date::_epoch_or_fail "$1" || return 0
-  expected=$_BASHUNIT_DATE_EPOCH_OUT
-  bashunit::date::_epoch_or_fail "$2" || return 0
-  actual=$_BASHUNIT_DATE_EPOCH_OUT
+  if ! bashunit::date::_epochs_or_fail "$1" "$2"; then
+    bashunit::assert::status_of_failure
+    return
+  fi
+  local expected=${_BASHUNIT_DATE_EPOCHS_OUT[0]} actual=${_BASHUNIT_DATE_EPOCHS_OUT[1]}
 
   if [ "$actual" -le "$expected" ]; then
     bashunit::assert::fail_with "" "${actual}" "to be after" "${expected}"
@@ -183,13 +179,11 @@ function assert_date_after() {
 function assert_date_within_range() {
   bashunit::assert::should_skip && return 0
 
-  local from to actual
-  bashunit::date::_epoch_or_fail "$1" || return 0
-  from=$_BASHUNIT_DATE_EPOCH_OUT
-  bashunit::date::_epoch_or_fail "$2" || return 0
-  to=$_BASHUNIT_DATE_EPOCH_OUT
-  bashunit::date::_epoch_or_fail "$3" || return 0
-  actual=$_BASHUNIT_DATE_EPOCH_OUT
+  if ! bashunit::date::_epochs_or_fail "$1" "$2" "$3"; then
+    bashunit::assert::status_of_failure
+    return
+  fi
+  local from=${_BASHUNIT_DATE_EPOCHS_OUT[0]} to=${_BASHUNIT_DATE_EPOCHS_OUT[1]} actual=${_BASHUNIT_DATE_EPOCHS_OUT[2]}
 
   if [ "$actual" -lt "$from" ] || [ "$actual" -gt "$to" ]; then
     bashunit::assert::fail_with "" "${actual}" "to be between" "${from} and ${to}"
@@ -202,11 +196,11 @@ function assert_date_within_range() {
 function assert_date_within_delta() {
   bashunit::assert::should_skip && return 0
 
-  local expected actual
-  bashunit::date::_epoch_or_fail "$1" || return 0
-  expected=$_BASHUNIT_DATE_EPOCH_OUT
-  bashunit::date::_epoch_or_fail "$2" || return 0
-  actual=$_BASHUNIT_DATE_EPOCH_OUT
+  if ! bashunit::date::_epochs_or_fail "$1" "$2"; then
+    bashunit::assert::status_of_failure
+    return
+  fi
+  local expected=${_BASHUNIT_DATE_EPOCHS_OUT[0]} actual=${_BASHUNIT_DATE_EPOCHS_OUT[1]}
   local delta="$3"
 
   local diff=$((actual - expected))
