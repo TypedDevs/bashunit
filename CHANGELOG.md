@@ -157,6 +157,8 @@ These problems were already there, but the run could end with exit code 0.
 - A failure shows a text that contains `[failed]`, `[skipped]` or `[incomplete]` as it is. These words were replaced by a line break (#1566)
 - An error in `set_up_before_script` or `tear_down_after_script` no longer points to a test of another file, and a test file with a syntax error says `Cannot load the file` instead of `Source` (#1565)
 - `at <file>:<line>` under a failure points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
+- A failed assertion in `set_up` or `tear_down` has the name of the test, and `at <file>:<line>` points to the line in the hook. It was called `Assert same`, for example, and pointed to the first line of the test (#1591)
+- A failed assertion in `set_up_before_script`, in `tear_down_after_script` or outside any function points to its line. It pointed to a test, sometimes of another file (#1591)
 - `--output tap` keeps a number at the end of a name. `test_http_404` was printed as `Http` (#1570)
 - `--output tap` shows the reason of `bashunit::todo` behind `# TODO`. It was a part of the name (#1576)
 - `--output tap` prints one valid report in a parallel run. Every test had the number 1, the plan was `1..0`, and the lines of two failures could mix (#1581)

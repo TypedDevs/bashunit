@@ -160,7 +160,8 @@ function bashunit::runner::record_file_hook_failure() {
     function_location=$_BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT
     ;;
   esac
-  local message="$error${location:+ ($location)}" _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=""
+  # The line of a failed assertion, or else that of an error
+  local message="$error${location:+ ($location)}" _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=$_BASHUNIT_TEST_FAILURE_LINE
   [ -z "$other_output" ] || message="$message"$'\n'"$other_output"
   [ "${location%:*}" != "$test_file" ] || _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=${location##*:}
   bashunit::reports::add_test_failed "$test_file" "$label" 0 0 "$message"
@@ -278,6 +279,7 @@ function bashunit::runner::execute_file_hook() {
   bashunit::runner::hook_output_path "$hook_name"
   hook_output_file=$_BASHUNIT_RUNNER_HOOK_FILE
 
+  bashunit::runner::set_location_of "$hook_name" "$test_file"
   bashunit::env::enter_file_code "running $hook_name in" "$test_file" "$hook_output_file" all
   local skipped_before=$_BASHUNIT_ASSERTIONS_SKIPPED
   _BASHUNIT_HOOK_ENDED_BY_SKIP=false _BASHUNIT_TEST_SKIP_REASON="" _BASHUNIT_HOOK_DEPTH=$BASH_SUBSHELL

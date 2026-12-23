@@ -49,10 +49,10 @@ _BASHUNIT_CONSOLE_LOCATION_PINNED=""
 
 ##
 # Writes the failure footer into _BASHUNIT_CONSOLE_LOCATION_OUT: "at" names the
-# line in the running test's body, "in" the helper the assertion sits in.
-# Frames named bashunit::* or assert* count as the assertion, so a custom
-# assertion is not reported as a helper. Without the test on the stack (hooks,
-# runtime errors) it falls back to the definition line.
+# line in the running test or hook, or in a file that is loading, and "in" the
+# helper the assertion sits in. Frames named bashunit::* or assert* count as the
+# assertion, so a custom assertion is not reported as a helper. Without any of
+# them on the stack, it falls back to the definition line of the test.
 ##
 function bashunit::console_results::test_location_to_slot() {
   if [ -n "$_BASHUNIT_CONSOLE_LOCATION_PINNED" ]; then
@@ -60,23 +60,25 @@ function bashunit::console_results::test_location_to_slot() {
     return 0
   fi
   _BASHUNIT_CONSOLE_LOCATION_OUT=""
-  local test_fn=${_BASHUNIT_TEST_LOCATION_FN:-}
-  local test_frame=0 helper_frame=0 i
-  if [ -n "$test_fn" ]; then
-    for ((i = 1; i < ${#FUNCNAME[@]}; i++)); do
-      case "${FUNCNAME[$i]}" in
-      "$test_fn")
-        test_frame=$i
-        break
-        ;;
-      bashunit::* | assert* | source) ;;
-      *)
-        if [ "$helper_frame" -eq 0 ]; then
-          helper_frame=$i
-        fi
-        ;;
-      esac
-    done
+  # Without a function, a file is loading.
+  local test_fn=${_BASHUNIT_TEST_LOCATION_FN:-source}
+  local test_frame=0 hook_frame=0 helper_frame=0 i
+  for ((i = 1; i < ${#FUNCNAME[@]}; i++)); do
+    case "${FUNCNAME[$i]}" in
+    "$test_fn")
+      test_frame=$i
+      break
+      ;;
+    bashunit::* | assert* | source) ;;
+    *)
+      [ "$helper_frame" -ne 0 ] || helper_frame=$i
+      case "${FUNCNAME[$i]}" in set_up | tear_down) hook_frame=$i ;; esac
+      ;;
+    esac
+  done
+  if [ "$test_frame" -eq 0 ]; then
+    test_frame=$hook_frame
+    [ "$helper_frame" -ne "$hook_frame" ] || helper_frame=0
   fi
 
   local faint=$_BASHUNIT_COLOR_FAINT default=$_BASHUNIT_COLOR_DEFAULT
@@ -90,8 +92,11 @@ function bashunit::console_results::test_location_to_slot() {
 
   local test_source=${BASH_SOURCE[$test_frame]}
   local test_file=${_BASHUNIT_TEST_LOCATION_FILE:-$test_source}
-  if [ -z "${_BASHUNIT_TEST_FAILURE_LINE:-}" ]; then
-    _BASHUNIT_TEST_FAILURE_LINE=${BASH_LINENO[$((test_frame - 1))]}
+  # The test, or its hook, can come from a file that the test file loads.
+  if [ "$test_source" = "$test_file" ] || [ "$test_source" -ef "$test_file" ]; then
+    _BASHUNIT_TEST_FAILURE_LINE=${_BASHUNIT_TEST_FAILURE_LINE:-${BASH_LINENO[$((test_frame - 1))]}}
+  else
+    test_file=$test_source
   fi
   _BASHUNIT_CONSOLE_LOCATION_OUT=$'\n'"    ${faint}at ${test_file}:${BASH_LINENO[$((test_frame - 1))]}${default}"
 
