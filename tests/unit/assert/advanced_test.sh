@@ -431,13 +431,12 @@ function test_an_assert_exec_can_run_inside_another_one() {
 
 function test_several_assert_exec_can_run_at_the_same_time() {
   : "$RANDOM"
-  local i pids=""
+  local i
   for i in 1 2 3; do
     (assert_exec "sleep 0.2; echo $i" --stdout "$i") &
-    pids="$pids $!"
   done
 
-  for i in $pids; do wait "$i"; done
+  wait
 }
 
 function test_assert_exec_works_with_noclobber() {
