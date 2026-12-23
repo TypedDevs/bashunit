@@ -11,8 +11,10 @@ function set_up_before_script() {
 
 # One "<name> <lines> <file>" line per shell function under $1/src.
 function _function_lengths() { # $1 = dir holding src/
-  local rules=$_BASHUNIT_COVERAGE_AWK_RULES$_BASHUNIT_COVERAGE_AWK_FUNCTIONS
-  find "$1/src" -name '*.sh' -type f -print0 | xargs -0 awk "$rules"'
+  local program
+  program="$(bashunit::temp_file function_lengths)"
+  # In a file, because it is too long for an argument of the xargs of Git Bash.
+  printf '%s' "$_BASHUNIT_COVERAGE_AWK_RULES$_BASHUNIT_COVERAGE_AWK_FUNCTIONS"'
     function emit_file(file, lastline,   i) {
       bu_fn_finish(lastline)
       sub(/^.*\/src\//, "src/", file)
@@ -27,7 +29,8 @@ function _function_lengths() { # $1 = dir holding src/
     }
     { bu_fn_line($0, FNR); previous_line = FNR }
     END { if (previous_file != "") emit_file(previous_file, previous_line) }
-  '
+  ' >"$program"
+  find "$1/src" -name '*.sh' -type f -print0 | xargs -0 awk -f "$program"
 }
 
 # One line per function that breaks the limit or disagrees with the baseline.
