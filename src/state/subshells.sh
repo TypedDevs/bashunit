@@ -16,7 +16,13 @@ function bashunit::state::prints_to_output() {
   case "$_BASHUNIT_STATE_OUTPUT" in
   "") return 1 ;;
   test) bashunit::state::_are_the_same "/dev/fd/$1" /dev/fd/5 ;;
-  *) bashunit::state::_are_the_same "/dev/fd/$1" /dev/fd/6 6<"$_BASHUNIT_STATE_OUTPUT" ;;
+  *)
+    # On Windows, no two descriptors of a device are the same.
+    if [ "$_BASHUNIT_STATE_OUTPUT" = /dev/null ] && [ -c "/dev/fd/$1" ] && [ ! -t "$1" ]; then
+      return 0
+    fi
+    bashunit::state::_are_the_same "/dev/fd/$1" /dev/fd/6 6<"$_BASHUNIT_STATE_OUTPUT"
+    ;;
   esac
 }
 
@@ -83,7 +89,8 @@ function bashunit::state::leave_text_in_subshell() {
 # Adds the results that are new since the last call.
 function bashunit::state::collect_from_subshells() {
   local file=$_BASHUNIT_STATE_SUBSHELL_FILE
-  if [ "$BASH_SUBSHELL" != "$_BASHUNIT_STATE_SUBSHELL_DEPTH" ] || [ ! -r "$file" ]; then
+  # Not -r, which Windows answers from the umask of the test.
+  if [ "$BASH_SUBSHELL" != "$_BASHUNIT_STATE_SUBSHELL_DEPTH" ] || [ ! -f "$file" ]; then
     return 0
   fi
   local kind value count=0 lost="The text of an assertion in a subshell could not be saved."
