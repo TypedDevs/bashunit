@@ -5,7 +5,7 @@ import pkg from '../../package.json'
 
 // Order of pages concatenated into llms-full.txt (full docs for LLM/agent consumption).
 const LLMS_ORDER = [
-  'quickstart', 'installation', 'project-overview',
+  'quickstart', 'installation', 'migrating-from-bats', 'project-overview',
   'assertions', 'custom-asserts', 'test-doubles', 'data-providers', 'snapshots',
   'skipping-incomplete', 'test-files', 'globals', 'common-patterns',
   'command-line', 'configuration', 'coverage', 'benchmarks', 'standalone',
@@ -142,6 +142,7 @@ export default defineConfig({
         items: [
           { text: 'Quickstart', link: '/quickstart' },
           { text: 'Installation', link: '/installation' },
+          { text: 'Migrating from bats', link: '/migrating-from-bats' },
         ],
       }, {
         text: 'Usage',

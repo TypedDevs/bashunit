@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# bashunit: errexit
+
+TEST_DIRNAME="$(cd "$(bashunit::current_dir)" && pwd)"
+source "$TEST_DIRNAME/test_helper/common.sh"
+
+function set_up() {
+  TEST_TMPDIR="$(bashunit::temp_dir)"
+  export NOTES_FILE="$TEST_TMPDIR/notes.txt"
+}
+
+function test_add_saves_the_note_repeats_it() {
+  output=$(notes add "buy milk" 2>&1) && status=0 || status=$?
+
+  assert_same 0 "$status"
+  assert_same "Saved: buy milk" "$output"
+  assert_same "buy milk" "$(cat "$NOTES_FILE")"
+}
+
+function test_add_needs_a_text() {
+  output=$(notes add 2>&1) && status=0 || status=$?
+  assert_same 2 "$status"
+
+  assert_string_starts_with "usage: " "$output"
+  assert_file_not_exists "$NOTES_FILE"
+}
+
+function test_list_prints_one_note_per_line() {
+  given_notes "buy milk" "call mum" "water the plants"
+
+  output=$(notes list 2>&1) && status=0 || status=$?
+  IFS=$'\n' read -r -d '' -a lines <<<"$output" || true
+
+  assert_same 0 "$status"
+  assert_same 3 "${#lines[@]}"
+  assert_same "buy milk" "${lines[0]}"
+  assert_contains $'\n'"call mum"$'\n' $'\n'"$output"$'\n'
+  assert_not_contains "sugar" "$output"
+}
+
+function test_list_fails_without_notes() {
+  output=$(notes list 2>&1) && status=0 || status=$?
+
+  assert_same 1 "$status"
+  assert_contains "No notes" "$output"
+}
+
+function test_list_writes_the_error_to_stderr() {
+  # TODO(bats): use assert_exec with --stdout and --stderr
+  run --separate-stderr notes list
+
+  assert_same "" "$output"
+  assert_same "No notes yet" "$stderr"
+}
+
+function test_prints_the_help_without_a_command() {
+  output=$(notes 2>&1) && status=0 || status=$?
+
+  { expected=$(cat); } <<'EOF'
+usage: notes.sh <command>
+
+  add <text>  save a note
+  list        print the notes
+EOF
+  assert_same "$expected" "$output"
+}
+
+# @tag slow
+function test_list_prints_a_thousand_notes() {
+  [ -n "${RUN_SLOW_TESTS:-}" ] || bashunit::skip_if true "set RUN_SLOW_TESTS to run it"
+
+  given_notes $(seq 1000)
+  output=$(notes list 2>&1) && status=0 || status=$?
+  IFS=$'\n' read -r -d '' -a lines <<<"$output" || true
+  assert_same 1000 "${#lines[@]}"
+}
+notes() {
+  "$TEST_DIRNAME/../notes.sh" "$@"
+}
+
+given_notes() {
+  local note
+  for note in "$@"; do
+    notes add "$note" >/dev/null
+  done
+}

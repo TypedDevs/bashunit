@@ -6,6 +6,7 @@
 
 - [Quickstart](https://bashunit.com/quickstart): Install bashunit and write and run your first test in minutes.
 - [Installation](https://bashunit.com/installation): Install via install.sh, npm, Brew, MacPorts, or bashdep; runs on Bash 3.0+.
+- [Migrating from bats](https://bashunit.com/migrating-from-bats): A script that rewrites bats-core tests, what each bats command becomes, what behaves differently, and a comparison.
 - [Project overview](https://bashunit.com/project-overview): Repository layout, source code, and contributor workflow.
 
 ## Writing tests

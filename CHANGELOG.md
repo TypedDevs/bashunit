@@ -71,6 +71,7 @@ These problems were already there, but the run could end with exit code 0.
 - JSON reports include the run outcome and the failing assertion's location. Invalid arguments are reported as JSON too (#1491)
 - The JUnit, JSON and TAP reports say why a test was skipped, or what is left to do in one with `bashunit::todo` (#1581)
 - A `bashunit` hook for the [pre-commit](https://bashunit.com/installation#pre-commit) framework blocks a commit when a test fails (#1467)
+- A [guide](https://bashunit.com/migrating-from-bats) to move a bats suite to bashunit, with a script that rewrites the tests, `tools/bats-to-bashunit.sh` (#1585)
 - A skip in `set_up` skips the test, and one in `set_up_before_script` all tests of the file, for example `bashunit::skip_unless_command docker`. The first failed the test, and the second stopped the whole run or had no effect. A benchmark file can be skipped like this too (#1587)
 - The line `# bashunit: errexit` at the top of a test file ends each of its tests and hooks at the first command or assertion that fails, as with `set -e`. Unlike `--strict`, it is for one file, and it allows unset variables (#1587)
 

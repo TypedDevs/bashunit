@@ -90,7 +90,7 @@ Tests:      1 passed, 1 total
 Assertions: 1 passed, 1 total
 ```
 
-Continue with the [Quickstart](/quickstart) for other install methods and running options.
+Continue with the [Quickstart](/quickstart) for other install methods and running options. If your tests use bats, a script rewrites most of them: see [Migrating from bats](/migrating-from-bats).
 
 </div>
 
