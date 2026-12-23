@@ -430,8 +430,3 @@ function bashunit::coverage::path_to_filename_to_slot() {
   local safe_name="${display_file//\//_}"
   _BASHUNIT_COVERAGE_SAFE_NAME_OUT="${safe_name//./_}"
 }
-
-function bashunit::coverage::path_to_filename() {
-  bashunit::coverage::path_to_filename_to_slot "$1"
-  echo "$_BASHUNIT_COVERAGE_SAFE_NAME_OUT"
-}

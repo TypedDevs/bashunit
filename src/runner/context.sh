@@ -85,6 +85,15 @@ function bashunit::runner::source_login_shell_profiles() {
   [ -f ~/.profile ] && source ~/.profile 2>/dev/null || true
 }
 
+# Names the code that runs now, for the place of a failure in it. The place itself is
+# looked up when it is needed, because that costs a subshell.
+# Arguments: $1 - a test or a hook of the file, empty while the file loads, $2 - the file
+function bashunit::runner::set_location_of() {
+  _BASHUNIT_TEST_LOCATION="" _BASHUNIT_TEST_FAILURE_LINE=""
+  _BASHUNIT_TEST_LOCATION_FN=$1
+  _BASHUNIT_TEST_LOCATION_FILE=$2
+}
+
 function bashunit::runner::export_test_identity() {
   local test_file=$1
   local fn_name=$2
@@ -92,12 +101,7 @@ function bashunit::runner::export_test_identity() {
   local file_ordinal=${_BASHUNIT_REPORTS_FILE_ORDINAL:-0}
   local test_ordinal=${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}
   export BASHUNIT_CURRENT_TEST_ID="${_BASHUNIT_HELPER_ID_OUT}_${file_ordinal}_${test_ordinal}"
-  # Keep location inputs unresolved until a failure or report needs the lookup
-  # subshell. Clear them per test and do not export them, since exec'd child
-  # bashunit runs cannot resolve functions defined only in this shell.
-  _BASHUNIT_TEST_LOCATION=""
-  _BASHUNIT_TEST_LOCATION_FILE=$test_file
-  _BASHUNIT_TEST_LOCATION_FN=$fn_name
+  bashunit::runner::set_location_of "$fn_name" "$test_file"
   export _BASHUNIT_TEST_LOCATION
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then
     export _BASHUNIT_COVERAGE_CURRENT_TEST_FILE="$test_file"

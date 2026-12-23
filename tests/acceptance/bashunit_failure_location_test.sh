@@ -220,3 +220,106 @@ function test_file_hook_failure_has_no_rerun_command() {
   assert_contains 'set_up_before_script' "$output"
   assert_not_contains 'Rerun:' "$output"
 }
+
+function provide_run_modes() {
+  bashunit::data_set --no-parallel
+  bashunit::data_set --parallel
+}
+
+# @data_provider provide_run_modes
+function test_failure_location_in_set_up_and_tear_down_names_the_test_and_the_line() {
+  local dir file output
+  dir="$(bashunit::temp_dir)"
+  file="$dir/hooks_of_a_test.sh"
+  _write_location_fixture "$file" \
+    'function check_state() { assert_same "clean" "$1"; }' \
+    'function set_up() {' \
+    '  assert_same "ready" "asleep"' \
+    '}' \
+    'function tear_down() {' \
+    '  check_state "dirty"' \
+    '  bashunit::fail "still dirty"' \
+    '}' \
+    'function test_between_two_hooks() { assert_same 1 1; }'
+
+  output="$(./bashunit --skip-env-file "$1" --run-all --no-color --detailed "$file" 2>&1 || true)"
+
+  assert_contains "✗ Failed: Between two hooks
+    Expected 'ready'
+    but got  'asleep'
+    at $file:3
+✗ Failed: Between two hooks
+    Expected 'clean'
+    but got  'dirty'
+    at $file:6
+    in check_state at $file:1
+✗ Failed: Between two hooks
+    Message: 'still dirty'
+    at $file:7" "$output"
+  # The summary keeps the definition line, behind "1)" or "*)".
+  assert_contains ") $file:9" "$output"
+}
+
+function test_failure_location_of_a_hook_from_another_file_names_that_file() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  _write_location_fixture "$dir/common.sh" '' 'function set_up() { assert_same 1 2; }'
+  _write_location_fixture "$dir/a.sh" 'source "${BASH_SOURCE[0]%/*}/common.sh"' 'function test_x() { assert_same 1 1; }'
+
+  output="$(./bashunit --skip-env-file --no-parallel --no-color --output json "$dir/a.sh" 2>&1 || true)"
+
+  assert_contains "✗ Failed: X\n    Expected '1'\n    but got  '2'\n    at $dir/common.sh:2\"" "$output"
+  assert_contains '"failure_location": null' "$output"
+}
+
+function test_failure_location_when_the_test_calls_its_set_up_itself() {
+  local dir file output
+  dir="$(bashunit::temp_dir)"
+  file="$dir/calls_set_up.sh"
+  _write_location_fixture "$file" \
+    'function set_up() {' \
+    '  assert_same "$COUNT" ""' \
+    '}' \
+    'function test_set_up_again() {' \
+    '  COUNT=1' \
+    '  set_up' \
+    '}'
+
+  output="$(./bashunit --skip-env-file --no-parallel --no-color "$file" 2>&1 || true)"
+
+  assert_contains "    at $file:6
+    in set_up at $file:2" "$output"
+}
+
+# The place was the one of the last test in the file before.
+# @data_provider provide_run_modes
+function test_failure_location_in_the_hooks_of_a_file_and_outside_of_functions() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  _write_location_fixture "$dir/a.sh" \
+    'function test_a() { assert_same 1 1; }' \
+    'function tear_down_after_script() {' \
+    '  assert_same "stopped" "running"' \
+    '}'
+  _write_location_fixture "$dir/b.sh" '' '' '' '' \
+    'function set_up_before_script() {' \
+    '  local state="off"' \
+    '  assert_same "on" "$state"' \
+    '}' \
+    'function test_b() { assert_same 1 1; }'
+  _write_location_fixture "$dir/c.sh" '' '' 'assert_same "x" "y"' 'function test_c() { assert_same 1 1; }'
+
+  output="$(./bashunit --skip-env-file "$1" --no-color --detailed --report-json "$dir/report.json" \
+    "$dir/a.sh" "$dir/b.sh" "$dir/c.sh" 2>&1 || true)"
+
+  assert_contains "        but got  'running'
+        at $dir/a.sh:3
+    at $dir/a.sh:2" "$output"
+  assert_contains "        but got  'off'
+        at $dir/b.sh:7
+    at $dir/b.sh:5" "$output"
+  assert_contains "    but got  'y'
+    at $dir/c.sh:3" "$output"
+  assert_contains "\"failure_location\": { \"file\": \"$dir/a.sh\", \"line\": 3 }" "$(cat "$dir/report.json")"
+  assert_contains "\"failure_location\": { \"file\": \"$dir/b.sh\", \"line\": 7 }" "$(cat "$dir/report.json")"
+}

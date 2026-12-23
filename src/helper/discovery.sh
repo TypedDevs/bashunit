@@ -344,8 +344,12 @@ function bashunit::helper::_count_tests_by_sourcing() {
             count=$((count + 1))
             continue
           fi
-          bashunit::helper::split_provider_rows \
-            "$(bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT")"
+          # Not in a $( ), which would wait for a server that the provider starts.
+          (
+            _BASHUNIT_HOOK_DEPTH=0
+            bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT"
+          ) >"$_BASHUNIT_RUN_OUTPUT_DIR/counted_rows"
+          bashunit::helper::split_provider_rows "$(<"$_BASHUNIT_RUN_OUTPUT_DIR/counted_rows")"
 
           if [ "$provider_data_count" -eq 0 ]; then
             count=$((count + 1))

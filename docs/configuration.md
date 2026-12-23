@@ -350,7 +350,7 @@ Similar as using `--repeat` option on the [command line](/command-line#repeat).
 Turn a run red when a test passed only after a retry. `false` by default, so a flaky test
 stays inside the pass total and the exit code is unchanged.
 
-Similar as using `--fail-on-flaky` option on the [command line](/command-line#fail-on-flaky).
+Similar as using `--fail-on-flaky` option on the [command line](/command-line#flaky-tests).
 
 ## Random order
 
@@ -774,7 +774,7 @@ Write a Markdown run summary: verdict, counts table, failures with their message
 coverage and slowest tests when those ran. Empty by default. Inside GitHub Actions it is
 also appended to `$GITHUB_STEP_SUMMARY`, for the outermost run only.
 
-Similar as using `--report-md` option on the [command line](/command-line#report-md).
+Similar as using `--report-md` option on the [command line](/command-line#reports).
 
 ## GitHub Actions annotations
 
@@ -784,7 +784,7 @@ Controls GitHub Actions annotations on stdout. `auto` by default: on inside GitH
 quiet everywhere else. Never emitted under a machine `--output` format
 (`tap`, `json`, `junit`).
 
-Similar as using `--gha-annotations` option on the [command line](/command-line#gha-annotations).
+Similar as using `--gha-annotations` option on the [command line](/command-line#github-actions-annotations).
 
 ## Bootstrap
 

@@ -12,7 +12,7 @@ This page shows how to use the script, what each command becomes and what behave
 
 ### 1. Install bashunit
 
-See [Installation](/installation). The converted files need a version after 0.53.0.
+See [Installation](/installation). The converted files need version 0.54.0 or newer.
 
 ### 2. Download the script
 

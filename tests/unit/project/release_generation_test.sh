@@ -71,6 +71,20 @@ function test_get_contributors_returns_handles_when_mocked() {
   assert_contains "User2" "$result"
 }
 
+# GitHub returns the commits of a comparison in pages, and an author without an account as null.
+function test_get_contributors_reads_all_pages() {
+  # shellcheck disable=SC2329
+  function gh_pages() {
+    case " $* " in
+    *" --paginate "*"// empty"*) printf '%s\n' User1 User2 ;;
+    *) printf '%s\n' User1 null ;;
+    esac
+  }
+  bashunit::mock gh gh_pages
+
+  assert_same $'User1\nUser2' "$(release::get_contributors "0.28.0")"
+}
+
 function test_get_contributors_returns_empty_on_failure() {
   # Mock gh to fail
   bashunit::mock gh false

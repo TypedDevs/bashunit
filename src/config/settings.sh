@@ -176,10 +176,6 @@ function bashunit::env::is_bench_mode_enabled() {
   [ "$BASHUNIT_BENCH_MODE" = "true" ]
 }
 
-function bashunit::env::is_no_output_enabled() {
-  [ "$BASHUNIT_NO_OUTPUT" = "true" ]
-}
-
 function bashunit::env::is_show_skipped_enabled() {
   [ "$BASHUNIT_SHOW_SKIPPED" = "true" ]
 }
@@ -194,10 +190,6 @@ function bashunit::env::is_strict_mode_enabled() {
 
 function bashunit::env::is_stop_on_assertion_failure_enabled() {
   [ "$BASHUNIT_STOP_ON_ASSERTION_FAILURE" = "true" ]
-}
-
-function bashunit::env::is_skip_env_file_enabled() {
-  [ "$BASHUNIT_SKIP_ENV_FILE" = "true" ]
 }
 
 function bashunit::env::is_login_shell_enabled() {

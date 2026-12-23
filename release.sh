@@ -247,6 +247,27 @@ function release::preflight::check_changelog_unreleased() {
   return 0
 }
 
+function release::pinned_shfmt_version() {
+  sed -n 's|.*cmd/shfmt@v\([0-9.]*\).*|\1|p' .github/workflows/build.yml | head -1
+}
+
+# npm gets the file that CI builds. With another shfmt, its checksum is not the one of
+# the release.
+function release::preflight::check_shfmt_version() {
+  release::log_verbose "Checking the version of shfmt..."
+  local pinned installed
+  pinned=$(release::pinned_shfmt_version)
+  installed=$(shfmt --version 2>/dev/null) || installed="not installed"
+  if [[ "${installed#v}" != "$pinned" ]]; then
+    release::error_with_suggestion \
+      "shfmt is $installed, but CI builds the file for npm with $pinned" \
+      "Install it: go install mvdan.cc/sh/v3/cmd/shfmt@v$pinned"
+    return 1
+  fi
+  release::log_verbose "shfmt is $pinned, as in CI"
+  return 0
+}
+
 function release::preflight::check_all() {
   local checks_passed=true
   local preflight_checks=(
@@ -257,6 +278,7 @@ function release::preflight::check_all() {
     "release::preflight::check_network"
     "release::preflight::check_required_files"
     "release::preflight::check_changelog_unreleased"
+    "release::preflight::check_shfmt_version"
   )
 
   release::log_info "Running pre-flight checks..."
@@ -795,8 +817,8 @@ function release::get_contributors() {
 
   # Get GitHub handles of commit authors since previous version
   # Uses HEAD since the new version tag doesn't exist yet
-  gh api "/repos/${GITHUB_REPO_PATH}/compare/${prev_version}...HEAD" \
-    --jq '.commits[].author.login' 2>/dev/null | sort -u | grep -v '^$' || true
+  gh api --paginate "/repos/${GITHUB_REPO_PATH}/compare/${prev_version}...HEAD?per_page=100" \
+    --jq '.commits[].author.login // empty' 2>/dev/null | sort -u | grep -v '^$' || true
 }
 
 function release::generate_release_notes() {
@@ -985,11 +1007,9 @@ function release::update_latest_branch() {
   local new_version=$1
 
   if [[ "$DRY_RUN" == true ]]; then
-    release::log_dry_run "Would update 'latest' branch:"
-    release::log_dry_run "  git checkout latest"
+    release::log_dry_run "Would update 'latest' branch, in a temporary worktree:"
     release::log_dry_run "  git rebase $new_version"
-    release::log_dry_run "  git push origin latest --force"
-    release::log_dry_run "  git checkout main"
+    release::log_dry_run "  git push origin HEAD:refs/heads/latest --force-with-lease"
     return
   fi
 
@@ -997,16 +1017,32 @@ function release::update_latest_branch() {
     release::log_warning "Skipping 'latest' branch update"
     echo ""
     echo "To update manually, run:"
-    echo -e "  ${BLUE}git checkout latest && git rebase $new_version \\"
-    echo -e "    && git push origin latest --force && git checkout main${NC}"
+    echo -e "  ${BLUE}git fetch origin && git worktree add --detach ../latest origin/latest && cd ../latest \\"
+    echo -e "    && git rebase $new_version && git push origin HEAD:refs/heads/latest --force-with-lease${NC}"
     return
   fi
 
   release::log_info "Updating 'latest' branch..."
-  git checkout latest
-  git rebase "$new_version"
-  git push origin latest --force
-  git checkout main
+  # In a worktree of its own, so the branches and files of this clone stay as they are.
+  local folder
+  folder="$(mktemp -d)/latest"
+  if ! {
+    git fetch origin latest &&
+      git worktree add --quiet --detach "$folder" origin/latest &&
+      git -C "$folder" rebase "$new_version" &&
+      git -C "$folder" push origin HEAD:refs/heads/latest --force-with-lease
+  }; then
+    release::log_error "The branch 'latest' is still the old one, and so are the docs"
+    if [[ -d "$folder" ]]; then
+      release::log_error "Finish the rebase in $folder, then run there:"
+      release::log_error "  git push origin HEAD:refs/heads/latest --force-with-lease"
+      release::log_error "After that: git worktree remove --force $folder"
+    fi
+    # A return would restore the files from before the release.
+    exit "${EXIT_EXECUTION_ERROR:-2}"
+  fi
+  git worktree remove --force "$folder" || true
+  rmdir "${folder%/*}" || true
   release::log_success "Updated 'latest' branch - docs deployment triggered"
 }
 

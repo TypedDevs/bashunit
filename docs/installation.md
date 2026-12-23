@@ -414,7 +414,7 @@ repos:
 
 The hook runs when a commit stages at least one shell file, and a failing test blocks the commit.
 It runs your whole suite rather than only the staged files, because a change to a source file can break a test that was not touched.
-The hook is available from the release after 0.53.0.
+The hook is available from version 0.54.0 on.
 
 ## Updating
 

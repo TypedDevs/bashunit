@@ -44,64 +44,91 @@ function bashunit::runner::order_functions_for_script() {
   _BASHUNIT_RUNNER_ORDERED_FNS_OUT="${ordered[*]+${ordered[*]}}"
 }
 
+# Whether the data provider of the test asked to skip it, and why.
+_BASHUNIT_PROVIDER_SKIPPED=false
+_BASHUNIT_PROVIDER_SKIP_REASON=""
+
+# Runs the data provider _BASHUNIT_PROVIDER_FN_OUT as a subshell of a hook, so its assertions
+# and skips leave their results.
+# Arguments: $1 - the file for its output, $2 - the file for its errors
+# Returns: 1 when an assertion in it failed
+function bashunit::runner::run_provider() {
+  local _BASHUNIT_ASSERTIONS_PASSED=0 _BASHUNIT_ASSERTIONS_FAILED=0 _BASHUNIT_ASSERTIONS_SKIPPED=0
+  local _BASHUNIT_ASSERTIONS_INCOMPLETE=0 _BASHUNIT_ASSERTIONS_SNAPSHOT=0 _BASHUNIT_ASSERTION_FAILED_IN_TEST=0
+  local _BASHUNIT_STATE_OUTPUT=$1 _BASHUNIT_HOOK_DEPTH=$BASH_SUBSHELL
+  local _BASHUNIT_TEST_OUTPUT="" _BASHUNIT_TEST_SKIP_REASON=""
+  bashunit::state::set_test_row
+  bashunit::state::expect_subshells "$1.subshells"
+  (bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT") >"$1" 2>"$2"
+  bashunit::state::collect_from_subshells
+  if [ "$_BASHUNIT_ASSERTIONS_SKIPPED" -gt 0 ]; then
+    _BASHUNIT_PROVIDER_SKIPPED=true _BASHUNIT_PROVIDER_SKIP_REASON=$_BASHUNIT_TEST_SKIP_REASON
+  fi
+  [ "$_BASHUNIT_ASSERTIONS_FAILED" -eq 0 ]
+}
+
 # Runs the data provider _BASHUNIT_PROVIDER_FN_OUT. Fills provider_data and
 # provider_data_count of the caller, or returns 1 after it reported why the test cannot
 # run.
 # Arguments: $1 - test file, $2 - function
 function bashunit::runner::read_provider_rows() {
-  local err_file=/dev/null errors=""
-  if bashunit::env::ensure_run_output_dir; then
-    err_file="$_BASHUNIT_RUN_OUTPUT_DIR/provider_err_$_BASHUNIT_RUNNER_FILE_SLOT"
-  fi
-  bashunit::helper::split_provider_rows \
-    "$(bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT" 2>"$err_file")"
-
-  # The rows can be incomplete after an error of the shell, such as a missing command.
-  if [ -s "$err_file" ]; then
+  bashunit::env::ensure_run_output_dir || true
+  local provider=$_BASHUNIT_PROVIDER_FN_OUT reason="" location="" output="" errors=""
+  local err_file="$_BASHUNIT_RUN_OUTPUT_DIR/provider_err_$_BASHUNIT_RUNNER_FILE_SLOT"
+  # A file, because a $( ) would wait for a server that the provider starts.
+  local rows_file="$_BASHUNIT_RUN_OUTPUT_DIR/provider_rows_${_BASHUNIT_RUNNER_FILE_SLOT}_$_test_ordinal"
+  bashunit::runner::set_location_of "$provider" "$1"
+  if ! bashunit::runner::run_provider "$rows_file" "$err_file"; then
+    bashunit::runner::function_location_to_slot "$provider" "$1"
+    location=$_BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT
+    [ -z "$_BASHUNIT_TEST_FAILURE_LINE" ] || location=$1:$_BASHUNIT_TEST_FAILURE_LINE
+    reason="data provider '$provider' failed: an assertion in it failed"
+    output=$(<"$rows_file")
+  elif [ "$_BASHUNIT_PROVIDER_SKIPPED" = true ]; then
+    return 0
+  elif [ -s "$err_file" ]; then
     bashunit::runner::drop_readonly_errors_to_slot "$(<"$err_file")" "$1"
     errors=$_BASHUNIT_RUNNER_LOAD_OUTPUT_OUT
   fi
+
+  # The rows can be incomplete after an error of the shell, such as a missing command.
   if [ -n "$errors" ] && bashunit::runner::has_error "$errors"; then
     bashunit::runner::locate_hook_error "$errors" "$errors" "$1" source
-    # Claim an ordinal the same way the dispatch branches do, so the .result
-    # file the reporter writes cannot collide with a worker's.
-    _test_ordinal=$((_test_ordinal + 1))
-    _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
-    bashunit::runner::report_provider_error "$1" "$2" \
-      "data provider '$_BASHUNIT_PROVIDER_FN_OUT' failed: $_BASHUNIT_RUNNER_ERROR_TEXT_OUT" \
-      "$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT" "$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT"
-    return 1
+    reason="data provider '$provider' failed: $_BASHUNIT_RUNNER_ERROR_TEXT_OUT"
+    location=$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT
+    output=$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT
+  elif [ -z "$reason" ]; then
+    [ -z "$errors" ] || printf '%s\n' "$errors" >&2
+    bashunit::helper::split_provider_rows "$(<"$rows_file")"
+    # No data sets means that no test runs, so it would leave the run without a trace
+    # and the summary would blame a missing test rather than the provider.
+    [ "$provider_data_count" -eq 0 ] || return 0
+    bashunit::runner::unusable_provider_to_slot "$provider"
+    reason=$_BASHUNIT_RUNNER_UNUSABLE_PROVIDER_OUT
   fi
-  [ -z "$errors" ] || printf '%s\n' "$errors" >&2
 
-  # No data sets means that no test runs, so it would leave the run without a trace
-  # and the summary would blame a missing test rather than the provider.
-  if [ "$provider_data_count" -eq 0 ]; then
-    _test_ordinal=$((_test_ordinal + 1))
-    _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
-    bashunit::runner::report_unusable_provider "$1" "$2" "$_BASHUNIT_PROVIDER_FN_OUT"
-    return 1
-  fi
+  # Claim an ordinal the same way the dispatch branches do, so the .result
+  # file the reporter writes cannot collide with a worker's.
+  _test_ordinal=$((_test_ordinal + 1))
+  _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
+  bashunit::runner::report_provider_error "$1" "$2" "$reason" "$location" "$output"
+  return 1
 }
 
-function bashunit::runner::report_unusable_provider() {
-  local test_file="$1"
-  local fn_name="$2"
-  local provider="$3"
+_BASHUNIT_RUNNER_UNUSABLE_PROVIDER_OUT=""
 
-  # Both cases drop the test; only the wording differs, and the difference is
-  # exactly what tells a typo apart from a provider that returned nothing.
-  local reason
-  if bashunit::helper::is_function "$provider"; then
-    reason="data provider '$provider' produced no data, so the test never ran"
-  else
-    reason="data provider '$provider' is not defined, so the test never ran"
-    local closest
-    closest=$(bashunit::suggest::closest_function "$provider")
-    [ -z "$closest" ] || reason="$reason. Did you mean '$closest'?"
+# Says why a provider has no data. Both cases drop the test, and the difference is
+# exactly what tells a typo apart from a provider that returned nothing.
+# Arguments: $1 - provider
+function bashunit::runner::unusable_provider_to_slot() {
+  if bashunit::helper::is_function "$1"; then
+    _BASHUNIT_RUNNER_UNUSABLE_PROVIDER_OUT="data provider '$1' produced no data, so the test never ran"
+    return
   fi
-
-  bashunit::runner::report_provider_error "$test_file" "$fn_name" "$reason"
+  local closest
+  closest=$(bashunit::suggest::closest_function "$1")
+  [ -z "$closest" ] || closest=". Did you mean '$closest'?"
+  _BASHUNIT_RUNNER_UNUSABLE_PROVIDER_OUT="data provider '$1' is not defined, so the test never ran$closest"
 }
 
 # Arguments: $1 - test file, $2 - function, $3 - reason, $4 - the place of the error, if
@@ -255,17 +282,17 @@ function bashunit::runner::call_test_functions() {
       break
     fi
 
-    # No data provider needed: run once without forking to capture provider output.
     bashunit::helper::provider_for_function "$fn_name"
+    _BASHUNIT_PROVIDER_SKIPPED=false
+    if [ -n "$_BASHUNIT_PROVIDER_FN_OUT" ] && ! bashunit::runner::is_skipped "$fn_name" &&
+      ! bashunit::runner::read_provider_rows "$script" "$fn_name"; then
+      unset -v fn_name
+      continue
+    fi
     if [ -z "$_BASHUNIT_PROVIDER_FN_OUT" ] || bashunit::runner::is_skipped "$fn_name"; then
       _test_ordinal=$((_test_ordinal + 1))
       _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
       bashunit::runner::dispatch_test "$in_workers" "$script" "$fn_name"
-      unset -v fn_name
-      continue
-    fi
-
-    if ! bashunit::runner::read_provider_rows "$script" "$fn_name"; then
       unset -v fn_name
       continue
     fi
@@ -344,13 +371,15 @@ function bashunit::runner::call_test_functions() {
 
 _BASHUNIT_RUNNER_SKIP_REASON_OUT=""
 
-# Whether a test is skipped before it runs: by its annotation, or by the hook of its file.
-# Writes the reason into the slot.
+# Whether a test is skipped before it runs: by its annotation, its data provider, or the hook
+# of its file. Writes the reason into the slot.
 # Arguments: $1 - the test function
 function bashunit::runner::is_skipped() {
   bashunit::helper::annotations_for_function "$1"
   _BASHUNIT_RUNNER_SKIP_REASON_OUT=$_BASHUNIT_ANNOT_REASON_OUT
   [ "$_BASHUNIT_ANNOT_SKIP_OUT" != true ] || return 0
+  _BASHUNIT_RUNNER_SKIP_REASON_OUT=$_BASHUNIT_PROVIDER_SKIP_REASON
+  [ "$_BASHUNIT_PROVIDER_SKIPPED" != true ] || return 0
   _BASHUNIT_RUNNER_SKIP_REASON_OUT=$_BASHUNIT_HOOK_SKIP_REASON
   [ "$_BASHUNIT_FILE_SKIPPED" = true ]
 }

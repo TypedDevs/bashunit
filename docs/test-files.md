@@ -226,7 +226,7 @@ function tear_down_after_script() {
 
 ## Where a failure happened
 
-The `at <file>:<line>` line under a failure names the line in the test body that failed. When the failing assertion sits in a helper function, one more line names the helper and the assertion's line inside it:
+The `at <file>:<line>` line under a failure names the line that failed, in the test or in a hook such as `set_up`. When the failing assertion sits in a helper function, one more line names the helper and the assertion's line inside it:
 
 ```[Output]
 ✗ Failed: Login works

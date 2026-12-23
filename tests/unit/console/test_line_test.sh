@@ -112,7 +112,9 @@ function test_test_location_names_the_test_body_line_and_the_helper() {
   local original_fn=${_BASHUNIT_TEST_LOCATION_FN:-}
   local original_file=${_BASHUNIT_TEST_LOCATION_FILE:-}
   _BASHUNIT_TEST_LOCATION_FN="test_test_location_names_the_test_body_line_and_the_helper"
-  _BASHUNIT_TEST_LOCATION_FILE="tests/foo_test.sh"
+  # Another spelling of the path of this file
+  _BASHUNIT_TEST_LOCATION_FILE="${BASH_SOURCE[0]%/*}/../console/test_line_test.sh"
+  local file=$_BASHUNIT_TEST_LOCATION_FILE
 
   local call_line=$((LINENO + 1))
   _location_helper_for_test
@@ -120,8 +122,8 @@ function test_test_location_names_the_test_body_line_and_the_helper() {
 
   _BASHUNIT_TEST_LOCATION_FN="$original_fn"
   _BASHUNIT_TEST_LOCATION_FILE="$original_file"
-  assert_contains "at tests/foo_test.sh:$call_line" "$out"
-  assert_contains "in _location_helper_for_test at tests/foo_test.sh:" "$out"
+  assert_contains "at $file:$call_line" "$out"
+  assert_contains "in _location_helper_for_test at $file:" "$out"
 }
 
 function test_worker_stderr_drops_bash_job_control_noise() {

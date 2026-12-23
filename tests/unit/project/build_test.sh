@@ -140,6 +140,48 @@ EOF
   assert_equals 0 "$exit_code"
 }
 
+# shfmt sees them as text, because the programs are strings.
+function test_build_strip_comments_removes_those_of_awk_programs() {
+  if ! build_optimizer_is_available; then
+    bashunit::skip "shfmt and jq are required for standalone optimization"
+    return
+  fi
+
+  local file
+  file=$(bashunit::temp_file)
+  cat >"$file" <<'EOF'
+#!/usr/bin/env bash
+_EXAMPLE_AWK_RULES='
+# comment of a function
+function twice(n) {
+  # indented comment
+  return n * 2 " \
+# text"
+}
+'
+_EXAMPLE_AWK_NAME=
+_EXAMPLE_TEMPLATE='
+# heading
+text
+'
+awk "$_EXAMPLE_AWK_RULES"'{ print twice($0) }' <<<21
+printf '%s' "$_EXAMPLE_TEMPLATE"
+EOF
+
+  (cd "$ROOT_DIR" && bash -c 'source ./build.sh && build::strip_comments "$1"' _ "$file")
+
+  assert_same "_EXAMPLE_AWK_RULES='
+function twice(n) {
+  return n * 2 \" \\
+# text\"
+}
+'" "$(sed -n "2,/^'/p" "$file")"
+  assert_same '42 # text
+
+# heading
+text' "$(bash "$file")"
+}
+
 # build::process_file emits a file's body and *then* recurses into its `source`
 # lines, so an aggregator holding anything else at top level would run that code
 # before its dependencies in the built binary but after them in dev mode.

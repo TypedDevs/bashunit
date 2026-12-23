@@ -9,7 +9,7 @@ Run your [bashunit](https://bashunit.com) tests from the editor. bashunit is a t
 
 ## What you need
 
-- bashunit after version 0.53.0, see [Installation](https://bashunit.com/installation). The extension uses `lib/bashunit`, `bashunit` or `node_modules/.bin/bashunit` of your project, or else the one in your `PATH`.
+- bashunit 0.54.0 or newer, see [Installation](https://bashunit.com/installation). The extension uses `lib/bashunit`, `bashunit` or `node_modules/.bin/bashunit` of your project, or else the one in your `PATH`.
 - macOS or Linux. On Windows, open your project [in WSL](https://code.visualstudio.com/docs/remote/wsl).
 - Test files that end in `test.sh` or `Test.sh`.
 

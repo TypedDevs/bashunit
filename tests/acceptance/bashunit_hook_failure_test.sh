@@ -41,7 +41,7 @@ function test_hook_failure_counts_match_in_parallel() {
   assert_contains "5 total" "$output"
 }
 
-# Writes a throwaway test file whose `set_up` runs $1 (a failing assertion) and
+# Writes a throwaway test file whose hook $1 runs $2 (a failing assertion) and
 # echoes its path.
 #
 # The file is assembled with printf, not a heredoc, on purpose: bashunit's own
@@ -49,26 +49,27 @@ function test_hook_failure_counts_match_in_parallel() {
 # `function test_...() {` line sitting inside a heredoc here would be counted as
 # a test function defined twice in this file.
 function _write_failing_hook_fixture() {
-  local hook_body="$1"
-  local name="$2"
+  local hook="$1"
+  local hook_body="$2"
+  local name="$3"
   local kw="function"
   local dir
   dir="$(bashunit::temp_dir)"
 
   {
     printf '#!/usr/bin/env bash\n\n'
-    printf '%s set_up() {\n  %s\n}\n\n' "$kw" "$hook_body"
+    printf '%s %s() {\n  %s\n}\n\n' "$kw" "$hook" "$hook_body"
     printf '%s test_placeholder() {\n  assert_same "1" "1"\n}\n' "$kw"
   } >"$dir/$name"
 
   echo "$dir/$name"
 }
 
-# An assertion that fails inside `set_up` runs without a test function on the call stack, so
-# its label is the name of the assertion.
-function test_assertion_failing_in_a_hook_is_labelled_with_its_own_name() {
+# An assertion that fails inside `set_up` runs without a test function on the call stack, but
+# the title says which test failed.
+function test_assertion_failing_in_set_up_is_labelled_with_the_name_of_the_test() {
   local fixture
-  fixture="$(_write_failing_hook_fixture \
+  fixture="$(_write_failing_hook_fixture set_up \
     'assert_same "expected-from-hook" "actual-from-hook"' "label_fallback_test.sh")"
 
   local output
@@ -77,15 +78,16 @@ function test_assertion_failing_in_a_hook_is_labelled_with_its_own_name() {
     "$fixture" 2>&1) || exit_code=$?
 
   assert_general_error "" "" "$exit_code"
-  assert_contains "Failed: Assert same" "$output"
+  assert_contains "Failed: Placeholder" "$output"
   assert_contains "expected-from-hook" "$output"
 }
 
-# These report their failure through more functions of bashunit than the others.
+# In a hook of the file there is no test, so the label is the assertion. Some report their
+# failure through more functions of bashunit than the others.
 # @data_provider provide_assertions_with_more_functions
-function test_other_assertions_failing_in_a_hook_are_labelled_with_their_own_name() {
+function test_an_assertion_failing_in_a_hook_of_the_file_is_labelled_with_its_own_name() {
   local fixture
-  fixture="$(_write_failing_hook_fixture "$1" "label_test.sh")"
+  fixture="$(_write_failing_hook_fixture set_up_before_script "$1" "label_test.sh")"
 
   local output
   local exit_code=0
@@ -98,6 +100,7 @@ function test_other_assertions_failing_in_a_hook_are_labelled_with_their_own_nam
 }
 
 function provide_assertions_with_more_functions() {
+  bashunit::data_set 'assert_same "a" "b"' "Assert same"
   bashunit::data_set 'assert_arrays_equal "a" -- "b"' "Assert arrays equal"
   bashunit::data_set 'assert_have_been_called_with no_spy "a"' "Assert have been called with"
   bashunit::data_set 'assert_date_equals "no date" "2024-01-01"' "Assert date equals"
@@ -141,7 +144,7 @@ function test_a_hook_ends_at_a_failed_assertion_with_errexit() {
 
   assert_same 1 "$HOOK_STATUS"
   assert_not_contains "went on" "$(cat "$LOG")"
-  assert_contains "Failed: Assert same" "$HOOK_OUTPUT"
+  assert_contains "but got  " "$HOOK_OUTPUT"
 }
 
 function test_a_hook_with_its_own_errexit_does_not_end_the_run() {

@@ -55,7 +55,7 @@ _BASHUNIT_ASSERT_LABEL_OUT=""
 
 # Resolve assertion label into the slot _BASHUNIT_ASSERT_LABEL_OUT with no fork:
 # use custom label if provided, otherwise derive from the test function name.
-# Without a test, as in a hook, the label is the assertion.
+# Without a test, as in a hook of the file, the label is the assertion.
 # Arguments: $1 - custom label (optional)
 function bashunit::assert::label_to_slot() {
   if [ -n "${1:-}" ]; then
@@ -63,6 +63,11 @@ function bashunit::assert::label_to_slot() {
     return
   fi
   bashunit::helper::find_test_function_name_to_slot
+  case "$_BASHUNIT_HELPER_TESTFN_OUT:$_BASHUNIT_HOOK_DEPTH" in
+  test*) ;;
+  # In set_up and tear_down, the test is not on the stack.
+  *:) _BASHUNIT_HELPER_TESTFN_OUT=${_BASHUNIT_TEST_LOCATION_FN:-$_BASHUNIT_HELPER_TESTFN_OUT} ;;
+  esac
   bashunit::helper::normalize_test_function_name_to_slot "$_BASHUNIT_HELPER_TESTFN_OUT"
   _BASHUNIT_ASSERT_LABEL_OUT=$_BASHUNIT_HELPER_NORMALIZED_OUT
 }
@@ -131,11 +136,9 @@ function bashunit::fail() {
 
   local message="${1:-${FUNCNAME[1]}}"
 
-  bashunit::helper::find_test_function_name_to_slot
-  bashunit::helper::normalize_test_function_name_to_slot "$_BASHUNIT_HELPER_TESTFN_OUT"
-  local label=$_BASHUNIT_HELPER_NORMALIZED_OUT
+  bashunit::assert::label_to_slot
   bashunit::assert::mark_failed
-  bashunit::console_results::print_failure_message "${label}" "$message"
+  bashunit::console_results::print_failure_message "$_BASHUNIT_ASSERT_LABEL_OUT" "$message"
   bashunit::assert::status_of_failure
 }
 
