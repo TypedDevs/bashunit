@@ -4,6 +4,8 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ## Unreleased
 
+## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
+
 ### Breaking changes
 
 bashunit reports failures that it used to hide, so a suite that passed with 0.53.0 can fail now.
