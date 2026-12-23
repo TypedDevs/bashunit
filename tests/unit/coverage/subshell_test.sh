@@ -32,12 +32,10 @@ function _skip_when_unsupported_context() {
     return 0
     ;;
   esac
-  # Before Bash 4 the DEBUG trap does not reach a subshell even under `set -T`,
+  # Before Bash 3.2 the DEBUG trap does not reach a subshell even under `set -T`,
   # so the lines inside one are never recorded and there is nothing to assert.
-  # This was written as a macOS skip, on the assumption that it was the system
-  # Bash 3.2 being odd -- the Bash 3.0 job shows it is the version, not the OS.
-  if [ "${BASH_VERSINFO[0]:-0}" -lt 4 ]; then
-    bashunit::skip "the DEBUG trap does not reach subshells before Bash 4"
+  if [ "${BASH_VERSINFO[0]}" -eq 3 ] && [ "${BASH_VERSINFO[1]}" -lt 2 ]; then
+    bashunit::skip "the DEBUG trap does not reach subshells before Bash 3.2"
     return 0
   fi
   return 1
@@ -53,9 +51,7 @@ function set_up() {
   _ORIG_COVERAGE_EXCLUDE="${BASHUNIT_COVERAGE_EXCLUDE:-}"
   _ORIG_COVERAGE_ENGINE="${BASHUNIT_COVERAGE_ENGINE:-}"
 
-  # These assert on data files right after disable_trap, which is the trap
-  # engine's contract. The xtrace engine only writes records in
-  # coverage::finalize at the end of a run; it is covered end-to-end by
+  # The xtrace engine is covered end-to-end by
   # tests/acceptance/coverage_engine_test.sh instead.
   export BASHUNIT_COVERAGE_ENGINE="trap"
 
@@ -118,8 +114,9 @@ function _run_fixture_under_coverage() {
   source "$fixture" >/dev/null 2>&1
   bashunit::coverage::disable_trap
 
-  # When the suite itself runs in parallel mode, hits are flushed to a
-  # per-PID data file. Aggregate so the assertion below sees them.
+  # The commands of subshells wait in a trace. When the suite itself runs in
+  # parallel mode, the other hits are in a per-PID data file.
+  bashunit::coverage::finalize
   bashunit::coverage::aggregate_parallel
 
   bashunit::coverage::get_all_line_hits "$fixture" | wc -l | tr -d ' '

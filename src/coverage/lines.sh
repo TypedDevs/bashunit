@@ -578,9 +578,9 @@ function bashunit::coverage::scan_is_open() {
   return 1
 }
 
-# Describes the literal spans held by a scanner stack. A command substitution
-# starts a new command depth; S, E, D and A contexts belong to the depth at which
-# they opened. A parent literal can therefore stay alive while child commands
+# Describes the spans held by a scanner stack. A command substitution starts a
+# new command depth; it and the S, E, D and A contexts belong to the depth at which
+# they opened. A parent statement can therefore stay alive while child commands
 # at a deeper depth remain outside its line membership.
 _BASHUNIT_COVERAGE_SCAN_COMMAND_DEPTH=0
 _BASHUNIT_COVERAGE_SCAN_SPAN_DEPTHS=""
@@ -591,12 +591,12 @@ function bashunit::coverage::_scan_span_state() { # $1 = stack, $2 = continuatio
     char="${stack%"${stack#?}"}"
     stack="${stack#?}"
     case "$char" in
-    C) depth=$((depth + 1)) ;;
-    S | E | D | A)
+    C | S | E | D | A)
       case " $spans " in
       *" $depth "*) : ;;
       *) spans="${spans:+$spans }$depth" ;;
       esac
+      [ "$char" != C ] || depth=$((depth + 1))
       ;;
     esac
   done

@@ -3,11 +3,7 @@
 
 # Measured source for the engine-equivalence oracle. Deliberately mixes the
 # constructs where xtrace and the DEBUG trap are most likely to disagree:
-# branches, loops, case arms, pipelines and line continuations.
-#
-# Results come back through a return slot rather than stdout: a `$(...)` capture
-# would run the callee in a nested subshell, and the trap engine's line buffer
-# dies with that subshell unless it happens to cross the flush threshold.
+# branches, loops, case arms, pipelines, line continuations and substitutions.
 
 COVERAGE_ENGINE_FIXTURE_OUT=""
 
@@ -52,6 +48,22 @@ function coverage_engine_fixture::piped() {
 function coverage_engine_fixture::continued() {
   COVERAGE_ENGINE_FIXTURE_OUT="a b \
 c"
+}
+
+function coverage_engine_fixture::substituted() {
+  COVERAGE_ENGINE_FIXTURE_OUT="$(
+    coverage_engine_fixture::print one
+    if [ -z "$1" ]; then
+      echo "never"
+    fi
+    for word in two three; do
+      coverage_engine_fixture::print "$word"
+    done
+  )"
+}
+
+function coverage_engine_fixture::print() {
+  printf '%s ' "$1"
 }
 
 function coverage_engine_fixture::never_called() {

@@ -14,14 +14,14 @@ function bashunit::coverage::print_engine_notice() {
   if bashunit::env::is_verbose_enabled; then
     printf "Coverage engine: %s\n" "$(bashunit::coverage::engine_in_use)"
 
-    # Before Bash 4 the DEBUG trap does not reach a subshell even under
+    # Before Bash 3.2 the DEBUG trap does not reach a subshell even under
     # `set -T`, so lines executed inside ( ), $( ) or <( ) are never recorded
-    # and the percentage comes out lower than the same project measures on
-    # Bash 4+. Nothing in the numbers hints at it, so say it where the engine
+    # and the percentage comes out lower than the same project measures on a
+    # newer Bash. Nothing in the numbers hints at it, so say it where the engine
     # is already being reported.
-    if [ "${BASH_VERSINFO[0]:-0}" -lt 4 ]; then
+    if [ "${BASH_VERSINFO[0]}" -eq 3 ] && [ "${BASH_VERSINFO[1]}" -lt 2 ]; then
       printf "%sNote: Bash %s.%s does not report lines run inside a subshell; \
-coverage may read lower than on Bash 4+.%s\n" \
+coverage may read lower than on Bash 3.2+.%s\n" \
         "$_BASHUNIT_COLOR_INCOMPLETE" "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" \
         "$_BASHUNIT_COLOR_DEFAULT"
     fi

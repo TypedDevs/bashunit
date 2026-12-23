@@ -53,7 +53,7 @@ Sixteen, in load order. The order is the dependency layering: leaves first.
 | 3 | `util/` | 5 | 735 | computation: strings, arithmetic, time, similar names |
 | 4 | `api/` | 5 | 205 | the surface a user's test file calls (except assertions) |
 | 5 | `config/` | 7 | 1629 | `BASHUNIT_*` defaults, scratch dirs, parallel mode, rerun cache, named suites |
-| 6 | `coverage/` | 16 | 3277 | line/branch tracking, diff coverage and the five report formats |
+| 6 | `coverage/` | 17 | 3510 | line/branch tracking, diff coverage and the five report formats |
 | 7 | `state/` | 7 | 474 | counters, per-test context, result payload, parallel aggregation |
 | 8 | `console/` | 9 | 1278 | everything printed: palette, header, per-test lines, totals |
 | 9 | `helper/` | 10 | 1789 | naming, discovery, data providers, tags, per-test annotations, encoding |
@@ -65,7 +65,7 @@ Sixteen, in load order. The order is the dependency layering: leaves first.
 | 15 | `benchmark/` | 6 | 649 | the bench implementation (`runner/bench.sh` is its loop) |
 | 16 | `main/` | 8 | 1473 | flag parsing per subcommand and the run lifecycle |
 
-The file counts sum to 115, which is every `.sh` file in `src/`. Re-run this check
+The file counts sum to 125, which is every `.sh` file in `src/`. Re-run this check
 when editing this table, because both of its previous errors came from counting the wrong way.
 `doubles/` was absent entirely: the table was generated from the entrypoint's `source` lines,
 and `doubles/` is the one module the entrypoint does not source, so it fell through while the

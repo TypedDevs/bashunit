@@ -260,13 +260,37 @@ function test_a_heredoc_hit_covers_its_body() {
   assert_same "$(printf '%s\n' '1:1' '2:1' '3:1' '4:1')" "$(hits_for "$src" 1)"
 }
 
-function test_a_multi_line_command_substitution_is_left_alone() {
+function test_the_commands_of_a_multi_line_substitution_are_left_alone() {
   # Its interior lines are real commands: they get their own DEBUG hits, so
   # crediting them from the opening line would report lines that never ran.
   local src="$WORK/cmdsub.sh"
-  printf '%s\n' 'x=$(' '  compute_a' '  compute_b' ')' >"$src"
+  printf '%s\n' 'x=$(' '  compute_a' '  compute_b' ') || exit 1' >"$src"
 
-  assert_same "1:1" "$(hits_for "$src" 1)"
+  assert_same $'1:1\n4:1' "$(hits_for "$src" 1)"
+  assert_same $'1:1\n4:1' "$(awk_hits_for "$src" 1)"
+}
+
+function test_a_command_of_a_multi_line_substitution_covers_only_itself() {
+  local src="$WORK/cmdsub_child.sh"
+  printf '%s\n' 'x=$(' '  compute_a' '  compute_b' ') || exit 1' >"$src"
+
+  assert_same "2:1" "$(hits_for "$src" 2)"
+  assert_same "2:1" "$(awk_hits_for "$src" 2)"
+}
+
+# Bash reports x=$( ... ) at its end, where often only a ")" stands, which does not count.
+# @data_provider provide_ends
+function test_the_end_of_a_substitution_covers_its_start() {
+  local src="$WORK/cmdsub_end.sh"
+  printf '%s\n' 'x=$(' '  y=$(' '    compute' '  )' ')' 'echo done' >"$src"
+
+  assert_same "$2" "$(hits_for "$src" "$1")"
+  assert_same "$2" "$(awk_hits_for "$src" "$1")"
+}
+
+function provide_ends() {
+  bashunit::data_set 5 $'1:1\n5:1'
+  bashunit::data_set 4 $'2:1\n4:1'
 }
 
 function test_a_quoted_command_substitution_does_not_cover_skipped_commands() {

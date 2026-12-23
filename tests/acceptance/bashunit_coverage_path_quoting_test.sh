@@ -89,6 +89,22 @@ function test_a_coverage_path_with_an_apostrophe_does_not_break_the_trap() {
   assert_contains "1 passed" "$output"
 }
 
+# The commands of a subshell get their line after the run, by the path that Bash reported.
+function test_a_coverage_path_with_a_tab_records_the_lines_of_a_subshell() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Windows has no tab in a file name" && return
+  fi
+  if [ "${BASH_VERSINFO[0]}" -eq 3 ] && [ "${BASH_VERSINFO[1]}" -lt 2 ]; then
+    bashunit::skip "before Bash 3.2, the DEBUG trap does not reach a subshell" && return
+  fi
+  local dir
+  dir="$(_project_with_dir $'my\tsrc')"
+  printf '%s\n' 'source "./$COVERAGE_DIR/lib.sh"' 'function test_sum() { assert_same 3 "$(add 1 2)"; }' \
+    >"$dir/t_test.sh"
+
+  assert_contains "1/  1 lines (100%)" "$(_run_coverage "$dir" $'my\tsrc' | strip_ansi)"
+}
+
 # A plain path must keep working exactly as before.
 function test_a_plain_coverage_path_is_unaffected() {
   local dir

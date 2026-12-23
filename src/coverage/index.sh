@@ -4,11 +4,13 @@
 # for the reason recorded in adrs/adr-011-source-layout-and-build-pipeline.md.
 #
 # Sourced in dependency layers, leaves first:
-#   config · paths · lines · functions → engine · stats · branches
+#   config · paths · rules_awk → substitutions_awk · lines · functions
+#     → engine · stats · branches
 #     → report_text · report_lcov · report_html → html_index · html_file
 source "$BASHUNIT_ROOT_DIR/src/coverage/config.sh"
 source "$BASHUNIT_ROOT_DIR/src/coverage/paths.sh"
 source "$BASHUNIT_ROOT_DIR/src/coverage/rules_awk.sh"
+source "$BASHUNIT_ROOT_DIR/src/coverage/substitutions_awk.sh"
 source "$BASHUNIT_ROOT_DIR/src/coverage/lines.sh"
 source "$BASHUNIT_ROOT_DIR/src/coverage/functions.sh"
 source "$BASHUNIT_ROOT_DIR/src/coverage/engine.sh"

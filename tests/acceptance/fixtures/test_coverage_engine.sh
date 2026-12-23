@@ -33,3 +33,8 @@ function test_coverage_engine_fixture_continued() {
   coverage_engine_fixture::continued
   assert_contains "a b" "$COVERAGE_ENGINE_FIXTURE_OUT"
 }
+
+function test_coverage_engine_fixture_substituted() {
+  coverage_engine_fixture::substituted yes
+  assert_equals "one two three " "$COVERAGE_ENGINE_FIXTURE_OUT"
+}
