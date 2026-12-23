@@ -27,7 +27,8 @@ function read_from_processes() {
   while IFS= read -r line; do
     echo "$1: read $line" >>"$LOG"
   done < <(returns_three)
-  echo "text" > >(returns_three)
+  # It reads first, because writing to a process that has ended kills the shell.
+  echo "text" > >(read -r _ && returns_three)
 }
 
 function run_commands_of() {
