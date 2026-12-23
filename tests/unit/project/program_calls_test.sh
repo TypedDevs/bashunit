@@ -26,7 +26,8 @@ function _calls_by_name() {
   env LC_ALL=C awk -v names="${names%|}" '
     BEGIN {
       start = "(^|[|&;{!]|[$][(]|(^|[ \t])(then|do|else|if|while|until))[ \t]*"
-      assignments = "([A-Za-z_][A-Za-z_0-9]*=(\"[^\"]*\"|[^ (\"]*)+[ \t]+)*"
+      # With two ways to match a character, mawk takes hours.
+      assignments = "([A-Za-z_][A-Za-z_0-9]*=(\"[^\"]*\"|[^ \t(\"])*[ \t]+)*"
       call = start assignments "(" names ")([ \t]|$)"
     }
     FNR == 1 { program = 0 }
