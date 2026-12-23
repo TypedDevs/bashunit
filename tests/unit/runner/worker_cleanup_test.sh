@@ -110,3 +110,27 @@ function test_a_signal_handler_forgets_a_job_that_is_no_child() {
 
   assert_have_been_called_with_args disown 1
 }
+
+# A process needs a moment to end after its signal. The guard, which stops what does not end by
+# itself, must not run its whole time then. It is slow here to make this visible.
+function test_a_signal_handler_does_not_wait_for_the_guard_when_the_test_ends() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  local dir real_sleep=$_BASHUNIT_SLEEP
+  dir="$(bashunit::temp_dir)"
+  printf '#!/bin/sh\n[ "$1" != 2 ] || { "%s" 20; : >"%s"; exit; }\nexec "%s" "$1"\n' \
+    "$real_sleep" "$dir/guard" "$real_sleep" >"$dir/sleep"
+  chmod +x "$dir/sleep"
+  local _BASHUNIT_SLEEP="$dir/sleep" _BASHUNIT_RUN_OUTPUT_DIR="$dir/run"
+  {
+    sh -c "trap '\"$real_sleep\" 0.3; exit' TERM; : >'$dir/ready'; while :; do \"$real_sleep\" 0.05; done" &
+    "$real_sleep" 30
+  } 2>/dev/null &
+  local root=$!
+  while [ ! -f "$dir/ready" ]; do "$real_sleep" 0.05; done
+
+  bashunit::runner::stop_test_processes tree "$root"
+
+  assert_file_not_exists "$dir/guard"
+}

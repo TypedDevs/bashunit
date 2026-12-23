@@ -122,6 +122,7 @@ These problems were already there, but the run could end with exit code 0.
 - After such a signal, a command that fails in `tear_down_after_script` ends the hook, as in a normal run. The hook went on, so a failed `cd` followed by `rm` could delete files in the wrong folder. With `--watch`, every hook but `tear_down` went on like this (#1551)
 - A signal while `tear_down_after_script` runs lets it finish before the run stops (#1551)
 - After such a signal, `tear_down_after_script` still finds what the file has started, such as a server. bashunit stopped it first, so a `kill "$SERVER"` in the hook failed. A server that ignores the signal no longer keeps the run from ending (#1583)
+- Ctrl-C and SIGTERM end a parallel run at once. On Linux, and with Bash 5.3 on macOS, this took 2 seconds (#1583)
 - On Bash 5.3, the version of Ubuntu 26.04, these signals always end a run. In rare cases it never ended, and filled the terminal or the log with `wait: pid 123 is not a child of this shell` (#1583)
 - `bashunit bench` handles these signals like a test run, `tear_down_after_script` included (#1551)
 - `set -e` in a file hook, or in a script that it sources, no longer ends a `--strict` run without a summary or keeps Ctrl-C from running the teardown (#1551)
