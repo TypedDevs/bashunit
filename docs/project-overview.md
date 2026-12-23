@@ -14,6 +14,7 @@ This repository contains the bashunit source code, documentation, and automated 
 - `example`: example scripts and tests demonstrating usage.
 - `tests`: automated tests for bashunit itself.
 - `docs`: documentation built with [VitePress](https://vitepress.dev/).
+- `editors/vscode`: the [extension for VS Code](/installation#vs-code).
 
 ## Source modules
 

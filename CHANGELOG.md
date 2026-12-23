@@ -69,6 +69,8 @@ These problems were already there, but the run could end with exit code 0.
 - `--id path::function` runs one exact test function. Failure summaries print a rerun command to copy, and JSON discovery and results include the ID. `bashunit watch --id` reruns the test after each edit, even after a failure (#1489)
 - `--list` and `--dry-run` print JSON with `--output json` (#1490)
 - JSON reports include the run outcome and the failing assertion's location. Invalid arguments are reported as JSON too (#1491)
+- JSON reports have both values of a failed comparison, in `expected` and `actual` (#1584)
+- An [extension for VS Code](https://github.com/TypedDevs/bashunit/tree/main/editors/vscode) that runs the tests from the Test Explorer and shows both values of a failed comparison (#1584)
 - The JUnit, JSON and TAP reports say why a test was skipped, or what is left to do in one with `bashunit::todo` (#1581)
 - A `bashunit` hook for the [pre-commit](https://bashunit.com/installation#pre-commit) framework blocks a commit when a test fails (#1467)
 - A [guide](https://bashunit.com/migrating-from-bats) to move a bats suite to bashunit, with a script that rewrites the tests, `tools/bats-to-bashunit.sh` (#1585)

@@ -68,6 +68,8 @@ function bashunit::assert::_capture() {
   # failed, it would otherwise skip and report no verdict at all.
   _BASHUNIT_ASSERTION_FAILED_IN_TEST=0
   _BASHUNIT_TEST_OUTPUT=""
+  # Its failure is not one of the test.
+  local _BASHUNIT_STATE_FAILURE_MARKER=""
 
   "$@" >/dev/null 2>&1 || true
 

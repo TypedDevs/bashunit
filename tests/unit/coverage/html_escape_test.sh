@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 
-# The HTML report escapes every source line it prints. It used to do that with
-# a command substitution and a sed PER LINE -- about 22,000 processes for this
-# repo, 58.7s of report (#1096) -- and now does it once per file. The two must
-# produce the same bytes, or the report silently renders markup as markup.
+# The HTML report escapes every source line it prints, once per file: one sed
+# per line took 58.7s for this repo (#1096).
 #
 # Escaping in pure Bash is not an option here, and the failure is silent both
 # ways: Bash 5.2 made a bare `&` in a substitution REPLACEMENT mean "the
@@ -18,7 +16,7 @@ function fixture_with() { # $@ = lines
   echo "$file"
 }
 
-function test_the_whole_file_escaper_matches_the_per_line_one() {
+function test_every_line_of_a_file_is_escaped() {
   local file
   file="$(fixture_with \
     'a & b' \
@@ -30,15 +28,14 @@ function test_the_whole_file_escaper_matches_the_per_line_one() {
     'back\slash <tag>' \
     'no specials here')"
 
-  local expected=""
-  local line
-  while IFS= read -r line || [ -n "$line" ]; do
-    expected="${expected}$(bashunit::coverage::html_escape "$line")
-"
-  done <"$file"
-
-  assert_same "$expected" "$(bashunit::coverage::html_escape_file "$file")
-"
+  assert_same 'a &amp; b
+&lt;div class="x"&gt;
+x &gt; y &amp;&amp; z
+if [ "$a" -lt "$b" ]; then
+printf "%s\n" "&lt;tag&gt;"
+&amp;amp; already escaped
+back\slash &lt;tag&gt;
+no specials here' "$(bashunit::coverage::html_escape_file "$file")"
 }
 
 # The three substitutions, spelled out. `<` must become `&lt;` and not `<lt;`,

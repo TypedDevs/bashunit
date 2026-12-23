@@ -148,7 +148,7 @@ _BASHUNIT_HELPER_VARNAME_OUT=""
 _BASHUNIT_HELPER_LETTERS=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_
 _BASHUNIT_HELPER_NAME_CHARACTERS=${_BASHUNIT_HELPER_LETTERS}0123456789
 
-# Return-slot variant of normalize_variable_name: writes the result into
+# Turns a text into the name of a variable. Writes it into
 # _BASHUNIT_HELPER_VARNAME_OUT with no fork, for hot-path callers that would
 # otherwise capture it with a command substitution (e.g. snapshot path
 # resolution, which calls it twice per assertion).
@@ -167,11 +167,6 @@ function bashunit::helper::normalize_variable_name_to_slot() {
   _BASHUNIT_HELPER_VARNAME_OUT=$normalized_string
 }
 
-
-function bashunit::helper::normalize_variable_name() {
-  bashunit::helper::normalize_variable_name_to_slot "$1"
-  builtin echo "$_BASHUNIT_HELPER_VARNAME_OUT"
-}
 
 _BASHUNIT_HELPER_TEST_ID_OUT=""
 function bashunit::helper::test_id_to_slot() {

@@ -1,0 +1,58 @@
+name: Publish the VS Code extension
+
+# Started by hand, because the extension has its own version. It needs two secrets, in the
+# environment "vscode-marketplace". That one has to allow the branch main only, or else a
+# changed copy of this file on another branch could read them:
+#   VSCE_PAT  a token of the publisher TypedDevs, https://marketplace.visualstudio.com/manage
+#   OVSX_PAT  a token of the namespace TypedDevs, https://open-vsx.org/user-settings/tokens
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vscode-publish
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    uses: ./.github/workflows/vscode.yml
+
+  publish:
+    name: Publish to the Marketplace and Open VSX
+    if: github.repository == 'TypedDevs/bashunit' && github.ref == 'refs/heads/main'
+    needs: verify
+    environment: vscode-marketplace
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download the tested package
+        uses: actions/download-artifact@v4
+        with:
+          name: vscode-extension
+          path: editors/vscode
+
+      - name: Publish to the Marketplace
+        run: npx vsce publish --skip-duplicate --packagePath bashunit.vsix
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+
+      - name: Publish to Open VSX
+        run: npx ovsx publish --skip-duplicate bashunit.vsix
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}

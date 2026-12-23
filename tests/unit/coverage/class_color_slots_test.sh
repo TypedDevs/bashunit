@@ -23,16 +23,22 @@ function test_the_class_slot_agrees_with_the_stdout_helper() {
     "$_BASHUNIT_COVERAGE_CLASS_OUT"
 }
 
-# @data_provider percentages
-function test_the_colour_slot_agrees_with_the_stdout_helper() {
-  local pct="$1"
+# An unknown class is not a colour, so it empties the slot of the class before it.
+function test_each_class_has_its_colour() {
+  local colours
+  # shellcheck disable=SC2034
+  colours=$(
+    _BASHUNIT_COLOR_PASSED=green _BASHUNIT_COLOR_SKIPPED=yellow _BASHUNIT_COLOR_FAILED=red
+    for class in high medium low nonsense; do
+      bashunit::coverage::color_to_slot "$class"
+      echo "$class: $_BASHUNIT_COVERAGE_COLOR_OUT"
+    done
+  )
 
-  local class
-  class="$(bashunit::coverage::get_coverage_class "$pct")"
-  bashunit::coverage::color_to_slot "$class"
-
-  assert_same "$(bashunit::coverage::get_color_for_class "$class")" \
-    "$_BASHUNIT_COVERAGE_COLOR_OUT"
+  assert_same "high: green
+medium: yellow
+low: red
+nonsense: " "$colours"
 }
 
 function percentages() {
@@ -58,15 +64,4 @@ function test_the_class_slot_follows_the_configured_thresholds() {
 
   bashunit::coverage::class_to_slot 89
   assert_same "low" "$_BASHUNIT_COVERAGE_CLASS_OUT"
-}
-
-# An unknown class is not a colour. The stdout helper printed nothing for it,
-# so the slot must be emptied rather than left holding the previous caller's.
-function test_an_unknown_class_clears_the_colour_slot() {
-  bashunit::coverage::color_to_slot "high"
-  assert_not_empty "$_BASHUNIT_COVERAGE_COLOR_OUT"
-
-  bashunit::coverage::color_to_slot "nonsense"
-
-  assert_empty "$_BASHUNIT_COVERAGE_COLOR_OUT"
 }

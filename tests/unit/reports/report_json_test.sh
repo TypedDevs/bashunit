@@ -40,6 +40,32 @@ function test_json_escape_preserves_control_and_unicode_behavior() {
   assert_same '日本語 😀' "$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
 }
 
+function test_json_escape_writes_all_control_characters_when_asked() {
+  local value=$'a"b\\c\t\r\n\001\033[31mred \\n &\n\nend\n'
+
+  bashunit::reports::__json_escape_to_slot "$value" true
+
+  assert_same 'a\"b\\c\t\r\n\u0001\u001b[31mred \\n &\n\nend\n' "$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
+}
+
+function test_json_escape_writes_a_delete_character_when_asked() {
+  bashunit::skip_if '[ "$((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))" -eq 300 ]' "Bash 3.0 loses it in an argument"
+
+  bashunit::reports::__json_escape_to_slot $'a\177b' true
+
+  assert_same 'a\u007fb' "$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
+}
+
+# On Bash 3, replacing each quote of a long line takes minutes.
+function test_json_escape_of_a_long_line_is_fast() {
+  local text
+  text="$(printf "\"%s\\\\" {1..4000})"
+
+  measure_cpu bashunit::reports::__json_escape_to_slot "$text" true
+  assert_less_than 1 "${CPU_SECONDS%%.*}"
+  assert_same 30893 "${#_BASHUNIT_REPORTS_JSON_ESCAPE_OUT}"
+}
+
 function test_report_json_plain_fields_do_not_run_strip_ansi_or_tr() {
   local out marker
   out="$(mktemp)"

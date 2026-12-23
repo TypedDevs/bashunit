@@ -2,6 +2,7 @@
 /.task                  export-ignore
 /bin                    export-ignore
 /docs                   export-ignore
+/editors                export-ignore
 /example                export-ignore
 /tests                  export-ignore
 /tools                  export-ignore

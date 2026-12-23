@@ -757,8 +757,8 @@ The `--report-json` flag writes machine-readable results for scripts, dashboards
   "outcome": "tests_failed",
   "summary": { "total": 2, "passed": 1, "failed": 1, "skipped": 0, "incomplete": 0, "flaky": 0, "duration_ms": 8 },
   "tests": [
-    { "id": "tests/math_test.sh::test_it_adds", "file": "tests/math_test.sh", "name": "it adds", "status": "passed", "duration_ms": 5, "retries": 0, "message": "", "failure_location": null },
-    { "id": "tests/math_test.sh::test_it_divides", "file": "tests/math_test.sh", "name": "it divides", "status": "failed", "duration_ms": 3, "retries": 0, "message": "Expected 2 but got 3", "failure_location": { "file": "tests/math_test.sh", "line": 12 } }
+    { "id": "tests/math_test.sh::test_it_adds", "file": "tests/math_test.sh", "name": "It adds", "status": "passed", "duration_ms": 5, "failure_location": null, "retries": 0, "message": "" },
+    { "id": "tests/math_test.sh::test_it_divides", "file": "tests/math_test.sh", "name": "It divides", "status": "failed", "duration_ms": 3, "failure_location": { "file": "tests/math_test.sh", "line": 12 }, "expected": "2", "actual": "3", "retries": 0, "message": "✗ Failed: It divides\n    Expected '2'\n    but got  '3'\n    at tests/math_test.sh:12" }
   ]
 }
 ```
@@ -766,6 +766,8 @@ The `--report-json` flag writes machine-readable results for scripts, dashboards
 On a completed run, `outcome` is `passed`, `tests_failed`, or `no_tests_selected`. A failed coverage threshold also produces `tests_failed`, even when every test passed. An empty selection exits 1 by default and exits 0 with `--pass-with-no-tests`. The stdout and file reports use the same fields.
 
 A failed row’s `failure_location` gives the test file and the line of the first failed assertion or of the shell error. For a helper, the line points to the call in the test body. The value is `null` when the line is unknown or in another file. The `message` of a shell error ends with its file and line, for example `kubectl: command not found (src/deploy.sh:14)`. For a skipped or incomplete test, it is the reason of `bashunit::skip` or `bashunit::todo`.
+
+When the first failed assertion of a test compared two values, `expected` and `actual` hold them as they are, also with several lines. They are missing after other failures, such as one of `assert_contains` or a shell error.
 
 If execution arguments are invalid, `--output json` writes an `invalid_arguments` outcome and a `diagnostic` string to stdout. The command also prints the diagnostic to stderr and exits 1.
 

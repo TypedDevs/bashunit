@@ -80,19 +80,24 @@ function test_normalize_test_function_name_with_interpolation() {
     "$(bashunit::helper::normalize_test_function_name "$fn" "$interpolated_fn")"
 }
 
+function _variable_name() {
+  bashunit::helper::normalize_variable_name_to_slot "$1"
+  echo "$_BASHUNIT_HELPER_VARNAME_OUT"
+}
+
 function test_normalize_variable_name() {
-  assert_same "valid_name123" "$(bashunit::helper::normalize_variable_name "valid_name123")"
-  assert_same "non_valid_symbols__________" "$(bashunit::helper::normalize_variable_name "non_valid_symbols!@#$%^&*()")"
-  assert_same "_123_starting_with_numbers" "$(bashunit::helper::normalize_variable_name "123_starting_with_numbers")"
-  assert_same "variable_name_with_spaces" "$(bashunit::helper::normalize_variable_name "variable name with spaces")"
-  assert_same "variable_name_with_hyphens" "$(bashunit::helper::normalize_variable_name "variable-name-with-hyphens")"
+  assert_same "valid_name123" "$(_variable_name "valid_name123")"
+  assert_same "non_valid_symbols__________" "$(_variable_name "non_valid_symbols!@#$%^&*()")"
+  assert_same "_123_starting_with_numbers" "$(_variable_name "123_starting_with_numbers")"
+  assert_same "variable_name_with_spaces" "$(_variable_name "variable name with spaces")"
+  assert_same "variable_name_with_hyphens" "$(_variable_name "variable-name-with-hyphens")"
   assert_same "_123_variable_name_" \
-    "$(bashunit::helper::normalize_variable_name "123 variable-name!")"
-  assert_same "_" "$(bashunit::helper::normalize_variable_name "")"
+    "$(_variable_name "123 variable-name!")"
+  assert_same "_" "$(_variable_name "")"
   assert_same "variable_name_with_underscores" \
-    "$(bashunit::helper::normalize_variable_name "variable_name_with_underscores")"
-  assert_same "_variable" "$(bashunit::helper::normalize_variable_name "_variable")"
+    "$(_variable_name "variable_name_with_underscores")"
+  assert_same "_variable" "$(_variable_name "_variable")"
   # One for the letter, or one for each byte of it.
-  assert_matches '^a__?o$' "$(bashunit::helper::normalize_variable_name "año")"
-  assert_same "__________" "$(bashunit::helper::normalize_variable_name "!@#$%^&*()")"
+  assert_matches '^a__?o$' "$(_variable_name "año")"
+  assert_same "__________" "$(_variable_name "!@#$%^&*()")"
 }

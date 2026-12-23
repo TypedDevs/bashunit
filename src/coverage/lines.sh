@@ -184,19 +184,6 @@ function bashunit::coverage::compute_file_coverage() {
   echo "${executable}:${hit}"
 }
 
-# Detect whether a source line ends with a Bash line-continuation, i.e. an
-# odd number of unescaped trailing backslashes with no trailing whitespace.
-# Comment lines never continue. Used to propagate coverage hits from a
-# statement's starting line to its continuation lines.
-function bashunit::coverage::_ends_with_continuation() {
-  local line="$1"
-  local lead="${line#"${line%%[![:space:]]*}"}"
-  case "$lead" in '#'*) return 1 ;; esac
-  local trailing="${line##*[!\\]}"
-  case "$line" in *[!\\]*) : ;; *) trailing="$line" ;; esac
-  [ $((${#trailing} % 2)) -eq 1 ]
-}
-
 # Group physical lines belonging to one statement. Bash 3.2 reports an array
 # literal at its closing ), while Bash 5 reports its opening line. Either hit
 # must cover the entire span. The lexer carries quote and heredoc state across

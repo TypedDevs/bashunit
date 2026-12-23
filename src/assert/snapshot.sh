@@ -463,6 +463,7 @@ function bashunit::snapshot::compare() {
   # Not mark_failed: a bashunit::assert_once would replace the difference by its label.
   bashunit::state::add_assertions_failed
   bashunit::state::mark_assertion_failed_in_test
+  bashunit::state::leave_compared_values "$snapshot" "$actual"
   bashunit::console_results::print_failed_snapshot_test "$label" "$snapshot_path" "$actual"
   return 1
 }
