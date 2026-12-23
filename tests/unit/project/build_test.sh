@@ -123,12 +123,15 @@ cat <<'DOC'
 # Markdown heading
   # indented example comment
 DOC
-printf '%s\n' "$value" # inline source comment
+if [ -n "$value" ]; then
+  printf '%s\n' "$value" # inline source comment
+fi
 EOF
 
   (cd "$ROOT_DIR" && bash -c 'source ./build.sh && build::strip_comments "$1"' _ "$file")
 
   assert_same "#!/usr/bin/env bash" "$(head -n 1 "$file")"
+  assert_file_contains "$file" $'\n\tprintf'
   assert_file_contains "$file" "# src/example.sh"
   assert_file_not_contains "$file" "ordinary source comment"
   assert_file_not_contains "$file" "inline source comment"

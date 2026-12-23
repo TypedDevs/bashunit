@@ -16,6 +16,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ### Performance
 
+- The standalone file is 26 KB smaller, with tabs for its indentation (#1597)
 - On macOS with its Bash 3.2, a run of 100 tests with a JUnit report takes 1.3 instead of 5.2 seconds of CPU time, and with another report about a third less (#1594)
 
 ### Fixed

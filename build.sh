@@ -202,9 +202,10 @@ function build::strip_comments() {
       ))
     | (.Stmts[].Cmd.Assigns[]? | select(.Name.Value | test("_AWK(_|$)")) |
         .Value.Parts[]? | select(.Type == "SglQuoted").Value) |= gsub("(?<!\\\\)\n[ \t]*#[^\n]*"; "")'
+  # With tabs for the indentation, the file is 26 KB smaller.
   if ! shfmt -ln=bash --to-json <"$file" \
     | jq -c "$jq_filter" \
-    | shfmt -i 2 --from-json >"$temp_file"; then
+    | shfmt -i 0 --from-json >"$temp_file"; then
     rm -f "$temp_file"
     echo "❌ Failed to strip comments from $file" >&2
     return 1
