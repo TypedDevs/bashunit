@@ -182,7 +182,7 @@ function test_parallel_spool_keeps_control_rows_and_large_output() {
   assert_same "$large" "${_BASHUNIT_REPORTS_TEST_OUTPUTS[2]}"
 }
 
-function test_parallel_spool_replays_publication_order_with_a_delayed_worker() {
+function test_parallel_spool_replays_the_order_of_the_tests_with_a_delayed_worker() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "named pipes are unavailable under Git Bash" && return
   fi
@@ -218,9 +218,9 @@ function test_parallel_spool_replays_publication_order_with_a_delayed_worker() {
   bashunit::reports::load_spooled
 
   assert_same 3 "${#_BASHUNIT_REPORTS_TEST_NAMES[@]}"
-  assert_same "first published" "${_BASHUNIT_REPORTS_TEST_NAMES[0]}"
-  assert_same "parent failure" "${_BASHUNIT_REPORTS_TEST_NAMES[1]}"
-  assert_same delayed "${_BASHUNIT_REPORTS_TEST_NAMES[2]}"
+  assert_same delayed "${_BASHUNIT_REPORTS_TEST_NAMES[0]}"
+  assert_same "first published" "${_BASHUNIT_REPORTS_TEST_NAMES[1]}"
+  assert_same "parent failure" "${_BASHUNIT_REPORTS_TEST_NAMES[2]}"
 }
 
 function test_parallel_spool_preserves_open_file_descriptors() {

@@ -78,6 +78,18 @@ function test_report_junit_produces_a_testsuite_per_run() {
   assert_contains 'name="Bench fast"' "$xml"
 }
 
+function test_report_junit_escapes_the_path_of_a_benchmark() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  mkdir "$dir/a&b"
+  cp "$FIXTURE" "$dir/a&b/x_bench.sh"
+
+  ./bashunit bench --report-junit "$dir/out.xml" "$dir/a&b/x_bench.sh" >/dev/null 2>&1 || true
+
+  assert_file_contains "$dir/out.xml" 'a&amp;b.x_bench" name="Bench fast" file="'
+  assert_file_not_contains "$dir/out.xml" "a&b"
+}
+
 # A benchmark over its @max_ms is the failure a CI reporter must show.
 function test_report_junit_marks_a_benchmark_over_its_threshold_as_failed() {
   local xml

@@ -105,6 +105,25 @@ function test_now_with_date_seconds_fallback() {
   assert_same "1727768951000000000" "$(bashunit::clock::now)"
 }
 
+# The date of newer versions of macOS knows %N, and starts in a third of the time of perl.
+function test_now_on_macos_takes_its_date_when_that_has_nanoseconds() {
+  mock_macos
+  bashunit::mock bashunit::clock::shell_time mock_non_existing_fn
+  bashunit::mock perl <<<"1720705883000000001"
+  bashunit::mock date <<<"1720705883457000000"
+
+  assert_same "1720705883457000000" "$(bashunit::clock::now)"
+}
+
+function test_now_on_macos_takes_perl_when_its_date_has_no_nanoseconds() {
+  mock_macos
+  bashunit::mock bashunit::clock::shell_time mock_non_existing_fn
+  bashunit::mock perl <<<"1720705883457000000"
+  bashunit::mock date <<<"1720705883N"
+
+  assert_same "1720705883457000000" "$(bashunit::clock::now)"
+}
+
 function test_now_on_osx_without_perl() {
   if bashunit::check_os::is_windows; then
     bashunit::skip && return
@@ -220,7 +239,16 @@ function test_clock_is_expensive_true_for_interpreter_impls() {
   assert_same " perl:yes python:yes node:yes powershell:yes" "$result"
 }
 
+# A process costs several times as much there as on Linux.
+function test_clock_is_expensive_for_the_date_of_macos() {
+  _BASHUNIT_CLOCK_NOW_IMPL="date"
+  mock_macos
+
+  assert_successful_code "$(bashunit::clock::is_expensive)"
+}
+
 function test_clock_is_expensive_false_for_native_impls() {
+  mock_unknown_linux_os
   local impl result=""
   for impl in shell date date-seconds; do
     _BASHUNIT_CLOCK_NOW_IMPL="$impl"

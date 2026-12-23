@@ -98,3 +98,43 @@ FIXTURE
   assert_file_contains "$dir/report.xml" 'talkative worker'
   assert_file_contains "$dir/report.xml" '<system-out>hello from the worker</system-out>'
 }
+
+# Runs three files whose tests end in another order than they are written, with a hook
+# that fails, and prints the names of the tests as the reports have them.
+function _order_of_reports() { # $@ = options
+  local dir=$ORDER_DIR
+  ./bashunit "$@" --skip-env-file --simple --report-json "$dir/out.json" --log-junit "$dir/out.xml" \
+    --report-html "$dir/out.html" --report-tap "$dir/out.tap" "$dir/tests" >/dev/null 2>&1 || true
+  {
+    grep -o '"name": "[^"]*"' "$dir/out.json"
+    grep -o '<testcase classname="[^"]*" name="[^"]*"' "$dir/out.xml"
+    grep -o '<h2>File: .*</h2>\|<td>[A-Z][^<]*</td>' "$dir/out.html"
+    grep '^ok\|^not ok' "$dir/out.tap"
+  } | sed -e "s|$dir/||g" -e 's/, [0-9.]*m\{0,1\}s//'
+}
+
+function test_reports_of_a_parallel_run_have_the_order_of_a_sequential_one() {
+  local ORDER_DIR file i
+  ORDER_DIR="$(bashunit::temp_dir)"
+  mkdir "$ORDER_DIR/tests"
+  for file in a b c; do
+    for i in 1 2 3 4 5; do
+      echo "function test_${file}_$i() { sleep 0.0$((10 - 2 * i)); assert_same 1 1; }"
+    done >"$ORDER_DIR/tests/${file}_test.sh"
+  done
+  echo 'function tear_down_after_script() { return 1; }' >>"$ORDER_DIR/tests/b_test.sh"
+
+  assert_same "$(_order_of_reports --no-parallel)" "$(_order_of_reports --parallel --jobs 4)"
+  assert_same 3 "$(($(grep -c '<h2>File:' "$ORDER_DIR/out.html")))"
+}
+
+function test_reports_of_a_parallel_run_need_no_sort() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  printf '%s\n' 'function set_up_before_script() { sort() { return 127; }; export -f sort; }' \
+    'function test_one() { assert_same 1 1; }' 'function test_two() { assert_same 1 1; }' >"$dir/a_test.sh"
+
+  ./bashunit --parallel --skip-env-file --simple --report-json "$dir/out.json" "$dir/a_test.sh" >/dev/null 2>&1
+
+  assert_file_contains "$dir/out.json" '"total": 2, "passed": 2'
+}

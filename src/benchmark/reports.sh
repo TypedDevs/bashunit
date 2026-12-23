@@ -169,20 +169,21 @@ function bashunit::benchmark::report_junit() {
     printf '  <testsuite name="benchmarks" tests="%s" failures="%s" errors="0" time="%s" timestamp="%s">\n' \
       "$total" "$failures" "$run_seconds" "$timestamp"
 
-    local name label file classname seconds threshold
+    local name label file seconds threshold
     for i in $(bashunit::benchmark::_indexes); do
       name="${_BASHUNIT_BENCH_NAMES[$i]:-}"
       bashunit::helper::normalize_test_function_name_to_slot "$name"
-      label=$(bashunit::reports::__xml_escape "$_BASHUNIT_HELPER_NORMALIZED_OUT")
-      file="${_BASHUNIT_BENCH_FILES[$i]:-}"
+      bashunit::reports::__xml_escape_to_slot "$_BASHUNIT_HELPER_NORMALIZED_OUT"
+      label=$_BASHUNIT_REPORTS_XML_ESCAPE_OUT
+      bashunit::reports::__xml_escape_to_slot "${_BASHUNIT_BENCH_FILES[$i]:-}"
+      file=$_BASHUNIT_REPORTS_XML_ESCAPE_OUT
       bashunit::reports::__junit_classname "$file"
-      classname=$_BASHUNIT_REPORTS_CLASSNAME_OUT
       bashunit::reports::__ms_to_s "${_BASHUNIT_BENCH_AVERAGES[$i]:-0}"
       seconds=$_BASHUNIT_REPORTS_MS_TO_S_OUT
       threshold="${_BASHUNIT_BENCH_MAX_MILLIS[$i]:-}"
 
       printf '    <testcase classname="%s" name="%s" file="%s" time="%s">\n' \
-        "$classname" "$label" "$(bashunit::reports::__xml_escape "$file")" "$seconds"
+        "$_BASHUNIT_REPORTS_CLASSNAME_OUT" "$label" "$file" "$seconds"
       if [ "$(bashunit::benchmark::_verdict "$i")" = "false" ]; then
         printf '      <failure message="%s" type="PerformanceRegression">%s</failure>\n' \
           "average ${_BASHUNIT_BENCH_AVERAGES[$i]:-0}ms exceeds @max_ms ${threshold}" \

@@ -16,13 +16,14 @@ function bashunit::clock::_choose_impl() {
     return 0
   fi
 
-  # 2. Unix date +%s%N (no subprocess overhead on supported systems)
+  # 2. date +%s%N, which starts faster than any interpreter
   attempts[attempts_count]="date"
   attempts_count=$((attempts_count + 1))
-  if ! bashunit::check_os::is_macos && ! bashunit::check_os::is_alpine; then
+  if ! bashunit::check_os::is_alpine; then
     local result
     result=$(date +%s%N 2>/dev/null)
-    # Without %N, some print an "N", and BusyBox only the ten digits of the seconds.
+    # Without %N, some print an "N", such as the date of older versions of macOS, and
+    # BusyBox only the ten digits of the seconds.
     case "$result" in
     '' | *[!0-9]*) ;;
     ???????????????????*)
@@ -89,12 +90,13 @@ function bashunit::clock::_choose_impl() {
   return 1
 }
 
-# Returns 0 when the chosen clock impl forks an interpreter (perl/python/node/
-# powershell), so callers can skip optional timing to avoid a per-read fork.
+# Returns 0 when the chosen clock starts an interpreter for each reading, or a process on
+# macOS, where that takes long. Callers can then skip optional timing.
 function bashunit::clock::is_expensive() {
   [ -n "$_BASHUNIT_CLOCK_NOW_IMPL" ] || bashunit::clock::_choose_impl >/dev/null 2>&1 || true
   case "$_BASHUNIT_CLOCK_NOW_IMPL" in
   perl | python | node | powershell) return 0 ;;
+  date) bashunit::check_os::is_macos ;;
   *) return 1 ;;
   esac
 }

@@ -771,7 +771,7 @@ When the first failed assertion of a test compared two values, `expected` and `a
 
 If execution arguments are invalid, `--output json` writes an `invalid_arguments` outcome and a `diagnostic` string to stdout. The command also prints the diagnostic to stderr and exits 1.
 
-`status` is one of `passed`, `failed`, `skipped`, `incomplete`, `flaky` (`snapshot` and `risky` are also emitted per test and counted as passed in the summary). Per-test rows are complete in both modes; under `--parallel` the row order follows completion order rather than definition order.
+`status` is one of `passed`, `failed`, `skipped`, `incomplete`, `flaky` (`snapshot` and `risky` are also emitted per test and counted as passed in the summary). The rows have the order of the files and their tests, also with `--parallel`.
 
 ### Show Output on Failure
 
