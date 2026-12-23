@@ -174,6 +174,7 @@ function test_git_changed_ref_falls_back_to_head_without_an_origin() {
 
 # The helper calls the real git, so its way to the programs has to allow the double.
 function allow_doubles() {
+  # shellcheck disable=SC2329 # The helper calls it.
   function bashunit::dependencies::run() { "$@"; }
 }
 
