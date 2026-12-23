@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 
-# Prints the values of a row in base64, or with "nul" as they are, with "_" and a NUL behind
-# each. `read` can take a NUL for a part of an unfinished UTF-8 letter in front of it.
+# Prints a value in base64, or with "nul" as it is, with "_" and a NUL behind it. `read` can
+# take a NUL for a part of an unfinished UTF-8 letter in front of it.
+# Arguments: $1 - the value, $2 - base64 or nul
+function bashunit::runner::print_provider_value() {
+  if [ "$2" = nul ]; then
+    printf '%s_\0' "$1"
+  else
+    printf '%s\n' "$(bashunit::helper::encode_base64 "$1")"
+  fi
+}
+
+# Prints each value of a row.
 # Arguments: $1 - the row, $2 - base64 (default) or nul
 function bashunit::runner::parse_data_provider_args() {
   local input="$1"
@@ -9,11 +19,11 @@ function bashunit::runner::parse_data_provider_args() {
   local in_quotes=false
   local had_quotes=false # Track if arg was quoted (to preserve empty quoted strings)
   local quote_char=""
+  local ansi_quoted=false raw=""
   local escaped=false
   local IFS=$' \t\n'
   local i=0
   local arg=""
-  local encoded_arg
   local output_format="${2:-base64}"
   local -a args=()
   local args_count=0
@@ -48,12 +58,7 @@ function bashunit::runner::parse_data_provider_args() {
       unset 'eval_args[$last_idx]'
     fi
     for arg in "${eval_args[@]+"${eval_args[@]}"}"; do
-      if [ "$output_format" = nul ]; then
-        printf '%s_\0' "$arg"
-      else
-        encoded_arg="$(bashunit::helper::encode_base64 "${arg}")"
-        printf '%s\n' "$encoded_arg"
-      fi
+      bashunit::runner::print_provider_value "$arg" "$output_format"
     done
   ); then
     return 0
@@ -63,7 +68,17 @@ function bashunit::runner::parse_data_provider_args() {
   local i
   for ((i = 0; i < ${#input}; i++)); do
     local char="${input:$i:1}"
-    if [ "$escaped" = true ]; then
+    if [ "$ansi_quoted" = true ]; then
+      case "$char" in
+      "\\") raw="$raw${input:$i:2}" && i=$((i + 1)) ;;
+      "'")
+        # Bash knows all of its escapes, such as \E and \001. The text cannot end the quotes.
+        eval "current_arg=\"\$current_arg\"\$'$raw'"
+        ansi_quoted=false
+        ;;
+      *) raw="$raw$char" ;;
+      esac
+    elif [ "$escaped" = true ]; then
       case "$char" in
       t) current_arg="$current_arg"$'\t' ;;
       n) current_arg="$current_arg"$'\n' ;;
@@ -77,9 +92,9 @@ function bashunit::runner::parse_data_provider_args() {
       "$")
         # Handle $'...' syntax
         if [ "${input:$i:2}" = "$'" ]; then
-          in_quotes=true
+          ansi_quoted=true
           had_quotes=true
-          quote_char="'"
+          raw=""
           # Skip the $
           i=$((i + 1))
         else
@@ -111,7 +126,7 @@ function bashunit::runner::parse_data_provider_args() {
       current_arg="$current_arg$char"
     fi
   done
-  if [ "$in_quotes" = true ]; then
+  if [ "$in_quotes" = true ] || [ "$ansi_quoted" = true ]; then
     return 2
   fi
   args[args_count]="$current_arg"
@@ -126,14 +141,8 @@ function bashunit::runner::parse_data_provider_args() {
       break
     fi
   done
-  # Keep the original base64 stdout format for callers without a requested transport.
   local arg
   for arg in ${args+"${args[@]}"}; do
-    if [ "$output_format" = nul ]; then
-      printf '%s_\0' "$arg"
-    else
-      encoded_arg="$(bashunit::helper::encode_base64 "${arg}")"
-      printf '%s\n' "$encoded_arg"
-    fi
+    bashunit::runner::print_provider_value "$arg" "$output_format"
   done
 }

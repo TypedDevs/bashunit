@@ -223,6 +223,21 @@ function test_ansi_quoted_provider_values_keep_control_characters_next_to_metach
   esac
 }
 
+function provide_control_characters_with_signs_of_the_shell() {
+  bashunit::data_set color $'\033[31mred\033[0m & blue' last
+  bashunit::data_set all $'\a\b\f\v\r\t\n\'"\\ | ; *' last
+}
+
+# For a row with such a sign, bashunit reads the values itself.
+# @data_provider provide_control_characters_with_signs_of_the_shell
+function test_a_provider_value_keeps_control_characters_with_signs_of_the_shell() {
+  case "$1" in
+  color) assert_same $'\033[31mred\033[0m & blue' "$2" ;;
+  all) assert_same $'\a\b\f\v\r\t\n\'"\\ | ; *' "$2" ;;
+  esac
+  assert_same last "$3"
+}
+
 function test_ansi_quoted_parser_values_keep_carriage_returns_next_to_metacharacters() {
   local hash_input="\$'first\\r#fff' ''"
   local parentheses_input="\$'first\\r(round)' ''"
