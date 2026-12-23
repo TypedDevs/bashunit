@@ -11,30 +11,32 @@ bashunit reports failures that it used to hide, so a suite that passed with 0.53
 #### Failures that used to pass
 
 - Failed assertions count in subshells: in `( ... )` and in a loop behind a pipe, such as `list_files | while read -r file; do assert_file_exists "$file"; done` (#1578)
-- Failed and misused assertions count in `set_up_before_script`, `tear_down_after_script`, data providers and outside of functions, and in a test that sets an `EXIT` trap or calls `exec` (#1551, #1553, #1567, #1592)
+- Failed and misused assertions count in `set_up_before_script`, `tear_down_after_script`, data providers and outside of functions, and in a test that sets an `EXIT` trap, calls `exec` or has an `exit` in its `tear_down` (#1551, #1553, #1567, #1592)
 - Shell errors such as `Permission denied` or `No such file or directory` fail the test in every language, also in hooks, data providers and scripts that the test calls. [Capture or silence](https://bashunit.com/test-files#shell-errors-in-a-test) the ones you expect (#1559, #1565, #1575)
 - A test file with an error at load time fails the run, and `--list` exits with 1 (#1554, #1575)
-- Parallel runs fail for shell errors, misused assertions, and tests that were killed or got lost (#1551, #1552, #1563)
+- Parallel runs fail for shell errors, misused assertions, commands that `--sandbox` blocks, and tests that were killed or got lost (#1551, #1552, #1563)
 - `assert_is_file_empty`, `assert_file_not_contains` and the `assert_duration` family fail when the file or the command does not exist. `assert_json_equals` fails when both sides are empty (#1579)
-- `assert_file_contains`, `assert_matches` and `assert_string_matches_format` check every line of a text with several lines, and `assert_not_contains` sees a newline at its end (#1579, #1587)
+- `assert_file_contains` and `assert_matches` need every line of an expected text with several lines, and `assert_string_matches_format` compares the whole value (#1579)
+- A newline at the end of a value counts, so `assert_not_contains $'\n' $'text\n'` fails (#1587)
 - `# @skip`, `# @data_provider` and the other annotations work for test names with an accent, a dash or a dot, such as `test_año`. Duplicates of such names are reported (#1567)
 - A byte that is not valid UTF-8 no longer hides the text behind it in test files, data providers and assertions (#1547, #1577, #1579)
 - On Bash 3.2 (macOS) to 4.3, a hook fails at `TOKEN=$(get_token)` when the command fails. Before 4.2, `--strict` also fails a test at `${name:?}` without a value (#1587, #1588)
+- On Bash 3.0, `--strict` sees failures in hooks, and `--coverage-diff` rejects an unknown git ref (#1549)
 - In `a_test.sh::test_one b_test.sh:12`, each path selects from its own file, and a name that matches nothing fails the run (#1568)
-- `--output tap` exits with 1 when no test ran, and a test that fails after a skip is `not ok` (#1581)
+- `--output tap` exits with 1 when no test ran, and for a flaky test with `--fail-on-flaky`. A test that fails after a skip is `not ok` (#1581)
 - Doubles of `exit`, `wait`, `:` and `printf` no longer hide failures (#1560)
 
 #### What you may need to change
 
-- `exit` at the top level of a file or in a file hook stops the run with an error, even `exit 0`. Use `return`, or [skip from a hook](https://bashunit.com/skipping-incomplete#skip-from-a-hook) (#1551)
+- `exit` at the top level of a file or in a file hook fails the run, even `exit 0`. Use `return`, or [skip from a hook](https://bashunit.com/skipping-incomplete#skip-from-a-hook) (#1551)
 - `bashunit::mock` returns the text of a here-string or here-document as written. Remove the `\"`, `\$` and `\\` that worked around this, and use `bashunit::mock <command> <implementation>` for `$1` and variables (#1470)
 - `[`, `break`, `builtin`, `continue`, `local`, `return` and `shift` can no longer be mocked or spied (#1560)
-- `assert_matches` takes an empty value for one empty line, so `^$` and `.*` match it (#1474)
+- An empty value counts as one empty line, so `assert_not_matches '^$' ""` fails and `assert_matches '^$' ""` passes (#1474)
 - `--skip-env-file` and `--no-color` work in the released `bashunit` file, where they did nothing (#1549)
 - Only functions that start with lowercase `test_` run, also after `shopt -s nocasematch` (#1546)
 - A file that several paths name runs once. `--filter` and `--rerun-failed` respect the paths you give (#1568)
 - With `--strict`, your `ERR` traps also run in functions and in `$(...)`. Up to Bash 4.0, `PIPESTATUS` has a 0 for a command that fails behind `set +e` (#1587)
-- On macOS, snapshots of tests with an accent in their name get a new file name. Record them again (#1577)
+- On macOS with Bash 3.2, snapshots of tests with an accent in their name get a new file name. Record them again (#1577)
 
 ### Added
 
@@ -43,7 +45,7 @@ bashunit reports failures that it used to hide, so a suite that passed with 0.53
 - Skips work in `set_up`, `set_up_before_script` and data providers, so `bashunit::skip_unless_command docker` can skip a whole file (#1587, #1592)
 - `# bashunit: errexit` at the top of a file ends its tests at the first command that fails, like `set -e` (#1587)
 - `--id path::function` runs one test. Each failure prints the command that runs it again (#1489)
-- An unknown assertion, helper, option, path or command suggests the one you meant (#1469, #1571)
+- An unknown assertion, helper, option, path or command suggests the one you meant, and `assert_true "ls -la"` suggests `eval` (#1469, #1571)
 - A run lists functions that look like tests or hooks but do not run, such as `testLogin` (#1569)
 - JSON reports have the outcome of the run, the line of a failure and both values of a comparison. `--list` prints JSON too (#1490, #1491, #1584)
 - A hook for [pre-commit](https://bashunit.com/installation#pre-commit) blocks a commit when a test fails (#1467)
@@ -57,7 +59,7 @@ bashunit reports failures that it used to hide, so a suite that passed with 0.53
 - Reports say why a test was skipped or is incomplete (#1581)
 - A run without tests says why (#1576)
 - `--parallel` works on every Linux, such as Fedora, Amazon Linux and NixOS (#1573)
-- `--help` opens with commands to copy, and zsh completion describes each option (#1492, #1501)
+- `bashunit test --help` opens with commands to copy, and zsh completion describes each option (#1492, #1501)
 - `bashunit init` says how to run the tests, and its workflow follows your major version of bashunit (#1577)
 
 ### Performance
@@ -77,7 +79,7 @@ bashunit reports failures that it used to hide, so a suite that passed with 0.53
 
 #### Tests and doubles
 
-- A passing test stays green when it sets an `EXIT` trap, changes `PATH` or prints `killed` (#1552, #1553, #1581)
+- A passing test stays green when it sets an `EXIT` trap, prints `killed`, or sets its title after it changed `PATH` (#1552, #1553, #1581)
 - A failed spy or snapshot assertion skips the assertions behind it, like any other (#1587)
 - `read` can be mocked, and doubles of `docker-compose` and `docker_compose` no longer share their calls (#1555, #1577)
 - `assert_less_than`, `assert_greater_than` and their `_or_equal_` forms compare decimals and reject text (#1473)
@@ -92,7 +94,7 @@ bashunit reports failures that it used to hide, so a suite that passed with 0.53
 
 #### Coverage
 
-- Functions are found in every spelling, such as `function build {` and `deploy-app() {`, and their first line no longer counts as missed (#1591)
+- Functions are found in more spellings, such as `function build {` and `deploy-app() {`, and their first line no longer counts as missed (#1591)
 - Quotes such as `$'it\'s'` and a `$( ... )` over several lines no longer shift the covered lines (#1571, #1582)
 
 #### Command line
@@ -103,7 +105,7 @@ bashunit reports failures that it used to hide, so a suite that passed with 0.53
 - `--rerun-failed` keeps its list when two runs end at the same time (#1562)
 - `--snapshot-prune` deletes nothing when no test file is selected (#1528)
 - Report and coverage options refuse to overwrite a shell script (#1475)
-- On Bash 3.0, `--strict` sees failures in hooks, `install.sh` stops when the download fails, and `--changed` names an unknown git ref (#1549)
+- On Bash 3.0, `install.sh` stops when the download fails, and `--changed` names an unknown git ref (#1549)
 
 ### Security
 
