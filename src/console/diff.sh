@@ -25,9 +25,9 @@ function bashunit::console_results::render_diff() {
   # from tripping `set -e`/`pipefail` under --strict. `tail -n +6` drops git's
   # header lines; `sed` indents the body. `--no-ext-diff` ignores a user's
   # `diff.external`/`GIT_EXTERNAL_DIFF`, which would replace this word-diff.
-  git diff --no-index --no-ext-diff --word-diff "$color_flag" \
+  bashunit::dependencies::run git diff --no-index --no-ext-diff --word-diff "$color_flag" \
     "$expected_file" "$actual_file" 2>/dev/null |
-    tail -n +6 | sed "s/^/    /" || true
+    bashunit::dependencies::run tail -n +6 | bashunit::dependencies::run sed "s/^/    /" || true
 }
 
 

@@ -184,14 +184,14 @@ function bashunit::main::print_run_settings() {
   if bashunit::env::is_simple_output_enabled; then
     echo ""
   fi
-  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '#'
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | bashunit::dependencies::run tr ' ' '#'
   printf "%s\n" "Filter:      ${filter:-None}"
   printf "%s\n" "Total files: ${#_BASHUNIT_MAIN_TEST_FILES[@]}"
   printf "%s\n" "Test files:"
   printf -- "- %s\n" "${_BASHUNIT_MAIN_TEST_FILES[@]}"
-  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '.'
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | bashunit::dependencies::run tr ' ' '.'
   bashunit::env::print_verbose
-  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '#'
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | bashunit::dependencies::run tr ' ' '#'
 }
 
 function bashunit::main::print_run_results() {
@@ -482,7 +482,7 @@ function bashunit::main::cleanup() {
   bashunit::runner::run_interrupted_file_teardown
   # What is left of the child processes of this script, also what ignores the signal
   bashunit::runner::stop_test_processes tree "$(jobs -pr)"
-  pkill -P $$
+  bashunit::dependencies::run pkill -P $$
   bashunit::runner::wait_for_jobs_in_handler
   bashunit::cleanup_script_temp_files
   if bashunit::parallel::is_enabled; then

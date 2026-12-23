@@ -80,7 +80,7 @@ function bashunit::runner::wait_for_job_slot() {
     if [ "$_BASHUNIT_RUNNER_RUNNING_JOBS_OUT" -lt "$max_jobs" ]; then
       break
     fi
-    sleep "$delay"
+    "$_BASHUNIT_SLEEP" "$delay"
     iterations=$((iterations + 1))
     if [ "$iterations" -eq 4 ]; then
       delay="0.1"
@@ -105,7 +105,7 @@ function bashunit::runner::spinner() {
     local i
     for ((i = 0; i < ${#spin_chars}; i++)); do
       printf "\r%s" "${spin_chars:$i:1}"
-      sleep "$delay"
+      "$_BASHUNIT_SLEEP" "$delay"
     done
   done
 }

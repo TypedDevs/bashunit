@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 function test_clear_screen_uses_tput_when_available() {
+  bashunit::mock bashunit::dependencies::has_tput mock_true
   bashunit::mock tput <<<"CLEARED"
 
   local output

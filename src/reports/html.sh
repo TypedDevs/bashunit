@@ -18,7 +18,7 @@ function bashunit::reports::generate_report_html() {
 
   # Temporary file to store test cases by file (use mktemp for parallel safety)
   local temp_file
-  temp_file=$(mktemp "${TMPDIR:-/tmp}/bashunit-report.XXXXXX")
+  temp_file=$("$MKTEMP" "${TMPDIR:-/tmp}/bashunit-report.XXXXXX")
 
   # Use US (0x1f) between fields because user-controlled titles may contain |.
   local _us
@@ -41,8 +41,8 @@ function bashunit::reports::generate_report_html() {
   # Bash replacement & changes meaning in 5.2, so use awk and escape & in gsub.
   # Pass the separator byte directly because POSIX awk has no \x1f escape.
   local escaped_file
-  escaped_file=$(mktemp "${TMPDIR:-/tmp}/bashunit-report-esc.XXXXXX")
-  awk -v FS="$_us" -v OFS="$_us" '{
+  escaped_file=$("$MKTEMP" "${TMPDIR:-/tmp}/bashunit-report-esc.XXXXXX")
+  "$AWK" -v FS="$_us" -v OFS="$_us" '{
     for (i = 1; i <= NF; i++) {
       gsub(/&/, "\\&amp;", $i)
       gsub(/</, "\\&lt;", $i)
@@ -50,7 +50,7 @@ function bashunit::reports::generate_report_html() {
       gsub(/"/, "\\&quot;", $i)
     }
     print
-  }' "$temp_file" >"$escaped_file" && mv "$escaped_file" "$temp_file"
+  }' "$temp_file" >"$escaped_file" && bashunit::dependencies::run mv "$escaped_file" "$temp_file"
 
   {
     echo "<!DOCTYPE html>"
@@ -177,5 +177,5 @@ function bashunit::reports::generate_report_html() {
   } >"$output_file"
 
   # Clean up temporary file
-  rm -f "$temp_file"
+  bashunit::dependencies::run rm -f "$temp_file"
 }

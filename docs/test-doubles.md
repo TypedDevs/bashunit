@@ -258,6 +258,8 @@ Notes:
   allowlist covers `awk`, `sed`, `grep`, `cat`, `date`, `mktemp`, `git` and
   friends. The point is to constrain the test's reach to *services*, not to
   take coreutils away from it.
+- Assertions work without an entry in the list. `assert_json_equals` starts the
+  real `jq`, also when the test itself may not call it.
 - `--sandbox-allow curl,jq` widens the allowlist; the flag is repeatable.
 - `bashunit::unmock curl` inside a sandboxed test puts the block back, rather
   than handing the test the real command.

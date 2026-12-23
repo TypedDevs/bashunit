@@ -194,15 +194,17 @@ function bashunit::helper::find_files_recursive() {
     IFS=$_old_ifs
     # -H, because a path can be a link to a folder.
     if [ -n "$alt_pattern" ]; then
-      find -H "${_roots[@]}" -type f \( -name "$pattern" -o -name "$alt_pattern" \) | sort -u
+      bashunit::dependencies::run find -H "${_roots[@]}" -type f \( -name "$pattern" -o -name "$alt_pattern" \) |
+        bashunit::dependencies::run sort -u
     else
-      find -H "${_roots[@]}" -type f -name "$pattern" | sort -u
+      bashunit::dependencies::run find -H "${_roots[@]}" -type f -name "$pattern" | bashunit::dependencies::run sort -u
     fi
   elif [ -d "$path" ]; then
     if [ -n "$alt_pattern" ]; then
-      find -H "$path" -type f \( -name "$pattern" -o -name "$alt_pattern" \) | sort -u
+      bashunit::dependencies::run find -H "$path" -type f \( -name "$pattern" -o -name "$alt_pattern" \) |
+        bashunit::dependencies::run sort -u
     else
-      find -H "$path" -type f -name "$pattern" | sort -u
+      bashunit::dependencies::run find -H "$path" -type f -name "$pattern" | bashunit::dependencies::run sort -u
     fi
   else
     echo "$path"
@@ -509,7 +511,7 @@ function bashunit::helper::merge_repeated_files() {
   _BASHUNIT_SELECTED_FILE_LINES=()
   # Not in the shell: searching a long list is slow on Bash 3.
   local line merged lines count=0
-  merged=$(printf '%s\n' "$@" | env LC_ALL=C awk '
+  merged=$(printf '%s\n' "$@" | bashunit::dependencies::run env LC_ALL=C awk '
     NR % 3 == 1 { key = $0; next }
     NR % 3 == 2 { file = $0; next }
     !(key in files) { files[key] = file; keys[++count] = key }

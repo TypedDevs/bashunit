@@ -25,7 +25,7 @@ function bashunit::reports::__tap_name_to_slot() {
 #            test: it stands above, and the text has it once more, and four spaces to indent
 function bashunit::reports::__print_tap_text() {
   [ -n "$2" ] || return 0
-  printf '%s\n' "$2" | _BASHUNIT_TAP_KEY="$1" _BASHUNIT_TAP_NAME="${3-}" env LC_ALL=C awk '
+  printf '%s\n' "$2" | _BASHUNIT_TAP_KEY="$1" _BASHUNIT_TAP_NAME="${3-}" bashunit::dependencies::run env LC_ALL=C awk '
     # In short pieces, because each match copies the rest.
     function print_escaped(line,   start, piece) {
       for (start = 1; start <= length(line); start += 1000) {

@@ -8,6 +8,9 @@ function set_up_before_script() {
 
 function set_up() {
   _BASHUNIT_CLOCK_NOW_IMPL=""
+  # A double stands for its program, also on a system without it.
+  # shellcheck disable=SC2329 # The clock calls it.
+  function bashunit::dependencies::has() { return 0; }
 }
 
 # The clock looks for the path of a program, so that it does not take a double. Here, it

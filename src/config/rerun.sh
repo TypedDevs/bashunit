@@ -39,7 +39,7 @@ function bashunit::rerun::record_ran() {
 function bashunit::rerun::_compare_entries() {
   local program=$1
   shift
-  _BASHUNIT_RERUN_WORKING_DIR="${BASHUNIT_WORKING_DIR:-$PWD}" awk '
+  _BASHUNIT_RERUN_WORKING_DIR="${BASHUNIT_WORKING_DIR:-$PWD}" "$AWK" '
     BEGIN {
       working_dir = ENVIRON["_BASHUNIT_RERUN_WORKING_DIR"]
       sub(/\/$/, "", working_dir)
@@ -77,7 +77,7 @@ function bashunit::rerun::persist() {
   fi
   local dir="${cache%/*}"
   if [ "$dir" != "$cache" ]; then
-    (exec mkdir -p "$dir") 2>/dev/null || return 0
+    bashunit::dependencies::run mkdir -p "$dir" 2>/dev/null || return 0
   fi
   if [ -f "$cache" ] && [ ! -w "$cache" ]; then
     return 0
@@ -100,8 +100,8 @@ EOF
   if [ "$next" = "$cache" ]; then
     return 0
   fi
-  if [ "$written" != true ] || ! mv -f "$next" "$cache" 2>/dev/null; then
-    rm -f "$next"
+  if [ "$written" != true ] || ! bashunit::dependencies::run mv -f "$next" "$cache" 2>/dev/null; then
+    bashunit::dependencies::run rm -f "$next"
   fi
 }
 
@@ -113,7 +113,7 @@ function bashunit::rerun::load() {
   cache="$(bashunit::rerun::cache_file)"
   _BASHUNIT_RERUN_ENTRIES=""
   [ -f "$cache" ] || return 0
-  _BASHUNIT_RERUN_ENTRIES="$(cat "$cache" 2>/dev/null)"
+  _BASHUNIT_RERUN_ENTRIES="$(bashunit::dependencies::run cat "$cache" 2>/dev/null)"
 }
 
 function bashunit::rerun::has_entries() {

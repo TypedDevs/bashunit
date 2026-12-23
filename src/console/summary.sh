@@ -45,7 +45,7 @@ function bashunit::console_results::print_filter_hint() {
     # Without the anchors of a regular expression, which other test runners take.
     local plain=${filter#^} lowered
     plain=${plain%\$}
-    lowered="$(printf '%s' "${plain#test_}" | tr '[:upper:]' '[:lower:]')"
+    lowered="$(printf '%s' "${plain#test_}" | bashunit::dependencies::run tr '[:upper:]' '[:lower:]')"
     lowered=${lowered:-$needle}
     # A humanized title is the function name with underscores shown as spaces,
     # so putting them back is what resolves the whole-title copy -- the case
@@ -63,7 +63,8 @@ function bashunit::console_results::print_filter_hint() {
       hint="Filters match the function name, not the title: did you mean '$suggestion'?"
     else
       # shellcheck disable=SC2086 # one function in each line
-      suggestion=$(printf '%s\n' ${_BASHUNIT_CACHED_ALL_FUNCTIONS:-} | sed -n 's/^test_//p' |
+      suggestion=$(printf '%s\n' ${_BASHUNIT_CACHED_ALL_FUNCTIONS:-} |
+        bashunit::dependencies::run sed -n 's/^test_//p' |
         bashunit::suggest::closest "$underscored")
       [ -z "$suggestion" ] || hint="Did you mean 'test_$suggestion'?"
     fi

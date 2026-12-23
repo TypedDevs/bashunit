@@ -244,9 +244,9 @@ function test_test_files_run_at_the_same_time() {
       "  assert_file_exists '$dir/$other.started'" '}' >"$dir/${name}_test.sh"
   done
 
-  local output
-  output=$(NO_COLOR=1 run_bashunit --parallel --jobs 2 "$dir" 2>&1) || true
+  local output status=0
+  output=$(NO_COLOR=1 run_bashunit --parallel --jobs 2 "$dir" 2>&1) || status=$?
 
-  assert_contains "2 passed, 2 total" "$output"
+  assert_contains "2 passed, 2 total" "$output (exit status $status)"
   assert_not_contains "Fallback" "$output"
 }

@@ -3,7 +3,7 @@
 # Skip JSON assertions when jq is unavailable.
 # Returns 0 with jq available, 1 after marking the test skipped.
 function bashunit::assert_json::require_jq() {
-  if ! command -v jq >/dev/null 2>&1; then
+  if ! bashunit::dependencies::has jq; then
     bashunit::skip::__mark "jq is required for JSON assertions"
     return 1
   fi
@@ -18,7 +18,8 @@ function assert_json_key_exists() {
   local json="$2"
 
   local result
-  if ! result=$(builtin printf '%s' "$json" | jq -e "$key" 2>/dev/null) || [ "$result" = "null" ]; then
+  if ! result=$(builtin printf '%s' "$json" | bashunit::dependencies::run jq -e "$key" 2>/dev/null) ||
+    [ "$result" = "null" ]; then
     bashunit::assert::fail_with "" "${json}" "to have key" "${key}"
     return
   fi
@@ -37,13 +38,13 @@ function assert_json_key_not_exists() {
   local key="$1"
   local json="$2"
 
-  if ! builtin printf '%s' "$json" | jq -e 'true' >/dev/null 2>&1; then
+  if ! builtin printf '%s' "$json" | bashunit::dependencies::run jq -e 'true' >/dev/null 2>&1; then
     bashunit::assert::fail_with "" "${json}" "to be valid JSON"
     return
   fi
 
   local exists
-  if ! exists=$(builtin printf '%s' "$json" | jq -r \
+  if ! exists=$(builtin printf '%s' "$json" | bashunit::dependencies::run jq -r \
     "(path($key)) as \$path | if \$path == [] then true else any(paths; . == \$path) end" \
     2>/dev/null); then
     bashunit::assert::fail_with "" "${json}" "to use a valid key path" "${key}"
@@ -67,7 +68,8 @@ function assert_json_contains() {
   local json="$3"
 
   local result
-  if ! result=$(builtin printf '%s' "$json" | jq -e -r "$key" 2>/dev/null) || [ "$result" = "null" ]; then
+  if ! result=$(builtin printf '%s' "$json" | bashunit::dependencies::run jq -e -r "$key" 2>/dev/null) ||
+    [ "$result" = "null" ]; then
     bashunit::assert::fail_with "" "${json}" "to have key" "${key}"
     return
   fi
@@ -91,7 +93,7 @@ function assert_json_equals() {
   # would be equal.
   local side sorted expected_sorted=""
   for side in "$expected" "$actual"; do
-    sorted=$(builtin printf '%s' "$side" | jq -S '.' 2>/dev/null) || sorted=""
+    sorted=$(builtin printf '%s' "$side" | bashunit::dependencies::run jq -S '.' 2>/dev/null) || sorted=""
     if [ -z "$sorted" ]; then
       bashunit::assert::fail_with "" "$side" "to be valid JSON"
       return
@@ -128,13 +130,13 @@ function assert_json_length() {
 
   bashunit::assert_json::require_jq || return 0
 
-  if ! builtin printf '%s' "$json" | jq -e 'true' >/dev/null 2>&1; then
+  if ! builtin printf '%s' "$json" | bashunit::dependencies::run jq -e 'true' >/dev/null 2>&1; then
     bashunit::assert::fail_with "" "${json}" "to be valid JSON"
     return
   fi
 
   local exists
-  if ! exists=$(builtin printf '%s' "$json" | jq -r \
+  if ! exists=$(builtin printf '%s' "$json" | bashunit::dependencies::run jq -r \
     "(path($key)) as \$path | if \$path == [] then true else any(paths; . == \$path) end" \
     2>/dev/null); then
     bashunit::assert::fail_with "" "${json}" "to use a valid key path" "${key}"
@@ -149,7 +151,7 @@ function assert_json_length() {
   local length_filter
   length_filter="$key | if type == \"array\" or type == \"object\" or type == \"string\""
   length_filter="$length_filter then length else error(\"unsupported type\") end"
-  if ! actual=$(builtin printf '%s' "$json" | jq -r "$length_filter" 2>/dev/null); then
+  if ! actual=$(builtin printf '%s' "$json" | bashunit::dependencies::run jq -r "$length_filter" 2>/dev/null); then
     bashunit::assert::fail_with "" "${json}" "to have a measurable length at path" "${key}"
     return
   fi

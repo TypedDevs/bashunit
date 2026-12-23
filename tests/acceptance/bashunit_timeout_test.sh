@@ -149,7 +149,7 @@ function _assert_timeout_teardown_survives_late_term() {
   events="$dir/events"
   marker="$dir/marker"
   cat >"$fixture" <<'TEST'
-function kill() {
+function bashunit::runner::signal() {
   if [ "$1" = -TERM ]; then
     case "${2:-}" in
     -*)
@@ -167,7 +167,7 @@ function kill() {
       ;;
     esac
   fi
-  builtin kill "$@"
+  builtin kill "$@" 2>/dev/null
 }
 function tear_down() {
   printf 'started\n' >>"$TIMEOUT_EVENTS"
@@ -218,11 +218,11 @@ function test_timeout_still_stops_a_hanging_teardown_after_the_grace() {
   fixture="$dir/hanging_test.sh"
   marker="$dir/marker"
   cat >"$fixture" <<'TEST'
-function kill() {
+function bashunit::runner::signal() {
   if [ "$1" = -KILL ]; then
     : >"$TIMEOUT_MARKER.killed"
   fi
-  builtin kill "$@"
+  builtin kill "$@" 2>/dev/null
 }
 function tear_down() {
   : >"$TIMEOUT_MARKER.started"
@@ -276,11 +276,14 @@ function _assert_cancellation_stops_timeout_teardown() {
   # Parallel tests can inherit ignored SIGINT, so invoke its cleanup handler through USR1.
   cat >"$fixture" <<'TEST'
 trap 'bashunit::main::cleanup' USR1
-function pkill() {
+function bashunit::dependencies::run() {
   local body_pid
-  IFS= read -r body_pid <"$TIMEOUT_MARKER.body"
-  builtin kill -TERM -"$body_pid" 2>/dev/null || true
-  command pkill "$@"
+  if [ "$1" = pkill ]; then
+    IFS= read -r body_pid <"$TIMEOUT_MARKER.body"
+    builtin kill -TERM -"$body_pid" 2>/dev/null || true
+    : >"$TIMEOUT_MARKER.late_term"
+  fi
+  (exec "$@")
 }
 function tear_down() {
   sh -c 'printf "%s\n" "$PPID"' >"$TIMEOUT_MARKER.body"
@@ -335,6 +338,7 @@ TEST
     printf '%s\n' "$output"
   fi
   assert_file_exists "$marker.started"
+  assert_file_exists "$marker.late_term"
   assert_contains "Caught Ctrl-C, killing all child processes" "$output"
   assert_file_not_exists "$marker.forced"
   if [ "$hangs" = true ]; then

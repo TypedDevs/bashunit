@@ -84,5 +84,5 @@ _BASHUNIT_HELPER_SCAN_OUT=""
 # Arguments: $1 - awk program, $2 - path to the test script
 function bashunit::helper::scan_script() {
   _BASHUNIT_HELPER_SCAN_OUT=$("$AWK" "$1" 2>/dev/null <"$2") ||
-    _BASHUNIT_HELPER_SCAN_OUT=$(env LC_ALL=C awk "$1" 2>/dev/null <"$2") || true
+    _BASHUNIT_HELPER_SCAN_OUT=$(bashunit::dependencies::run env LC_ALL=C awk "$1" 2>/dev/null <"$2") || true
 }

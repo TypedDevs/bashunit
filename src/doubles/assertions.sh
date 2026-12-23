@@ -241,7 +241,7 @@ function assert_have_been_called_nth_with() {
 
   local line=""
   if [ -f "${!file_var-}" ]; then
-    line=$(sed -n "${nth}p" "${!file_var}" 2>/dev/null || true)
+    line=$(bashunit::dependencies::run sed -n "${nth}p" "${!file_var}" 2>/dev/null || true)
   fi
 
   local raw

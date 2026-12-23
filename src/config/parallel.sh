@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 function bashunit::parallel::mark_stop_on_failure() {
-  touch "$TEMP_FILE_PARALLEL_STOP_ON_FAILURE"
+  : >>"$TEMP_FILE_PARALLEL_STOP_ON_FAILURE"
 }
 
 function bashunit::parallel::must_stop_on_failure() {
@@ -18,7 +18,7 @@ function bashunit::parallel::cleanup() {
   target="${target%/}"
   case "$target" in
   */bashunit/parallel/*/?*)
-    rm -rf "$target"
+    bashunit::dependencies::run rm -rf "$target"
     return 0
     ;;
   *)
@@ -30,7 +30,7 @@ function bashunit::parallel::cleanup() {
 
 function bashunit::parallel::init() {
   bashunit::parallel::cleanup
-  mkdir -p "$TEMP_DIR_PARALLEL_TEST_SUITE"
+  bashunit::dependencies::run mkdir -p "$TEMP_DIR_PARALLEL_TEST_SUITE"
 }
 
 # Cached result of resolve_enabled ("true"/"false"); empty until resolved.

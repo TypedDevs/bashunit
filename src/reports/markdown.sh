@@ -170,7 +170,8 @@ function bashunit::reports::__md_profile() {
       "$formatted" \
       "$(bashunit::reports::__md_escape "$name")" \
       "$(bashunit::reports::__md_escape "$file")"
-  done < <(sort -t"$(printf '\t')" -k1 -rn "$PROFILE_OUTPUT_PATH" | head -n "${BASHUNIT_PROFILE_COUNT:-10}")
+  done < <(bashunit::dependencies::run sort -t"$(printf '\t')" -k1 -rn "$PROFILE_OUTPUT_PATH" |
+    bashunit::dependencies::run head -n "${BASHUNIT_PROFILE_COUNT:-10}")
   echo ""
 }
 

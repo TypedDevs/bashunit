@@ -47,7 +47,7 @@ function assert_match_snapshot_ignore_colors() {
   # snapshots stay byte-compatible.
   local stripped=$1
   case "$stripped" in
-  *$'\e'*) stripped=$(builtin printf '%s' "$stripped" | sed 's/\x1B\[[0-9;]*[mK]//g') ;;
+  *$'\e'*) stripped=$(builtin printf '%s' "$stripped" | bashunit::dependencies::run sed 's/\x1B\[[0-9;]*[mK]//g') ;;
   esac
   local _snapshot_normalized
   bashunit::snapshot::normalize_actual "$stripped"
@@ -66,7 +66,7 @@ function assert_match_named_snapshot_ignore_colors() {
   # ANSI sequences ending in m/K are stripped, and only when ESC is present.
   local stripped=$2
   case "$stripped" in
-  *$'\e'*) stripped=$(builtin printf '%s' "$stripped" | sed 's/\x1B\[[0-9;]*[mK]//g') ;;
+  *$'\e'*) stripped=$(builtin printf '%s' "$stripped" | bashunit::dependencies::run sed 's/\x1B\[[0-9;]*[mK]//g') ;;
   esac
   local _snapshot_normalized
   bashunit::snapshot::normalize_actual "$stripped"
@@ -184,7 +184,8 @@ function bashunit::snapshot::collect_unused() {
       unused="$unused  $normalized
 "
     done
-  done < <(find "${search_paths[@]}" -type d -name snapshots 2>/dev/null | sort -u)
+  done < <(bashunit::dependencies::run find "${search_paths[@]}" -type d -name snapshots 2>/dev/null |
+    bashunit::dependencies::run sort -u)
 
   _BASHUNIT_SNAPSHOT_UNUSED_OUT="$unused"
   _BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT="$total"
@@ -261,7 +262,7 @@ function bashunit::snapshot::prune_unused() {
     [ -f "$path" ] || continue
 
     printf "  %s\n" "$path"
-    rm -f "$path"
+    bashunit::dependencies::run rm -f "$path"
   done <<EOF
 $_BASHUNIT_SNAPSHOT_UNUSED_OUT
 EOF
@@ -312,11 +313,11 @@ function bashunit::snapshot::match_with_placeholder() {
   local token="__BASHUNIT_IGNORE__"
 
   local sanitized="${snapshot//$placeholder/$token}"
-  local escaped=$(printf '%s' "$sanitized" | sed -e 's/[.[\\^$*+?{}()|]/\\&/g')
+  local escaped=$(printf '%s' "$sanitized" | bashunit::dependencies::run sed -e 's/[.[\\^$*+?{}()|]/\\&/g')
   local regex="^${escaped//$token/(.|\\n)*}$"
 
-  if command -v perl >/dev/null 2>&1; then
-    printf '%s' "$actual" | REGEX="$regex" perl -0 -e '
+  if bashunit::dependencies::has_perl; then
+    printf '%s' "$actual" | REGEX="$regex" bashunit::dependencies::run perl -0 -e '
       my $r = $ENV{REGEX};
       my $input = join("", <STDIN>);
       exit($input =~ /$r/s ? 0 : 1);
@@ -331,7 +332,7 @@ function bashunit::snapshot::match_with_placeholder() {
   # the whole value as one record, so the anchors and the placeholder behave as
   # they do under perl.
   if bashunit::dependencies::has_awk; then
-    printf '%s' "$actual" | REGEX="$regex" awk '
+    printf '%s' "$actual" | REGEX="$regex" "$AWK" '
       BEGIN { RS = "\001"; re = ENVIRON["REGEX"] }
       { exit !($0 ~ re) }
     ' && return 0 || return 1
@@ -394,7 +395,7 @@ function bashunit::snapshot::resolve_file() {
 function bashunit::snapshot::initialize() {
   local path="$1"
   local content="$2"
-  mkdir -p "$(dirname "$path")"
+  bashunit::dependencies::run mkdir -p "$(bashunit::dependencies::run dirname "$path")"
   printf '%s\n' "$content" >"$path"
   bashunit::state::add_assertions_snapshot
 }

@@ -34,6 +34,8 @@ function _parity_mismatches() {
         # shellcheck source=/dev/null
         source src/api/globals.sh
         # shellcheck source=/dev/null
+        source src/system/dependencies.sh
+        # shellcheck source=/dev/null
         source src/helper/index.sh
 
         function compare() { # $1 = case, $2 = file, $3 = filter

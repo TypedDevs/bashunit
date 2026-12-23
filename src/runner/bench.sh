@@ -7,6 +7,7 @@ function bashunit::runner::load_bench_files() {
   local -a files
   files=("$@")
   bashunit::doubles::remember_bootstrap
+  bashunit::dependencies::remember_path
 
   local bench_file
   for bench_file in "${files[@]+"${files[@]}"}"; do
@@ -31,7 +32,7 @@ function bashunit::runner::load_bench_files() {
 
     source_err=""
     if [ -s "$source_err_file" ]; then
-      source_err="$(cat "$source_err_file")"
+      source_err="$(<"$source_err_file")"
     fi
     if [ "$source_status" -ne 0 ]; then
       local message="$source_err"

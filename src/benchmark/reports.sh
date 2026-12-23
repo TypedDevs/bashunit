@@ -24,7 +24,7 @@ function bashunit::benchmark::stats_to_slots() {
   [ -n "$durations" ] || return 0
 
   local stats
-  stats=$(printf '%s\n' "$durations" | env LC_ALL=C awk '
+  stats=$(printf '%s\n' "$durations" | bashunit::dependencies::run env LC_ALL=C awk '
     {
       n = 0
       for (i = 1; i <= NF; i++) { values[++n] = $i + 0 }
@@ -91,9 +91,9 @@ function bashunit::benchmark::report_json() {
   local output_file=$1
 
   local timestamp
-  timestamp=$(exec date '+%Y-%m-%dT%H:%M:%S')
+  timestamp=$(bashunit::dependencies::run date '+%Y-%m-%dT%H:%M:%S')
   local os
-  os=$(uname -s 2>/dev/null || printf 'unknown')
+  os=$(bashunit::dependencies::run uname -s 2>/dev/null || printf 'unknown')
 
   {
     printf '{\n'
@@ -147,7 +147,7 @@ function bashunit::benchmark::report_junit() {
   local output_file=$1
 
   local timestamp
-  timestamp=$(exec date '+%Y-%m-%dT%H:%M:%S')
+  timestamp=$(bashunit::dependencies::run date '+%Y-%m-%dT%H:%M:%S')
   local total=${#_BASHUNIT_BENCH_NAMES[@]}
   local failures=0
   local i verdict

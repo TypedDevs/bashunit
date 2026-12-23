@@ -11,13 +11,13 @@ function bashunit::helper::get_latest_tag() {
   fi
 
   # Floating major tags (e.g. v0) are not releases and must not win
-  git ls-remote --tags "$BASHUNIT_GIT_REPO" |
-    awk '{print $2}' |
-    sed 's|^refs/tags/||' |
-    grep -v '\^{}' |
-    grep -E '^[0-9]+\.[0-9]+(\.[0-9]+)?$' |
-    sort -Vr |
-    head -n 1
+  bashunit::dependencies::run git ls-remote --tags "$BASHUNIT_GIT_REPO" |
+    "$AWK" '{print $2}' |
+    bashunit::dependencies::run sed 's|^refs/tags/||' |
+    "$GREP" -v '\^{}' |
+    "$GREP" -E '^[0-9]+\.[0-9]+(\.[0-9]+)?$' |
+    bashunit::dependencies::run sort -Vr |
+    bashunit::dependencies::run head -n 1
 }
 
 ##
@@ -28,7 +28,7 @@ function bashunit::helper::git_is_repo() {
     return 1
   fi
 
-  git rev-parse --is-inside-work-tree >/dev/null 2>&1
+  bashunit::dependencies::run git rev-parse --is-inside-work-tree >/dev/null 2>&1
 }
 
 ##
@@ -36,7 +36,7 @@ function bashunit::helper::git_is_repo() {
 # Arguments: $1 - the ref
 ##
 function bashunit::helper::git_ref_exists() {
-  git rev-parse --verify --quiet "$1^{commit}" >/dev/null 2>&1
+  bashunit::dependencies::run git rev-parse --verify --quiet "$1^{commit}" >/dev/null 2>&1
 }
 
 ##
@@ -69,15 +69,16 @@ function bashunit::helper::git_changed_ref() {
 function bashunit::helper::git_changed_files() {
   local ref=$1
   local prefix
-  prefix="$(git rev-parse --show-prefix 2>/dev/null)"
+  prefix="$(bashunit::dependencies::run git rev-parse --show-prefix 2>/dev/null)"
 
   # quotePath would octal-escape non-ASCII names, which no longer match the
   # paths discovery produced.
   {
-    git -c core.quotePath=false diff -M --name-only --diff-filter=d "$ref...HEAD" 2>/dev/null
-    git -c core.quotePath=false diff -M --name-only --diff-filter=d HEAD 2>/dev/null
-    git -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null
-  } | awk -v prefix="$prefix" '
+    bashunit::dependencies::run git -c core.quotePath=false diff -M --name-only --diff-filter=d \
+      "$ref...HEAD" 2>/dev/null
+    bashunit::dependencies::run git -c core.quotePath=false diff -M --name-only --diff-filter=d HEAD 2>/dev/null
+    bashunit::dependencies::run git -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null
+  } | "$AWK" -v prefix="$prefix" '
     NF == 0 { next }
     prefix != "" {
       if (index($0, prefix) != 1) next
@@ -102,11 +103,11 @@ function bashunit::helper::git_changed_lines() {
   local ref=$1
   local file=$2
 
-  if git ls-files --error-unmatch -- "$file" >/dev/null 2>&1; then
+  if bashunit::dependencies::run git ls-files --error-unmatch -- "$file" >/dev/null 2>&1; then
     {
-      git diff --unified=0 -M "$ref...HEAD" -- "$file" 2>/dev/null
-      git diff --unified=0 -M HEAD -- "$file" 2>/dev/null
-    } | env LC_ALL=C awk '
+      bashunit::dependencies::run git diff --unified=0 -M "$ref...HEAD" -- "$file" 2>/dev/null
+      bashunit::dependencies::run git diff --unified=0 -M HEAD -- "$file" 2>/dev/null
+    } | bashunit::dependencies::run env LC_ALL=C awk '
       /^@@ / {
         # @@ -old,count +new,count @@
         plus = $3
@@ -117,14 +118,14 @@ function bashunit::helper::git_changed_lines() {
         for (i = 0; i < len; i++) { seen[start + i] = 1 }
       }
       END { for (l in seen) { print l + 0 } }
-    ' | sort -n -u
+    ' | bashunit::dependencies::run sort -n -u
     return 0
   fi
 
   # Untracked (and not ignored): every line is new.
   if [ -f "$file" ] &&
-    [ -n "$(git ls-files --others --exclude-standard -- "$file" 2>/dev/null)" ]; then
-    awk 'END { for (i = 1; i <= NR; i++) print i }' <"$file"
+    [ -n "$(bashunit::dependencies::run git ls-files --others --exclude-standard -- "$file" 2>/dev/null)" ]; then
+    "$AWK" 'END { for (i = 1; i <= NR; i++) print i }' <"$file"
   fi
 }
 

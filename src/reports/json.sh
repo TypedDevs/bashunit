@@ -10,7 +10,7 @@ function bashunit::reports::__json_escape_to_slot() {
   case "$text" in
   *[[:cntrl:]]*)
     [ "${2:-false}" = true ] ||
-      text=$(bashunit::reports::__strip_ansi "$text" | tr -d '\000-\010\013\014\016-\037')
+      text=$(bashunit::reports::__strip_ansi "$text" | bashunit::dependencies::run tr -d '\000-\010\013\014\016-\037')
     ;;
   *)
     if [ "${#text}" -lt 500 ]; then
@@ -25,7 +25,7 @@ function bashunit::reports::__json_escape_to_slot() {
   # without gsub, because awks differ in what a backslash means there. With BINMODE, the one
   # of Git Bash keeps the \r of a line end.
   _BASHUNIT_REPORTS_JSON_ESCAPE_OUT=$(printf '%s_\n' "$text" |
-    env LC_ALL=C awk -v BINMODE=3 -v controls="${2:-false}" '
+    bashunit::dependencies::run env LC_ALL=C awk -v BINMODE=3 -v controls="${2:-false}" '
     BEGIN {
       for (i = 1; i < 32; i++) code[sprintf("%c", i)] = sprintf("\\u%04x", i)
       code["\177"] = controls == "true" ? "\\u007f" : "\177"

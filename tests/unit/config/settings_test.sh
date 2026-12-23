@@ -280,6 +280,7 @@ function test_supports_color_returns_failure_when_TERM_is_dumb() {
 function test_supports_color_returns_failure_when_tput_reports_below_8_colors() {
   local original_term="${TERM:-}"
   export TERM="xterm"
+  bashunit::mock bashunit::dependencies::has_tput mock_true
   bashunit::mock tput <<<"2"
 
   if bashunit::env::supports_color; then
@@ -295,6 +296,7 @@ function test_supports_color_returns_failure_when_tput_reports_below_8_colors() 
 function test_supports_color_returns_success_when_tput_reports_8_or_more_colors() {
   local original_term="${TERM:-}"
   export TERM="xterm"
+  bashunit::mock bashunit::dependencies::has_tput mock_true
   bashunit::mock tput <<<"256"
 
   bashunit::env::supports_color

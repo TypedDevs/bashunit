@@ -5,7 +5,7 @@
 # file whose final command returned non-zero.
 function bashunit::io::file_size() {
   local bytes
-  bytes=$(wc -c <"$1" 2>/dev/null | tr -d ' ') || bytes=""
+  bytes=$(bashunit::dependencies::run wc -c <"$1" 2>/dev/null | bashunit::dependencies::run tr -d ' ') || bytes=""
   if [ -z "$bytes" ]; then
     bytes="unknown"
   fi

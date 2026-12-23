@@ -119,7 +119,7 @@ function bashunit::runner::list_render_tags() {
   IFS=','
   for tag in $_BASHUNIT_SEEN_TAGS; do
     printf '%s\n' "$tag"
-  done | sort -u
+  done | bashunit::dependencies::run sort -u
   IFS="$old_ifs"
 }
 

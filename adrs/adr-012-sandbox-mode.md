@@ -82,6 +82,9 @@ result does.
 * The allowlist is a baseline of what bashunit itself needs, so a test using
   `sed` directly is not blocked. The goal is to constrain the test body's
   reach to *services*, not to sandbox coreutils away from it.
+* The programs of an assertion, such as `jq`, are not in the baseline. They are
+  started with the `PATH` of the run (`bashunit::dependencies::run`), so an
+  assertion works although the test may not call its program.
 
 ## Pros and Cons of the Options
 

@@ -253,9 +253,9 @@ function assert_files_equals() {
     fi
   done
 
-  if ! diff -q -- "$expected" "$actual" >/dev/null 2>&1; then
+  if ! bashunit::dependencies::run diff -q -- "$expected" "$actual" >/dev/null 2>&1; then
     bashunit::assert::fail_with "" "${expected}" "to have the same content as" "${actual}" \
-      "Diff" "$(diff -u "$expected" "$actual" | sed '1,2d')"
+      "Diff" "$(bashunit::dependencies::run diff -u "$expected" "$actual" | bashunit::dependencies::run sed '1,2d')"
     return
   fi
 
@@ -277,10 +277,11 @@ function assert_files_not_equals() {
     fi
   done
 
-  local diff_status=0
-  diff -q -- "$expected" "$actual" >/dev/null 2>&1 || diff_status=$?
+  local diff_status=0 answer
+  answer=$(bashunit::dependencies::run diff -q -- "$expected" "$actual" 2>/dev/null) || diff_status=$?
 
-  if [ "$diff_status" -ne 1 ]; then
+  # The status alone can be the one of a program that did not start.
+  if [ "$diff_status" -ne 1 ] || [ -z "$answer" ]; then
     local reason="to have other content than"
     if [ "$diff_status" -ne 0 ]; then
       reason="to be readable, like"
@@ -381,7 +382,8 @@ function assert_file_permissions() {
   fi
 
   local actual
-  actual="$(stat -c '%a' "$file" 2>/dev/null || stat -f '%Lp' "$file" 2>/dev/null)"
+  actual="$(bashunit::dependencies::run stat -c '%a' "$file" 2>/dev/null ||
+    bashunit::dependencies::run stat -f '%Lp' "$file" 2>/dev/null)"
 
   local expected_dec actual_dec
   expected_dec="$(bashunit::assert::_octal_to_decimal "$expected")"
@@ -464,7 +466,7 @@ function assert_symlink_to() {
   fi
 
   local actual
-  actual=$(readlink "$path")
+  actual=$(bashunit::dependencies::run readlink "$path")
 
   if [ "$actual" != "$expected" ]; then
     bashunit::assert::fail_with "${3:-}" "${expected}" \

@@ -494,8 +494,8 @@ function assert_contains_ignore_case() {
   # practice on GNU and busybox tr; see the note above.
   local expected_lower
   local actual_lower
-  expected_lower=$(builtin printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')
-  actual_lower=$(builtin printf '%s' "$actual" | tr '[:upper:]' '[:lower:]')
+  expected_lower=$(builtin printf '%s' "$expected" | bashunit::dependencies::run tr '[:upper:]' '[:lower:]')
+  actual_lower=$(builtin printf '%s' "$actual" | bashunit::dependencies::run tr '[:upper:]' '[:lower:]')
 
   case "$actual_lower" in
   *"$expected_lower"*) ;;
@@ -588,7 +588,7 @@ function bashunit::assert::_grep_text_to_slot() {
   case "$1" in *$'\n'*)
     bashunit::assert::_join_pattern_to_slot "$1"
     count=$({
-      { printf '\n%s\n' "$2" | tr '\n' '\v' && echo; } |
+      { printf '\n%s\n' "$2" | bashunit::dependencies::run tr '\n' '\v' && echo; } |
         "$GREP" -cE -e "$_BASHUNIT_ASSERT_PATTERN_OUT"
     } 2>/dev/null) || rc=$?
     _BASHUNIT_ASSERT_GREP_COUNT_OUT=${count:-0}
@@ -609,7 +609,7 @@ function bashunit::assert::_grep_text_to_slot() {
   if [ "${count:-0}" -eq 0 ]; then
     # Retry with newlines collapsed for cross-line patterns.
     rc=0
-    count=$({ printf '%s' "$2" | tr '\n' ' ' | "$GREP" -cE -e "$1"; } 2>/dev/null) || rc=$?
+    count=$({ printf '%s' "$2" | bashunit::dependencies::run tr '\n' ' ' | "$GREP" -cE -e "$1"; } 2>/dev/null) || rc=$?
     [ "$rc" -le 1 ] || return 1
   fi
   _BASHUNIT_ASSERT_GREP_COUNT_OUT=${count:-0}
@@ -740,18 +740,18 @@ function assert_exec() {
     # with || so set -e cannot stop the assertion before it checks that status.
     local exit_code=0
     eval "$cmd" <"$stdin_file" >"$stdout_file" 2>"$stderr_file" || exit_code=$?
-    rm -f "$stdin_file"
+    bashunit::dependencies::run rm -f "$stdin_file"
   else
     local exit_code=0
     eval "$cmd" >"$stdout_file" 2>"$stderr_file" || exit_code=$?
   fi
 
   local stdout
-  stdout=$(cat "$stdout_file")
+  stdout=$(<"$stdout_file")
   local stderr
-  stderr=$(cat "$stderr_file")
+  stderr=$(<"$stderr_file")
 
-  rm -f "$stdout_file" "$stderr_file"
+  bashunit::dependencies::run rm -f "$stdout_file" "$stderr_file"
 
   local expected_desc="exit: $expected_exit"
   local actual_desc="exit: $exit_code"
@@ -1540,7 +1540,10 @@ function bashunit::assert::_matches_format() {
 function bashunit::assert::_is_line_like() {
   local count
   case "$2" in
-  *$'\n'*) count=$({ builtin printf '%s' "$2" | tr '\n' '\v' && echo; } | "$GREP" -cE -e "$1") || true ;;
+  *$'\n'*)
+    count=$({ builtin printf '%s' "$2" | bashunit::dependencies::run tr '\n' '\v' && echo; } |
+      "$GREP" -cE -e "$1") || true
+    ;;
   *) count=$(builtin printf '%s\n' "$2" | "$GREP" -cE -e "$1") || true ;;
   esac
   [ "${count:-0}" -gt 0 ]
