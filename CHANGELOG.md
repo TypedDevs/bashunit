@@ -16,6 +16,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ### Performance
 
+- The standalone file is 26 KB smaller, with tabs for its indentation (#1597)
 - On macOS with its Bash 3.2, a run of 100 tests with a JUnit report takes 1.3 instead of 5.2 seconds of CPU time, and with another report about a third less (#1594)
 
 ### Fixed
@@ -27,6 +28,8 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - A double of `date`, `cat`, `stat`, `sed` or `tr` in a test no longer fails assertions such as `assert_date_equals`, or changes how a failure looks (#1596)
 - With `--test-timeout`, a double of `sleep`, `rm`, `cat` or `kill` in `set_up_before_script` no longer fails all tests of the file (#1596)
 - With `--sandbox`, the JSON assertions and those of folders work without `--sandbox-allow jq,ls` (#1596)
+- A run deletes all its temporary files. Those of a bootstrap file, of `tear_down_after_script` and of a listing stayed, and after Ctrl-C those of coverage, `assert_exec` and `--test-timeout` (#1597)
+- After Ctrl-C, a server that ignores the signal is stopped also when `tear_down_after_script` calls `exit` (#1597)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 

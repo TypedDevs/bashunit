@@ -67,9 +67,9 @@ function bashunit::temp_dir() {
 function bashunit::cleanup_testcase_temp_files() {
   bashunit::internal_log "cleanup_testcase_temp_files"
   if [ -n "${BASHUNIT_CURRENT_TEST_ID:-}" ]; then
-    # The per-test marker avoids scanning leftovers in the shared temp directory.
-    # Only this run's $$ can match, and temp_file/temp_dir write the marker with
-    # the same <id>_ prefix so cleanup removes it too.
+    # The per-test marker avoids reading the folder for a test without files.
+    # temp_file/temp_dir write it with the same <id>_ prefix, so cleanup removes
+    # it too.
     if [ ! -e "$BASHUNIT_TEMP_DIR/${BASHUNIT_CURRENT_TEST_ID}_.mark" ]; then
       return 0
     fi

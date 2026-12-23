@@ -1,4 +1,4 @@
-assert_exec 160
+assert_exec 158
 bashunit::console_results::render_result 185
 bashunit::coverage::generate_file_html 343
 bashunit::coverage::generate_index_html 374

@@ -728,22 +728,20 @@ function assert_exec() {
     esac
   done
 
-  local stdout_file stderr_file
-  stdout_file=$("$MKTEMP")
-  stderr_file=$("$MKTEMP")
+  # The end of the run deletes them too, when the command never ends.
+  local stdout_file stderr_file stdin_file
+  stdout_file="$("$MKTEMP" "$_BASHUNIT_RUN_OUTPUT_DIR/exec.XXXXXXXX")"
+  stderr_file="$stdout_file.stderr"
+  stdin_file="$stdout_file.stdin"
 
+  # Declare separately to preserve the command's status, and capture failure
+  # with || so set -e cannot stop the assertion before it checks that status.
+  local exit_code=0
   if $check_stdin; then
-    local stdin_file
-    stdin_file=$("$MKTEMP")
     builtin printf '%s' "$stdin_input" >"$stdin_file"
-    # Declare separately to preserve the command's status, and capture failure
-    # with || so set -e cannot stop the assertion before it checks that status.
-    local exit_code=0
-    eval "$cmd" <"$stdin_file" >"$stdout_file" 2>"$stderr_file" || exit_code=$?
-    bashunit::dependencies::run rm -f "$stdin_file"
+    eval "$cmd" <"$stdin_file" >|"$stdout_file" 2>"$stderr_file" || exit_code=$?
   else
-    local exit_code=0
-    eval "$cmd" >"$stdout_file" 2>"$stderr_file" || exit_code=$?
+    eval "$cmd" >|"$stdout_file" 2>"$stderr_file" || exit_code=$?
   fi
 
   local stdout
@@ -751,7 +749,7 @@ function assert_exec() {
   local stderr
   stderr=$(<"$stderr_file")
 
-  bashunit::dependencies::run rm -f "$stdout_file" "$stderr_file"
+  bashunit::dependencies::run rm -f "$stdout_file" "$stderr_file" "$stdin_file"
 
   local expected_desc="exit: $expected_exit"
   local actual_desc="exit: $exit_code"

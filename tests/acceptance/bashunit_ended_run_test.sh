@@ -183,7 +183,30 @@ function test_an_ended_run_removes_the_coverage_data() {
 
   assert_same 3 "$STATUS"
   assert_directory_exists "$DIR/tmp/bashunit-$EUID/bashunit/tmp"
-  assert_empty "$(find "$DIR/tmp" -name 'bashunit-coverage*')"
+  assert_empty "$(find "$DIR/tmp" -type f)"
+}
+
+# @data_provider provide_options_that_need_files
+function test_an_interrupted_run_leaves_no_files() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  printf 'function %s() { assert_exec ": >\\"%s/started\\"; sleep 20"; }\n' test_long "$DIR" >"$DIR/a_test.sh"
+  mkdir "$DIR/tmp"
+
+  # shellcheck disable=SC2086 # Several options.
+  TMPDIR="$DIR/tmp" _interrupt --skip-env-file --no-color $1 "$DIR/a_test.sh"
+
+  assert_contains "Caught SIGTERM" "$OUTPUT"
+  assert_empty "$(find "$DIR/tmp" -type f)"
+}
+
+function provide_options_that_need_files() {
+  bashunit::data_set "--no-parallel"
+  bashunit::data_set "--no-parallel --test-timeout 20"
+  bashunit::data_set "--parallel --test-timeout 20"
+  bashunit::data_set "--no-parallel --coverage --coverage-paths src/util"
+  bashunit::data_set "--parallel --coverage --coverage-paths src/util"
 }
 
 # @data_provider provide_modes
@@ -335,6 +358,26 @@ function test_an_interrupted_run_stops_a_server_when_the_teardown_exits() {
 }
 
 # @data_provider provide_modes
+function test_an_interrupted_run_stops_what_ignores_its_signal_when_the_teardown_exits() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  {
+    printf 'function %s() {\n' set_up_before_script
+    printf "  bash -c 'trap \"\" TERM; echo \$\$ >\"%s\"; while :; do sleep 0.1; done' &\n" "$DIR/pids"
+    printf '  while [ ! -s "%s" ]; do sleep 0.05; done\n}\n' "$DIR/pids"
+    printf 'function %s() { exit 1; }\n' tear_down_after_script
+    printf 'function %s() { : >"%s/started"; sleep 30; }\n' test_with_a_stubborn_server "$DIR"
+  } >"$DIR/a_test.sh"
+
+  _interrupt "$1" --skip-env-file --no-color "$DIR/a_test.sh"
+
+  assert_same 1 "$STATUS"
+  assert_empty "$(_servers_left)"
+  kill -KILL "$(cat "$DIR/pids")" 2>/dev/null || true
+}
+
+# @data_provider provide_modes
 function test_a_signal_during_the_file_teardown_lets_it_finish_once() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "Unix process signals" && return
@@ -444,6 +487,33 @@ function test_a_failing_command_stops_the_hooks_under_watch() {
 
   assert_contains "Waiting for changes" "$(cat "$DIR/output")"
   assert_empty "$(cat "$DIR/went_on")"
+}
+
+# The bootstrap file is loaded once, for all runs of the loop.
+function test_each_run_under_watch_has_its_temporary_files() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  mkdir "$DIR/tmp"
+  echo 'FROM_BOOTSTRAP="$(bashunit::temp_file)"; bashunit::spy a_command' >"$DIR/bootstrap.sh"
+  printf 'function %s() { assert_file_exists "$FROM_BOOTSTRAP"; a_command; assert_have_been_called a_command; }\n' \
+    test_watched >"$DIR/a_test.sh"
+
+  TMPDIR="$DIR/tmp" ./bashunit --skip-env-file --no-color --env "$DIR/bootstrap.sh" --watch "$DIR/a_test.sh" \
+    >"$DIR/output" 2>&1 &
+  local pid=$! run ticks=0
+  for run in 1 2; do
+    while [ "$(grep -c "Waiting for changes" "$DIR/output")" -lt "$run" ] && [ "$ticks" -lt 400 ]; do
+      sleep 0.05
+      ticks=$((ticks + 1))
+    done
+    touch -t 203001010000 "$DIR/a_test.sh"
+  done
+  kill -TERM "$pid"
+  wait "$pid" 2>/dev/null || true
+
+  assert_same 2 "$(grep -c "1 passed, 1 total" "$DIR/output")"
+  assert_empty "$(find "$DIR/tmp" -type f)"
 }
 
 function test_stopping_on_a_failure_runs_a_teardown_that_the_setup_defines() {

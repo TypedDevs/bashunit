@@ -89,8 +89,9 @@ RERUN_RAN_OUTPUT_PATH="$_BASHUNIT_RUN_OUTPUT_DIR/rerun-ran"
 SNAPSHOT_USED_OUTPUT_PATH="$_BASHUNIT_RUN_OUTPUT_DIR/snapshots-used"
 REPORTS_OUTPUT_PATH="$_BASHUNIT_RUN_OUTPUT_DIR/reports"
 
-# Shared temp directory, initialized once at startup for performance.
-BASHUNIT_TEMP_DIR="$_BASHUNIT_TEMP_ROOT/bashunit/tmp"
+# Temporary files and folders of the tests, and all others with a name from mktemp. The end
+# of the run deletes the folder, so nothing can stay behind.
+BASHUNIT_TEMP_DIR="$_BASHUNIT_TEMP_ROOT/bashunit/tmp/${_BASHUNIT_RUN_OUTPUT_DIR##*/}"
 
 ##
 # Creates both scratch directories in a single `mkdir -p` fork.
@@ -102,14 +103,14 @@ BASHUNIT_TEMP_DIR="$_BASHUNIT_TEMP_ROOT/bashunit/tmp"
 # suite would render as a green one — the worst possible failure mode for a
 # test runner. Abort with an actionable message instead.
 #
-# Arguments: $1 run output dir, $2 shared temp dir
+# Arguments: $1 run output dir, $2 temp dir
 # Returns: 0 when both directories exist, 1 otherwise (message on stderr)
 ##
 function bashunit::env::create_scratch_dirs() {
   local run_dir=$1
   local temp_dir=$2
 
-  # `mkdir -p` may race a sibling bashunit on the shared temp dir, so its exit
+  # `mkdir -p` may race a sibling bashunit on the shared parents, so its exit
   # code alone is not conclusive; the postcondition below is what decides. Its
   # stderr is deliberately NOT silenced, so a real failure stays visible.
   # The umask keeps them private when others can enter the root.
@@ -151,9 +152,9 @@ function bashunit::env::ensure_run_output_dir() {
   mkdir -p "$_BASHUNIT_RUN_OUTPUT_DIR" 2>/dev/null
 }
 
-# Removes this run's scratch directory (guarded like parallel::cleanup so a
+# Removes this run's two scratch directories (guarded like parallel::cleanup so a
 # broken variable can never turn the rm loose elsewhere). Called at the end of
-# a run and on SIGINT; without it every invocation leaks one directory.
+# a run and on SIGINT; without it every invocation leaks them.
 function bashunit::env::cleanup_run_output_dir() {
   local target="$_BASHUNIT_RUN_OUTPUT_DIR"
   # Require the full <tmp>/bashunit/run/<os>/<token> path. An empty token or
@@ -162,7 +163,11 @@ function bashunit::env::cleanup_run_output_dir() {
   target="${target%/}"
   case "$target" in
   */bashunit/run/*/?*)
-    rm -rf "$target"
+    # Not $BASHUNIT_TEMP_DIR, which a test file can change.
+    local temp_dir="$_BASHUNIT_TEMP_ROOT/bashunit/tmp/${target##*/}"
+    # The runs of a watch loop share the temporary files of the bootstrap file.
+    [ "${_BASHUNIT_IN_WATCH_LOOP:-}" != true ] || temp_dir=$target
+    rm -rf "$target" "$temp_dir" 2>/dev/null
     return 0
     ;;
   *)
@@ -344,6 +349,7 @@ function bashunit::env::fail_ended_run() {
   fi
   # A teardown after a signal ends here, before the handler has stopped the rest.
   if [ -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ]; then
+    bashunit::runner::stop_test_processes tree "$(jobs -pr)"
     pkill -P $$
   fi
   if bashunit::parallel::is_enabled; then
