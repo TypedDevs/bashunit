@@ -127,3 +127,18 @@ function test_stop_on_failure_still_tells_a_human_and_carries_no_carriage_return
   assert_contains "Stop on failure enabled" "$output"
   assert_not_contains "$(printf '\r')" "$output"
 }
+
+# bashunit prints a failure with dd, and has to take the one from the start of the run.
+function test_a_test_file_with_its_own_dd_still_shows_its_failure() {
+  mkdir "$WORKDIR/bin"
+  printf '#!/bin/sh\n' >"$WORKDIR/bin/dd"
+  chmod +x "$WORKDIR/bin/dd"
+  cat >"$WORKDIR/t_test.sh" <<'EOF'
+PATH="$PWD/bin:$PATH"
+function test_own_dd() { assert_same expected actual; }
+EOF
+
+  assert_contains "✗ Failed: Own dd
+    Expected 'expected'
+    but got  'actual'" "$(_run --parallel --skip-env-file --no-color | sed '/^There was/,$d')"
+}

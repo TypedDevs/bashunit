@@ -5,11 +5,13 @@
 _BASHUNIT_TOTAL_TESTS_COUNT=0
 
 # Bash writes each line of a text on its own, so in a parallel run, the lines of another
-# worker could get in between.
+# worker could get in between. With these options, dd writes it in one step. Others, such as
+# cat, let the system copy it, which can overwrite what another worker writes to the same file.
 function bashunit::console_results::print_in_one_piece() {
   case "$1" in
   *$'\n'*)
-    if bashunit::parallel::is_enabled && "$CAT" <<<"$1"; then
+    if bashunit::parallel::is_enabled && [ -n "$_BASHUNIT_PARALLEL_DD" ] &&
+      "$_BASHUNIT_PARALLEL_DD" bs=1048576 conv=notrunc 2>/dev/null <<<"$1"; then
       return 0
     fi
     ;;
