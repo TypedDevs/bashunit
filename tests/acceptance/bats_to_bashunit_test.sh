@@ -717,7 +717,10 @@ setup() (
 EOF
   rm "$DIR/a_test.sh"
   convert_test
-  assert_contains "TEST_TMPDIR: parameter " "$(run_bashunit --no-parallel "$DIR/a_test.sh" 2>&1 | strip_ansi)"
+  local output
+  output=$(run_bashunit --no-parallel "$DIR/a_test.sh" 2>&1 | strip_ansi)
+  assert_contains "TEST_TMPDIR: " "$output"
+  assert_contains "1 failed, 1 total" "$output"
 }
 
 function test_a_helper_with_a_variable_in_its_path_is_found() {
