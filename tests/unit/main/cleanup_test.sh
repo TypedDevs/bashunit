@@ -3,8 +3,8 @@
 # bashunit::main::cleanup is the Ctrl-C handler. It kills the run's children,
 # releases what the interrupted file still owes, and exits.
 #
-# Every call runs inside a subshell: the function ends in `exit`, and pkill and
-# the other cleanup calls have to be replaced before they run for real. Left
+# Every call runs inside a subshell: the function ends in `exit`, and the call of
+# pkill and the other cleanup calls have to be replaced before they run for real. Left
 # alone, cleanup_run_output_dir would delete the live run's own scratch
 # directory, which is the disappearing-scratch-dir shape of #1137.
 #
@@ -23,7 +23,8 @@ function _run_cleanup() {
   local owed=${2:-}
   CLEANUP_STATUS=0
   (
-    function pkill() { printf 'pkill\n' >>"$order"; return 0; }
+    # The real pkill would end the workers of the run that this test is in.
+    function bashunit::dependencies::run() { printf '%s\n' "$1" >>"$order"; }
     function bashunit::runner::stop_active_test() { printf 'test\n' >>"$order"; }
     function bashunit::runner::stop_file_workers() { printf 'workers\n' >>"$order"; }
     function bashunit::env::ensure_run_output_dir() { return 1; }

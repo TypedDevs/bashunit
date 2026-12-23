@@ -198,6 +198,7 @@ function test_assert_json_length_rejects_non_numeric_expected_length() {
 function test_new_json_assertions_use_the_existing_missing_jq_behavior() {
   # shellcheck disable=SC2329 # The assertions call it.
   function bashunit::dependencies::has() { [ "$1" != jq ]; }
+  export BASHUNIT_SIMPLE_OUTPUT=false
   local existing not_exists length
   existing=$(assert_json_key_exists ".name" '{}')
   not_exists=$(assert_json_key_not_exists ".name" '{}')

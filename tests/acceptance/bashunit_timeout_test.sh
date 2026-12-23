@@ -276,11 +276,14 @@ function _assert_cancellation_stops_timeout_teardown() {
   # Parallel tests can inherit ignored SIGINT, so invoke its cleanup handler through USR1.
   cat >"$fixture" <<'TEST'
 trap 'bashunit::main::cleanup' USR1
-function pkill() {
+function bashunit::dependencies::run() {
   local body_pid
-  IFS= read -r body_pid <"$TIMEOUT_MARKER.body"
-  builtin kill -TERM -"$body_pid" 2>/dev/null || true
-  command pkill "$@"
+  if [ "$1" = pkill ]; then
+    IFS= read -r body_pid <"$TIMEOUT_MARKER.body"
+    builtin kill -TERM -"$body_pid" 2>/dev/null || true
+    : >"$TIMEOUT_MARKER.late_term"
+  fi
+  (exec "$@")
 }
 function tear_down() {
   sh -c 'printf "%s\n" "$PPID"' >"$TIMEOUT_MARKER.body"
@@ -335,6 +338,7 @@ TEST
     printf '%s\n' "$output"
   fi
   assert_file_exists "$marker.started"
+  assert_file_exists "$marker.late_term"
   assert_contains "Caught Ctrl-C, killing all child processes" "$output"
   assert_file_not_exists "$marker.forced"
   if [ "$hangs" = true ]; then
