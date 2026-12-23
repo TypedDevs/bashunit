@@ -421,3 +421,27 @@ function test_assertions_are_fast_for_a_long_text() {
 function test_assert_line_count_counts_escaped_and_blank_lines() {
   assert_empty "$(assert_line_count 6 $'one\\ntwo\n\n\\n\nlast')"
 }
+
+# On Bash 3.2, the subshells of a shell that has used RANDOM start with the same number.
+function test_an_assert_exec_can_run_inside_another_one() {
+  : "$RANDOM"
+
+  assert_exec 'assert_exec "echo in" --stdout in; echo out' --stdout out
+}
+
+function test_several_assert_exec_can_run_at_the_same_time() {
+  : "$RANDOM"
+  local i pids=""
+  for i in 1 2 3; do
+    (assert_exec "sleep 0.2; echo $i" --stdout "$i") &
+    pids="$pids $!"
+  done
+
+  for i in $pids; do wait "$i"; done
+}
+
+function test_assert_exec_works_with_noclobber() {
+  set -C
+
+  assert_exec "cat; echo err >&2" --stdin in --stdout in --stderr err
+}

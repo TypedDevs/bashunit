@@ -8,6 +8,10 @@ function test_plants_a_file_it_created_itself() {
   assert_same 1 1
 }
 
+function test_the_planted_file_is_still_there() {
+  assert_file_exists "$(cat "$MARKER_SPY_PLANTED")"
+}
+
 function test_uses_the_temp_file_helper() {
   local f
   f=$(bashunit::temp_file)

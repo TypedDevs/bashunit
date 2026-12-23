@@ -784,15 +784,14 @@ function bashunit::runner::run_with_timeout() {
   # the run-wide value.
   local secs=$_BASHUNIT_RUNNER_TIMEOUT_SECS
 
-  # NOTE: these must NOT use bashunit::temp_file. That prefixes the current test
-  # id, and a timed-out test removes everything with its prefix before we read
-  # these files back here.
-  local tmp_dir="${BASHUNIT_TEMP_DIR:-${TMPDIR:-/tmp}}"
-  local out_file marker_file
-  out_file="$("$MKTEMP" "$tmp_dir/bashunit_timeout_out.XXXXXXX")"
-  marker_file="$("$MKTEMP" "$tmp_dir/bashunit_timeout_marker.XXXXXXX")"
-  bashunit::dependencies::run rm -f "$marker_file"
-  local _BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE="$marker_file"
+  _BASHUNIT_RUNNER_TIMED_OUT="false"
+  if ! bashunit::env::ensure_run_output_dir; then
+    bashunit::runner::capture_failure_to_slot 'Failed to capture test output: run directory is unavailable.'
+    return 1
+  fi
+  # No other attempt has the name of this marker, and the end of the run deletes its folder.
+  local out_file="$_BASHUNIT_STATE_FAILURE_MARKER.out"
+  local _BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE="$_BASHUNIT_STATE_FAILURE_MARKER.timeout"
 
   # Both jobs run in their own process group (set -m) so each can be killed as a
   # whole tree. The body MUST run in an explicit ( ) subshell: a backgrounded { }
@@ -830,7 +829,7 @@ function bashunit::runner::run_with_timeout() {
     bashunit::runner::signal -0 "$test_pid" || exit 0
     # Cancellation must leave the watchdog alive once cleanup needs its KILL bound.
     trap '' TERM
-    : >"$marker_file"
+    : >"$_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE"
     bashunit::runner::signal -TERM -"$test_pid"
     # Poll for the body to go instead of sleeping a flat window. The TERM has to
     # kill whatever the body blocked on, wake bash, reach the EXIT trap and run
@@ -864,16 +863,15 @@ function bashunit::runner::run_with_timeout() {
   _BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID=""
 
   _BASHUNIT_RUNNER_EXEC_OUT="$(bashunit::dependencies::run cat "$out_file" 2>/dev/null)"
-  if [ -f "$marker_file" ]; then
+  if [ -f "$_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE" ]; then
     _BASHUNIT_RUNNER_TIMED_OUT="true"
-    bashunit::runner::read_stopped_command "$marker_file"
+    bashunit::runner::read_stopped_command "$_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE"
     bashunit::runner::require_timeout_result
   else
-    _BASHUNIT_RUNNER_TIMED_OUT="false"
     bashunit::runner::require_result "$status"
   fi
 
-  bashunit::dependencies::run rm -f "$out_file" "$marker_file"
+  bashunit::dependencies::run rm -f "$out_file" "$_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE"
 }
 
 function bashunit::runner::run_test() {
