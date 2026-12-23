@@ -297,6 +297,23 @@ EOF
   printf '\n'
 }
 
+# Arguments: $1 - test file, $2 - function, $3 - label, $4 - duration, $5 - assertions,
+#            $6 - what the test printed, $7 - the reason, if any
+function bashunit::runner::report_skipped_test() {
+  bashunit::state::add_tests_skipped
+  bashunit::reports::add_test_skipped "$1" "$3$_BASHUNIT_TEST_ROW" "$4" "$5" "$7"
+  bashunit::runner::write_skipped_result_output "$1" "$2" "$6"
+  bashunit::internal_log "Test skipped" "$3"
+}
+
+# Arguments: like report_skipped_test
+function bashunit::runner::report_incomplete_test() {
+  bashunit::state::add_tests_incomplete
+  bashunit::reports::add_test_incomplete "$1" "$3$_BASHUNIT_TEST_ROW" "$4" "$5" "$7"
+  bashunit::runner::write_incomplete_result_output "$1" "$2" "$6"
+  bashunit::internal_log "Test incomplete" "$3"
+}
+
 function bashunit::runner::write_skipped_result_output() {
   local test_file=$1
   local fn_name=$2

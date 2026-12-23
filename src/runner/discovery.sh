@@ -141,8 +141,14 @@ function bashunit::runner::load_test_files() {
       source "$test_file" >"$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT" 2>"$source_err_file"
     else
       bashunit::env::enter_file_code loading "$test_file" "$source_err_file" stderr
-      # shellcheck source=/dev/null
-      source "$test_file" 2>"$source_err_file"
+      if bashunit::env::is_machine_output_enabled; then
+        # The document of such a format is alone on stdout.
+        # shellcheck source=/dev/null
+        source "$test_file" >&2 2>"$source_err_file"
+      else
+        # shellcheck source=/dev/null
+        source "$test_file" 2>"$source_err_file"
+      fi
     fi
     bashunit::runner::finish_loading_file $? "$source_err_file"
     source_status=$_BASHUNIT_RUNNER_SOURCE_STATUS_OUT
@@ -163,30 +169,36 @@ function bashunit::runner::load_test_files() {
   # result file to aggregate -- and aggregating an empty per-script dir prints
   # "No tests found" into what must be a clean list of ids.
   if bashunit::parallel::is_enabled && ! bashunit::env::is_list_enabled; then
-    wait
-    local spinner_pid=""
-    if [ -t 1 ] &&
-      ! bashunit::env::is_no_progress_enabled &&
-      ! bashunit::env::is_machine_output_enabled; then
-      bashunit::runner::spinner &
-      spinner_pid=$!
-    fi
-    bashunit::state::aggregate_parallel_results "$TEMP_DIR_PARALLEL_TEST_SUITE"
-    if [ -n "$spinner_pid" ]; then
-      disown "$spinner_pid" 2>/dev/null || true
-      kill "$spinner_pid" 2>/dev/null || true
-      printf "\r  \r"
-    fi
-
-    bashunit::runner::report_killed_file_workers
-    bashunit::runner::replay_worker_stderr
-
-    local script_id
-    for script_id in "${scripts_ids[@]+"${scripts_ids[@]}"}"; do
-      export BASHUNIT_CURRENT_SCRIPT_ID="${script_id}"
-      bashunit::cleanup_script_temp_files
-    done
+    bashunit::runner::finish_file_workers
   fi
+}
+
+# Waits for the file workers and adds up their results. Reads the locals of load_test_files
+# through dynamic scope.
+function bashunit::runner::finish_file_workers() {
+  wait
+  local spinner_pid=""
+  if [ -t 1 ] &&
+    ! bashunit::env::is_no_progress_enabled &&
+    ! bashunit::env::is_machine_output_enabled; then
+    bashunit::runner::spinner &
+    spinner_pid=$!
+  fi
+  bashunit::state::aggregate_parallel_results "$TEMP_DIR_PARALLEL_TEST_SUITE"
+  if [ -n "$spinner_pid" ]; then
+    disown "$spinner_pid" 2>/dev/null || true
+    kill "$spinner_pid" 2>/dev/null || true
+    printf "\r  \r"
+  fi
+
+  bashunit::runner::report_killed_file_workers
+  bashunit::runner::replay_worker_stderr
+
+  local script_id
+  for script_id in "${scripts_ids[@]+"${scripts_ids[@]}"}"; do
+    export BASHUNIT_CURRENT_SCRIPT_ID="${script_id}"
+    bashunit::cleanup_script_temp_files
+  done
 }
 
 _BASHUNIT_RUNNER_ORDERED_FILES=()

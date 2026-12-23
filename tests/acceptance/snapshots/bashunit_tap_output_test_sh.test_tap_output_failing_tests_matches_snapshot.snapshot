@@ -4,9 +4,10 @@ ok 1 - Assert same
 ok 2 - Assert contains
 not ok 3 - Assert failing
   ---
-  Expected '1'
-  but got  '0'
-  at tests/acceptance/fixtures/test_bashunit_when_a_test_fail.sh:13
+  message: |
+    Expected '1'
+    but got  '0'
+    at tests/acceptance/fixtures/test_bashunit_when_a_test_fail.sh:13
   ...
 ok 4 - Assert greater and less than
 ok 5 - Assert empty

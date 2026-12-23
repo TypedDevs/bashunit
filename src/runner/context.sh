@@ -178,7 +178,7 @@ function bashunit::runner::apply_interpolated_title() {
 function bashunit::runner::needs_test_duration() {
   bashunit::env::is_profile_enabled && return 0
   bashunit::env::is_verbose_enabled && return 0
-  bashunit::reports::is_enabled && return 0
+  bashunit::reports::needs_durations && return 0
   bashunit::env::is_show_execution_time_enabled && return 0
   return 1
 }

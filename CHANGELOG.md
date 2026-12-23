@@ -34,6 +34,8 @@ These problems were already there, but the run could end with exit code 0.
 - Several paths with a test name or a line, such as `a_test.sh::test_one b_test.sh:12`, each select from their own file. Only the last one counted, and for every file, so other tests ran than the ones you asked for. A name that matches no test now fails the run (#1568)
 - On Bash 3.0, `--strict` fails a test when a command in one of its hooks fails, and `--coverage-diff` rejects a git ref that does not exist (#1549)
 - On Bash 3.0, tests with `::1::` in their name run. They were left out without a message (#1567)
+- With `--output tap`, a test that fails after `bashunit::skip` is `not ok`. It was `ok` with `# SKIP`, so a TAP reader took it for a skipped test (#1581)
+- `--output tap` ends with exit code 1 when no test ran, and with `--fail-on-flaky` when a test was flaky, like the other formats. It ended with 0 (#1581)
 
 #### Failures that parallel runs hid
 
@@ -63,6 +65,7 @@ These problems were already there, but the run could end with exit code 0.
 - `--id path::function` runs one exact test function. Failure summaries print a rerun command to copy, and JSON discovery and results include the ID. `bashunit watch --id` reruns the test after each edit, even after a failure (#1489)
 - `--list` and `--dry-run` print JSON with `--output json` (#1490)
 - JSON reports include the run outcome and the failing assertion's location. Invalid arguments are reported as JSON too (#1491)
+- The JUnit, JSON and TAP reports say why a test was skipped, or what is left to do in one with `bashunit::todo` (#1581)
 - A `bashunit` hook for the [pre-commit](https://bashunit.com/installation#pre-commit) framework blocks a commit when a test fails (#1467)
 
 ### Changed
@@ -71,6 +74,7 @@ These problems were already there, but the run could end with exit code 0.
 - A shell error says what went wrong and where, and the summary shows that line of code, for example `kubectl: command not found` at `src/deploy.sh:14`. It named the line of the test function and showed the assertions of the test instead (#1565)
 - A test that runs into its timeout shows the last command it started, the line, and what it printed until then, also its failed assertions. Only the timeout itself was reported (#1575)
 - A failing row of a data provider shows its values like a passing one, for example `✗ Failed: Adds ('2', '2', '5')`. So does a row with an error, and one that is skipped, incomplete or risky. Values are cut after 40 characters or the first line, also in passing rows (#1570)
+- The reports name each row of a data provider, for example `Adds ('2', '2', '5')`. All rows had the same name, and GitLab only shows the first of several tests with one name (#1581)
 - `assert_contains`, `bashunit::fail` and others print a text with several lines as it is, below its label. `assert_contains` cut it to its first line, and a word diff below marked almost everything as different (#1570)
 - When two compared values look the same because they differ only in spaces, colors or invisible characters, such as a carriage return, the failure spells them out (#1570)
 - Failures read as sentences, for example `Expected 'a.txt'` `to exist, but it does not` instead of `to exist but 'do not exist'`, or `Expected 'git'` `to have been called once, but it was called 2 times`. The duration assertions show how long the command took, `assert_file_exists` says when the path is a folder, and `assert_have_been_called_with` names the expected arguments when the spy was never called (#1576)
@@ -105,6 +109,7 @@ These problems were already there, but the run could end with exit code 0.
 
 - A passing test that sets its own `EXIT` trap, also through a function that it calls, runs `tear_down` and counts as passed. It counted as risky, as did a passing test whose `tear_down` calls `exit` (#1553)
 - A passing test no longer fails in a sequential run because it prints `killed`, `segmentation fault` or `cannot allocate memory`, or in a parallel run because a background process that it leaves behind prints something late (#1552)
+- A test can set `PATH` to see what its code does without a command. Such a test ended with `base64: command not found` when it failed, was skipped or set its own title (#1581)
 - A killed test no longer leaves its temporary files behind (#1553)
 - On Bash 5.2 and newer, `tear_down` no longer runs again for every process that a test stops right after starting it (#1561)
 - A test file that sources a script and prints something while it loads no longer stops the run with `syntax error in expression` (#1551)
@@ -130,6 +135,13 @@ These problems were already there, but the run could end with exit code 0.
 - `at <file>:<line>` under a failure points to the failing line in the test body. For assertions inside helpers, it also shows `in <helper> at <file>:<line>` (#1466)
 - `--output tap` keeps a number at the end of a name. `test_http_404` was printed as `Http` (#1570)
 - `--output tap` shows the reason of `bashunit::todo` behind `# TODO`. It was a part of the name (#1576)
+- `--output tap` prints one valid report in a parallel run. Every test had the number 1, the plan was `1..0`, and the lines of two failures could mix (#1581)
+- `--repeat` says in the failure itself which run failed, also in the summary. With `--simple`, such a test was an `F` too many, and one that failed after `bashunit::skip` an `S` (#1581)
+- `--output tap` has one line for each test. A test with a failed assertion and an error was there twice, `--repeat` added a line for each failed test, and `--failures-only` left out all tests (#1581)
+- `prove` and other TAP readers understand the reports. `--output tap` wrote the text of a failure as invalid YAML, where `prove` stopped reading, and `--report-tap` as one long line. Now it stands there line by line, together with what the test printed (#1581)
+- `--pass-with-no-tests` also works with `--output junit` (#1581)
+- With `--no-color` on Bash 5.0 to 5.2, a skipped test whose reason ends with a byte that is not UTF-8 is in the output. Its line was empty (#1581)
+- With `--output json`, `junit` and `tap`, stdout only has the document. What a test file or a bootstrap file prints while it loads stood in front of it, and with `junit` and `tap` also what `--verbose`, `--rerun-failed`, `--snapshot-report-unused` and `--snapshot-prune` print. So nothing could read it (#1581)
 - The lists of skipped and incomplete tests show backslashes as they are, for example in `C:\new` (#1570)
 - `bashunit watch` reacts to changes for `a_test.sh::test_one` and `a_test.sh:12`, for every path when there are several, and for `src/`, like `bashunit test --watch`. It ran once and then missed them (#1574)
 - `bashunit watch` no longer ends when an editor replaces the file it watches, when this file is gone for a while, or when `inotifywait` or `fswatch` fails, for example because Linux limits how many files can be watched. In the last case, it says why and looks for changes itself (#1577)

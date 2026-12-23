@@ -404,8 +404,8 @@ human-readable console rendering. Supported values:
 
 For every format but `text` the header, progress, summary, coverage table and
 slowest-tests table are suppressed, so stdout holds nothing but the report and
-can be piped straight into a parser. Diagnostics keep going to stderr, and the
-exit code is the one the run would produce anyway.
+can be piped straight into a parser. Diagnostics, and what a file prints while
+it loads, go to stderr. The exit code is the one the run would produce anyway.
 
 `--output` and the file reporters (`--report-json`, `--report-junit`) are
 independent: asking for both in the same run prints the document **and** writes
@@ -424,9 +424,13 @@ bashunit tests/ --output json --report-json report.json | jq '.summary'
 :::
 
 For `tap`, the `TAP version 13` header comes first, each test file is announced via a
-`# <path>` diagnostic line, each test emits an `ok <n> - <name>` or
-`not ok <n> - <name>` line (failures include a YAML `--- ... ...` block with
-expected/actual), and the `1..N` plan line closes the report.
+`# <path>` diagnostic line, each test emits one `ok <n> - <name>` or
+`not ok <n> - <name>` line when it ends, and the `1..N` plan line closes the report. A
+failed test adds a YAML block with the `message` and, if it printed something, the
+`output`. In a [parallel](#parallel) run, the tests end in any order, so the report comes
+at the end of the run. It is the same that `--report-tap` writes. With
+[`prove`](https://perldoc.perl.org/prove), it looks like this:
+`prove -e 'bashunit --output tap' tests/*_test.sh`.
 
 ::: code-group
 ```bash [Example]
@@ -438,8 +442,10 @@ TAP version 13
 ok 1 - Should validate input
 not ok 2 - Should handle errors
   ---
-  Expected 'foo'
-  but got  'bar'
+  message: |
+    Expected 'foo'
+    but got  'bar'
+    at tests/example_test.sh:9
   ...
 
 1..2
@@ -655,7 +661,7 @@ bashunit test tests/ --report-json report.json
 ```
 :::
 
-The JUnit XML groups results into one `<testsuite>` per test file, each with its own counts, time and timestamp. Every `<testcase>` carries `classname` (the file path in dotted form, e.g. `tests.unit.assert.core_test`), `name`, `file` and `time`; a failure's `message` attribute holds the first informative line of the real assertion message with the full text in the element body, and the test's captured output travels in `<system-out>`. That is the shape Jenkins, GitLab, Azure and `dorny/test-reporter` group and de-duplicate by.
+The JUnit XML groups results into one `<testsuite>` per test file, each with its own counts, time and timestamp. Every `<testcase>` carries `classname` (the file path in dotted form, e.g. `tests.unit.assert.core_test`), `name` (with the values of its [data provider](/data-providers) row, if any), `file` and `time`; a failure's `message` attribute holds the first informative line of the real assertion message with the full text in the element body, and the test's captured output travels in `<system-out>`. The `message` of a `<skipped>` element is the reason of `bashunit::skip` or `bashunit::todo`. That is the shape Jenkins, GitLab, Azure and `dorny/test-reporter` group and de-duplicate by.
 
 A report path that names an existing `.sh` or `.bash` file stops the run before any test. It almost always means the value was left out, as in `--report-json tests/a_test.sh`, and writing the report would overwrite the test.
 
@@ -759,7 +765,7 @@ The `--report-json` flag writes machine-readable results for scripts, dashboards
 
 On a completed run, `outcome` is `passed`, `tests_failed`, or `no_tests_selected`. A failed coverage threshold also produces `tests_failed`, even when every test passed. An empty selection exits 1 by default and exits 0 with `--pass-with-no-tests`. The stdout and file reports use the same fields.
 
-A failed row’s `failure_location` gives the test file and the line of the first failed assertion or of the shell error. For a helper, the line points to the call in the test body. The value is `null` when the line is unknown or in another file. The `message` of a shell error ends with its file and line, for example `kubectl: command not found (src/deploy.sh:14)`.
+A failed row’s `failure_location` gives the test file and the line of the first failed assertion or of the shell error. For a helper, the line points to the call in the test body. The value is `null` when the line is unknown or in another file. The `message` of a shell error ends with its file and line, for example `kubectl: command not found (src/deploy.sh:14)`. For a skipped or incomplete test, it is the reason of `bashunit::skip` or `bashunit::todo`.
 
 If execution arguments are invalid, `--output json` writes an `invalid_arguments` outcome and a `diagnostic` string to stdout. The command also prints the diagnostic to stderr and exits 1.
 
@@ -1207,7 +1213,10 @@ A failure names the iteration it happened on:
 
 ```
 ✗ Failed: My test
-  (failed on iteration 7 of 50)
+    Expected 'ready'
+    but got  'pending'
+    at tests/my_test.sh:12
+    (failed on iteration 7 of 50)
 ```
 
 Iterating stops at the first failing iteration: the test is already going to be

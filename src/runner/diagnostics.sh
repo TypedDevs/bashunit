@@ -611,7 +611,7 @@ function bashunit::runner::render_running_file_header() {
     return
   fi
 
-  if bashunit::env::is_tap_output_enabled; then
+  if bashunit::env::is_tap_stream_enabled; then
     printf "# %s\n" "$script"
   elif bashunit::env::is_machine_output_enabled; then
     return

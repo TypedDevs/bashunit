@@ -151,17 +151,13 @@ function bashunit::console_results::render_result() {
     return 1
   fi
 
-  if bashunit::env::is_tap_output_enabled; then
-    printf "1..%d\n" "$_BASHUNIT_TOTAL_TESTS_COUNT"
-    if [ "$_BASHUNIT_TESTS_FAILED" -gt 0 ]; then
-      return 1
-    fi
-    return 0
+  if bashunit::env::is_tap_stream_enabled; then
+    printf "1..%d\n" "${#_BASHUNIT_REPORTS_TEST_NAMES[@]}"
   fi
 
-  # json/junit: the totals live in the document the run prints at the end, so
-  # this only resolves the exit code -- walking the same ladder as the console
-  # renderer below, since the exit code may not depend on the output format.
+  # The totals live in the document that the run prints, so this only resolves
+  # the exit code -- walking the same ladder as the console renderer below,
+  # since the exit code may not depend on the output format.
   if bashunit::env::is_machine_output_enabled; then
     if [ "$_BASHUNIT_TESTS_FAILED" -gt 0 ]; then
       return 1
@@ -173,7 +169,7 @@ function bashunit::console_results::render_result() {
       _BASHUNIT_TESTS_INCOMPLETE + _BASHUNIT_TESTS_SNAPSHOT +
       _BASHUNIT_TESTS_FAILED + _BASHUNIT_TESTS_RISKY))
     if [ "$machine_total" -eq 0 ]; then
-      if bashunit::env::is_json_output_enabled && bashunit::env::is_pass_with_no_tests_enabled; then
+      if bashunit::env::is_pass_with_no_tests_enabled; then
         return 0
       fi
       return 1

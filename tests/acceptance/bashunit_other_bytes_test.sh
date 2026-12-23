@@ -52,3 +52,14 @@ function test_the_output_of_a_test_does_not_hide_its_result() {
   assert_same "Tests:      1 passed, 1 total" "$(_summary --no-parallel)"
   assert_same "Tests:      1 passed, 1 total" "$(_summary --parallel)"
 }
+
+function test_a_skipped_test_is_shown_with_its_reason() {
+  _write_test_file <<'EOF'
+# @skip caf\351
+function test_shown_reason() { assert_same 1 2; }
+EOF
+
+  assert_contains $'Skipped: Shown reason    caf\351' "$(run_bashunit --no-color --no-parallel "$DIR/a_test.sh")"
+  assert_contains "ok 1 - Shown reason # SKIP caf" \
+    "$(run_bashunit --no-color --no-parallel --output tap "$DIR/a_test.sh")"
+}

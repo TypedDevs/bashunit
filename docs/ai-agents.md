@@ -55,9 +55,10 @@ TAP version 13
 ok 1 - Passes
 not ok 2 - Fails
   ---
-  Expected 'a'
-  but got  'b'
-  at tests/math_test.sh:7
+  message: |
+    Expected 'a'
+    but got  'b'
+    at tests/math_test.sh:7
   ...
 
 1..2

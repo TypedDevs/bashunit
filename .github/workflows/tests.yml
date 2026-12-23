@@ -23,7 +23,7 @@ concurrency:
 jobs:
   ubuntu:
     name: "Ubuntu - ${{ matrix.name }}"
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -39,6 +39,10 @@ jobs:
             command: "./bashunit --parallel tests/"
           - name: "strict"
             command: "./bashunit --parallel --simple --strict tests/"
+          # Bash 5.2 with UTF-8, which many users have, reads some texts in another way.
+          - name: "24.04 parallel"
+            command: "LANG=C.UTF-8 ./bashunit --parallel tests/"
+            os: "ubuntu-24.04"
     steps:
       - name: Checkout
         uses: actions/checkout@v4

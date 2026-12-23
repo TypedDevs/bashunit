@@ -35,6 +35,9 @@ function bashunit::parallel::init() {
 
 # Cached result of resolve_enabled ("true"/"false"); empty until resolved.
 _BASHUNIT_PARALLEL_ENABLED=""
+# Where dd is, for print_in_one_piece. Only looked up for a parallel run, and before a test
+# file can change PATH.
+_BASHUNIT_PARALLEL_DD=""
 
 # Pure predicate: parallel requested AND running on a system that CI covers. No caching
 # or logging, so it is safe to call fresh (e.g. from unit tests).
@@ -49,6 +52,7 @@ function bashunit::parallel::_compute_enabled() {
 function bashunit::parallel::resolve_enabled() {
   if bashunit::parallel::_compute_enabled; then
     _BASHUNIT_PARALLEL_ENABLED=true
+    _BASHUNIT_PARALLEL_DD=$(builtin type -P dd) || true
   else
     _BASHUNIT_PARALLEL_ENABLED=false
   fi

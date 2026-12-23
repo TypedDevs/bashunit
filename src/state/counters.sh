@@ -135,9 +135,18 @@ function bashunit::state::get_assertions_skipped() {
 }
 
 
+# The first reason of each kind in the running test, for the reports.
+_BASHUNIT_TEST_SKIP_REASON=""
+_BASHUNIT_TEST_TODO_REASON=""
+
+# Arguments: $1 - the reason, if any
 function bashunit::state::add_assertions_skipped() {
   ((_BASHUNIT_ASSERTIONS_SKIPPED++)) || true
   bashunit::state::leave_in_subshell skipped 1
+  if [ -n "${1-}" ]; then
+    _BASHUNIT_TEST_SKIP_REASON=${_BASHUNIT_TEST_SKIP_REASON:-$1}
+    bashunit::state::leave_text_in_subshell skip "$1"
+  fi
 }
 
 
@@ -146,9 +155,14 @@ function bashunit::state::get_assertions_incomplete() {
 }
 
 
+# Arguments: $1 - what is left to do, if known
 function bashunit::state::add_assertions_incomplete() {
   ((_BASHUNIT_ASSERTIONS_INCOMPLETE++)) || true
   bashunit::state::leave_in_subshell incomplete 1
+  if [ -n "${1-}" ]; then
+    _BASHUNIT_TEST_TODO_REASON=${_BASHUNIT_TEST_TODO_REASON:-$1}
+    bashunit::state::leave_text_in_subshell todo "$1"
+  fi
 }
 
 

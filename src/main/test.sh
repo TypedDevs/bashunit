@@ -151,12 +151,7 @@ function bashunit::main::parse_test_options() {
       # Export all variables from the env file so they're available in subshells
       # (e.g., process substitution used in load_test_files)
       set -o allexport
-      # A source error under set -e or an explicit exit can prevent this call
-      # from returning. The EXIT trap reports the uncleared bootstrap marker.
-      _BASHUNIT_LOADING_BOOTSTRAP="$boot_file"
-      # shellcheck disable=SC1090,SC2086
-      source "$boot_file" ${BASHUNIT_BOOTSTRAP_ARGS:-}
-      _BASHUNIT_LOADING_BOOTSTRAP=""
+      bashunit::main::run_bootstrap "$boot_file" "$@"
       set +o allexport
       # The options are validated next, and the bootstrap may have set pipefail.
       bashunit::runner::_supports_reliable_pipefail || set +o pipefail
@@ -815,21 +810,47 @@ function bashunit::main::select_rerun_paths() {
   fi
 
   local notice_fd=1
-  if bashunit::env::is_json_output_enabled || bashunit::env::is_list_enabled; then notice_fd=2; fi
+  if bashunit::main::is_stdout_reserved; then notice_fd=2; fi
   printf "%s%s%s\n" "${_BASHUNIT_COLOR_SKIPPED}" "$notice" "${_BASHUNIT_COLOR_DEFAULT}" >&"$notice_fd"
 }
 
 function bashunit::main::load_test_bootstrap() {
   # The default bootstrap may be absent, but a present broken file must fail.
   if [ -f "${BASHUNIT_BOOTSTRAP:-}" ]; then
-    # A source error under set -e or an explicit exit can prevent returning.
-    # Leave a marker for the EXIT trap rather than adding a bash -n process to
-    # every cold start.
-    _BASHUNIT_LOADING_BOOTSTRAP="$BASHUNIT_BOOTSTRAP"
-    # shellcheck disable=SC1090,SC2086
-    source "$BASHUNIT_BOOTSTRAP" ${BASHUNIT_BOOTSTRAP_ARGS:-}
-    _BASHUNIT_LOADING_BOOTSTRAP=""
+    bashunit::main::run_bootstrap "$BASHUNIT_BOOTSTRAP"
   fi
+}
+
+# Arguments: $1 - the bootstrap file, $@ - the options that are not read yet
+function bashunit::main::run_bootstrap() {
+  # A source error under set -e or an explicit exit can prevent returning.
+  # Leave a marker for the EXIT trap rather than adding a bash -n process to
+  # every cold start.
+  _BASHUNIT_LOADING_BOOTSTRAP="$1"
+  shift
+  if bashunit::main::is_stdout_reserved "$@"; then
+    # shellcheck disable=SC1090,SC2086
+    source "$_BASHUNIT_LOADING_BOOTSTRAP" ${BASHUNIT_BOOTSTRAP_ARGS:-} >&2
+  else
+    # shellcheck disable=SC1090,SC2086
+    source "$_BASHUNIT_LOADING_BOOTSTRAP" ${BASHUNIT_BOOTSTRAP_ARGS:-}
+  fi
+  _BASHUNIT_LOADING_BOOTSTRAP=""
+}
+
+# Whether stdout is for a document or a list, also when an option that is not read yet
+# says so.
+# Arguments: $@ - these options
+function bashunit::main::is_stdout_reserved() {
+  local BASHUNIT_OUTPUT_FORMAT="$BASHUNIT_OUTPUT_FORMAT"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+    --output) BASHUNIT_OUTPUT_FORMAT="${2:-}" ;;
+    --list | --dry-run) return 0 ;;
+    esac
+    shift
+  done
+  bashunit::env::is_machine_output_enabled || bashunit::env::is_list_enabled
 }
 
 function bashunit::main::dispatch_test_run() {

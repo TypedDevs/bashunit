@@ -186,7 +186,7 @@ function bashunit::internal_log() {
 }
 
 function bashunit::env::is_verbose_enabled() {
-  [ "$BASHUNIT_VERBOSE" = "true" ] && ! bashunit::env::is_json_output_enabled
+  [ "$BASHUNIT_VERBOSE" = "true" ] && ! bashunit::env::is_machine_output_enabled
 }
 
 function bashunit::env::is_bench_mode_enabled() {
@@ -275,6 +275,12 @@ function bashunit::env::is_coverage_enabled() {
 
 function bashunit::env::is_tap_output_enabled() {
   [ "$BASHUNIT_OUTPUT_FORMAT" = "tap" ]
+}
+
+# Whether a test prints its TAP lines as soon as it ends. In a parallel run, the workers
+# cannot know its number, so there is a report at the end, as for the other formats.
+function bashunit::env::is_tap_stream_enabled() {
+  bashunit::env::is_tap_output_enabled && ! bashunit::parallel::is_enabled
 }
 
 function bashunit::env::is_json_output_enabled() {

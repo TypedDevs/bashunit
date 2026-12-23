@@ -160,6 +160,15 @@ function test_extract_assertion_runtime_output_keeps_the_text_in_front_of_a_fail
 # the helpers. With the global-slot return pattern the helper never touches
 # caller-named variables, so a caller can freely use natural names (e.g.
 # `subshell_output`, `test_execution_result`) without any shadowing risk.
+# With --simple, a test that failed after a bashunit::skip was an "S".
+function test_extract_subshell_type_prefers_a_failure() {
+  bashunit::runner::extract_subshell_type $'\x1e[skipped]why [failed]\x1e[incomplete]what'
+  assert_same "skipped" "$_BASHUNIT_RUNNER_TYPE_OUT"
+
+  bashunit::runner::extract_subshell_type $'\x1e[skipped]why\x1e[failed_snapshot]text\x1e[failed]text'
+  assert_same "failed_snapshot" "$_BASHUNIT_RUNNER_TYPE_OUT"
+}
+
 function test_extract_subshell_type_does_not_touch_caller_locals() {
   local subshell_output="[failed] payload"
   bashunit::runner::extract_subshell_type "$subshell_output"

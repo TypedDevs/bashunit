@@ -46,6 +46,23 @@ function test_repeat_reports_the_failing_iteration() {
   assert_contains "iteration 2 of 3" "$output"
 }
 
+# The note was a result of its own: it was missing in the summary, and an "F" too many.
+function test_repeat_names_the_iteration_in_the_failure() {
+  export BASHUNIT_REPEAT_FIXTURE_FAIL_ON=2
+  local output
+  output="$(run_bashunit --no-parallel --no-color --detailed \
+    --repeat 3 --filter test_repeat_fails "$FIXTURE")" || true
+
+  assert_contains $'\n    (failed on iteration 2 of 3)\n' "$output"
+  assert_contains $'\n|    (failed on iteration 2 of 3)\n|    Source:' "$output"
+
+  printf '0' >"$COUNTER_FILE"
+  output="$(run_bashunit --no-parallel --no-color --simple \
+    --repeat 3 --filter test_repeat_fails "$FIXTURE")" || true
+
+  assert_matches '^F$' "$output"
+}
+
 function test_repeat_stops_the_iterations_at_the_first_failure() {
   export BASHUNIT_REPEAT_FIXTURE_FAIL_ON=2
   run_bashunit --no-parallel --no-color \

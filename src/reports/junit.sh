@@ -87,6 +87,25 @@ function bashunit::reports::generate_junit_xml() {
   bashunit::reports::print_junit_xml >"$1"
 }
 
+_BASHUNIT_REPORTS_JUNIT_REASON_OUT=""
+
+# Writes the attribute of a <skipped> element into the slot, or returns 1 for a test that
+# has none.
+# Arguments: $1 - the status, $2 - the reason, if any
+function bashunit::reports::__junit_skip_reason_to_slot() {
+  local reason=$2
+  case "$1" in
+  skipped) ;;
+  incomplete) reason="Test incomplete${reason:+: $reason}" ;;
+  risky) reason="Test has no assertions (risky)" ;;
+  *) return 1 ;;
+  esac
+  _BASHUNIT_REPORTS_JUNIT_REASON_OUT=""
+  if [ -n "$reason" ]; then
+    _BASHUNIT_REPORTS_JUNIT_REASON_OUT=" message=\"$(bashunit::reports::__xml_escape "$reason")\""
+  fi
+}
+
 ##
 # Renders the JUnit XML report on stdout, for `--output junit`.
 ##
@@ -175,20 +194,10 @@ function bashunit::reports::print_junit_xml() {
       case_xml="$case_xml      <flakyFailure message=\"Test passed after ${_BASHUNIT_REPORTS_TEST_RETRIES[$i]:-0} \
 retries\">$escaped_flaky</flakyFailure>
 "
-    elif [ "$status" = "risky" ]; then
+    elif bashunit::reports::__junit_skip_reason_to_slot "$status" "$failure_message"; then
       suite_skipped[s]=$((suite_skipped[s] + 1))
       total_skipped=$((total_skipped + 1))
-      case_xml="$case_xml      <skipped message=\"Test has no assertions (risky)\"/>
-"
-    elif [ "$status" = "skipped" ]; then
-      suite_skipped[s]=$((suite_skipped[s] + 1))
-      total_skipped=$((total_skipped + 1))
-      case_xml="$case_xml      <skipped/>
-"
-    elif [ "$status" = "incomplete" ]; then
-      suite_skipped[s]=$((suite_skipped[s] + 1))
-      total_skipped=$((total_skipped + 1))
-      case_xml="$case_xml      <skipped message=\"Test incomplete\"/>
+      case_xml="$case_xml      <skipped$_BASHUNIT_REPORTS_JUNIT_REASON_OUT/>
 "
     fi
 

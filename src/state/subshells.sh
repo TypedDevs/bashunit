@@ -104,15 +104,18 @@ function bashunit::state::collect_from_subshells() {
     incomplete) _BASHUNIT_ASSERTIONS_INCOMPLETE=$((_BASHUNIT_ASSERTIONS_INCOMPLETE + value)) ;;
     snapshot) _BASHUNIT_ASSERTIONS_SNAPSHOT=$((_BASHUNIT_ASSERTIONS_SNAPSHOT + value)) ;;
     line) _BASHUNIT_TEST_FAILURE_LINE=${_BASHUNIT_TEST_FAILURE_LINE:-$value} ;;
-    output | once)
+    output | once | skip | todo)
       case "$value$kind" in
       lostoutput) value=$'\x1e'"[failure]    $lost" ;;
       lostonce) value=$'\x1e'"$lost"$'\x1e\x1e' ;;
+      lostskip | losttodo) value="" ;;
       *) value=$(<"$file.$value") ;;
       esac
       case "$kind" in
       output) _BASHUNIT_TEST_OUTPUT="$_BASHUNIT_TEST_OUTPUT$value" ;;
       once) _BASHUNIT_STATE_SUBSHELL_ONCE=${_BASHUNIT_STATE_SUBSHELL_ONCE:-$value} ;;
+      skip) _BASHUNIT_TEST_SKIP_REASON=${_BASHUNIT_TEST_SKIP_REASON:-$value} ;;
+      todo) _BASHUNIT_TEST_TODO_REASON=${_BASHUNIT_TEST_TODO_REASON:-$value} ;;
       esac
       ;;
     esac
