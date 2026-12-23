@@ -39,7 +39,7 @@ function assert_json_key_not_exists() {
   local json="$2"
 
   if ! builtin printf '%s' "$json" | jq -e 'true' >/dev/null 2>&1; then
-    bashunit::assert::fail_with "" "${json}" "to be valid JSON" ""
+    bashunit::assert::fail_with "" "${json}" "to be valid JSON"
     return
   fi
 
@@ -128,7 +128,7 @@ function assert_json_length() {
   bashunit::assert_json::require_jq || return 0
 
   if ! builtin printf '%s' "$json" | jq -e 'true' >/dev/null 2>&1; then
-    bashunit::assert::fail_with "" "${json}" "to be valid JSON" ""
+    bashunit::assert::fail_with "" "${json}" "to be valid JSON"
     return
   fi
 

@@ -18,10 +18,7 @@ function assert_have_been_called() {
   fi
 
   if [ "$times" -eq 0 ]; then
-    bashunit::state::add_assertions_failed
-    bashunit::spy::call_log_to_slot "$command"
-    bashunit::console_results::print_failed_test "${label}" "${command}" "to have been called" "once" \
-      "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT"
+    bashunit::spy::fail_with_count "$label" "$command" "to have been called" 0
     return
   fi
 
@@ -65,16 +62,11 @@ function assert_have_been_called_with() {
   local total=$_BASHUNIT_SPY_CALL_TOTAL_OUT
 
   if [ "$total" -eq 0 ]; then
-    bashunit::state::add_assertions_failed
-    bashunit::console_results::print_failed_test "$label" "$command" "to have been called" "once"
+    bashunit::spy::fail_never_called_with "$label" "$command" "$expected"
     return
   fi
   if [ -n "$index" ] && { [ "$index" -lt 1 ] || [ "$index" -gt "$total" ]; }; then
-    bashunit::state::add_assertions_failed
-    bashunit::spy::call_log_to_slot "$command"
-    bashunit::console_results::print_failed_test "$label" \
-      "expected call" "at index ${index} but" "only called ${total} times" \
-      "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT"
+    bashunit::spy::fail_with_count "$label" "$command" "to have a call number $index" "$total"
     return
   fi
 
@@ -113,8 +105,7 @@ function assert_have_been_called_with_args() {
 
   bashunit::spy::read_call_to_slots "${!file_var-}"
   if [ "$_BASHUNIT_SPY_CALL_TOTAL_OUT" -eq 0 ]; then
-    bashunit::state::add_assertions_failed
-    bashunit::console_results::print_failed_test "$label" "$command" "to have been called" "once"
+    bashunit::spy::fail_never_called_with "$label" "$command" "${expected//$'\x1f'/ }"
     return
   fi
   local actual=$_BASHUNIT_SPY_CALL_ARGS_OUT
@@ -165,11 +156,15 @@ function assert_have_been_called_with_any() {
     done <"${!file_var}"
   fi
 
+  if [ "$total" -eq 0 ]; then
+    bashunit::spy::fail_never_called_with "$label" "$command" "$expected"
+    return
+  fi
   if [ "$found" = false ]; then
     bashunit::state::add_assertions_failed
     bashunit::spy::call_log_to_slot "$command"
     bashunit::console_results::print_failed_test "$label" "$expected" \
-      "not found in any of" "${total} calls" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT"
+      "to be the arguments of a call to" "$command" "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT"
     return
   fi
 
@@ -206,11 +201,12 @@ function assert_have_been_called_times() {
   fi
 
   if [ "$times" -ne "$expected_count" ]; then
-    bashunit::state::add_assertions_failed
-    bashunit::spy::call_log_to_slot "$command"
-    bashunit::console_results::print_failed_test "${label}" "${command}" \
-      "to have been called" "${expected_count} times" \
-      "actual" "${times} times" "$_BASHUNIT_SPY_CALL_LOG_OUT"
+    local expected="to have been called $expected_count times"
+    case "$expected_count" in
+    0) expected="to never have been called" ;;
+    1) expected="to have been called once" ;;
+    esac
+    bashunit::spy::fail_with_count "$label" "$command" "$expected" "$times"
     return
   fi
 
@@ -256,11 +252,7 @@ function assert_have_been_called_nth_with() {
   fi
 
   if [ "$nth" -gt "$times" ]; then
-    bashunit::state::add_assertions_failed
-    bashunit::spy::call_log_to_slot "$command"
-    bashunit::console_results::print_failed_test "${label}" \
-      "expected call" "at index ${nth} but" "only called ${times} times" \
-      "" "" "$_BASHUNIT_SPY_CALL_LOG_OUT"
+    bashunit::spy::fail_with_count "$label" "$command" "to have a call number $nth" "$times"
     return
   fi
 
@@ -308,15 +300,7 @@ function assert_have_never_been_called() {
   fi
 
   if [ "$times" -ne 0 ]; then
-    bashunit::state::add_assertions_failed
-    bashunit::spy::call_log_to_slot "$command"
-    local unit="times"
-    if [ "$times" -eq 1 ]; then
-      unit="time"
-    fi
-    bashunit::console_results::print_failed_test "${label}" "${command}" \
-      "to have never been called" "" \
-      "actual" "${times} ${unit}" "$_BASHUNIT_SPY_CALL_LOG_OUT"
+    bashunit::spy::fail_with_count "$label" "$command" "to never have been called" "$times"
     return
   fi
 

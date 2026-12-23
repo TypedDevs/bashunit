@@ -546,7 +546,7 @@ Inputs are automatically converted to epoch seconds. Supported formats:
 You can mix formats in the same assertion (e.g., one epoch, one ISO).
 
 Anything else, including an empty string, fails the assertion with
-`Expected '<value>' to be 'a valid date'` rather than being coerced to `0`. This applies to
+`Expected '<value>' to be a valid date` rather than being coerced to `0`. This applies to
 all five date assertions.
 
 ::: code-group
@@ -1299,8 +1299,7 @@ function test_success() {
 ```[Output]
 ✗ Failed: Success
     Expected '/tmp/nope'
-    to be readable
-    but does not exist
+    to be readable, but it does not exist
 ```
 :::
 
@@ -1370,8 +1369,7 @@ function test_success() {
 ```[Output]
 ✗ Failed: Success
     Expected 'bin/tool'
-    to be executable
-    but is not executable
+    to be executable, but it is not
 ```
 :::
 
@@ -1540,10 +1538,11 @@ function test_failure() {
 ✓ Passed: Success
 ✗ Failed: Failure
     Expected '/tmp/file1.txt'
-    Compared '/tmp/file2.txt'
-    Diff '@@ -1 +1 @@
--file content
-+different content'
+    to have the same content as '/tmp/file2.txt'
+    Diff
+      @@ -1 +1 @@
+      -file content
+      +different content
 ```
 :::
 
@@ -1916,8 +1915,7 @@ function test_failure() {
 ✓ Passed: Success
 ✗ Failed: Failure
     Expected '/tmp/file1.txt'
-    Compared '/tmp/file2.txt'
-    Diff 'Files are equals'
+    to have other content than '/tmp/file2.txt'
 ```
 :::
 
@@ -2171,7 +2169,7 @@ function test_colored_render_modes() {
 Reports an error if the spied `command` was never called. Requires `bashunit::spy command` first — see [Test doubles](/test-doubles).
 
 Every `assert_have_been_called*` and `assert_not_called` fails with
-`was never registered as a spy` when the name was never passed to `bashunit::spy`,
+`to be a spy; create it first` when the name was never passed to `bashunit::spy`,
 including `assert_not_called`, which does **not** pass for an unspied name. Spies are
 cleared between tests, so spy inside the test that asserts on it.
 

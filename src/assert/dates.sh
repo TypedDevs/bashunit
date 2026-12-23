@@ -125,7 +125,7 @@ function bashunit::date::_epoch_or_fail() {
     _BASHUNIT_DATE_EPOCH_OUT=$epoch
     return 0
   fi
-  bashunit::assert::fail_with "" "${input}" "to be" "a valid date"
+  bashunit::assert::fail_with "" "${input}" "to be a valid date"
   return 1
 }
 

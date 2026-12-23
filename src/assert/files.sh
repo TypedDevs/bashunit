@@ -6,7 +6,9 @@ function assert_file_exists() {
   local expected="$1"
 
   if [ ! -f "$expected" ]; then
-    bashunit::assert::fail_with "${3:-}" "${expected}" "to exist but" "do not exist"
+    local reason="to exist, but it does not"
+    [ ! -e "$expected" ] || reason="to be a file, but it is not"
+    bashunit::assert::fail_with "${3:-}" "${expected}" "$reason"
     return
   fi
 
@@ -19,7 +21,7 @@ function assert_file_not_exists() {
   local expected="$1"
 
   if [ -f "$expected" ]; then
-    bashunit::assert::fail_with "${3:-}" "${expected}" "to not exist but" "the file exists"
+    bashunit::assert::fail_with "${3:-}" "${expected}" "to not exist, but it does"
     return
   fi
 
@@ -32,7 +34,9 @@ function assert_is_file() {
   local expected="$1"
 
   if [ ! -f "$expected" ]; then
-    bashunit::assert::fail_with "${3:-}" "${expected}" "to be a file" "but is not a file"
+    local reason="to be a file, but it does not exist"
+    [ ! -e "$expected" ] || reason="to be a file, but it is not"
+    bashunit::assert::fail_with "${3:-}" "${expected}" "$reason"
     return
   fi
 
@@ -45,7 +49,7 @@ function assert_is_file_empty() {
   local expected="$1"
 
   if [ -s "$expected" ]; then
-    bashunit::assert::fail_with "${3:-}" "${expected}" "to be empty" "but is not empty"
+    bashunit::assert::fail_with "${3:-}" "${expected}" "to be empty, but it is not"
     return
   fi
 
@@ -87,17 +91,17 @@ function assert_is_file_readable() {
   bashunit::assert::file_state "$expected"
   case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
   missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be readable" "but does not exist"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to be readable, but it does not exist"
     return
     ;;
   not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be readable" "but is not a file"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to be readable, but it is not a file"
     return
     ;;
   esac
 
   if [ ! -r "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be readable" "but is not readable"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to be readable, but it is not"
     return
   fi
 
@@ -116,17 +120,17 @@ function assert_is_file_not_readable() {
   bashunit::assert::file_state "$expected"
   case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
   missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be readable" "but does not exist"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be readable, but it does not exist"
     return
     ;;
   not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be readable" "but is not a file"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be readable, but it is not a file"
     return
     ;;
   esac
 
   if [ -r "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be readable" "but is readable"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be readable, but it is"
     return
   fi
 
@@ -145,17 +149,17 @@ function assert_is_file_writable() {
   bashunit::assert::file_state "$expected"
   case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
   missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be writable" "but does not exist"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to be writable, but it does not exist"
     return
     ;;
   not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be writable" "but is not a file"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to be writable, but it is not a file"
     return
     ;;
   esac
 
   if [ ! -w "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be writable" "but is not writable"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to be writable, but it is not"
     return
   fi
 
@@ -174,17 +178,17 @@ function assert_is_file_not_writable() {
   bashunit::assert::file_state "$expected"
   case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
   missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be writable" "but does not exist"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be writable, but it does not exist"
     return
     ;;
   not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be writable" "but is not a file"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be writable, but it is not a file"
     return
     ;;
   esac
 
   if [ -w "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be writable" "but is writable"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be writable, but it is"
     return
   fi
 
@@ -203,17 +207,17 @@ function assert_is_file_executable() {
   bashunit::assert::file_state "$expected"
   case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
   missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be executable" "but does not exist"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to be executable, but it does not exist"
     return
     ;;
   not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be executable" "but is not a file"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to be executable, but it is not a file"
     return
     ;;
   esac
 
   if [ ! -x "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be executable" "but is not executable"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to be executable, but it is not"
     return
   fi
 
@@ -232,17 +236,17 @@ function assert_is_file_not_executable() {
   bashunit::assert::file_state "$expected"
   case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
   missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be executable" "but does not exist"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be executable, but it does not exist"
     return
     ;;
   not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be executable" "but is not a file"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be executable, but it is not a file"
     return
     ;;
   esac
 
   if [ -x "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be executable" "but is executable"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be executable, but it is"
     return
   fi
 
@@ -261,17 +265,17 @@ function assert_is_file_not_empty() {
   bashunit::assert::file_state "$expected"
   case "$_BASHUNIT_ASSERT_FILE_STATE_OUT" in
   missing)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be empty" "but does not exist"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be empty, but it does not exist"
     return
     ;;
   not-a-file)
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be empty" "but is not a file"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be empty, but it is not a file"
     return
     ;;
   esac
 
   if [ ! -s "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be empty" "but is empty"
+    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be empty, but it is"
     return
   fi
 
@@ -286,13 +290,13 @@ function assert_files_equals() {
   local file
   for file in "$expected" "$actual"; do
     if [ ! -f "$file" ]; then
-      bashunit::assert::fail_with "" "$file" "to exist but" "do not exist"
+      bashunit::assert::fail_with "" "$file" "to exist, but it does not"
       return
     fi
   done
 
   if ! diff -q -- "$expected" "$actual" >/dev/null 2>&1; then
-    bashunit::assert::fail_with "" "${expected}" "Compared" "${actual}" \
+    bashunit::assert::fail_with "" "${expected}" "to have the same content as" "${actual}" \
       "Diff" "$(diff -u "$expected" "$actual" | sed '1,2d')"
     return
   fi
@@ -308,7 +312,7 @@ function assert_files_not_equals() {
   local file
   for file in "$expected" "$actual"; do
     if [ ! -f "$file" ]; then
-      bashunit::assert::fail_with "" "$file" "to exist but" "do not exist"
+      bashunit::assert::fail_with "" "$file" "to exist, but it does not"
       return
     fi
   done
@@ -317,12 +321,11 @@ function assert_files_not_equals() {
   diff -q -- "$expected" "$actual" >/dev/null 2>&1 || diff_status=$?
 
   if [ "$diff_status" -ne 1 ]; then
-    local reason="Files are equals"
+    local reason="to have other content than"
     if [ "$diff_status" -ne 0 ]; then
-      reason="Files could not be compared"
+      reason="to be readable, like"
     fi
-    bashunit::assert::fail_with "" "${expected}" "Compared" "${actual}" \
-      "Diff" "$reason"
+    bashunit::assert::fail_with "" "${expected}" "$reason" "${actual}"
     return
   fi
 
@@ -386,7 +389,7 @@ function assert_file_permissions() {
 
   if [ ! -e "$file" ]; then
     bashunit::assert::fail_with "" "${file}" \
-      "to have permissions ${expected}" "but the file does not exist"
+      "to have permissions ${expected}, but it does not exist"
     return
   fi
 
@@ -399,7 +402,7 @@ function assert_file_permissions() {
 
   if [ "$expected_dec" != "$actual_dec" ]; then
     bashunit::assert::fail_with "" "${file}" \
-      "to have permissions ${expected}" "but got ${actual}"
+      "to have permissions ${expected}, but it has ${actual}"
     return
   fi
 
@@ -422,7 +425,7 @@ function assert_is_symlink() {
   local expected="$1"
 
   if [ ! -L "$expected" ]; then
-    bashunit::assert::fail_with "${3:-}" "${expected}" "to be a symlink" "but is not a symlink"
+    bashunit::assert::fail_with "${3:-}" "${expected}" "to be a symlink, but it is not"
     return
   fi
 
@@ -439,7 +442,7 @@ function assert_is_not_symlink() {
   local expected="$1"
 
   if [ -L "$expected" ]; then
-    bashunit::assert::fail_with "${3:-}" "${expected}" "not to be a symlink" "but is a symlink"
+    bashunit::assert::fail_with "${3:-}" "${expected}" "to not be a symlink, but it is"
     return
   fi
 
@@ -469,7 +472,7 @@ function assert_symlink_to() {
   local path="$2"
 
   if [ ! -L "$path" ]; then
-    bashunit::assert::fail_with "${3:-}" "${path}" "to be a symlink" "but is not a symlink"
+    bashunit::assert::fail_with "${3:-}" "${path}" "to be a symlink, but it is not"
     return
   fi
 
@@ -478,7 +481,7 @@ function assert_symlink_to() {
 
   if [ "$actual" != "$expected" ]; then
     bashunit::assert::fail_with "${3:-}" "${expected}" \
-      "to be the target of ${path}, but got " "${actual}"
+      "to be the target of ${path}, but got" "${actual}"
     return
   fi
 

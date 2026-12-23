@@ -12,22 +12,28 @@
 function bashunit::suggest::closest() {
   _BASHUNIT_SUGGEST_WORD="$1" env LC_ALL=C awk '
     # How many changes turn a into b: a character more, less or different, or two that
-    # changed places.
-    function count_changes(a, b,    i, j, m, n, changes) {
-      m = length(a)
-      n = length(b)
-      for (i = 0; i <= m; i++) changes[i, 0] = i
-      for (j = 0; j <= n; j++) changes[0, j] = j
+    # changed places. Any number from "enough" on is good for the caller, so it only looks at
+    # places that are less than that apart, and stops when two rows have nothing below it.
+    function count_changes(a, b, enough,    i, j, m, n, first, last, value, least, before, changes) {
+      m = length(a); n = length(b)
+      for (j = 0; j <= enough + 1; j++) changes[0, j] = j
       for (i = 1; i <= m; i++) {
-        for (j = 1; j <= n; j++) {
-          changes[i, j] = changes[i - 1, j - 1] + (substr(a, i, 1) != substr(b, j, 1))
-          if (changes[i - 1, j] + 1 < changes[i, j]) changes[i, j] = changes[i - 1, j] + 1
-          if (changes[i, j - 1] + 1 < changes[i, j]) changes[i, j] = changes[i, j - 1] + 1
+        first = (i > enough ? i - enough : 1); last = (i + enough < n ? i + enough : n)
+        changes[i, first - 1] = i
+        before = least; least = enough
+        for (j = first; j <= last; j++) {
+          value = changes[i - 1, j - 1] + (substr(a, i, 1) != substr(b, j, 1))
+          if (changes[i - 1, j] + 1 < value) value = changes[i - 1, j] + 1
+          if (changes[i, j - 1] + 1 < value) value = changes[i, j - 1] + 1
           if (i > 1 && j > 1 && substr(a, i - 1, 2) == substr(b, j, 1) substr(b, j - 1, 1) &&
-              changes[i - 2, j - 2] + 1 < changes[i, j]) {
-            changes[i, j] = changes[i - 2, j - 2] + 1
+              changes[i - 2, j - 2] + 1 < value) {
+            value = changes[i - 2, j - 2] + 1
           }
+          changes[i, j] = value
+          if (value < least) least = value
         }
+        changes[i, last + 1] = enough
+        if (least >= enough && before >= enough) return enough
       }
       return changes[m, n]
     }
@@ -53,7 +59,7 @@ function bashunit::suggest::closest() {
       return j - 1
     }
     function has_not(name) {
-      return ("_" name "_") ~ /[_-](no|not|skip|exclude)[_-]/
+      return ("_" name "_") ~ /[_-](no|not|never|without|skip|exclude)[_-]/
     }
     BEGIN {
       word = tolower(ENVIRON["_BASHUNIT_SUGGEST_WORD"])
@@ -71,7 +77,7 @@ function bashunit::suggest::closest() {
       other = (kind == "" ? name : rest_of(name))
       difference = length(other) - length(rest)
       if (length(rest) > 2 && (kind == "" || kind_of(name) == kind) && difference < best && -difference < best) {
-        changes = count_changes(rest, other)
+        changes = count_changes(rest, other, best)
         if (changes < best) {
           best = changes
           closest = $0

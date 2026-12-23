@@ -86,7 +86,7 @@ function assert_array_length() {
   local actual_length="$#"
 
   if [ "$expected" != "$actual_length" ]; then
-    bashunit::assert::fail_with "" "$*" "to have length ${expected}" "but got ${actual_length}"
+    bashunit::assert::fail_with "" "$*" "to have length ${expected}, but it has ${actual_length}"
     return
   fi
 

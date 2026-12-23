@@ -1031,7 +1031,7 @@ commit.
 ```
 ✗ Failed: Renders the header
     Expected './tests/snapshots/header_test_sh.test_renders_the_header.snapshot'
-    does not exist; record it with a run without '--no-snapshot-create'
+    to exist; record it with a run without '--no-snapshot-create'
 ```
 
 This is the CI setting. By default a first run records the snapshot and passes,

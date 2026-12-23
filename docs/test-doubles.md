@@ -308,7 +308,7 @@ Every `assert_have_been_called*` / `assert_not_called` assertion fails when the 
 ```
 ✗ Failed: My test
     Expected 'tuoch'
-    was never registered as a spy; call it first with 'bashunit::spy tuoch'
+    to be a spy; create it first with 'bashunit::spy tuoch'
 ```
 
 Without that check a typo would report zero calls, so `assert_not_called tuoch` would pass while asserting nothing. Spies are cleared between tests, so spy inside the test that asserts on them.
@@ -502,8 +502,7 @@ function test_a_dry_run_deletes_nothing() {
 ```[Output]
 ✗ Failed: A dry run deletes nothing
     Expected 'rm'
-    to have never been called
-    actual '1 time'
+    to never have been called, but it was called once
     Recorded calls to 'rm' (1):
       1: -rf /tmp/build
 ```

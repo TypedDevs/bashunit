@@ -104,19 +104,17 @@ function bashunit::console_results::print_tap_line() {
     done <<< "$clean_line"
     printf "  ...\n"
     ;;
-  skipped)
+  skipped | incomplete)
+    local reason="" directive=SKIP
     if [ "${clean_line#*$'\n'}" != "$clean_line" ]; then
-      local skip_reason="${clean_line#*$'\n'    }"
-      printf "ok %d - %s # SKIP %s\n" \
-        "$_BASHUNIT_TOTAL_TESTS_COUNT" "$tap_name" "${skip_reason//$'\n'/ }"
-    else
-      printf "ok %d - %s # SKIP\n" \
-        "$_BASHUNIT_TOTAL_TESTS_COUNT" "$tap_name"
+      reason=${clean_line#*$'\n'    }
+      reason=${reason//$'\n'/ }
     fi
-    ;;
-  incomplete)
-    printf "ok %d - %s # TODO incomplete\n" \
-      "$_BASHUNIT_TOTAL_TESTS_COUNT" "$tap_name"
+    if [ "$type" = incomplete ]; then
+      directive=TODO reason=${reason:-incomplete}
+    fi
+    printf "ok %d - %s # %s%s\n" \
+      "$_BASHUNIT_TOTAL_TESTS_COUNT" "$tap_name" "$directive" "${reason:+ $reason}"
     ;;
   snapshot)
     printf "ok %d - %s # snapshot\n" \

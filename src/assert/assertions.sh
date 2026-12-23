@@ -133,7 +133,7 @@ function assert_assertion_fails() {
 
   bashunit::assert::_inner_outcome_to_slot
   bashunit::assert::fail_with "" "${1-}" \
-    "to be a failing assertion, but got " "$_BASHUNIT_ASSERT_INNER_OUTCOME_OUT"
+    "to be a failing assertion, but got" "$_BASHUNIT_ASSERT_INNER_OUTCOME_OUT"
   return 1
 }
 
@@ -155,7 +155,7 @@ function assert_assertion_passes() {
 
   bashunit::assert::_inner_outcome_to_slot
   bashunit::assert::fail_with "" "${1-}" \
-    "to be a passing assertion, but got " "$_BASHUNIT_ASSERT_INNER_OUTCOME_OUT"
+    "to be a passing assertion, but got" "$_BASHUNIT_ASSERT_INNER_OUTCOME_OUT"
   return 1
 }
 
@@ -178,7 +178,7 @@ function assert_assertion_fails_with() {
   if [ "$_BASHUNIT_ASSERT_INNER_FAILED_OUT" -ne 1 ]; then
     bashunit::assert::_inner_outcome_to_slot
     bashunit::assert::fail_with "" "${1-}" \
-      "to be a failing assertion, but got " "$_BASHUNIT_ASSERT_INNER_OUTCOME_OUT"
+      "to be a failing assertion, but got" "$_BASHUNIT_ASSERT_INNER_OUTCOME_OUT"
     return 1
   fi
 

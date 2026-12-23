@@ -139,11 +139,15 @@ function bashunit::main::require_existing_path_or_exit() {
   [ -e "$path" ] && return 0
 
   local closest end="." subcommands=""
-  if [ "${_SUBCOMMAND_IS_EXPLICIT:-true}" = false ]; then
-    subcommands=$'test\nbench\ndoc\ninit\nupgrade\nassert\nwatch'
+  if [ "${path%/}" = "${BASHUNIT_DEFAULT_PATH:-tests}" ]; then
+    end=". 'bashunit init' creates it with an example."
+  else
+    if [ "${_SUBCOMMAND_IS_EXPLICIT:-true}" = false ]; then
+      subcommands=$'test\nbench\ndoc\ninit\nupgrade\nassert\nwatch'
+    fi
+    closest=$(bashunit::suggest::closest_path "$path" "$subcommands")
+    [ -z "$closest" ] || end=", did you mean '$closest'?"
   fi
-  closest=$(bashunit::suggest::closest_path "$path" "$subcommands")
-  [ -z "$closest" ] || end=", did you mean '$closest'?"
   bashunit::main::abort_argument_error "%sError: no such path: '%s'%s%s\n" \
     "${_BASHUNIT_COLOR_FAILED}" "$path" "$end" "${_BASHUNIT_COLOR_DEFAULT}"
 }

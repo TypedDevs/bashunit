@@ -39,12 +39,13 @@ function bashunit::runner::report_killed_file_workers() {
 
 _BASHUNIT_RUNNER_FOUND_TESTS=false
 
-# Arguments: $1 - filter, $2 - tag filter
+# Arguments: $1 - filter, $2 - tag filter, $3 - exclude tag filter
 function bashunit::runner::begin_selection() {
   # Carried to the summary so an empty selection can explain itself: the filter
   # is a local of the caller, and the report renders long after this returns.
   _BASHUNIT_ACTIVE_FILTER="$1"
   _BASHUNIT_ACTIVE_TAG_FILTER="$2"
+  _BASHUNIT_ACTIVE_EXCLUDE_TAG_FILTER="$3"
   # The header has counted the tests, which is not a run.
   _BASHUNIT_SELECTION_STATES=()
   _BASHUNIT_RUNNER_FOUND_TESTS=false
@@ -93,7 +94,7 @@ function bashunit::runner::load_test_files() {
   local filter=$1
   local tag_filter="${2:-}"
   local exclude_tag_filter="${3:-}"
-  bashunit::runner::begin_selection "$filter" "$tag_filter"
+  bashunit::runner::begin_selection "$filter" "$tag_filter" "$exclude_tag_filter"
   shift 3
   local IFS=$' \t\n'
   local -a files

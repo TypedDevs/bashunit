@@ -311,7 +311,7 @@ function bashunit::snapshot::fail_missing() {
 
   bashunit::state::add_assertions_failed
   bashunit::console_results::print_failed_test "$label" "$path" \
-    "does not exist; record it with a run without" "--no-snapshot-create"
+    "to exist; record it with a run without" "--no-snapshot-create"
 }
 
 function bashunit::snapshot::match_with_placeholder() {

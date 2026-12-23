@@ -82,12 +82,14 @@ function test_tap_line_incomplete_and_snapshot_and_risky_directives() {
   out=$(
     _BASHUNIT_TOTAL_TESTS_COUNT=5
     bashunit::console_results::print_tap_line "incomplete" "✒ Incomplete: Pending"
+    bashunit::console_results::print_tap_line "incomplete" "✒ Incomplete: Planned"$'\n    in    May'
     bashunit::console_results::print_tap_line "snapshot" "✎ Snapshot: Rendered"
     bashunit::console_results::print_tap_line "risky" "△ Risky: No asserts"
   )
 
   local expected
-  expected=$'ok 5 - Pending # TODO incomplete\nok 5 - Rendered # snapshot\nok 5 - No asserts # RISKY no assertions'
+  expected=$'ok 5 - Pending # TODO incomplete\nok 5 - Planned # TODO in    May\nok 5 - Rendered # snapshot\n'
+  expected="${expected}ok 5 - No asserts # RISKY no assertions"
   assert_same "$expected" "$out"
 }
 

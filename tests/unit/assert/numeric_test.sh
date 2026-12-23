@@ -56,7 +56,7 @@ function test_assert_exit_code_fails_when_the_actual_code_is_not_an_integer() {
 function test_assert_unsuccessful_code_fails_when_the_actual_code_is_not_an_integer() {
   assert_same "$(bashunit::console_results::print_failed_test \
     "Assert unsuccessful code fails when the actual code is not an integer" \
-    "not-a-number" "to be non-zero" "but was 0")" \
+    "not-a-number" "to be non-zero")" \
     "$(assert_unsuccessful_code "" "" "not-a-number" 2>/dev/null)"
 }
 
@@ -99,7 +99,7 @@ function test_unsuccessful_assert_unsuccessful_code() {
   }
 
   assert_same "$(bashunit::console_results::print_failed_test \
-    "Unsuccessful assert unsuccessful code" "0" "to be non-zero" "but was 0")" \
+    "Unsuccessful assert unsuccessful code" "0" "to be non-zero")" \
     "$(assert_unsuccessful_code "$(fake_function)")"
 }
 
@@ -124,7 +124,7 @@ function test_successful_assert_less_or_equal_than_with_an_equal_number() {
 function test_unsuccessful_assert_less_or_equal_than() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
-    "Unsuccessful assert less or equal than" "3" "to be less or equal than" "1")" \
+    "Unsuccessful assert less or equal than" "3" "to be less than or equal to" "1")" \
     "$(assert_less_or_equal_than "1" "3")"
 }
 
@@ -150,7 +150,7 @@ function test_successful_assert_greater_or_equal_than_with_an_equal_number() {
 function test_unsuccessful_assert_greater_or_equal_than() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
-    "Unsuccessful assert greater or equal than" "1" "to be greater or equal than" "3")" \
+    "Unsuccessful assert greater or equal than" "1" "to be greater than or equal to" "3")" \
     "$(assert_greater_or_equal_than "3" "1")"
 }
 
@@ -258,7 +258,7 @@ function test_unsuccessful_assert_within_delta_with_a_non_numeric_value() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
     "Unsuccessful assert within delta with a non numeric value" \
-    "abc 105 3" "to all be numeric" "but got a non-numeric value")" \
+    "abc 105 3" "to all be numeric")" \
     "$(assert_within_delta "abc" "105" "3")"
 }
 
@@ -268,7 +268,7 @@ function test_assert_within_delta_rejects_a_second_decimal_point() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
     "Assert within delta rejects a second decimal point" \
-    "1.2.3 1 0.5" "to all be numeric" "but got a non-numeric value")" \
+    "1.2.3 1 0.5" "to all be numeric")" \
     "$(assert_within_delta "1.2.3" "1" "0.5" 2>&1)"
 }
 
@@ -276,7 +276,7 @@ function test_assert_within_delta_rejects_an_inner_sign() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
     "Assert within delta rejects an inner sign" \
-    "5-3 1 0.5" "to all be numeric" "but got a non-numeric value")" \
+    "5-3 1 0.5" "to all be numeric")" \
     "$(assert_within_delta "5-3" "1" "0.5" 2>&1)"
 }
 

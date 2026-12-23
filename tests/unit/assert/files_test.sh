@@ -16,7 +16,7 @@ function test_unsuccessful_assert_file_exists() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test \
-    "Unsuccessful assert file exists" "$a_file" "to exist but" "do not exist")" \
+    "Unsuccessful assert file exists" "$a_file" "to exist, but it does not")" \
     "$(assert_file_exists "$a_file")"
 }
 
@@ -24,7 +24,7 @@ function test_assert_file_exists_should_not_work_with_folders() {
   local a_dir="$(bashunit::current_dir)"
 
   assert_same "$(bashunit::console_results::print_failed_test \
-    "Assert file exists should not work with folders" "$a_dir" "to exist but" "do not exist")" \
+    "Assert file exists should not work with folders" "$a_dir" "to be a file, but it is not")" \
     "$(assert_file_exists "$a_dir")"
 }
 
@@ -39,7 +39,7 @@ function test_unsuccessful_assert_file_not_exists() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test \
-    "Unsuccessful assert file not exists" "$a_file" "to not exist but" "the file exists")" \
+    "Unsuccessful assert file not exists" "$a_file" "to not exist, but it does")" \
     "$(assert_file_not_exists "$a_file")"
 }
 
@@ -54,7 +54,7 @@ function test_unsuccessful_assert_is_file() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test \
-    "Unsuccessful assert is file" "$a_file" "to be a file" "but is not a file")" \
+    "Unsuccessful assert is file" "$a_file" "to be a file, but it does not exist")" \
     "$(assert_is_file "$a_file")"
 }
 
@@ -63,7 +63,7 @@ function test_unsuccessful_assert_is_file_when_a_folder_is_given() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test \
-    "Unsuccessful assert is file when a folder is given" "$a_folder" "to be a file" "but is not a file")" \
+    "Unsuccessful assert is file when a folder is given" "$a_folder" "to be a file, but it is not")" \
     "$(assert_is_file "$a_folder")"
 }
 
@@ -79,7 +79,7 @@ function test_unsuccessful_assert_is_file_empty() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test \
-    "Unsuccessful assert is file empty" "$a_file" "to be empty" "but is not empty")" \
+    "Unsuccessful assert is file empty" "$a_file" "to be empty, but it is not")" \
     "$(assert_is_file_empty "$a_file")"
 }
 
@@ -138,8 +138,8 @@ function test_file_comparison_fails_when_a_file_is_missing() {
   output="$("$assertion" "$expected" "$actual" 2>&1)"
 
   assert_contains "$missing_path" "$output"
-  assert_contains "to exist but" "$output"
-  assert_not_contains "Files are equals" "$output"
+  assert_contains "to exist, but it does not" "$output"
+  assert_not_contains "to have other content than" "$output"
   assert_not_contains "diff:" "$output"
 }
 
@@ -162,7 +162,7 @@ function test_fails_assert_files_not_equals() {
   echo "same content" >"$expected"
   echo "same content" >"$actual"
 
-  assert_contains "Files are equals" \
+  assert_contains "to have other content than" \
     "$(assert_files_not_equals "$expected" "$actual")"
 }
 
@@ -270,7 +270,7 @@ function test_unsuccessful_assert_file_permissions() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test \
-    "Unsuccessful assert file permissions" "$file" "to have permissions 644" "but got 600")" \
+    "Unsuccessful assert file permissions" "$file" "to have permissions 644, but it has 600")" \
     "$(assert_file_permissions "644" "$file")"
 
   rm "$file"
@@ -282,7 +282,7 @@ function test_unsuccessful_assert_file_permissions_when_file_does_not_exist() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
     "Unsuccessful assert file permissions when file does not exist" \
-    "$file" "to have permissions 644" "but the file does not exist")" \
+    "$file" "to have permissions 644, but it does not exist")" \
     "$(assert_file_permissions "644" "$file")"
 }
 
@@ -322,7 +322,7 @@ function test_unsuccessful_assert_is_symlink_on_a_regular_file() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Unsuccessful assert is symlink on a regular file" \
-      "$dir/plain" "to be a symlink" "but is not a symlink")" \
+      "$dir/plain" "to be a symlink, but it is not")" \
     "$(assert_is_symlink "$dir/plain")"
 }
 
@@ -345,7 +345,7 @@ function test_unsuccessful_assert_is_not_symlink() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Unsuccessful assert is not symlink" \
-      "$dir/link" "not to be a symlink" "but is a symlink")" \
+      "$dir/link" "to not be a symlink, but it is")" \
     "$(assert_is_not_symlink "$dir/link")"
 }
 
@@ -369,7 +369,7 @@ function test_unsuccessful_assert_symlink_to_reports_both_targets() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Unsuccessful assert symlink to reports both targets" \
-      "$dir/other" "to be the target of ${dir}/link, but got " "$dir/target")" \
+      "$dir/other" "to be the target of ${dir}/link, but got" "$dir/target")" \
     "$(assert_symlink_to "$dir/other" "$dir/link")"
 }
 
@@ -382,7 +382,7 @@ function test_unsuccessful_assert_symlink_to_on_a_regular_file() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Unsuccessful assert symlink to on a regular file" \
-      "$dir/plain" "to be a symlink" "but is not a symlink")" \
+      "$dir/plain" "to be a symlink, but it is not")" \
     "$(assert_symlink_to "$dir/whatever" "$dir/plain")"
 }
 
@@ -412,7 +412,7 @@ function test_unsuccessful_assert_is_file_readable() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test "Unsuccessful assert is file readable" \
-      "$file" "to be readable" "but is not readable")" \
+      "$file" "to be readable, but it is not")" \
     "$(assert_is_file_readable "$file")"
 }
 
@@ -422,7 +422,7 @@ function test_assert_is_file_readable_says_a_missing_path_does_not_exist() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Assert is file readable says a missing path does not exist" \
-      "$file" "to be readable" "but does not exist")" \
+      "$file" "to be readable, but it does not exist")" \
     "$(assert_is_file_readable "$file")"
 }
 
@@ -433,7 +433,7 @@ function test_assert_is_file_readable_rejects_a_directory() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Assert is file readable rejects a directory" \
-      "$dir" "to be readable" "but is not a file")" \
+      "$dir" "to be readable, but it is not a file")" \
     "$(assert_is_file_readable "$dir")"
 }
 
@@ -452,7 +452,7 @@ function test_unsuccessful_assert_is_file_not_readable() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test "Unsuccessful assert is file not readable" \
-      "$file" "to not be readable" "but is readable")" \
+      "$file" "to not be readable, but it is")" \
     "$(assert_is_file_not_readable "$file")"
 }
 
@@ -471,7 +471,7 @@ function test_unsuccessful_assert_is_file_writable() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test "Unsuccessful assert is file writable" \
-      "$file" "to be writable" "but is not writable")" \
+      "$file" "to be writable, but it is not")" \
     "$(assert_is_file_writable "$file")"
 }
 
@@ -499,7 +499,7 @@ function test_unsuccessful_assert_is_file_executable() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test "Unsuccessful assert is file executable" \
-      "$file" "to be executable" "but is not executable")" \
+      "$file" "to be executable, but it is not")" \
     "$(assert_is_file_executable "$file")"
 }
 
@@ -518,7 +518,7 @@ function test_unsuccessful_assert_is_file_not_executable() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test "Unsuccessful assert is file not executable" \
-      "$file" "to not be executable" "but is executable")" \
+      "$file" "to not be executable, but it is")" \
     "$(assert_is_file_not_executable "$file")"
 }
 
@@ -545,7 +545,7 @@ function test_unsuccessful_assert_is_file_not_empty() {
 
   assert_same \
     "$(bashunit::console_results::print_failed_test "Unsuccessful assert is file not empty" \
-      "$file" "to not be empty" "but is empty")" \
+      "$file" "to not be empty, but it is")" \
     "$(assert_is_file_not_empty "$file")"
 }
 

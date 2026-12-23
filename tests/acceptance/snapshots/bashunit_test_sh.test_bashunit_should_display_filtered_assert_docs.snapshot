@@ -28,7 +28,7 @@ Inputs are automatically converted to epoch seconds. Supported formats:
 You can mix formats in the same assertion (e.g., one epoch, one ISO).
 
 Anything else, including an empty string, fails the assertion with
-`Expected '<value>' to be 'a valid date'` rather than being coerced to `0`. This applies to
+`Expected '<value>' to be a valid date` rather than being coerced to `0`. This applies to
 all five date assertions.
 
 

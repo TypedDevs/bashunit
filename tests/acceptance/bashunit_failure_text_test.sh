@@ -132,9 +132,9 @@ function provide_texts() {
   bashunit::data_set 'assert_contains "$TEXT" "gamma"' \
     $'    Expected \x27gamma\x27\n    to contain\n      alpha\n      beta'
   bashunit::data_set 'assert_empty "$TEXT"' \
-    $'    Expected \x27to be empty\x27\n    but got\n      alpha\n      beta'
+    $'    Expected\n      alpha\n      beta\n    to be empty'
   bashunit::data_set 'assert_line_count 3 "$TEXT"' \
-    $'    Expected\n      alpha\n      beta\n    to contain number of lines equal to \x273\x27\n    but found \x272\x27'
+    $'    Expected\n      alpha\n      beta\n    to have a line count of 3, but it has 2'
 }
 
 function test_compared_texts_show_a_diff() {
@@ -176,6 +176,23 @@ function provide_invisible_differences() {
   bashunit::data_set '""' '" "' "''" '\ '
 }
 
+# @data_provider provide_parts_that_seem_to_be_there
+function test_a_part_that_only_seems_to_be_there_is_explained() {
+  _file "TEXT=\$'\\E[32m1 passed\\E[0m, 1 total\\nin 3 ms'" "function test_part() { $1; }"
+
+  _run --no-parallel
+
+  assert_contains $'\n    Only colors, spaces or invisible characters differ.\n' "$OUTPUT"
+}
+
+function provide_parts_that_seem_to_be_there() {
+  bashunit::data_set 'assert_contains "1 passed, 1 total" "$TEXT"'
+  bashunit::data_set 'assert_contains "total in 3" "$TEXT"'
+  bashunit::data_set 'assert_contains_ignore_case "1 passed, 1 total" "$TEXT"'
+  bashunit::data_set 'assert_string_starts_with "1 passed" "$TEXT"'
+  bashunit::data_set 'assert_string_ends_with "in 3  ms" "$TEXT"'
+}
+
 # @data_provider provide_visible_differences
 function test_a_difference_that_shows_gets_no_hint() {
   _file "function test_visible() { $1; }"
@@ -190,6 +207,12 @@ function provide_visible_differences() {
   bashunit::data_set 'assert_same "a b" "ab"'
   bashunit::data_set 'assert_same a b'
   bashunit::data_set 'assert_arrays_equal "a b" -- a b'
+  bashunit::data_set 'assert_contains "b c" "a b"'
+  bashunit::data_set 'assert_contains " " "a"'
+  bashunit::data_set 'assert_string_starts_with "b" "a  b"'
+  bashunit::data_set 'assert_string_ends_with "a" "a  b"'
+  # The value is the path of the file here, not its text.
+  bashunit::data_set ': >empty.log; assert_file_contains empty.log empty'
 }
 
 function test_a_message_with_several_lines_is_shown_below_its_label() {

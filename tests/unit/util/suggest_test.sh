@@ -37,11 +37,30 @@ function provide_words() {
   bashunit::data_set "" --tag-of --exclude-tag
   bashunit::data_set assert_have_been_called assert_called assert_not_called assert_have_been_called
   bashunit::data_set "" assert_not_ready assert_ready
+  bashunit::data_set "" user_can_never_log_in user_can_log_in
   # Nothing alike.
   bashunit::data_set "" _run provide_runs run_tests
   bashunit::data_set "" kubectl jq docker helm
   bashunit::data_set "" -x -f -s
   bashunit::data_set "" word
+}
+
+# A suite can have thousands of tests with names like this.
+function test_closest_is_fast_for_many_names() {
+  local names
+  names="$(bashunit::temp_file)"
+  "$AWK" 'BEGIN { for (i = 1000; i < 4000; i++) print "order_" i "_of_a_customer_with_a_cart" }' >"$names"
+  echo order_9999_of_a_customer_with_a_cart >>"$names"
+
+  measure_cpu _write_closest order_9999_of_a_customer_with_a_crat "$names"
+
+  assert_same order_9999_of_a_customer_with_a_cart "$CLOSEST"
+  # One second with the awk of Alpine, and 25 when each name is compared to its end.
+  assert_less_than 10 "$CPU_SECONDS"
+}
+
+function _write_closest() {
+  CLOSEST="$(bashunit::suggest::closest "$1" <"$2")"
 }
 
 function test_closest_takes_the_first_of_two_that_are_as_close() {
