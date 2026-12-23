@@ -37,6 +37,7 @@ These problems were already there, but the run could end with exit code 0.
 - With `--output tap`, a test that fails after `bashunit::skip` is `not ok`. It was `ok` with `# SKIP`, so a TAP reader took it for a skipped test (#1581)
 - `--output tap` ends with exit code 1 when no test ran, and with `--fail-on-flaky` when a test was flaky, like the other formats. It ended with 0 (#1581)
 - On Bash 3.2, which macOS has, and on Bash 4.0 to 4.3, a hook fails at a command substitution that fails, for example `TOKEN=$(get_token)`. It went on without the value and passed (#1587)
+- On Bash 3.2, which macOS has, and on every version before 4.2, `${name:?}` without a value fails a test with `--strict`. The test ended there and passed (#1588)
 - `assert_not_contains`, `assert_string_not_starts_with` and `assert_string_not_ends_with` see a newline at the end of the value when the text to exclude ends with one, for example `assert_not_contains $'\n' $'text\n'`. They passed, and `assert_contains` did not find such a text (#1587)
 
 #### Failures that parallel runs hid

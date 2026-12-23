@@ -170,3 +170,21 @@ EOF
     The last command of the test failed with exit code 1" "$output"
   assert_not_contains "The command 'cat'" "$output"
 }
+
+# Before Bash 4.2, such an expansion ends the shell with the status of the command before it.
+# @data_provider provide_modes
+function test_a_missing_required_value_fails_the_test() {
+  local dir fixture=tests/acceptance/fixtures/test_bashunit_required_variables.sh output option
+  dir="$(bashunit::temp_dir)"
+  { echo "# bashunit: errexit" && cat "$fixture"; } >"$dir/errexit_test.sh"
+
+  for option in "--strict $fixture" "$fixture" "$dir/errexit_test.sh"; do
+    # shellcheck disable=SC2086 # an option and a path
+    output=$(NO_COLOR=1 run_bashunit "$1" --detailed $option 2>&1) || true
+
+    assert_contains "2 passed, 3 failed, 5 total" "$output"
+    assert_contains "✗ Error: Required value in a function" "$output"
+    assert_contains "NEVER_SET: this folder is needed" "$output"
+    assert_not_contains "unreachable" "$output"
+  done
+}
