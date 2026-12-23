@@ -167,12 +167,11 @@ subshell-heavy code, because the `trap` engine buffered hits in a shell
 variable and anything recorded inside a `$(...)` died with that subshell; hits
 are written as they happen now, so both engines keep them.
 
-On **Bash 3.x the `DEBUG` trap does not reach a subshell at all**, even under
+On **Bash 3.0 and 3.1 the `DEBUG` trap does not reach a subshell at all**, even under
 `set -T`, so lines executed inside `( … )`, `$( … )` or `<( … )` are not
 recorded there. `--verbose` says so next to the engine it reports, since the
 percentage alone gives no hint. That is a limitation of the shell, not of the engine, and it
-means the same project can report a slightly lower percentage on Bash 3.x than
-on Bash 4+. `xtrace`, where available, does not have this blind spot.
+means the same project can report a slightly lower percentage there than on a newer Bash.
 
 Per-line execution counts are always written to the LCOV report as the count
 field of each `DA:<line>,<count>` record (consumable by `genhtml`, Codecov and
@@ -460,9 +459,8 @@ result=$(
 ```
 
 Crediting `compute_a` and `compute_b` from the line that opened the substitution
-would report lines that never ran. Multiline literals inside the substitution
-still receive coverage from their own execution. (Before Bash 4 the tracer does
-not reach a subshell at all; see [Subshell Behavior](#subshell-behavior).)
+would report lines that never ran. They count when they run themselves, and so do multiline
+literals inside the substitution; see [Subshell Behavior](#subshell-behavior).
 
 ## Branch Coverage
 
@@ -675,12 +673,8 @@ Coverage only tracks Bash code. External commands (like `grep`, `sed`, etc.) are
 
 ### Subshell Behavior
 
-Due to Bash's process model, hits produced inside a subshell are written to the subshell's in-memory buffer, which is discarded when the subshell exits. The pinned behavior is:
+Commands in `( ... )`, `$( ... )`, `<( ... )` and in the stages of a pipeline count on their own lines, and so do the functions that they call. Exceptions:
 
-- `$( ... )` command substitution: the outer line is recorded; commands inside the substitution are not.
-- `( ... )` explicit subshells: the same applies; only the outer line is tracked.
-- Pipelines (`a | b`): each stage is recorded as a single hit on its source line.
-- Process substitution `< <( ... )`: the consumer side is fully tracked; producer lines are not.
-- Functions invoked from `$( ... )`: the call site and surrounding lines are hit, but the function body lines are lost when called inside a subshell.
-
-These contracts are pinned by `tests/unit/coverage_subshell_test.sh`.
+- On Bash 3.0 and 3.1, nothing in a subshell is recorded.
+- Bash reports other lines for the commands of a `$( ... )` or `<( ... )` with several lines, so bashunit looks for them in the code of the function. When the same command stands there several times, a hit can land on another one of them.
+- Between backticks with several lines, the hits land on other lines. Write `$( ... )` instead.

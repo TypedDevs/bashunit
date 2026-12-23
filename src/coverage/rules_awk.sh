@@ -116,6 +116,7 @@ function bu_scan_reset() {
   _bu_hdtab = 0
   _bu_cont = 0
   _bu_command_start = 1
+  _bu_sub_count = 0
   _bu_sq = sprintf("%c", 39)
   _bu_special = "[" _bu_sq "\"\\\\#()<;&|]"
   _bu_escaped_special = "[" _bu_sq "\\\\]"
@@ -135,6 +136,26 @@ function bu_scan_heredoc(rest,   word) {
   gsub(/"/, "", word)
   gsub(_bu_sq, "", word)
   _bu_hd = word
+}
+
+# _bu_sub_open and _bu_sub_close hold the first and the last line of each substitution with
+# several lines, and _bu_sub_sign the character in front of it, for a caller that keeps the
+# current line in _bu_line.
+function bu_scan_open_substitution(sign) {
+  _bu_st[++_bu_sp] = "C"
+  _bu_opened[_bu_sp] = _bu_line
+  _bu_opened_by[_bu_sp] = sign
+  _bu_command_start = 1
+}
+
+function bu_scan_close_context() {
+  if (_bu_sp == 0) { return }
+  if (_bu_st[_bu_sp] == "C" && _bu_opened[_bu_sp] < _bu_line) {
+    _bu_sub_open[++_bu_sub_count] = _bu_opened[_bu_sp]
+    _bu_sub_close[_bu_sub_count] = _bu_line
+    _bu_sub_sign[_bu_sub_count] = _bu_opened_by[_bu_sp]
+  }
+  _bu_sp--
 }
 
 function bu_scan_pop_case() {
@@ -274,7 +295,7 @@ function bu_scan_line(line,   i, n, c, prev, top, body, rest, offset, lead, keyw
           _bu_command_start = 0
           i += 2; prev = "("; continue
         }
-        _bu_sp++; _bu_st[_bu_sp] = "C"; _bu_command_start = 1
+        bu_scan_open_substitution("$")
         i++; prev = "("; continue
       }
       prev = c
@@ -311,20 +332,17 @@ function bu_scan_line(line,   i, n, c, prev, top, body, rest, offset, lead, keyw
         _bu_st[++_bu_sp] = "R"; _bu_st[++_bu_sp] = "R"
         i++; prev = "("; continue
       }
-      _bu_sp++
-      if (prev == "$") { _bu_st[_bu_sp] = "C"; _bu_command_start = 1 }
-      else if (top == "R") { _bu_st[_bu_sp] = "R" }
-      else if (prev == "<" || prev == ">") {
-        _bu_st[_bu_sp] = "C"; _bu_command_start = 1
-      }
-      else { _bu_st[_bu_sp] = (prev == "=") ? "A" : "P" }
+      if (prev == "$") { bu_scan_open_substitution(prev) }
+      else if (top == "R") { _bu_st[++_bu_sp] = "R" }
+      else if (prev == "<" || prev == ">") { bu_scan_open_substitution(prev) }
+      else { _bu_st[++_bu_sp] = (prev == "=") ? "A" : "P" }
       prev = c
       continue
     }
     if (c == ")") {
       if (top == "K") { _bu_st[_bu_sp] = "B"; _bu_command_start = 1 }
       else {
-        if (_bu_sp > 0) { _bu_sp-- }
+        bu_scan_close_context()
         if (_bu_sp > 0 && _bu_st[_bu_sp] == "Q") { _bu_st[_bu_sp] = "H" }
         _bu_command_start = (_bu_sp > 0 && _bu_st[_bu_sp] == "H")
       }
@@ -383,20 +401,20 @@ function bu_scan_stack(   k, s) {
   return s
 }
 
-# Describes the literal spans held by the scanner stack before or after a line.
-# Command substitutions increase the command depth. Literal contexts remain
-# attached to the depth at which they opened while child commands are scanned.
+# Describes the spans held by the scanner stack before or after a line.
+# Command substitutions increase the command depth. They and the literal contexts
+# remain attached to the depth at which they opened while child commands are scanned.
 function bu_scan_span_state(after,   k, depth, c) {
   depth = 0
   if (after) { split("", _bu_after_span) }
   else { split("", _bu_before_span) }
   for (k = 1; k <= _bu_sp; k++) {
     c = _bu_st[k]
-    if (c == "C") { depth++ }
-    else if (c == "S" || c == "E" || c == "D" || c == "A") {
+    if (c == "C" || c == "S" || c == "E" || c == "D" || c == "A") {
       if (after) { _bu_after_span[depth] = 1 }
       else { _bu_before_span[depth] = 1 }
     }
+    if (c == "C") { depth++ }
   }
   for (k in _bu_cont_depth) {
     if (after) { _bu_after_span[k] = 1 }

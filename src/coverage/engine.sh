@@ -8,11 +8,31 @@
 # Field separator inside an xtrace PS4 prefix. A control character keeps the
 # parse correct for paths containing spaces or colons.
 _BASHUNIT_COVERAGE_XTRACE_FS=$'\034'
+_BASHUNIT_COVERAGE_LINE='${LINENO:-}'
+# The depth of the shell of the test, to see whether a command runs in a subshell. Before Bash
+# 4.4, a <( ... ) does not change it. So each command is recorded there like one in a subshell,
+# with a "?" behind the line when it is not sure.
+_BASHUNIT_COVERAGE_DEPTH=0
+_BASHUNIT_COVERAGE_NOT_SURE="?"
+_BASHUNIT_COVERAGE_IS_SUBSHELL='(BASH_SUBSHELL>_BASHUNIT_COVERAGE_DEPTH)'
+if [ "${BASH_VERSINFO[0]}" -lt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -lt 4 ]; }; then
+  _BASHUNIT_COVERAGE_LINE="$_BASHUNIT_COVERAGE_LINE\${_BASHUNIT_COVERAGE_NOT_SURE:$_BASHUNIT_COVERAGE_IS_SUBSHELL}"
+  _BASHUNIT_COVERAGE_IS_SUBSHELL=1
+fi
+# The function and the start of a command in a subshell, and nothing in the shell of the test:
+# the line that Bash reports for a command in a $( ... ) is often wrong, see substitutions_awk.sh.
+_BASHUNIT_COVERAGE_FUNCTION="\${FUNCNAME[0]:0:$_BASHUNIT_COVERAGE_IS_SUBSHELL*200}"
+_BASHUNIT_COVERAGE_COMMAND="\${BASH_COMMAND:0:$_BASHUNIT_COVERAGE_IS_SUBSHELL*100}"
 # Bash replicates only PS4's *first* character once per nesting level, so the
 # literal '|' that follows it always marks where the path begins, whatever the
 # trace depth.
 _BASHUNIT_COVERAGE_XTRACE_PS4='@|${BASH_SOURCE}'"$_BASHUNIT_COVERAGE_XTRACE_FS"
-_BASHUNIT_COVERAGE_XTRACE_PS4="$_BASHUNIT_COVERAGE_XTRACE_PS4"'${LINENO}'"$_BASHUNIT_COVERAGE_XTRACE_FS"' '
+_BASHUNIT_COVERAGE_XTRACE_PS4="$_BASHUNIT_COVERAGE_XTRACE_PS4$_BASHUNIT_COVERAGE_LINE"
+_BASHUNIT_COVERAGE_XTRACE_PS4="$_BASHUNIT_COVERAGE_XTRACE_PS4$_BASHUNIT_COVERAGE_XTRACE_FS"
+_BASHUNIT_COVERAGE_XTRACE_PS4="$_BASHUNIT_COVERAGE_XTRACE_PS4$_BASHUNIT_COVERAGE_FUNCTION"
+_BASHUNIT_COVERAGE_XTRACE_PS4="$_BASHUNIT_COVERAGE_XTRACE_PS4$_BASHUNIT_COVERAGE_XTRACE_FS"
+_BASHUNIT_COVERAGE_XTRACE_PS4="$_BASHUNIT_COVERAGE_XTRACE_PS4$_BASHUNIT_COVERAGE_COMMAND"
+_BASHUNIT_COVERAGE_XTRACE_PS4="$_BASHUNIT_COVERAGE_XTRACE_PS4$_BASHUNIT_COVERAGE_XTRACE_FS "
 
 # Per-shell xtrace state. Empty FD means the xtrace engine is not active, which
 # is what disable_trap dispatches on.
@@ -37,6 +57,7 @@ function bashunit::coverage::enable_trap() {
     engine=$(bashunit::coverage::resolve_engine)
   fi
 
+  _BASHUNIT_COVERAGE_DEPTH=$BASH_SUBSHELL
   if [ "$engine" = "xtrace" ]; then
     bashunit::coverage::_enable_xtrace
     return 0
@@ -54,7 +75,8 @@ function bashunit::coverage::enable_trap() {
   # shellcheck disable=SC2064  # the body is built here on purpose: what must
   # survive to trap time is the ${BASH_SOURCE}/${LINENO} inside the
   # single-quoted string, and the glob has to be baked in as syntax.
-  local record='bashunit::coverage::record_line "${BASH_SOURCE[0]:-}" "${LINENO:-}"'
+  local record='bashunit::coverage::record_line "${BASH_SOURCE[0]:-}"'
+  record="$record \"$_BASHUNIT_COVERAGE_LINE\" \"$_BASHUNIT_COVERAGE_COMMAND\" \"$_BASHUNIT_COVERAGE_FUNCTION\""
   if [ -n "${_BASHUNIT_COVERAGE_TRAP_GLOB:-}" ]; then
     # The alternation has to reach the trap as syntax, not as an expanded
     # variable: `case $x in $pattern)` does not split a `|` that arrived
@@ -125,68 +147,76 @@ function bashunit::coverage::_disable_xtrace() {
 }
 
 
+# Reads a line of a trace into trace_path, trace_line, trace_function, trace_command, which
+# ends with the separator when it is complete, and trace_test, which only the records of the
+# trap engine have. Returns 0 for any other line.
+_BASHUNIT_COVERAGE_XTRACE_READ_AWK='
+BEGIN { FS = fsc }
+function bu_read_trace(   rest) {
+  if (NF < 4 || $1 !~ /^@+[|]./) { return 0 }
+  trace_path = substr($1, index($1, "|") + 1)
+  trace_line = $2
+  trace_function = $3
+  trace_command = $4
+  trace_test = ""
+  # The rest of a command with several lines stands on the lines behind this one.
+  if (trace_command == "" || NF == 4) { return 1 }
+
+  rest = $5
+  if (rest ~ /^[=-]/) {
+    trace_test = substr(rest, 2)
+  } else if (rest ~ /^ (for|case|select|\(\() / && substr(trace_command, 1, 2) != substr(rest, 2, 2)) {
+    # Before Bash 5.3, BASH_COMMAND still is the command before these.
+    trace_command = substr(rest, 2, 100)
+  }
+  if (length(trace_command) < 100 && rest !~ /^-/) { trace_command = trace_command fsc }
+  return 1
+}
+'
+
 # Collect the distinct source paths a trace mentions, so the shell can make the
-# should_track decision awk cannot.
+# should_track decision awk cannot, and the distinct commands of subshells.
 _BASHUNIT_COVERAGE_XTRACE_PATHS_AWK='
-{
-  if (substr($0, 1, 1) != "@") { next }
-  i = 1
-  while (substr($0, i, 1) == "@") { i++ }
-  if (substr($0, i, 1) != "|") { next }
-  rest = substr($0, i + 1)
-  p = index(rest, fsc)
-  if (p == 0) { next }
-  path = substr(rest, 1, p - 1)
-  if (path != "" && !(path in seen)) { seen[path] = 1; print path }
+bu_read_trace() {
+  if (!(trace_path in seen)) { seen[trace_path] = 1; print trace_path }
+  if (trace_command != "") {
+    command = trace_path fsc trace_line fsc trace_function fsc trace_command
+    if (!(command in seen_commands)) { seen_commands[command] = 1; print command > commands_out }
+  }
 }
 '
 
 # Emit hit records, attributing each to the test named by the last sentinel.
 _BASHUNIT_COVERAGE_XTRACE_EMIT_AWK='
 FILENAME == map_file {
-  tab = index($0, "\t")
-  if (tab > 0) {
-    norm = substr($0, tab + 1)
-    if (norm != "-") { tracked[substr($0, 1, tab - 1)] = norm }
-  }
+  if ($2 != "-") { tracked[$1] = $2 }
   next
 }
-substr($0, 1, 1) == fsc {
-  head = substr($0, 2)
-  if (substr(head, 1, 5) == "TEST" fsc) { ctx = substr(head, 6); next }
+FILENAME == lines_file {
+  real_line[substr($0, length($1) + 2)] = $1
+  next
 }
-{
-  if (substr($0, 1, 1) != "@") { next }
-  i = 1
-  while (substr($0, i, 1) == "@") { i++ }
-  if (substr($0, i, 1) != "|") { next }
-  rest = substr($0, i + 1)
-  p = index(rest, fsc)
-  if (p == 0) { next }
-  path = substr(rest, 1, p - 1)
-  if (!(path in tracked)) { next }
-  tail = substr(rest, p + 1)
-  q = index(tail, fsc)
-  if (q == 0) { next }
-  line = substr(tail, 1, q - 1)
-  if (line == "") { next }
-  record = tracked[path] ":" line
+$1 == "" && $2 == "TEST" { ctx = $3; next }
+bu_read_trace() && trace_path in tracked {
+  line = trace_line
+  if (trace_command != "") {
+    key = trace_path fsc line fsc trace_function fsc trace_command
+    if (key in real_line) { line = real_line[key] }
+  }
+  record = tracked[trace_path] ":" (line + 0)
   print record >> data_out
-  if (ctx != "") { print record "|" ctx >> hits_out }
+  if (trace_test != "" || ctx != "") { print record "|" (trace_test != "" ? trace_test : ctx) >> hits_out }
 }
 '
 
 
 ##
-# Fold every captured xtrace into the hit records the reports read.
-# No-op unless the xtrace engine ran. Must be called after the last test and
+# Fold every trace into the hit records the reports read. The trap engine only
+# leaves one for commands in a subshell. Must be called after the last test and
 # before aggregate_parallel, from the main shell.
 ##
 function bashunit::coverage::finalize() {
   bashunit::coverage::invalidate_hits_aggregation
-  if [ "${_BASHUNIT_COVERAGE_ENGINE_RESOLVED:-}" != "xtrace" ]; then
-    return 0
-  fi
   [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ] || return 0
 
   local coverage_dir="${_BASHUNIT_COVERAGE_DATA_FILE%/*}"
@@ -200,32 +230,59 @@ function bashunit::coverage::finalize() {
 
   local map_file="${coverage_dir}/xtrace-map.dat"
   local paths_file="${coverage_dir}/xtrace-paths.dat"
+  local commands_file="${coverage_dir}/xtrace-commands.dat"
+  local lines_file="${coverage_dir}/xtrace-lines.dat"
   : >"$map_file"
+  : >"$commands_file"
+  : >"$lines_file"
 
-  "$AWK" -v fsc="$_BASHUNIT_COVERAGE_XTRACE_FS" \
-    "$_BASHUNIT_COVERAGE_XTRACE_PATHS_AWK" "${traces[@]}" >"$paths_file"
+  env LC_ALL=C "$AWK" -v fsc="$_BASHUNIT_COVERAGE_XTRACE_FS" -v commands_out="$commands_file" \
+    "$_BASHUNIT_COVERAGE_XTRACE_READ_AWK$_BASHUNIT_COVERAGE_XTRACE_PATHS_AWK" "${traces[@]}" >"$paths_file"
 
   local path
   while IFS= read -r path; do
     [ -n "$path" ] || continue
     if bashunit::coverage::should_track "$path"; then
-      builtin printf '%s\t%s\n' "$path" \
+      builtin printf '%s\034%s\n' "$path" \
         "$(bashunit::coverage::normalize_path "$path")" >>"$map_file"
     else
-      builtin printf '%s\t-\n' "$path" >>"$map_file"
+      builtin printf '%s\034-\n' "$path" >>"$map_file"
     fi
   done <"$paths_file"
 
-  "$AWK" \
+  if [ -s "$commands_file" ]; then
+    bashunit::coverage::awk_real_lines "$map_file" "$commands_file" >"$lines_file"
+  fi
+
+  env LC_ALL=C "$AWK" \
     -v map_file="$map_file" \
+    -v lines_file="$lines_file" \
     -v fsc="$_BASHUNIT_COVERAGE_XTRACE_FS" \
     -v data_out="$_BASHUNIT_COVERAGE_DATA_FILE" \
     -v hits_out="$_BASHUNIT_COVERAGE_TEST_HITS_FILE" \
-    "$_BASHUNIT_COVERAGE_XTRACE_EMIT_AWK" "$map_file" "${traces[@]}"
+    "$_BASHUNIT_COVERAGE_XTRACE_READ_AWK$_BASHUNIT_COVERAGE_XTRACE_EMIT_AWK" \
+    "$map_file" "$lines_file" "${traces[@]}"
 
-  rm -f "$paths_file" "${traces[@]}"
+  rm -f "$paths_file" "$commands_file" "$lines_file" "${traces[@]}"
 }
 
+# Leaves a command of a subshell to finalize, which looks for its line.
+# Arguments: $1 - source file, $2 - the line that Bash reports, $3 - the start of the command,
+#   $4 - the function
+function bashunit::coverage::_trace_command() {
+  local command=${3%%$'\n'*} complete="=" test=""
+  if [ "$command" != "$3" ] || [ "${#3}" -ge 100 ]; then
+    complete="-"
+  fi
+  if [ -n "${_BASHUNIT_COVERAGE_CURRENT_TEST_FN:-}" ]; then
+    test="${_BASHUNIT_COVERAGE_CURRENT_TEST_FILE:-}:$_BASHUNIT_COVERAGE_CURRENT_TEST_FN"
+  fi
+  builtin printf '@|%s\034%s\034%s\034%s\034%s%s\n' "$1" "$2" "$4" "$command" "$complete" "$test" \
+    >>"${_BASHUNIT_COVERAGE_DATA_FILE%/*}/xtrace.$$.subshells.trace"
+}
+
+# Arguments: $1 - source file, $2 - line, and maybe in a subshell $3 - the start of the
+#   command, $4 - the function
 function bashunit::coverage::record_line() {
   local file="$1"
   local lineno="$2"
@@ -255,6 +312,11 @@ function bashunit::coverage::record_line() {
       bashunit::coverage::lookup_put "_BASHUNIT_COVLOOKUP_FILE_" "$file" "0"
       return 0
     fi
+  fi
+
+  if [ -n "${3-}" ]; then
+    bashunit::coverage::_trace_command "$normalized_file" "$lineno" "$3" "$4"
+    return 0
   fi
 
   # Append each hit immediately because an in-memory buffer dies with its test
