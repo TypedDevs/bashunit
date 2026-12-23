@@ -229,3 +229,25 @@ function test_ansi_quoted_parser_values_keep_carriage_returns_next_to_metacharac
   assert_same "Zmlyc3QNI2ZmZg==" "$(bashunit::runner::parse_data_provider_args "$hash_input")"
   assert_same "Zmlyc3QNKHJvdW5kKQ==" "$(bashunit::runner::parse_data_provider_args "$parentheses_input")"
 }
+
+# In Bash 5.0 to 5.2 with a UTF-8 locale, `read` takes what is behind the start of a letter
+# for a part of it: the end of a value or of a row.
+# @data_provider provide_values_with_a_byte_of_latin_1
+function test_a_byte_that_is_not_utf_8_does_not_hide_the_next_value() {
+  assert_same $'caf\351 two 3' "$1 $2 $#"
+}
+
+function provide_values_with_a_byte_of_latin_1() {
+  bashunit::data_set $'caf\351' two $'a\303'
+}
+
+function test_a_byte_that_is_not_utf_8_does_not_hide_the_next_row() {
+  local dir mode
+  dir="$(bashunit::temp_dir)"
+  printf '%s\n' '# @data_provider provide_rows' 'function test_row() { assert_same 1 "$#"; }' \
+    "function provide_rows() { printf 'caf\\351\\n'; echo two; printf 'a\\303\\n'; }" >"$dir/a_test.sh"
+
+  for mode in --no-parallel --parallel; do
+    assert_contains "Tests:      3 passed, 3 total" "$(run_bashunit --no-color "$mode" "$dir/a_test.sh")"
+  done
+}

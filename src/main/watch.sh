@@ -10,9 +10,9 @@ function bashunit::main::watch_get_checksum() {
   for file in "${paths[@]+"${paths[@]}"}"; do
     if [ -d "$file" ]; then
       local found
-      found=$(find "$file" -name '*.sh' -type f \
+      found=$(find -H "$file" -name '*.sh' -type f \
         -exec stat -c '%Y %n' {} + 2>/dev/null ||
-        find "$file" -name '*.sh' -type f \
+        find -H "$file" -name '*.sh' -type f \
           -exec stat -f '%m %N' {} + 2>/dev/null) || true
       checksum="${checksum}${found}"
     elif [ -f "$file" ]; then

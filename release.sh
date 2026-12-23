@@ -15,7 +15,7 @@ GITHUB_REPO_PATH="TypedDevs/bashunit"
 GITHUB_REPO_URL="https://github.com/${GITHUB_REPO_PATH}"
 RELEASE_FILES=(
   "bashunit" "install.sh" "action.yml" "package.json" "package-lock.json"
-  "docs/package.json" "docs/package-lock.json" "CHANGELOG.md"
+  "docs/package.json" "docs/package-lock.json" "docs/installation.md" "CHANGELOG.md"
 )
 
 # Helper function for regex matching (Bash 3.0+ compatible)
@@ -533,6 +533,7 @@ function release::sandbox::run() {
   release::update_bashunit_version "$VERSION"
   release::update_install_version "$VERSION"
   release::update_action_version "$VERSION"
+  release::update_docs_action_tag "$VERSION"
   release::update_package_json_version "$VERSION"
   release::update_changelog "$VERSION" "$CURRENT_VERSION"
 
@@ -692,6 +693,17 @@ function release::update_action_version() {
     "default: '[0-9][^']*'" \
     "default: '$new_version'" \
     "action.yml default version"
+}
+
+# The docs tell projects to follow the tag of the major version, such as
+# TypedDevs/bashunit@v0. Every line has it at most once.
+function release::update_docs_action_tag() {
+  local tag
+  tag=$(release::major_tag "$1")
+  release::update_file_pattern \
+    "docs/installation.md" "bashunit@v[0-9][0-9]*" "bashunit@$tag" "tag of the GitHub Action"
+  release::update_file_pattern \
+    "docs/installation.md" "\\([ \`]\\)@v[0-9][0-9]*" "\\1@$tag" "text about this tag"
 }
 
 function release::update_package_lock_version() {
@@ -1123,6 +1135,9 @@ function release::main() {
 
   release::update_action_version "$VERSION"
   release::state::record_step "update_action_version"
+
+  release::update_docs_action_tag "$VERSION"
+  release::state::record_step "update_docs_action_tag"
 
   release::update_package_json_version "$VERSION"
   release::state::record_step "update_package_json_version"

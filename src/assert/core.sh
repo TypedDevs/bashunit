@@ -1393,6 +1393,7 @@ _BASHUNIT_ASSERT_LINE_COUNT_OUT=0
 # Counts each line, plus each literal "\n" (backslash-n) escape in it, which counts
 # as an extra line break. Not in the assertion, where a mocked `read` would answer.
 function bashunit::assert::_count_lines_to_slot() {
+  [ "$_BASHUNIT_BASH_READ_JOINS_LINES" = false ] || local LC_ALL=C
   local line count=0
   while IFS= read -r line; do
     count=$((count + 1))

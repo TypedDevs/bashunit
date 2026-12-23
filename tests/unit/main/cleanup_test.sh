@@ -21,6 +21,7 @@
 function _run_cleanup() {
   local order=$1
   local owed=${2:-}
+  CLEANUP_STATUS=0
   (
     function pkill() { printf 'pkill\n' >>"$order"; return 0; }
     function bashunit::runner::stop_active_test() { :; }
@@ -35,7 +36,7 @@ function _run_cleanup() {
     fi
 
     bashunit::main::cleanup
-  ) >/dev/null 2>&1 || true
+  ) >/dev/null 2>&1 || CLEANUP_STATUS=$?
 }
 
 function test_cleanup_runs_the_file_teardown_the_interrupted_run_still_owed() {
@@ -60,4 +61,17 @@ function test_cleanup_runs_no_file_teardown_when_the_run_owes_none() {
 
   assert_same "pkill
 temp-files" "$(cat "$order")"
+}
+
+# `bashunit watch` goes on after a run that ends with an error, but not after Ctrl-C.
+function test_cleanup_tells_its_watcher_that_the_run_was_stopped() {
+  local dir
+  dir="$(bashunit::temp_dir cleanup_watched)"
+
+  _run_cleanup "$dir/order"
+  assert_same 1 "$CLEANUP_STATUS"
+
+  local _BASHUNIT_WATCH_CALLER=$PPID
+  _run_cleanup "$dir/order"
+  assert_same 130 "$CLEANUP_STATUS"
 }

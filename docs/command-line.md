@@ -1601,11 +1601,12 @@ extension. An explicit directory watches its `.sh` files while rerunning the
 selected ID.
 
 A path can name tests, as in `tests/login_test.sh::test_login` or
-`tests/login_test.sh:12`. A `src/` directory is watched as well, like with
-[`--watch`](#watch-mode).
+`tests/login_test.sh:12`. If there is a `src/` directory at the start, it is watched
+as well, like with [`--watch`](#watch-mode).
 
-Failed tests keep the watch loop running so the next edit can rerun them.
-Invalid test options end the command with an error.
+Failed tests keep the watch loop running so the next edit can rerun them. So does a
+watched file that is gone for a while, for example when git changes the branch: the
+tests run again when it is back. Invalid test options end the command with an error.
 
 When neither `inotifywait` nor `fswatch` is installed, it no longer fails:
 it falls back to a **pure-shell polling loop** and prints a short notice.
@@ -1709,7 +1710,9 @@ bashunit init spec
 > Created tests/bootstrap.sh
 > Created tests/example_test.sh
 > Created .github/workflows/tests.yml
+> Created .env
 > bashunit initialized in tests
+> Run the tests: lib/bashunit
 ```
 :::
 
@@ -1736,6 +1739,7 @@ bashunit upgrade
 > Upgrading bashunit to latest version
 > Checksum verified (<sha256>)
 > bashunit upgraded successfully to latest version <x.y.z>
+> What changed: https://github.com/TypedDevs/bashunit/releases/tag/<x.y.z>
 ```
 :::
 

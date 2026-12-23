@@ -170,7 +170,7 @@ function bashunit::runner::write_failure_result_output() {
   [ -z "$failed_assertions" ] || failure_block="$failure_block"$'\n'"$failed_assertions"
   if [ -n "$rerun_function" ]; then
     bashunit::helper::test_id_to_slot "$test_file" "$rerun_function"
-    printf '%s\n    Rerun: %q test --id %q\n' "$failure_block" "$0" "$_BASHUNIT_HELPER_TEST_ID_OUT"
+    printf '%s\n    Rerun: %q test --id %q\n' "$failure_block" "$_BASHUNIT_COMMAND" "$_BASHUNIT_HELPER_TEST_ID_OUT"
   else
     printf '%s\n' "$failure_block"
   fi >>"$FAILURES_OUTPUT_PATH"
@@ -182,6 +182,7 @@ _BASHUNIT_RUNNER_SOURCE_LINE_OUT=""
 # is no such line.
 # Arguments: $1 - "<file>:<line>"
 function bashunit::runner::source_line_to_slot() {
+  [ "$_BASHUNIT_BASH_READ_JOINS_LINES" = false ] || local LC_ALL=C
   local file=${1%:*}
   local wanted=${1##*:}
   _BASHUNIT_RUNNER_SOURCE_LINE_OUT=""
@@ -214,6 +215,7 @@ function bashunit::runner::get_error_source_context() {
 # mark, only the two before and the two behind it.
 # Arguments: $1 - test file, $2 - the line where the test starts, $3 - its failures
 function bashunit::runner::get_failure_source_context() {
+  [ "$_BASHUNIT_BASH_READ_JOINS_LINES" = false ] || local LC_ALL=C
   local file=$1
   local fn_line=$2
   local line_text line_num=0 stripped body failed=" " last_failed=0 number

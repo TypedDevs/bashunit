@@ -5,6 +5,7 @@
 function bashunit::reports::__gha_encode() {
   local text="$1"
   text=$(bashunit::reports::__strip_ansi "$text")
+  [ "$_BASHUNIT_BASH_READ_JOINS_LINES" = false ] || local LC_ALL=C
   # Line by line, because on Bash 3 replacing in a long text takes minutes.
   local line separator=""
   while IFS= read -r line; do

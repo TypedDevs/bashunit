@@ -48,6 +48,11 @@ function test_a_path_can_go_through_a_link() {
   ln -s sub "$DIR/folder_link"
   ln -s a_test.sh "$DIR/file_link_test.sh"
 
+  _assert_selected "folder_link/c_test.sh:six" folder_link
+  _assert_selected "folder_link/c_test.sh:six" folder_link/
+  _assert_selected "folder_link/c_test.sh:six" 'folder_li*'
+  _assert_selected "folder_link/c_test.sh:six" '*[bk]'
+  _assert_selected "sub/c_test.sh:six" sub folder_link
   _assert_selected "sub/c_test.sh:six" sub folder_link/c_test.sh::six
   _assert_selected "a_test.sh:one a_test.sh:two a_test.sh:three file_link_test.sh:one" \
     a_test.sh file_link_test.sh::one

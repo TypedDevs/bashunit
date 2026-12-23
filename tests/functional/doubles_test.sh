@@ -378,6 +378,53 @@ function test_called_with_any_fails_when_no_call_matches() {
     "$(assert_have_been_called_with_any spy_without_a_match "third")"
 }
 
+# The variables of a double cannot have every character of its name.
+function test_doubles_with_similar_names_are_independent() {
+  function docker_compose() { echo "own wrapper"; }
+  bashunit::spy docker-compose
+  bashunit::spy docker_compose
+  bashunit::mock docker.compose echo "with a dot"
+
+  docker-compose up
+  docker-compose down
+  docker_compose ps
+
+  assert_have_been_called_times 2 docker-compose
+  assert_have_been_called_times 1 docker_compose
+  assert_have_been_called_with docker_compose ps
+  assert_same "with a dot" "$(docker.compose)"
+
+  bashunit::unmock docker-compose
+  assert_have_been_called_times 1 docker_compose
+  bashunit::unmock docker_compose
+  assert_same "own wrapper" "$(docker_compose)"
+}
+
+function test_a_double_can_have_an_accent_in_its_name() {
+  bashunit::spy año
+  bashunit::spy ano
+  bashunit::mock día echo hoy
+
+  año uno
+
+  assert_have_been_called_with año uno
+  assert_not_called ano
+  assert_same hoy "$(día)"
+}
+
+# In Bash 5.0 to 5.2 with a UTF-8 locale, `read` takes the line end for a part of a letter.
+function test_a_call_with_several_lines_and_a_byte_that_is_not_utf_8_is_one_call() {
+  bashunit::spy with_other_bytes
+
+  with_other_bytes $'a\351\nb%'
+  with_other_bytes z
+
+  assert_have_been_called_times 2 with_other_bytes
+  assert_have_been_called_nth_with 1 with_other_bytes $'a\351\nb%'
+  assert_have_been_called_nth_with 2 with_other_bytes z
+  assert_have_been_called_with_any with_other_bytes $'a\351\nb%'
+}
+
 function test_called_with_any_fails_when_the_spy_was_never_called() {
   bashunit::spy never_called_with_any
 

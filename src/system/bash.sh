@@ -27,3 +27,11 @@ if [ "${BASH_VERSINFO[0]:-0}" -gt 3 ]; then
 elif [ "${BASH_VERSINFO[0]:-0}" -eq 3 ] && [ "${BASH_VERSINFO[1]:-0}" -ge 1 ]; then
   _BASHUNIT_BASH_GE_31=1
 fi
+
+# From Bash 5.0 to 5.2, `read` takes what is behind an unfinished UTF-8 letter, such as an
+# accent in Latin-1, for a part of this letter, also the separator. A function that reads text
+# of the user sets a local LC_ALL=C there, because this locale has no such letters.
+_BASHUNIT_BASH_READ_JOINS_LINES=false
+case "${BASH_VERSINFO[0]:-0}.${BASH_VERSINFO[1]:-0}" in
+5.0 | 5.1 | 5.2) _BASHUNIT_BASH_READ_JOINS_LINES=true ;;
+esac

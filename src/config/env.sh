@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 
+# How to call this bashunit again. For a name without a slash, as in `bash bashunit`, a
+# shell would look in the PATH.
+case "$0" in
+*/*) _BASHUNIT_COMMAND=$0 ;;
+*) _BASHUNIT_COMMAND=./$0 ;;
+esac
+
 function bashunit::env::load_config_file() {
   local file=$1
   [ -f "$file" ] || return 0

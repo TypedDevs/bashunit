@@ -21,6 +21,7 @@ These problems were already there, but the run could end with exit code 0.
 - Doubles of shell commands no longer hide failures. A double of `:`, `exit` or `wait` in `set_up_before_script` did, and one of `printf` made `assert_string_not_matches_format` and a few other assertions pass (#1560)
 - `--list`, `--dry-run` and `--list-tags` report a test file that cannot be loaded on stderr and exit with 1. The error was printed into the list, which also broke the output of `--list-format json` (#1554)
 - On macOS, a byte that is not valid UTF-8, such as an accented name saved as Latin-1, no longer hides the rest of a file. Data providers, duplicate test names, tags, `@skip`, other annotations and benchmark settings after it were ignored, and `--coverage-diff` reported 0/0 (100%). On Linux too, `file:line` could run the wrong test (#1547)
+- On Bash 5.0 to 5.2, such a byte at the end of a line or a value no longer hides what stands behind it. A data provider lost values and rows, an annotation behind a skip reason or a tag was ignored, and `assert_line_count` and the assertions about the calls of a spy counted wrong, so a wrong number could pass (#1577)
 - The wrong use of an assertion, such as `assert_same` with one argument, also fails a test that printed text without a newline before it, as with `printf` (#1567)
 - The wrong use of an assertion outside of any function fails the run (#1567)
 - `# @data_provider`, `# @tag`, `# @skip`, `# @timeout` and `# @retry` work for every test name. They were ignored when it has an accent, a dash or a dot, such as `test_año`, or when the file has a `=` in its name, such as `x=1_test.sh` (#1567)
@@ -46,6 +47,7 @@ These problems were already there, but the run could end with exit code 0.
 - A test file that several paths name runs once, for example with `tests tests/a_test.sh`. It ran once per path, so the totals can be lower (#1568)
 - `--filter` with `path::name` or `path:line` runs the tests that match both. The part behind the path had no effect (#1568)
 - `--rerun-failed` with paths replays only the failures in these paths, or runs all their tests when none failed there. It ignored the paths and replayed every failure (#1568)
+- On macOS with Bash 3.2, the snapshot of a test with an accent in its name gets the same file name as on other systems, with `_` for the accent. Record it again, or rename the file (#1577)
 
 ### Added
 
@@ -70,6 +72,8 @@ These problems were already there, but the run could end with exit code 0.
 - The code below a failure marks the failing line with `>` and shows at most two assertions before and behind it. It showed all assertions of the test (#1576)
 - The list of risky tests names each test (#1576)
 - `assert_contains` and the assertions about the start or the end of a text say so when the part seems to be there and only colors, spaces or invisible characters differ (#1576)
+- `bashunit init` says how to run the tests. The workflow that it writes follows the major version of the bashunit you have, so it does not stay on `v0` after 1.0 (#1577)
+- `bashunit upgrade` ends with a link to what changed (#1577)
 - The `message` of a failure in a JUnit report holds the whole reason in one line, such as `Expected 'a' but got 'b'`. It ended after `Expected 'a'` (#1570)
 - The list of recorded calls under a failed spy assertion cuts calls with more than 500 characters (#1570)
 - Suites with many test files run faster. On Bash 3.2, 100 files with one or two tests each take about 30% less time sequentially and 45% less in parallel. Files with more tests gain less (#1488, #1546)
@@ -88,6 +92,8 @@ These problems were already there, but the run could end with exit code 0.
 
 - `assert_less_than`, `assert_greater_than` and their `_or_equal_` forms compare decimals and reject non-numeric values with one usage error. `assert_array_length` and `assert_line_count` do the same for non-numeric expected values (#1473)
 - A test can mock `read` without hanging the run, for example in a file with a `tear_down` (#1555)
+- Doubles of similar names, such as the command `docker-compose` and a function `docker_compose`, are independent. They shared their recorded calls and their original (#1577)
+- On the Bash 3.2 that macOS ships, a name with an accent can be mocked and spied (#1577)
 
 #### Test results
 
@@ -120,11 +126,16 @@ These problems were already there, but the run could end with exit code 0.
 - `--output tap` shows the reason of `bashunit::todo` behind `# TODO`. It was a part of the name (#1576)
 - The lists of skipped and incomplete tests show backslashes as they are, for example in `C:\new` (#1570)
 - `bashunit watch` reacts to changes for `a_test.sh::test_one` and `a_test.sh:12`, for every path when there are several, and for `src/`, like `bashunit test --watch`. It ran once and then missed them (#1574)
+- `bashunit watch` no longer ends when an editor replaces the file it watches, when this file is gone for a while, or when `inotifywait` or `fswatch` fails, for example because Linux limits how many files can be watched. In the last case, it says why and looks for changes itself (#1577)
+- A test that prints a byte that is not UTF-8, such as an accent in Latin-1, no longer makes the JUnit or JSON report unreadable. On macOS, the report lost the text of that test instead. Such a byte is a `�` in all reports (#1577)
 - Report and coverage flags reject an existing shell script as their destination, so a missing flag value cannot overwrite a test file (#1475)
 - `--snapshot-prune` no longer deletes the snapshots under the current directory when the run selects no test files (#1528)
 - Two runs that end at the same time in one folder no longer garble the list for `--rerun-failed` (#1562)
 - In a parallel run, a hook that deletes the temp folder of bashunit no longer keeps the next test file from running (#1575)
+- `bashunit init` starts a new line in a settings file whose last line has no line end. Its setting became a part of that line (#1577)
+- After `bash bashunit`, the rerun command under a failure is `./bashunit test --id ...`. Without the `./`, a shell did not find it (#1577)
 - Named suites keep their configured paths when another option takes a value, such as `--filter probe` or `--changed HEAD` (#1540)
+- A link to a folder works as the path of the run, also when a pattern in quotes such as `'tests*'` matches it. bashunit found no tests behind it (#1577)
 - `path:line` runs the test at that line and no other. It also ran tests with a longer name, and picked another test for a name with `::1::` or a definition without `()` (#1567)
 - The settings of a benchmark, such as `# @revs`, work without the `function` keyword (#1567)
 - Coverage sees the end of a string such as `$'it\'s'`. The lines behind it counted as covered together, up to the next quote (#1571)

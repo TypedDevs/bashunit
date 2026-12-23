@@ -487,5 +487,7 @@ function bashunit::main::cleanup() {
     bashunit::parallel::cleanup
   fi
   bashunit::env::cleanup_run_output_dir
+  # `bashunit watch` goes on after any other code.
+  [ "${_BASHUNIT_WATCH_CALLER:-}" != "$PPID" ] || exit 130
   exit 1
 }

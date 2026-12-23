@@ -291,7 +291,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      # @v0 tracks the latest release within the v0 major.
+      # @v0 tracks the latest release of this major version.
       # For an immutable pin use a commit SHA: TypedDevs/bashunit@<sha> # {{ pkg.version }}
       - uses: TypedDevs/bashunit@v0
         with:

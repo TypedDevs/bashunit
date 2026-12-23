@@ -19,6 +19,8 @@ _BASHUNIT_TAGS_OUT=""
 # Scans a script once and caches its test-function -> tags pairs.
 # Memoized by resolved path, so repeated calls for the same file do not rescan.
 # Arguments: $1 - path to the test script
+# The rows of awk end with "_", because `read` can take a line end for a part of the last
+# letter, see _BASHUNIT_BASH_READ_JOINS_LINES.
 #
 function bashunit::helper::build_tags_map() {
   local script=$1
@@ -99,19 +101,19 @@ function bashunit::helper::build_tags_map() {
           seen[parts[j]] = 1
           out = (out == "" ? parts[j] : out "," parts[j])
         }
-        if (out != "") { printf "%s\t%s\n", order[i], out }
+        if (out != "") { printf "%s\t%s_\n", order[i], out }
       }
     }
   ' "$script"
   # A here-string avoids the descriptor leak from process substitution on Bash 3.
   while IFS=$'\t' read -r fn tags; do
     [ -z "$fn" ] && continue
+    tags=${tags%_}
     _BASHUNIT_TAGS_MAP_FNS[count]="$fn"
     _BASHUNIT_TAGS_MAP_TAGS[count]="$tags"
     # Preserve tags across cached per-file maps so an empty selection can list
     # available values, including those from earlier files.
-    local _seen_tag
-    local _old_ifs=$IFS
+    local _seen_tag _old_ifs=$IFS
     IFS=','
     for _seen_tag in $tags; do
       case ",$_BASHUNIT_SEEN_TAGS," in

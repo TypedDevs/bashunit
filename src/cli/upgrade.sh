@@ -81,6 +81,7 @@ function bashunit::upgrade::upgrade() {
   fi
 
   echo "> bashunit upgraded successfully to latest version $latest_tag"
+  echo "> What changed: https://github.com/TypedDevs/bashunit/releases/tag/$latest_tag"
 }
 
 function bashunit::upgrade::sha256() {

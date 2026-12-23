@@ -225,9 +225,9 @@ function bashunit::helper::build_provider_map() {
       if (is_fn && (a_timeout != "" || a_retry != "" || a_skip != "")) {
         # Tab is an IFS whitespace character, so `read` collapses a run of them
         # and an empty interior field would shift every later one. Absent
-        # values therefore travel as a sentinel; the reason is last and may be
-        # empty.
-        printf "@@annot@@\t%s\t%s\t%s\t%s\t%s\n", fn,
+        # values therefore travel as a sentinel. The reason is free text, and
+        # `read` can take a line end for a part of its last letter, hence the "_".
+        printf "@@annot@@\t%s\t%s\t%s\t%s\t%s_\n", fn,
           (a_timeout == "" ? "@@none@@" : a_timeout),
           (a_retry == "" ? "@@none@@" : a_retry),
           (a_skip == "" ? "0" : a_skip), a_reason
@@ -278,7 +278,7 @@ function bashunit::helper::build_provider_map() {
       [ "$annot_timeout" = "@@none@@" ] && annot_timeout=""
       [ "$annot_retry" = "@@none@@" ] && annot_retry=""
       bashunit::helper::annotations_record \
-        "$provider" "$annot_timeout" "$annot_retry" "$annot_skip" "$annot_reason"
+        "$provider" "$annot_timeout" "$annot_retry" "$annot_skip" "${annot_reason%_}"
       continue
     fi
     _BASHUNIT_PROVIDER_MAP_FNS[count]="$fn"
@@ -321,6 +321,23 @@ function bashunit::helper::provider_for_function() {
   _BASHUNIT_PROVIDER_FN_OUT="${_BASHUNIT_PROVIDER_MAP_PROVIDERS[index]}"
 }
 
+
+# Splits the output of a provider into provider_data and provider_data_count of the caller,
+# without empty rows and without spaces around a row.
+# Arguments: $1 - the output
+function bashunit::helper::split_provider_rows() {
+  [ "$_BASHUNIT_BASH_READ_JOINS_LINES" = false ] || local LC_ALL=C
+  local line
+  # shellcheck disable=SC2034 # the caller reads it
+  provider_data=()
+  provider_data_count=0
+  while IFS=" " read -r line; do
+    [ -z "$line" ] && continue
+    # shellcheck disable=SC2034 # the caller reads it
+    provider_data[provider_data_count]="$line"
+    provider_data_count=$((provider_data_count + 1))
+  done <<<"$1"
+}
 
 function bashunit::helper::get_provider_data() {
   local function_name="$1"

@@ -257,6 +257,13 @@ function test_successful_assert_line_count_multiline_with_new_lines() {
   assert_empty "$(assert_line_count 10 "$multiline_str")"
 }
 
+# In Bash 5.0 to 5.2 with a UTF-8 locale, `read` takes the line end for a part of a letter.
+function test_successful_assert_line_count_with_bytes_that_are_not_utf_8() {
+  assert_empty "$(assert_line_count 3 $'caf\351\ntwo\na\303')"
+  # Without any other program.
+  assert_empty "$(export PATH=/none && assert_line_count 2 $'ñ\ntwo')"
+}
+
 function test_unsuccessful_assert_line_count() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \

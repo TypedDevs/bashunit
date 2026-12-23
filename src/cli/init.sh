@@ -22,6 +22,8 @@ function bashunit::init::write_env_line() {
       sed -i -e "s/^$key=/#&/" "$env_file"
     fi
   fi
+  # The last line of the file can have no line end.
+  [ -z "$(tail -c 1 "$env_file")" ] || echo >>"$env_file"
   printf '%s\n' "$line" >>"$env_file"
   echo "> Updated $env_file"
 }
@@ -65,8 +67,8 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: TypedDevs/bashunit@v0
+      - uses: actions/checkout@v6
+      - uses: TypedDevs/bashunit@v${BASHUNIT_VERSION%%.*}
 SH
     case "$tests_dir" in
     *[[:space:]]*)
@@ -107,4 +109,5 @@ SH
   fi
 
   echo "> bashunit initialized in $tests_dir"
+  printf '> Run the tests: %q\n' "$_BASHUNIT_COMMAND"
 }

@@ -44,8 +44,8 @@ function assert_have_been_called_with() {
   local expected="$*"
 
   local variable
-  bashunit::helper::normalize_variable_name_to_slot "$command"
-  variable=$_BASHUNIT_HELPER_VARNAME_OUT
+  bashunit::doubles::variable_to_slot "$command"
+  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
   local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
   local label
   bashunit::helper::normalize_test_function_name_to_slot "${FUNCNAME[1]}"
@@ -91,8 +91,8 @@ function assert_have_been_called_with_args() {
   local expected=$_BASHUNIT_SPY_SERIALIZED_OUT
 
   local variable
-  bashunit::helper::normalize_variable_name_to_slot "$command"
-  variable=$_BASHUNIT_HELPER_VARNAME_OUT
+  bashunit::doubles::variable_to_slot "$command"
+  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
   local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
   local label
   bashunit::helper::normalize_test_function_name_to_slot "${FUNCNAME[1]}"
@@ -130,8 +130,8 @@ function assert_have_been_called_with_any() {
   local expected="$*"
 
   local variable
-  bashunit::helper::normalize_variable_name_to_slot "$command"
-  variable=$_BASHUNIT_HELPER_VARNAME_OUT
+  bashunit::doubles::variable_to_slot "$command"
+  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
   local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
   local label
   bashunit::helper::normalize_test_function_name_to_slot "${FUNCNAME[1]}"
@@ -236,8 +236,8 @@ function assert_have_been_called_nth_with() {
   local expected="$*"
 
   local variable
-  bashunit::helper::normalize_variable_name_to_slot "$command"
-  variable=$_BASHUNIT_HELPER_VARNAME_OUT
+  bashunit::doubles::variable_to_slot "$command"
+  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
   local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
   local label
   bashunit::helper::normalize_test_function_name_to_slot "${FUNCNAME[1]}"
