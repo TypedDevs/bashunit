@@ -1,0 +1,72 @@
+name: VS Code extension
+
+on:
+  pull_request:
+    paths:
+      - editors/vscode/**
+      - .github/workflows/vscode.yml
+      - src/**
+  push:
+    branches:
+      - main
+    paths:
+      - editors/vscode/**
+      - .github/workflows/vscode.yml
+      - src/**
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vscode-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    working-directory: editors/vscode
+
+jobs:
+  test:
+    name: Extension - VS Code ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest one that the extension supports, see engines in package.json.
+        version: [stable, 1.88.0]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check types
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Tests in the editor
+        run: xvfb-run -a npm run test:editor
+        env:
+          VSCODE_VERSION: ${{ matrix.version }}
+
+      - name: Package
+        run: npm run package -- --out bashunit.vsix
+
+      - name: Upload the package
+        if: matrix.version == 'stable'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vscode-extension
+          path: editors/vscode/bashunit.vsix

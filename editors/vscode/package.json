@@ -1,0 +1,94 @@
+{
+  "name": "bashunit",
+  "displayName": "bashunit",
+  "description": "Run your Bash tests from the Test Explorer.",
+  "version": "0.1.0",
+  "publisher": "TypedDevs",
+  "license": "MIT",
+  "icon": "icon.png",
+  "homepage": "https://bashunit.com/installation#vs-code",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TypedDevs/bashunit.git",
+    "directory": "editors/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/TypedDevs/bashunit/issues"
+  },
+  "categories": [
+    "Testing"
+  ],
+  "keywords": [
+    "bash",
+    "shell",
+    "test",
+    "testing",
+    "bashunit"
+  ],
+  "engines": {
+    "vscode": "^1.88.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Tests run code of the workspace."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "bashunit needs the files on a disk."
+    }
+  },
+  "activationEvents": [
+    "onLanguage:shellscript",
+    "workspaceContains:**/*[tT]est.{sh,bash}"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "bashunit",
+      "properties": {
+        "bashunit.path": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "The `bashunit` to run, relative to the workspace folder. When empty: `lib/bashunit`, `bashunit` or `node_modules/.bin/bashunit` of the folder, or else the one in your `PATH`."
+        },
+        "bashunit.arguments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "Options for each run, for example `[\"--parallel\"]`. See the [command line](https://bashunit.com/command-line)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js",
+    "test": "node --no-warnings --test 'test/*.test.ts'",
+    "build:editor-test": "esbuild test/editor/run.test.ts --bundle --platform=node --format=cjs --external:vscode --outfile=out/run.test.js",
+    "test:editor": "npm run build && npm run build:editor-test && vscode-test",
+    "vscode:prepublish": "npm run build -- --minify",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.20.8",
+    "@types/vscode": "1.88.0",
+    "@vscode/test-cli": "^0.0.16",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "ovsx": "^1.5.0",
+    "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "mocha": "^11.7.5"
+  }
+}

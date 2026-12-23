@@ -7,6 +7,12 @@ node_modules
 docs/.vitepress/cache
 docs/.vitepress/dist
 
+# editor extension
+/editors/vscode/.vscode-test/
+/editors/vscode/dist/
+/editors/vscode/out/
+*.vsix
+
 # installation
 lib/
 bin/bashunit

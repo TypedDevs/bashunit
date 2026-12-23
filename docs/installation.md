@@ -456,6 +456,10 @@ autoload -Uz compinit && compinit
 
 A CI test fails if a CLI flag is missing from the completion scripts.
 
+## VS Code
+
+The [bashunit extension](https://github.com/TypedDevs/bashunit/tree/main/editors/vscode) for Visual Studio Code lists your tests in the Test Explorer and runs them with a click. When a test fails, you see the expected and the actual value at the line of the assertion.
+
 ## Related
 
 - [Quickstart](/quickstart) - write and run your first test
