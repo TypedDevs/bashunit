@@ -94,24 +94,24 @@ function bashunit::doubles::remember_bootstrap() {
       if [ "${_BASHUNIT_MOCK_OUTPUT_COMMANDS[$i]}" = "$command" ]; then
         name="_BASHUNIT_MOCK_OUTPUT_${i}"
         code="$code
-export $name=$(printf '%q' "${!name-}")
-_BASHUNIT_MOCK_OUTPUT_COMMANDS[$i]=$(printf '%q' "$command")"
+export $name=$(bashunit::str::print_quoted "${!name-}")
+_BASHUNIT_MOCK_OUTPUT_COMMANDS[$i]=$(bashunit::str::print_quoted "$command")"
       fi
     done
     for name in "_BASHUNIT_MOCK_${variable}_SEQUENCE_FILE" \
       "_BASHUNIT_SPY_${variable}_TIMES_FILE" "_BASHUNIT_SPY_${variable}_PARAMS_FILE"; do
       [ -z "${!name-}" ] || code="$code
-export $name=$(printf '%q' "${!name}")"
+export $name=$(bashunit::str::print_quoted "${!name}")"
     done
     for name in "_BASHUNIT_DOUBLE_${variable}_ORIGINAL" "_BASHUNIT_DOUBLE_${variable}_EXPORTED" \
       "_BASHUNIT_DOUBLE_${variable}_SAVED"; do
       code="$code
-$name=$(printf '%q' "${!name-}")"
+$name=$(bashunit::str::print_quoted "${!name-}")"
     done
     code="$code
 $(bashunit::helper::function_source "$command")
-export -f $(printf '%q' "$command")
-_BASHUNIT_MOCKED_FUNCTIONS[\${#_BASHUNIT_MOCKED_FUNCTIONS[@]}]=$(printf '%q' "$command")"
+export -f $(bashunit::str::print_quoted "$command")
+_BASHUNIT_MOCKED_FUNCTIONS[\${#_BASHUNIT_MOCKED_FUNCTIONS[@]}]=$(bashunit::str::print_quoted "$command")"
   done
   _BASHUNIT_DOUBLES_OF_BOOTSTRAP=$code
 }

@@ -47,7 +47,7 @@ function assert_match_snapshot_ignore_colors() {
   # snapshots stay byte-compatible.
   local stripped=$1
   case "$stripped" in
-  *$'\e'*) stripped=$(builtin printf '%s' "$stripped" | bashunit::dependencies::run sed 's/\x1B\[[0-9;]*[mK]//g') ;;
+  *$'\e'*) stripped=$(builtin printf '%s' "$stripped" | bashunit::str::edit_bytes $'s/\x1b\\[[0-9;]*[mK]//g') ;;
   esac
   local _snapshot_normalized
   bashunit::snapshot::normalize_actual "$stripped"
@@ -66,7 +66,7 @@ function assert_match_named_snapshot_ignore_colors() {
   # ANSI sequences ending in m/K are stripped, and only when ESC is present.
   local stripped=$2
   case "$stripped" in
-  *$'\e'*) stripped=$(builtin printf '%s' "$stripped" | bashunit::dependencies::run sed 's/\x1B\[[0-9;]*[mK]//g') ;;
+  *$'\e'*) stripped=$(builtin printf '%s' "$stripped" | bashunit::str::edit_bytes $'s/\x1b\\[[0-9;]*[mK]//g') ;;
   esac
   local _snapshot_normalized
   bashunit::snapshot::normalize_actual "$stripped"
@@ -313,7 +313,7 @@ function bashunit::snapshot::match_with_placeholder() {
   local token="__BASHUNIT_IGNORE__"
 
   local sanitized="${snapshot//$placeholder/$token}"
-  local escaped=$(printf '%s' "$sanitized" | bashunit::dependencies::run sed -e 's/[.[\\^$*+?{}()|]/\\&/g')
+  local escaped=$(printf '%s' "$sanitized" | bashunit::str::edit_bytes 's/[.[\\^$*+?{}()|]/\\&/g')
   local regex="^${escaped//$token/(.|\\n)*}$"
 
   if bashunit::dependencies::has_perl; then
@@ -332,7 +332,7 @@ function bashunit::snapshot::match_with_placeholder() {
   # the whole value as one record, so the anchors and the placeholder behave as
   # they do under perl.
   if bashunit::dependencies::has_awk; then
-    printf '%s' "$actual" | REGEX="$regex" "$AWK" '
+    printf '%s' "$actual" | REGEX="$regex" bashunit::dependencies::run env LC_ALL=C "$AWK" '
       BEGIN { RS = "\001"; re = ENVIRON["REGEX"] }
       { exit !($0 ~ re) }
     ' && return 0 || return 1

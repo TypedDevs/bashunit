@@ -498,12 +498,14 @@ function test_each_run_under_watch_has_its_temporary_files() {
   echo 'FROM_BOOTSTRAP="$(bashunit::temp_file)"; bashunit::spy a_command' >"$DIR/bootstrap.sh"
   printf 'function %s() { assert_file_exists "$FROM_BOOTSTRAP"; a_command; assert_have_been_called a_command; }\n' \
     test_watched >"$DIR/a_test.sh"
+  # On a busy machine, the loop below looks before the run has started.
+  : >"$DIR/output"
 
   TMPDIR="$DIR/tmp" ./bashunit --skip-env-file --no-color --env "$DIR/bootstrap.sh" --watch "$DIR/a_test.sh" \
     >"$DIR/output" 2>&1 &
   local pid=$! run ticks=0
   for run in 1 2; do
-    while [ "$(grep -c "Waiting for changes" "$DIR/output")" -lt "$run" ] && [ "$ticks" -lt 400 ]; do
+    while [ "$(grep -c "Waiting for changes" "$DIR/output")" -lt "$run" ] && [ "$ticks" -lt 1200 ]; do
       sleep 0.05
       ticks=$((ticks + 1))
     done

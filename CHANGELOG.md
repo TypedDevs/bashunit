@@ -9,6 +9,10 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - A double from `set_up_before_script`, or from the top level of a test file, ends with the file, as the docs say. It stayed active in all files behind it, so a file could pass or fail because of another one. For doubles in all files, use a [bootstrap file](https://bashunit.com/configuration#bootstrap) (#1595)
 - Assertions no longer use the doubles of a test, or programs that it puts first in `PATH`. With a double of `diff`, `ls` or `jq`, `assert_files_equals`, `assert_is_directory_empty` and the JSON assertions could pass for the wrong reason (#1596)
 - With `--strict` on macOS, a test fails at `source missing.sh 2>/dev/null`, also with `|| true` behind it. Before Bash 4.2, a test ends there, and it passed (#1596)
+- On macOS, `assert_equals` no longer passes for two different texts that have a byte of another encoding, such as Latin-1, together with a backslash or more than 1,024 characters. `assert_match_snapshot_ignore_colors` and `assert_string_not_matches_format` had the same gap (#1598)
+- `assert_equals` and `assert_not_equals` ignore newlines in every text, as the docs say. They counted in a text with a backslash or more than 1,024 characters (#1598)
+- A date that does not exist, such as `2023-02-30`, fails the date assertions on macOS and Alpine as well. A blank one and a time zone such as `+15:00` fail on Linux, too (#1598)
+- Without `bc`, `assert_less_than`, `assert_within_delta` and the others use all digits of a number. They used only 16, too few for times in nanoseconds (#1598)
 
 ### Changed
 
@@ -30,6 +34,9 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - With `--sandbox`, the JSON assertions and those of folders work without `--sandbox-allow jq,ls` (#1596)
 - A run deletes all its temporary files. Those of a bootstrap file, of `tear_down_after_script` and of a listing stayed, and after Ctrl-C those of coverage, `assert_exec` and `--test-timeout` (#1597)
 - After Ctrl-C, a server that ignores the signal is stopped also when `tear_down_after_script` calls `exit` (#1597)
+- A `~` in `bashunit::data_set` is no longer the home folder on Bash 3.2, the one of macOS (#1598)
+- Empty values at the end of `bashunit::data_set` are no longer lost next to a value with a control character and a `*`, `&`, `;` or `|` (#1598)
+- `assert_json_contains` finds a string with the text `null` (#1598)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 

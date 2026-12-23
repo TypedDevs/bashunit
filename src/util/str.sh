@@ -63,63 +63,86 @@ fi
 # per-call command-substitution fork. See bash-style.md (return-slot pattern).
 function bashunit::str::strip_ansi_to_slot() {
   local input="$1"
-  # Fast path: plain text with no backslash (echo -e no-op) and no control
-  # bytes (nothing for sed to strip) passes through unchanged, zero forks.
+  # Fast path: plain text without control bytes passes through unchanged, zero forks.
   case "$input" in
-  *\\* | *[[:cntrl:]]*) ;;
+  *[[:cntrl:]]*) ;;
   *)
     _BASHUNIT_STR_STRIPPED_OUT=$input
     return
     ;;
   esac
-  # Pure-bash path for short strings without backslashes: display lines (e.g.
-  # the per-test "✓ Passed … 3ms" alignment on systems whose clock is fork-free)
-  # land here, so a colored line does not cost a sed fork per test. Strip
-  # CSI sequences segment-wise, then sweep remaining control bytes; the size
-  # guard avoids bash's quadratic pattern-substitution on large captures and
-  # `*\\*` still defers to `echo -e` semantics below.
-  case "$input" in
-  *\\*) ;;
-  *)
-    if [ "${#input}" -le 1024 ]; then
-      local out="" rest="$input" params
-      while :; do
-        case "$rest" in
-        *$'\x1b'\[*)
-          out="$out${rest%%$'\x1b'\[*}"
-          rest="${rest#*$'\x1b'\[}"
-          params=""
-          while :; do
-            case "$rest" in
-            [0-9\;]*)
-              params="$params${rest%"${rest#?}"}"
-              rest="${rest#?}"
-              ;;
-            *) break ;;
-            esac
-          done
+  # Pure-bash path for short strings: display lines (e.g. the per-test
+  # "✓ Passed … 3ms" alignment on systems whose clock is fork-free) land here, so
+  # a colored line does not cost a sed fork per test. Strip CSI sequences
+  # segment-wise, then sweep remaining control bytes; the size guard avoids
+  # bash's quadratic pattern-substitution on large captures.
+  if [ "${#input}" -le 1024 ]; then
+    local out="" rest="$input" params
+    while :; do
+      case "$rest" in
+      *$'\x1b'\[*)
+        out="$out${rest%%$'\x1b'\[*}"
+        rest="${rest#*$'\x1b'\[}"
+        params=""
+        while :; do
           case "$rest" in
-          # Same finals sed strips; anything else keeps its printable residue
-          # (the ESC itself falls to the control-byte sweep, exactly like sed).
-          m* | K*) rest="${rest#?}" ;;
-          *) out="${out}[${params}" ;;
+          [0-9\;]*)
+            params="$params${rest%"${rest#?}"}"
+            rest="${rest#?}"
+            ;;
+          *) break ;;
           esac
-          ;;
-        *)
-          out="$out$rest"
-          break
-          ;;
+        done
+        case "$rest" in
+        # Same finals sed strips; anything else keeps its printable residue
+        # (the ESC itself falls to the control-byte sweep, exactly like sed).
+        m* | K*) rest="${rest#?}" ;;
+        *) out="${out}[${params}" ;;
         esac
-      done
-      _BASHUNIT_STR_STRIPPED_OUT=${out//[[:cntrl:]]/}
-      return
-    fi
-    ;;
-  esac
-  # Preserve literal backslashes with printf %s while normalizing control bytes.
-  # Interpreting escapes would make distinct strings compare equal.
+        ;;
+      *)
+        out="$out$rest"
+        break
+        ;;
+      esac
+    done
+    _BASHUNIT_STR_STRIPPED_OUT=${out//[[:cntrl:]]/}
+    return
+  fi
+  # sed reads lines, so a long text keeps its newlines.
   _BASHUNIT_STR_STRIPPED_OUT=$(printf '%s' "$input" |
-    bashunit::dependencies::run sed -E 's/\x1B\[[0-9;]*[mK]//g; s/[[:cntrl:]]//g')
+    bashunit::str::edit_bytes $'s/\x1b\\[[0-9;]*[mK]//g; s/[[:cntrl:]]//g')
+}
+
+# Runs sed for a text of the user. In the C locale: in another one, the sed of macOS stops at
+# a byte that is no character, and two texts that differ are both empty.
+# Arguments: $1 - the commands
+function bashunit::str::edit_bytes() {
+  bashunit::dependencies::run env LC_ALL=C sed -E "$1"
+}
+
+# Prints a text as one word for the shell. Before Bash 4.3, %q does not quote a tilde, and the
+# text becomes the home folder.
+function bashunit::str::print_quoted() {
+  # Nor does it print anything for an empty text on Bash 3.0.
+  [ -n "$1" ] || { printf "''"; return 0; }
+  local rest=$1
+  if [ "$((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))" -lt 403 ]; then
+    # With a control character, the whole text is in quotes.
+    case "$1" in
+    *[[:cntrl:]]*) ;;
+    *)
+      while :; do
+        case "$rest" in *'~'*) ;; *) break ;; esac
+        case "$rest" in '~'*) ;; *) printf '%q' "${rest%%'~'*}" ;; esac
+        printf '\\~'
+        rest=${rest#*'~'}
+      done
+      [ -n "$rest" ] || return 0
+      ;;
+    esac
+  fi
+  printf '%q' "$rest"
 }
 
 _BASHUNIT_STR_CUT_OUT=""

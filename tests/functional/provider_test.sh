@@ -266,3 +266,26 @@ function test_a_byte_that_is_not_utf_8_does_not_hide_the_next_row() {
     assert_contains "Tests:      3 passed, 3 total" "$(run_bashunit --no-color "$mode" "$dir/a_test.sh")"
   done
 }
+
+# @data_provider provide_tildes
+function test_a_tilde_in_a_provider_value_is_not_the_home_folder() {
+  assert_same '~|~/a|a=~/b|x:~|a~' "$1|$2|$3|$4|$5"
+}
+
+function provide_tildes() {
+  # shellcheck disable=SC2088 # It has to stay as it is.
+  bashunit::data_set '~' '~/a' 'a=~/b' 'x:~' 'a~'
+}
+
+# @data_provider provide_empty_values_at_the_end
+function test_empty_values_at_the_end_arrive() {
+  assert_same 3 "$#"
+  assert_empty "$2$3"
+}
+
+function provide_empty_values_at_the_end() {
+  bashunit::data_set a '' ''
+  bashunit::data_set '' '' ''
+  bashunit::data_set $'\n*' '' ''
+  bashunit::data_set $'\t;' '' ''
+}
