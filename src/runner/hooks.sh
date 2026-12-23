@@ -3,6 +3,7 @@
 _BASHUNIT_RUNNER_TEAR_DOWN_STARTED=false
 _BASHUNIT_RUNNER_RESULT_WRITTEN=false
 _BASHUNIT_RUNNER_TEST_STATUS=0
+_BASHUNIT_RUNNER_END_STATUS_OUT=0
 
 # Ends the running test without relying on the EXIT trap of its shell. The test
 # or set_up can have replaced it, which lost the result and skipped tear_down.
@@ -15,6 +16,15 @@ function bashunit::runner::end_test() {
   fi
   # A test can mock `exit` as well.
   builtin exit "$1"
+}
+
+# Writes the status that the test ended with into the slot. Before Bash 4.2, "${name:?}" ends
+# it with the status of the command before it.
+# Arguments: $1 - the status, and in the EXIT trap the last command behind it
+function bashunit::runner::end_status_to_slot() {
+  _BASHUNIT_RUNNER_END_STATUS_OUT=${1%% *}
+  [ "$((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))" -lt 402 ] || return 0
+  case "$1" in "0 "*'${'*'?'*) _BASHUNIT_RUNNER_END_STATUS_OUT=1 ;; esac
 }
 
 # Runs tear_down and writes the result of the test, once.
@@ -33,7 +43,8 @@ function bashunit::runner::cleanup_on_exit() {
   fi
 
   local test_file="$1"
-  local exit_code="$2"
+  bashunit::runner::end_status_to_slot "$2"
+  local exit_code=$_BASHUNIT_RUNNER_END_STATUS_OUT
 
   # Disable coverage trap before cleanup to avoid interference
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then

@@ -392,7 +392,8 @@ function bashunit::runner::execute_test_body() {
   # Keep the path in a variable and the trap body single-quoted. Trap evaluation
   # must expand filename data without evaluating embedded command substitutions.
   _BASHUNIT_RUNNER_EXIT_FILE=$test_file
-  # Mark cleanup entry with the exit status before a delayed TERM can run.
+  # Mark cleanup entry with the exit status before a delayed TERM can run. On Bash 3.0 and
+  # 3.1, only the first words of the trap still see the last command of the test.
   _BASHUNIT_RUNNER_CLEANING_UP=false
   _BASHUNIT_RUNNER_TEAR_DOWN_STARTED=false
   _BASHUNIT_RUNNER_RESULT_WRITTEN=false
@@ -401,7 +402,7 @@ function bashunit::runner::execute_test_body() {
   bashunit::state::expect_subshells "$_BASHUNIT_STATE_FAILURE_MARKER.subshells"
   bashunit::env::own_exit_trap
   # shellcheck disable=SC2154 # assigned inside the trap body, read by cleanup_on_exit (runner/hooks.sh)
-  trap 'exit_code=$? _BASHUNIT_RUNNER_CLEANING_UP=true
+  trap 'for exit_code in "$? $BASH_COMMAND"; do _BASHUNIT_RUNNER_CLEANING_UP=true; break; done
     bashunit::env::on_own_exit bashunit::runner::cleanup_on_exit "$_BASHUNIT_RUNNER_EXIT_FILE" "$exit_code"' EXIT
   # TERM must end the test like any other end, so timed-out tests run teardown.
   # Use 143 for SIGTERM. The watchdog's subsequent group SIGKILL still bounds
