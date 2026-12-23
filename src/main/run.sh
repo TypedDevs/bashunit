@@ -478,7 +478,7 @@ function bashunit::main::cleanup() {
   bashunit::runner::stop_active_test
   # Kill all child processes of this script
   pkill -P $$
-  wait || true
+  bashunit::runner::wait_for_jobs_in_handler
   # After the kill, so the per-test tear_down that the test subshell's EXIT trap
   # runs comes first, as it does in a normal run. Before the temp-file sweep, so
   # a hook reading a bashunit::temp_file still finds it.

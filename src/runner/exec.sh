@@ -635,7 +635,7 @@ function bashunit::runner::stop_test_processes() {
   set +m
   bashunit::runner::signal_test_processes TERM "$kind" "$target_pids"
   for pid in $roots; do
-    wait "$pid" 2>/dev/null || true
+    bashunit::runner::wait_in_handler "$pid"
   done
   for pid in $target_pids; do
     if [ "$kind" = group ]; then
@@ -661,7 +661,7 @@ function bashunit::runner::stop_active_test() {
   if [ -n "${_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID:-}" ]; then
     bashunit::runner::process_tree_to_slot "$_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID" || true
     bashunit::runner::signal_test_processes KILL tree "$_BASHUNIT_RUNNER_PROCESS_TREE_OUT"
-    wait "$_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID" 2>/dev/null || true
+    bashunit::runner::wait_in_handler "$_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID"
     _BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID=""
   fi
 }

@@ -121,6 +121,7 @@ These problems were already there, but the run could end with exit code 0.
 - Ctrl-C, SIGTERM and SIGHUP during a file hook stop the run, after the file's `tear_down_after_script`. The hook only failed, and the next file started (#1551)
 - After such a signal, a command that fails in `tear_down_after_script` ends the hook, as in a normal run. The hook went on, so a failed `cd` followed by `rm` could delete files in the wrong folder. With `--watch`, every hook but `tear_down` went on like this (#1551)
 - A signal while `tear_down_after_script` runs lets it finish before the run stops (#1551)
+- On Bash 5.3, the version of Ubuntu 26.04, Ctrl-C and SIGTERM always end a parallel run. In rare cases it never ended, and filled the terminal or the log with `wait: pid 123 is not a child of this shell` (#1583)
 - `bashunit bench` handles these signals like a test run, `tear_down_after_script` included (#1551)
 - `set -e` in a file hook, or in a script that it sources, no longer ends a `--strict` run without a summary or keeps Ctrl-C from running the teardown (#1551)
 - An `ERR` trap that a test file sets with `set -E` no longer fires on bashunit's own commands or in the tests of other files, where it could end the run (#1551)

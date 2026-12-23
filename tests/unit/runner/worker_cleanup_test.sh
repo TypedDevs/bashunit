@@ -59,3 +59,54 @@ function test_the_worker_handler_runs_the_file_teardown_only_once() {
 
   assert_same "file-teardown" "$(cat "$order")"
 }
+
+# The teardown of each worker has to end before the run does.
+function test_a_signal_handler_waits_for_every_job() {
+  local dir found
+  dir="$(bashunit::temp_dir)"
+
+  found=$(
+    for name in a b c; do
+      { sleep 0.1 && : >"$dir/$name"; } &
+    done
+    bashunit::runner::wait_for_jobs_in_handler
+    cd "$dir" && echo *
+  )
+
+  assert_same "a b c" "$found"
+}
+
+# Bash 5.3 can still list a process as running that has ended. A `wait` in the teardown of a
+# file would never return then.
+function test_a_signal_handler_forgets_a_process_that_has_ended() {
+  local pid
+  (exit 0) &
+  pid=$!
+  wait "$pid"
+  bashunit::spy disown
+
+  bashunit::runner::wait_in_handler "$pid"
+
+  assert_have_been_called_with_args disown "$pid"
+}
+
+function test_a_signal_handler_waits_for_a_process_that_runs() {
+  local file
+  file="$(bashunit::temp_dir)/ended"
+  bashunit::spy disown
+  { sleep 0.1 && : >"$file" && exit 3; } &
+
+  bashunit::runner::wait_in_handler $!
+
+  assert_file_exists "$file"
+  assert_not_called disown
+}
+
+function test_a_signal_handler_forgets_a_job_that_is_no_child() {
+  bashunit::mock jobs echo 1
+  bashunit::spy disown
+
+  bashunit::runner::wait_for_jobs_in_handler
+
+  assert_have_been_called_with_args disown 1
+}
