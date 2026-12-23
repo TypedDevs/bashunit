@@ -21,6 +21,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - Values of data providers keep their control characters, such as those of colors, next to `&`, `|`, `;` or `*` (#1594)
 - The JUnit report of benchmarks is valid when their path has an `&` (#1594)
 - A double of `awk`, `mkdir` or `perl` in `set_up_before_script` no longer ends the run, or loses its tests with `--parallel` (#1594)
+- On Windows, `--sandbox` blocks programs such as `curl.exe` when a test calls them as `curl` (#1595)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 
