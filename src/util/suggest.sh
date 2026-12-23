@@ -196,7 +196,7 @@ function bashunit::suggest::closest_option() {
     else
       bashunit::console_header::print_test_help
     fi
-  } | awk '
+  } | "$AWK" '
     {
       for (i = 1; i <= NF; i++) {
         if ($i !~ /^--/) continue

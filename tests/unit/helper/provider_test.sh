@@ -170,6 +170,7 @@ function test_provider_scan_reuses_unchanged_multifile_header_metadata() {
   } >"$first"
   printf '%s\n' 'eval "function test_second() { :; }"' >"$second"
 
+  AWK="awk"
   function awk() {
     printf 'awk\n' >>"$marker"
     command awk "$@"
@@ -236,6 +237,7 @@ function test_provider_scan_uses_the_snapshot_that_it_caches() {
   printf '%s\n' '# @retry 1' 'function test_second() { :; }' >"$second"
 
   local RACE_FILE="$second" RACE_MARKER="$marker"
+  AWK="awk"
   function awk() {
     local metadata=false
     case "$1" in *'@@no_parallel@@'*) metadata=true ;; esac
@@ -328,6 +330,7 @@ function test_provider_scan_checks_reordered_cache_entries_for_changes() {
   printf '%s\n' '# @retry 1' 'function test_second() { :; }' >"$second"
   printf '%s\n' 'function test_third() { :; }' >"$third"
 
+  AWK="awk"
   function awk() {
     printf 'awk\n' >>"$marker"
     command awk "$@"
@@ -357,6 +360,7 @@ function test_provider_scan_large_file_keeps_the_existing_rescan() {
   } >"$first"
   printf '%s\n' 'function test_small() { :; }' >"$second"
 
+  AWK="awk"
   function awk() {
     printf 'awk\n' >>"$marker"
     command awk "$@"
@@ -386,6 +390,8 @@ function test_provider_scan_parallel_header_count_does_not_seed_metadata_cache_o
       printf 'read\n' >>"$reads"
       return 1
     }
+    # shellcheck disable=SC2034 # The scan uses it.
+    AWK="awk"
     function awk() {
       printf 'awk\n' >>"$scans"
       command awk "$@"

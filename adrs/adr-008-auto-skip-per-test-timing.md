@@ -11,6 +11,10 @@ That is two `perl` process spawns per test. On a ~1200-test suite it is ~2400 `p
 
 The duration is only ever consumed by four things: the per-test execution-time column, `--profile`, `--verbose`, and the per-test `duration` recorded in report files (JUnit/JSON/HTML). When none of those is active, the suite pays the `perl` cost and then discards the result.
 
+> **Updated since this ADR was written.** The `date` of newer versions of macOS knows `%N`,
+> and needs a third of the time of `perl`. `bashunit::clock::now` takes it when it prints
+> nanoseconds. On macOS it still counts as expensive, so `auto` hides the times as before.
+
 ## Decision Drivers
 
 * The largest available speedup on the framework's own reference platform (Bash 3.2 macOS).

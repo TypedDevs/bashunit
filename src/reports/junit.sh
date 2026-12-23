@@ -4,13 +4,38 @@
 # unit Jenkins, GitLab, Azure and dorny/test-reporter group results by; a flat
 # suite collapsed every run into one undifferentiated bucket.
 
-function bashunit::reports::__xml_escape() {
-  local text="$1"
-  # Strip ANSI escape sequences and control characters invalid in XML 1.0,
-  # then escape XML special characters (& first to avoid double-escaping)
-  bashunit::reports::__strip_ansi "$text" \
-    | tr -d '\000-\010\013\014\016-\037' \
-    | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' -e "s/'/\&apos;/g"
+_BASHUNIT_REPORTS_XML_ESCAPE_OUT=""
+
+# Writes a text for XML into the slot, without colors and without the control characters
+# that XML does not allow.
+# Arguments: $1 - the text
+function bashunit::reports::__xml_escape_to_slot() {
+  local text=$1
+  case "$text" in
+  *[[:cntrl:]]*) ;;
+  *)
+    if [ "${#text}" -lt 500 ]; then
+      # The & first, or the ones of the others would be escaped again.
+      text=${text//&/\&amp;}
+      text=${text//</\&lt;}
+      text=${text//>/\&gt;}
+      text=${text//\"/\&quot;}
+      _BASHUNIT_REPORTS_XML_ESCAPE_OUT=${text//\'/\&apos;}
+      return 0
+    fi
+    ;;
+  esac
+  # Bash 3 takes minutes to replace something in a long text.
+  _BASHUNIT_REPORTS_XML_ESCAPE_OUT=$(printf '%s\n' "$text" | env LC_ALL=C awk -v BINMODE=3 '{
+    gsub(/\033\[[0-9;]*[A-Za-z]/, "")
+    gsub(/[\001-\010\013\014\016-\037]/, "")
+    gsub(/&/, "\\&amp;")
+    gsub(/</, "\\&lt;")
+    gsub(/>/, "\\&gt;")
+    gsub(/"/, "\\&quot;")
+    gsub(/\047/, "\\&apos;")
+    print
+  }')
 }
 
 # Format S.mmm seconds with a literal decimal point, avoiding locale-dependent
@@ -21,7 +46,8 @@ function bashunit::reports::__ms_to_s() {
   case "$ms" in
     '' | *[!0-9]*) ms=0 ;;
   esac
-  _BASHUNIT_REPORTS_MS_TO_S_OUT="$((ms / 1000)).$(printf '%03d' "$((ms % 1000))")"
+  local rest="00$((ms % 1000))"
+  _BASHUNIT_REPORTS_MS_TO_S_OUT="$((ms / 1000)).${rest: -3}"
 }
 
 # Test file path to the dotted classname consumers group by:
@@ -102,8 +128,50 @@ function bashunit::reports::__junit_skip_reason_to_slot() {
   esac
   _BASHUNIT_REPORTS_JUNIT_REASON_OUT=""
   if [ -n "$reason" ]; then
-    _BASHUNIT_REPORTS_JUNIT_REASON_OUT=" message=\"$(bashunit::reports::__xml_escape "$reason")\""
+    bashunit::reports::__xml_escape_to_slot "$reason"
+    _BASHUNIT_REPORTS_JUNIT_REASON_OUT=" message=\"$_BASHUNIT_REPORTS_XML_ESCAPE_OUT\""
   fi
+}
+
+# Prints the <testcase> of a test.
+# Arguments: $1 - its row, $2 - its file and $3 - the class name, both escaped
+function bashunit::reports::__print_junit_case() {
+  local status="${_BASHUNIT_REPORTS_TEST_STATUSES[$1]:-}"
+  local failure_message="${_BASHUNIT_REPORTS_TEST_FAILURES[$1]:-}"
+  local test_output="${_BASHUNIT_REPORTS_TEST_OUTPUTS[$1]:-}"
+
+  bashunit::reports::__ms_to_s "${_BASHUNIT_REPORTS_TEST_DURATIONS[$1]:-0}"
+  bashunit::reports::__xml_escape_to_slot "${_BASHUNIT_REPORTS_TEST_NAMES[$1]:-}"
+  printf '    <testcase classname="%s" name="%s"\n        file="%s" time="%s">\n' \
+    "$3" "$_BASHUNIT_REPORTS_XML_ESCAPE_OUT" "$2" "$_BASHUNIT_REPORTS_MS_TO_S_OUT"
+
+  case "$status" in
+  failed)
+    bashunit::reports::__failure_headline_to_slot "$(bashunit::reports::__strip_ansi "$failure_message")"
+    bashunit::reports::__xml_escape_to_slot "$_BASHUNIT_REPORTS_HEADLINE_OUT"
+    printf '      <failure message="%s" type="AssertionFailed">' "$_BASHUNIT_REPORTS_XML_ESCAPE_OUT"
+    bashunit::reports::__xml_escape_to_slot "$failure_message"
+    printf '%s</failure>\n' "$_BASHUNIT_REPORTS_XML_ESCAPE_OUT"
+    ;;
+  flaky)
+    # Jenkins and GitLab render flakyFailure natively, and it does not count
+    # towards failures="" -- which is the point: the test passed.
+    bashunit::reports::__xml_escape_to_slot "$failure_message"
+    printf '      <flakyFailure message="Test passed after %s retries">%s</flakyFailure>\n' \
+      "${_BASHUNIT_REPORTS_TEST_RETRIES[$1]:-0}" "$_BASHUNIT_REPORTS_XML_ESCAPE_OUT"
+    ;;
+  *)
+    if bashunit::reports::__junit_skip_reason_to_slot "$status" "$failure_message"; then
+      printf '      <skipped%s/>\n' "$_BASHUNIT_REPORTS_JUNIT_REASON_OUT"
+    fi
+    ;;
+  esac
+
+  if [ -n "$test_output" ]; then
+    bashunit::reports::__xml_escape_to_slot "$test_output"
+    printf '      <system-out>%s</system-out>\n' "$_BASHUNIT_REPORTS_XML_ESCAPE_OUT"
+  fi
+  printf '    </testcase>\n'
 }
 
 ##
@@ -111,129 +179,83 @@ function bashunit::reports::__junit_skip_reason_to_slot() {
 ##
 function bashunit::reports::print_junit_xml() {
   local timestamp
-  timestamp=$(date '+%Y-%m-%dT%H:%M:%S')
+  timestamp=$(exec date '+%Y-%m-%dT%H:%M:%S')
 
-  # Group rows by file in first-appearance order. Parallel indexed arrays
-  # instead of declare -A (Bash 3.0): suite lookup is a linear scan over the
-  # file count, which stays small next to the test count.
-  local suite_files suite_tests suite_failures suite_skipped suite_time cases
+  # The tests of a file are a suite, in the order of the first test of each file. In a
+  # parallel run they are mixed, so a suite knows its first and last row, and each row the
+  # next one of its suite. Bash 3 is slow with a text that grows with each test.
+  local suite_files suite_tests suite_failures suite_skipped suite_time suite_first suite_last next_row
   suite_files=()
   suite_tests=()
   suite_failures=()
   suite_skipped=()
   suite_time=()
-  cases=()
+  suite_first=()
+  suite_last=()
+  next_row=()
 
-  local total_tests="${#_BASHUNIT_REPORTS_TEST_NAMES[@]}"
   local total_failures=0
   local total_skipped=0
   local total_time_ms=0
 
-  local i j s
+  local i s
   for i in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
     local file="${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}"
-    local name="${_BASHUNIT_REPORTS_TEST_NAMES[$i]:-}"
-    local status="${_BASHUNIT_REPORTS_TEST_STATUSES[$i]:-}"
     local duration_ms="${_BASHUNIT_REPORTS_TEST_DURATIONS[$i]:-0}"
-    local failure_message="${_BASHUNIT_REPORTS_TEST_FAILURES[$i]:-}"
-    local test_output="${_BASHUNIT_REPORTS_TEST_OUTPUTS[$i]:-}"
     case "$duration_ms" in '' | *[!0-9]*) duration_ms=0 ;; esac
 
-    s=-1
-    for j in ${suite_files[@]+"${!suite_files[@]}"}; do
-      if [ "${suite_files[$j]}" = "$file" ]; then
-        s=$j
-        break
-      fi
-    done
-    if [ "$s" -eq -1 ]; then
+    # From the last one, because the tests of a file are close together.
+    s=$((${#suite_files[@]} - 1))
+    while [ "$s" -ge 0 ] && [ "${suite_files[$s]}" != "$file" ]; do s=$((s - 1)); done
+    if [ "$s" -lt 0 ]; then
       s=${#suite_files[@]}
       suite_files[s]="$file"
       suite_tests[s]=0
       suite_failures[s]=0
       suite_skipped[s]=0
       suite_time[s]=0
-      cases[s]=""
+      suite_first[s]=$i
+    else
+      next_row[${suite_last[$s]}]=$i
     fi
+    suite_last[s]=$i
 
     suite_tests[s]=$((suite_tests[s] + 1))
     suite_time[s]=$((suite_time[s] + duration_ms))
     total_time_ms=$((total_time_ms + duration_ms))
-
-    local test_time escaped_name classname
-    bashunit::reports::__ms_to_s "$duration_ms"
-    test_time=$_BASHUNIT_REPORTS_MS_TO_S_OUT
-    escaped_name=$(bashunit::reports::__xml_escape "$name")
-    bashunit::reports::__junit_classname "$file"
-    classname=$_BASHUNIT_REPORTS_CLASSNAME_OUT
-    # The path-derived attributes need escaping too: a path holding `"` closes
-    # the attribute early and the document stops parsing, and `&`/`<` break it
-    # the same way. The name and the message above have always been escaped.
-    classname=$(bashunit::reports::__xml_escape "$classname")
-    local escaped_file
-    escaped_file=$(bashunit::reports::__xml_escape "$file")
-
-    local case_xml="    <testcase classname=\"$classname\" name=\"$escaped_name\"
-        file=\"$escaped_file\" time=\"$test_time\">
-"
-
-    if [ "$status" = "failed" ]; then
+    case "${_BASHUNIT_REPORTS_TEST_STATUSES[$i]:-}" in
+    failed)
       suite_failures[s]=$((suite_failures[s] + 1))
       total_failures=$((total_failures + 1))
-      local escaped_message headline
-      escaped_message=$(bashunit::reports::__xml_escape "$failure_message")
-      bashunit::reports::__failure_headline_to_slot "$(bashunit::reports::__strip_ansi "$failure_message")"
-      headline=$(bashunit::reports::__xml_escape "$_BASHUNIT_REPORTS_HEADLINE_OUT")
-      case_xml="$case_xml      <failure message=\"$headline\" type=\"AssertionFailed\">$escaped_message</failure>
-"
-    elif [ "$status" = "flaky" ]; then
-      # Jenkins and GitLab render flakyFailure natively, and it does not count
-      # towards failures="" -- which is the point: the test passed.
-      local escaped_flaky
-      escaped_flaky=$(bashunit::reports::__xml_escape "$failure_message")
-      case_xml="$case_xml      <flakyFailure message=\"Test passed after ${_BASHUNIT_REPORTS_TEST_RETRIES[$i]:-0} \
-retries\">$escaped_flaky</flakyFailure>
-"
-    elif bashunit::reports::__junit_skip_reason_to_slot "$status" "$failure_message"; then
+      ;;
+    skipped | incomplete | risky)
       suite_skipped[s]=$((suite_skipped[s] + 1))
       total_skipped=$((total_skipped + 1))
-      case_xml="$case_xml      <skipped$_BASHUNIT_REPORTS_JUNIT_REASON_OUT/>
-"
-    fi
-
-    if [ -n "$test_output" ]; then
-      local escaped_output
-      escaped_output=$(bashunit::reports::__xml_escape "$test_output")
-      case_xml="$case_xml      <system-out>$escaped_output</system-out>
-"
-    fi
-
-    cases[s]="${cases[s]}$case_xml    </testcase>
-"
+      ;;
+    esac
   done
 
-  local total_time
   bashunit::reports::__ms_to_s "$total_time_ms"
-  total_time=$_BASHUNIT_REPORTS_MS_TO_S_OUT
+  echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+  echo "<testsuites name=\"bashunit\" tests=\"${#_BASHUNIT_REPORTS_TEST_NAMES[@]}\" failures=\"$total_failures\"" \
+    "skipped=\"$total_skipped\" errors=\"0\" time=\"$_BASHUNIT_REPORTS_MS_TO_S_OUT\">"
 
-  {
-    echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
-    echo "<testsuites name=\"bashunit\" tests=\"$total_tests\" failures=\"$total_failures\"" \
-      "skipped=\"$total_skipped\" errors=\"0\" time=\"$total_time\">"
-
-    for s in ${suite_files[@]+"${!suite_files[@]}"}; do
-      local suite_time_s
-      bashunit::reports::__ms_to_s "${suite_time[$s]}"
-      suite_time_s=$_BASHUNIT_REPORTS_MS_TO_S_OUT
-      local escaped_suite
-      escaped_suite=$(bashunit::reports::__xml_escape "${suite_files[$s]}")
-      echo "  <testsuite name=\"$escaped_suite\" tests=\"${suite_tests[$s]}\"" \
-        "failures=\"${suite_failures[$s]}\" skipped=\"${suite_skipped[$s]}\" errors=\"0\"" \
-        "time=\"$suite_time_s\" timestamp=\"$timestamp\">"
-      printf '%s' "${cases[$s]}"
-      echo "  </testsuite>"
+  for s in ${suite_files[@]+"${!suite_files[@]}"}; do
+    # A path can have a " or an & as well.
+    bashunit::reports::__xml_escape_to_slot "${suite_files[$s]}"
+    file=$_BASHUNIT_REPORTS_XML_ESCAPE_OUT
+    bashunit::reports::__junit_classname "$file"
+    bashunit::reports::__ms_to_s "${suite_time[$s]}"
+    echo "  <testsuite name=\"$file\" tests=\"${suite_tests[$s]}\"" \
+      "failures=\"${suite_failures[$s]}\" skipped=\"${suite_skipped[$s]}\" errors=\"0\"" \
+      "time=\"$_BASHUNIT_REPORTS_MS_TO_S_OUT\" timestamp=\"$timestamp\">"
+    i=${suite_first[$s]}
+    while [ -n "$i" ]; do
+      bashunit::reports::__print_junit_case "$i" "$file" "$_BASHUNIT_REPORTS_CLASSNAME_OUT"
+      i=${next_row[$i]:-}
     done
+    echo "  </testsuite>"
+  done
 
-    echo "</testsuites>"
-  }
+  echo "</testsuites>"
 }

@@ -638,6 +638,45 @@ function test_test_hooks_do_not_fork_mktemp_or_rm_per_test() {
   assert_less_or_equal_than 1 "$rm_forks"
 }
 
+# The JUnit report started nine programs for each test, to escape three short texts.
+# @data_provider provide_run_modes
+function test_the_junit_report_does_not_start_programs_per_test() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "PATH shims are unreliable under Git Bash" && return
+  fi
+
+  local dir program i count few=""
+  dir="$(bashunit::temp_dir)"
+  mkdir "$dir/bin"
+  for program in awk sed tr; do
+    printf '#!/usr/bin/env bash\necho "%s" >>"%s"\nexec "%s" "$@"\n' \
+      "$program" "$dir/started" "$(command -v "$program")" >"$dir/bin/$program"
+    chmod +x "$dir/bin/$program"
+  done
+  for count in 5 25; do
+    {
+      printf 'function provide_rows() {\n'
+      for ((i = 0; i < count; i++)); do printf "  bashunit::data_set '%s' '<b>'\n" "$i"; done
+      printf '}\n# @data_provider provide_rows\nfunction test_row() { assert_not_empty "$1"; }\n'
+      for ((i = 0; i < count; i++)); do printf 'function test_%s() { assert_same 1 1; }\n' "$i"; done
+    } >"$dir/a_test.sh"
+    : >"$dir/started"
+
+    PATH="$dir/bin:$PATH" ./bashunit "$1" --simple --skip-env-file --log-junit "$dir/out.xml" \
+      "$dir/a_test.sh" >/dev/null 2>&1
+
+    assert_same "$((count * 2))" "$(($(grep -c '<testcase ' "$dir/out.xml")))"
+    [ -n "$few" ] || few=$(sort "$dir/started" | uniq -c)
+  done
+
+  assert_same "$few" "$(sort "$dir/started" | uniq -c)"
+}
+
+function provide_run_modes() {
+  bashunit::data_set --no-parallel
+  bashunit::data_set --parallel
+}
+
 # Regression guard for the parallel clock probe. Resolving the clock
 # implementation used to happen inside a `$( )`, so the resolved value died
 # with that subshell and every --parallel worker re-probed. On a shell without

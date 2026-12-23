@@ -171,7 +171,7 @@ function bashunit::reports::add_test() {
         >"$record" 2>/dev/null || write_failed=true
     fi
     if [ "$write_failed" = false ]; then
-      # A 26-byte builtin append publishes the complete row in completion order.
+      # A 26-byte builtin append publishes the complete row.
       printf '%s\n' "$record_token" >>"${REPORTS_OUTPUT_PATH:-/dev/null}" 2>/dev/null || write_failed=true
     fi
     if [ "$write_failed" = true ]; then
@@ -197,9 +197,26 @@ function bashunit::reports::add_test() {
   fi
 }
 
+_BASHUNIT_REPORTS_SPOOLED_FIELD_OUT=""
+
+# Reads the failure or the output of a spooled row into the slot. Each ends with a mark, so
+# line ends stay, and a text that was not written to its end is noticed.
+# Arguments: $1 - the file
+function bashunit::reports::__spooled_field_to_slot() {
+  if [ ! -f "$1" ]; then
+    printf 'bashunit: missing report field %s\n' "$1" >&2
+    return 1
+  fi
+  _BASHUNIT_REPORTS_SPOOLED_FIELD_OUT=$(<"$1")
+  case "$_BASHUNIT_REPORTS_SPOOLED_FIELD_OUT" in
+  *_) _BASHUNIT_REPORTS_SPOOLED_FIELD_OUT=${_BASHUNIT_REPORTS_SPOOLED_FIELD_OUT%?} ;;
+  *) printf 'bashunit: incomplete report field %s\n' "$1" >&2 && return 1 ;;
+  esac
+}
+
 ##
-# Replays rows spooled by parallel workers into the report arrays in publication
-# order. Called once in the parent before any report is generated;
+# Replays rows spooled by parallel workers into the report arrays, in the order of a
+# sequential run. Called once in the parent before any report is generated;
 # a no-op sequentially, where add_test filled the arrays directly.
 ##
 function bashunit::reports::load_spooled() {
@@ -228,6 +245,9 @@ function bashunit::reports::load_spooled() {
   _BASHUNIT_REPORTS_TEST_LINES=()
   _BASHUNIT_REPORTS_TEST_RETRIES=()
   _BASHUNIT_REPORTS_TEST_OUTPUTS=() _BASHUNIT_REPORTS_TEST_COMPARED=()
+
+  # Without `sort`, such as after a hook that changes PATH, only the order is another one.
+  (exec sort -o "$REPORTS_OUTPUT_PATH" "$REPORTS_OUTPUT_PATH") 2>/dev/null || true
 
   local record_token record file test_name status duration assertions failure_message line retries test_output
   local has_failure has_output test_function failure_line compared
@@ -268,25 +288,13 @@ function bashunit::reports::load_spooled() {
     fi
     failure_message=""
     test_output=""
-    if [ "$has_failure" = 1 ] && [ -f "$record.failure" ]; then
-      failure_message=$(<"$record.failure")
-      case "$failure_message" in
-      *_) failure_message="${failure_message%?}" ;;
-      *) printf 'bashunit: incomplete report field %s\n' "$record.failure" >&2; continue ;;
-      esac
-    elif [ "$has_failure" = 1 ]; then
-      printf 'bashunit: missing report field %s\n' "$record.failure" >&2
-      continue
+    if [ "$has_failure" = 1 ]; then
+      bashunit::reports::__spooled_field_to_slot "$record.failure" || continue
+      failure_message=$_BASHUNIT_REPORTS_SPOOLED_FIELD_OUT
     fi
-    if [ "$has_output" = 1 ] && [ -f "$record.output" ]; then
-      test_output=$(<"$record.output")
-      case "$test_output" in
-      *_) test_output="${test_output%?}" ;;
-      *) printf 'bashunit: incomplete report field %s\n' "$record.output" >&2; continue ;;
-      esac
-    elif [ "$has_output" = 1 ]; then
-      printf 'bashunit: missing report field %s\n' "$record.output" >&2
-      continue
+    if [ "$has_output" = 1 ]; then
+      bashunit::reports::__spooled_field_to_slot "$record.output" || continue
+      test_output=$_BASHUNIT_REPORTS_SPOOLED_FIELD_OUT
     fi
     local n=${#_BASHUNIT_REPORTS_TEST_FILES[@]}
     _BASHUNIT_REPORTS_TEST_FAILURE_LINES[n]=$failure_line _BASHUNIT_REPORTS_TEST_COMPARED[n]=$compared

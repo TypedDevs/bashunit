@@ -4,6 +4,20 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ## Unreleased
 
+### Changed
+
+- Reports of a parallel run list the tests in the order of the files, as in a sequential run. The HTML report has one table per file again (#1594)
+
+### Performance
+
+- On macOS with its Bash 3.2, a run of 100 tests with a JUnit report takes 1.3 instead of 5.2 seconds of CPU time, and with another report about a third less (#1594)
+
+### Fixed
+
+- Values of data providers keep their control characters, such as those of colors, next to `&`, `|`, `;` or `*` (#1594)
+- The JUnit report of benchmarks is valid when their path has an `&` (#1594)
+- A double of `awk`, `mkdir` or `perl` in `set_up_before_script` no longer ends the run, or loses its tests with `--parallel` (#1594)
+
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 
 ### Breaking changes
