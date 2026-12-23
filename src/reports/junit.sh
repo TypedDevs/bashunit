@@ -179,7 +179,7 @@ function bashunit::reports::__print_junit_case() {
 ##
 function bashunit::reports::print_junit_xml() {
   local timestamp
-  timestamp=$(date '+%Y-%m-%dT%H:%M:%S')
+  timestamp=$(exec date '+%Y-%m-%dT%H:%M:%S')
 
   # The tests of a file are a suite, in the order of the first test of each file. In a
   # parallel run they are mixed, so a suite knows its first and last row, and each row the

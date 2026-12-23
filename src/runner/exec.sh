@@ -161,7 +161,7 @@ function bashunit::runner::report_provider_error() {
   if bashunit::parallel::is_enabled; then
     bashunit::runner::parallel_suite_dir_to_slot
     local suite_dir=$_BASHUNIT_RUNNER_SUITE_DIR_OUT
-    [ -d "$suite_dir" ] || mkdir -p "$suite_dir"
+    [ -d "$suite_dir" ] || (exec mkdir -p "$suite_dir")
     local payload="##ASSERTIONS_FAILED=0##ASSERTIONS_PASSED=0##ASSERTIONS_SKIPPED=0"
     payload="$payload##ASSERTIONS_INCOMPLETE=0##ASSERTIONS_SNAPSHOT=0##TEST_EXIT_CODE=1##"
     printf '%s\n' "$payload" \
@@ -273,7 +273,7 @@ function bashunit::runner::call_test_functions() {
   # (every worker would still pay the mkdir fork).
   if [ "$in_workers" = true ]; then
     bashunit::runner::parallel_suite_dir_to_slot
-    mkdir -p "$_BASHUNIT_RUNNER_SUITE_DIR_OUT" 2>/dev/null || true
+    (exec mkdir -p "$_BASHUNIT_RUNNER_SUITE_DIR_OUT") 2>/dev/null || true
   fi
 
   for fn_name in "${functions_to_run[@]+"${functions_to_run[@]}"}"; do

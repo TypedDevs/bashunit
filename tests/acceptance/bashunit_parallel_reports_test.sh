@@ -131,7 +131,8 @@ function test_reports_of_a_parallel_run_have_the_order_of_a_sequential_one() {
 function test_reports_of_a_parallel_run_need_no_sort() {
   local dir
   dir="$(bashunit::temp_dir)"
-  printf '%s\n' 'function set_up_before_script() { sort() { return 127; }; export -f sort; }' \
+  printf '#!/bin/sh\nexit 1\n' >"$dir/sort" && chmod +x "$dir/sort"
+  printf '%s\n' "function set_up_before_script() { PATH=\"$dir:\$PATH\"; }" \
     'function test_one() { assert_same 1 1; }' 'function test_two() { assert_same 1 1; }' >"$dir/a_test.sh"
 
   ./bashunit --parallel --skip-env-file --simple --report-json "$dir/out.json" "$dir/a_test.sh" >/dev/null 2>&1

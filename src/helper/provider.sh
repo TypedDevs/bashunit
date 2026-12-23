@@ -254,7 +254,7 @@ function bashunit::helper::build_provider_map() {
   '
     if [ "$can_cache" = true ]; then
       # The scanner must see the same bytes the cache later validates.
-      scan_rows=$(awk "$awk_program" 2>/dev/null <<<"$before_content") || can_cache=false
+      scan_rows=$("$AWK" "$awk_program" 2>/dev/null <<<"$before_content") || can_cache=false
     fi
     if [ "$can_cache" = true ]; then
       index=${#_BASHUNIT_PROVIDER_HEADER_CACHE_PATHS[@]}

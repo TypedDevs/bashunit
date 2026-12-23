@@ -33,8 +33,25 @@ function provide_doubles() {
   bashunit::data_set "bashunit::mock printf 0"
   bashunit::data_set "bashunit::mock true 1"
   bashunit::data_set "bashunit::mock wait 0"
+  bashunit::data_set "bashunit::mock awk echo doubled"
+  bashunit::data_set "bashunit::mock date echo Mon"
+  bashunit::data_set "bashunit::mock mkdir false"
+  bashunit::data_set "bashunit::mock perl echo doubled"
   bashunit::data_set "bashunit::spy exit"
   bashunit::data_set "bashunit::spy wait"
+}
+
+function test_a_double_of_date_does_not_change_the_reports() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  printf 'function set_up_before_script() { bashunit::mock date echo Mon; }\nfunction test_one() { sleep 0.01; }\n' \
+    >"$dir/date_test.sh"
+
+  ./bashunit --skip-env-file --log-junit "$dir/out.xml" --report-json "$dir/out.json" "$dir/date_test.sh" \
+    >/dev/null 2>&1
+
+  assert_matches 'timestamp="[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}"' "$(cat "$dir/out.xml")"
+  assert_matches '"duration_ms": [1-9]' "$(cat "$dir/out.json")"
 }
 
 function test_the_code_under_test_still_gets_the_double() {

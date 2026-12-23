@@ -258,7 +258,7 @@ function bashunit::str::rpad_to_slot() {
 # Arguments: $1 - the text to escape
 ##
 function bashunit::str::html_escape() {
-  printf '%s' "$1" | awk '{
+  printf '%s' "$1" | "$AWK" '{
     gsub(/&/, "\\&amp;")
     gsub(/</, "\\&lt;")
     gsub(/>/, "\\&gt;")

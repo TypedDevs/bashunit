@@ -91,7 +91,7 @@ function bashunit::benchmark::report_json() {
   local output_file=$1
 
   local timestamp
-  timestamp=$(date '+%Y-%m-%dT%H:%M:%S')
+  timestamp=$(exec date '+%Y-%m-%dT%H:%M:%S')
   local os
   os=$(uname -s 2>/dev/null || printf 'unknown')
 
@@ -147,7 +147,7 @@ function bashunit::benchmark::report_junit() {
   local output_file=$1
 
   local timestamp
-  timestamp=$(date '+%Y-%m-%dT%H:%M:%S')
+  timestamp=$(exec date '+%Y-%m-%dT%H:%M:%S')
   local total=${#_BASHUNIT_BENCH_NAMES[@]}
   local failures=0
   local i verdict

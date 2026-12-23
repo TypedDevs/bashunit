@@ -77,7 +77,7 @@ function bashunit::rerun::persist() {
   fi
   local dir="${cache%/*}"
   if [ "$dir" != "$cache" ]; then
-    mkdir -p "$dir" 2>/dev/null || return 0
+    (exec mkdir -p "$dir") 2>/dev/null || return 0
   fi
   if [ -f "$cache" ] && [ ! -w "$cache" ]; then
     return 0
@@ -125,7 +125,7 @@ function bashunit::rerun::has_entries() {
 ##
 function bashunit::rerun::files() {
   [ -n "$_BASHUNIT_RERUN_ENTRIES" ] || return 0
-  printf '%s\n' "$_BASHUNIT_RERUN_ENTRIES" | awk '
+  printf '%s\n' "$_BASHUNIT_RERUN_ENTRIES" | "$AWK" '
     NF {
       file = $0
       sub(/:[^:]*$/, "", file)

@@ -10,6 +10,12 @@ function set_up() {
   _BASHUNIT_CLOCK_NOW_IMPL=""
 }
 
+# The clock looks for the path of a program, so that it does not take a double. Here, it
+# has to take them.
+function bashunit::clock::_find_program() {
+  echo "$1"
+}
+
 function tear_down_after_script() {
   export _BASHUNIT_OS=$__ORIGINAL_OS
 }
@@ -24,6 +30,19 @@ function mock_date_seconds() {
   else
     echo "1727768951"
   fi
+}
+
+function test_the_clock_does_not_use_a_double_of_a_program() {
+  local name path
+  for name in date perl; do
+    path=$(
+      # shellcheck source=/dev/null
+      source src/util/clock.sh
+      bashunit::mock "$name" echo doubled
+      bashunit::clock::_find_program "$name"
+    )
+    assert_matches "^/.*/$name(\.exe)?$" "$path"
+  done
 }
 
 function test_now_with_perl() {
@@ -165,6 +184,7 @@ function test_runtime_in_milliseconds_when_not_empty_time() {
   # so the subtraction was hugely negative and the assertion only held because
   # `bc` will happily return a negative number for an elapsed time (#1271).
   _BASHUNIT_CLOCK_NOW_IMPL="perl"
+  _BASHUNIT_CLOCK_PROGRAM="perl"
   _BASHUNIT_START_TIME=1720705883457000000
   bashunit::mock perl <<<"1720705884457000000"
   bashunit::mock bashunit::dependencies::has_python mock_false
@@ -180,6 +200,7 @@ function test_runtime_in_milliseconds_when_not_empty_time() {
 # no good.
 function test_runtime_in_milliseconds_is_empty_when_the_clock_goes_backwards() {
   _BASHUNIT_CLOCK_NOW_IMPL="perl"
+  _BASHUNIT_CLOCK_PROGRAM="perl"
   _BASHUNIT_START_TIME=1720705884457000000
   bashunit::mock perl <<<"1720705883457000000"
   bashunit::mock bashunit::dependencies::has_python mock_false

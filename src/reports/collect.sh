@@ -247,7 +247,7 @@ function bashunit::reports::load_spooled() {
   _BASHUNIT_REPORTS_TEST_OUTPUTS=() _BASHUNIT_REPORTS_TEST_COMPARED=()
 
   # Without `sort`, such as after a hook that changes PATH, only the order is another one.
-  sort -o "$REPORTS_OUTPUT_PATH" "$REPORTS_OUTPUT_PATH" 2>/dev/null || true
+  (exec sort -o "$REPORTS_OUTPUT_PATH" "$REPORTS_OUTPUT_PATH") 2>/dev/null || true
 
   local record_token record file test_name status duration assertions failure_message line retries test_output
   local has_failure has_output test_function failure_line compared
