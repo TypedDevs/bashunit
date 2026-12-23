@@ -420,7 +420,7 @@ bashunit counts these as executable lines:
 These lines are not counted toward coverage:
 - Empty lines
 - Comment lines (including shebang `#!/usr/bin/env bash`)
-- Function declaration lines (`function foo() {`)
+- Function declaration lines (`foo() {`, `function foo {`)
 - Lines with only braces (`{` or `}`)
 - Control flow keywords (`then`, `else`, `fi`, `do`, `done`, `esac`, `in`)
 - Case statement patterns (`--option)`, `*)`) and terminators (`;;`, `;&`, `;;&`)

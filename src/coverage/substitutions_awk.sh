@@ -54,7 +54,7 @@ function bu_sub_load(path,   total, ln, n, m, up, text) {
       _bu_forks[path, ln] = 1
     }
     up = text ~ /[|][ \t]*$/
-    if (text ~ /^[ \t]*(function[ \t]|[A-Za-z_][^ \t()=]*[ \t]*\(\))/) { m = ln }
+    if (bu_declared(text) != "") { m = ln }
     _bu_function[path, ln] = m
     bu_fn_line(text, ln)
   }

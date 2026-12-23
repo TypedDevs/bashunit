@@ -181,6 +181,7 @@ These problems were already there, but the run could end with exit code 0.
 - `path:line` runs the test at that line and no other. It also ran tests with a longer name, and picked another test for a name with `::1::` or a definition without `()` (#1567)
 - The settings of a benchmark, such as `# @revs`, work without the `function` keyword (#1567)
 - Coverage sees the end of a string such as `$'it\'s'`. The lines behind it counted as covered together, up to the next quote (#1571)
+- Coverage no longer counts the first line of a function as one that never ran. It did for `function build {`, with a comment behind the `{`, with a body in `( )`, and for names with a dash, a dot or an accent, such as `deploy-app() {`. The list of functions has such names now, and no longer the command of `mkdir {src,lib}` (#1591)
 - Coverage counts the commands of a `$( ... )` or `<( ... )` with several lines where they stand. They counted as not covered, and as many lines behind the statement as covered. A line such as `x=$(` counts too when the statement ran (#1582)
 - `--list`, `--dry-run` and `--list-tags` print only the list to stdout. What a test file prints while it loads, the settings of `--verbose` and the notice of `--rerun-failed` go to stderr. A listing no longer waits for a process that a test file starts while it loads (#1554)
 - Times are right on a Linux with BusyBox and without `apk`, in a Bash older than 5. bashunit took seconds for nanoseconds there (#1573)

@@ -126,10 +126,55 @@ function test_coverage_is_executable_line_returns_false_for_shebang() {
   assert_equals "no" "$result"
 }
 
-function test_coverage_is_executable_line_returns_false_for_function_declaration() {
-  local result
-  result=$(bashunit::coverage::is_executable_line 'function my_func() {' 2 && echo "yes" || echo "no")
-  assert_equals "no" "$result"
+# Both rule sets, because the reports use one or the other.
+function assert_executable() { # $1 = 1 or 0, $2 = line
+  local result=0
+  bashunit::coverage::is_executable_line "$2" 2 && result=1
+  assert_same "$1" "$result"
+  assert_same "$1" "$(printf '%s\n' "$2" |
+    env LC_ALL=C "$AWK" "$(bashunit::coverage::awk_rules)"'{ print bu_is_executable($0) }')"
+}
+
+function provide_declarations() {
+  bashunit::data_set 'function my_func() {'
+  bashunit::data_set '  my_func() {'
+  bashunit::data_set 'my_func ()'
+  bashunit::data_set 'function my_func {'
+  bashunit::data_set 'function my_func'
+  bashunit::data_set 'my_func() { # a comment'
+  bashunit::data_set 'my_func() # a comment'
+  bashunit::data_set 'function my_func # a comment'
+  bashunit::data_set 'my_func() ('
+  bashunit::data_set 'deploy-app() {'
+  bashunit::data_set 'function build.site {'
+  bashunit::data_set 'año_nuevo() {'
+  bashunit::data_set 'über() {'
+  bashunit::data_set '2fa() {'
+}
+
+# @data_provider provide_declarations
+function test_coverage_a_declaration_is_not_executable() {
+  assert_executable 0 "$1"
+}
+
+function provide_statements_like_declarations() {
+  bashunit::data_set 'my_func() { echo 1; }'
+  bashunit::data_set 'function my_func { echo 1; } # a comment'
+  bashunit::data_set 'my_func() (cd /; ls)'
+  bashunit::data_set 'my_func() ((x > 0))'
+  bashunit::data_set 'list=()'
+  bashunit::data_set 'list+=()'
+  bashunit::data_set 'local list=()'
+  bashunit::data_set 'functions list'
+  bashunit::data_set 'deploy-app --now'
+  bashunit::data_set 'mkdir {src,lib}'
+  bashunit::data_set 'x=$(get)'
+  bashunit::data_set 'grep "main()" {'
+}
+
+# @data_provider provide_statements_like_declarations
+function test_coverage_a_statement_like_a_declaration_is_executable() {
+  assert_executable 1 "$1"
 }
 
 function test_coverage_is_executable_line_returns_false_for_empty_line() {

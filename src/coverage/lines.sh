@@ -3,6 +3,38 @@
 # Static line classification and reading recorded hit data.
 
 
+# Whether a line only declares a function, with at most the start of the body and a comment
+# behind it. The awk rules have the same as bu_declared.
+# Arguments: $1 - the line, without blanks around it
+function bashunit::coverage::is_declaration() {
+  local body=$1 has_keyword=false
+  case "$body" in
+  function[[:space:]]*)
+    has_keyword=true
+    body=${body#function}
+    body=${body#"${body%%[![:space:]]*}"}
+    ;;
+  esac
+  local name=${body%%[[:space:]()\{\}\#;\&|<>=\$\`\"\'\\]*}
+  [ -n "$name" ] || return 1
+  body=${body#"$name"}
+  body=${body#"${body%%[![:space:]]*}"}
+  case "$body" in
+  '()'*) body=${body#'()'} ;;
+  *) [ "$has_keyword" = true ] || return 1 ;;
+  esac
+  body=${body#"${body%%[![:space:]]*}"}
+  case "$body" in
+  '{'[[:space:]]* | '('[[:space:]]*)
+    body=${body#?}
+    case "${body#"${body%%[![:space:]]*}"}" in '#'*) return 0 ;; esac
+    return 1
+    ;;
+  '' | '{' | '(' | '#'*) return 0 ;;
+  esac
+  return 1
+}
+
 # Classify executable lines without forking on the report's per-line path.
 # The rules match the awk classifier, including the documented edge cases.
 # Exclude comments, shebangs, brace-only lines, bare continuations, control-flow
@@ -47,38 +79,8 @@ function bashunit::coverage::is_executable_line() {
     ;;
   esac
 
-  # Function declarations: `[function ]name()` with an optional trailing `{`.
-  # No trailing comment is allowed, matching the pattern this replaced.
   case "$trimmed" in
-  *'()'*)
-    local fn_rest="$trimmed"
-    case "$fn_rest" in
-    'function'[[:space:]]*)
-      fn_rest="${fn_rest#function}"
-      fn_rest="${fn_rest#"${fn_rest%%[![:space:]]*}"}"
-      ;;
-    esac
-    case "$fn_rest" in
-    *'{')
-      fn_rest="${fn_rest%'{'}"
-      fn_rest="${fn_rest%"${fn_rest##*[![:space:]]}"}"
-      ;;
-    esac
-    case "$fn_rest" in
-    *'()')
-      local fn_name="${fn_rest%'()'}"
-      fn_name="${fn_name%"${fn_name##*[![:space:]]}"}"
-      case "$fn_name" in
-      [a-zA-Z_]*)
-        case "${fn_name#?}" in
-        *[!a-zA-Z0-9_:]*) : ;;
-        *) return 1 ;;
-        esac
-        ;;
-      esac
-      ;;
-    esac
-    ;;
+  function[[:space:]]* | *'()'*) ! bashunit::coverage::is_declaration "$trimmed" || return 1 ;;
   esac
 
   # A case arm ends with ) followed by whitespace or a comment. Its decision is

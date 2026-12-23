@@ -87,52 +87,19 @@ function bu_scan(line,   i, n, c, rest, delim, q) {
 # Feeds one line to the scanner, recording a declaration when it opens and its
 # span when the braces balance. A caller reads the records out of fnn/fns/fne,
 # which is what lets the per-file API below and the batch report share this.
-function bu_fn_line(line, lineno,   stripped, name, after, ok) {
+function bu_fn_line(line, lineno,   name) {
   bu_scan(line)
 
   if (in_function == 0 && code_start) {
-    # Pattern 1: function name() { or function name {
-    # Pattern 2: name() { or name () {
-    stripped = line
-    sub(/^[ \t]+/, "", stripped)
-    if (stripped ~ /^function[ \t]/) {
-      sub(/^function/, "", stripped)
-      sub(/^[ \t]+/, "", stripped)
-    }
-
-    # The candidate name is the first word, ending at whitespace, `(` or `{`.
-    name = stripped
-    sub(/[ \t({].*$/, "", name)
-
+    name = bu_declared(line)
     if (name != "") {
-      ok = 1
-      # A candidate holding anything outside the identifier alphabet is not a
-      # function name. Cutting at the first `{` means `VAR="x${Y}"` yields
-      # `VAR="x$`, whose trailing `{Y}"` then looks like a body opener -- every
-      # such assignment became a phantom FN record, and one containing the
-      # record separator `|` shifted the fields and crashed the arithmetic in
-      # report_lcov (#936). Checking only the first character let all of that
-      # through.
-      if (name ~ /[^a-zA-Z0-9_:]/) {
-        ok = 0
-      } else if (name !~ /^[a-zA-Z_]/) {
-        ok = 0
-      } else {
-        # A declaration continues with `()` or `{`; a call does not.
-        after = substr(stripped, length(name) + 1)
-        sub(/^[ \t]+/, "", after)
-        if (substr(after, 1, 2) != "()" && substr(after, 1, 1) != "{") { ok = 0 }
-      }
-
-      if (ok) {
-        in_function = 1
-        current_fn = name
-        fn_start = lineno
-        brace_count = nopen - nclose
-        # Single-line function: braces balance on the same line, both present.
-        if (brace_count == 0 && nopen > 0 && nclose > 0) { bu_fn_emit(lineno) }
-        return
-      }
+      in_function = 1
+      current_fn = name
+      fn_start = lineno
+      brace_count = nopen - nclose
+      # Single-line function: braces balance on the same line, both present.
+      if (brace_count == 0 && nopen > 0 && nclose > 0) { bu_fn_emit(lineno) }
+      return
     }
   }
 
@@ -187,5 +154,5 @@ END {
 ##
 function bashunit::coverage::extract_functions() {
   env LC_ALL=C "$AWK" \
-    "${_BASHUNIT_COVERAGE_AWK_FUNCTIONS}${_BASHUNIT_COVERAGE_AWK_FUNCTIONS_MAIN}" "$1"
+    "$_BASHUNIT_COVERAGE_AWK_RULES$_BASHUNIT_COVERAGE_AWK_FUNCTIONS$_BASHUNIT_COVERAGE_AWK_FUNCTIONS_MAIN" "$1"
 }

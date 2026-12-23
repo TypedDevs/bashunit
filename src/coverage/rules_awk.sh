@@ -7,9 +7,22 @@
 
 # shellcheck disable=SC2016  # the $0/$1 in here are awk's, not the shell's
 _BASHUNIT_COVERAGE_AWK_RULES='
+# The name of the function that a line declares, or "". Bash takes almost any character in it,
+# as in deploy-app or build.site. Leaves what stands behind the declaration in _bu_body.
+function bu_declared(line,   name, has_keyword) {
+  if (line !~ /^[ \t]*function[ \t]/ && index(line, "()") == 0) { return "" }
+  sub(/^[ \t]+/, "", line)
+  has_keyword = sub(/^function[ \t]+/, "", line)
+  if (!match(line, /^[^ \t(){}#;&|<>=$`"\047\\]+/)) { return "" }
+  name = substr(line, 1, RLENGTH)
+  _bu_body = substr(line, RLENGTH + 1)
+  if (sub(/^[ \t]*\(\)/, "", _bu_body) || (has_keyword && _bu_body ~ /^[ \t]*([{(#]|$)/)) { return name }
+  return ""
+}
+
 # Whether a source line counts as executable. Mirrors
 # bashunit::coverage::is_executable_line, quirk for quirk.
-function bu_is_executable(line,   tmp, stripped, trimmed, first, rest, fn_rest, fn_name, cp_before, cp_after, i, c) {
+function bu_is_executable(line,   tmp, stripped, trimmed, first, rest, cp_before, cp_after) {
   # Empty means "nothing but SPACES": the reference strips spaces only, so a
   # line of tabs is not empty and goes on to the rules below.
   tmp = line
@@ -41,32 +54,8 @@ function bu_is_executable(line,   tmp, stripped, trimmed, first, rest, fn_rest, 
     if (first == "done") { return 0 }
   }
 
-  # Function declarations: `[function ]name()` with an optional trailing `{`,
-  # and no trailing comment.
-  if (index(trimmed, "()") > 0) {
-    fn_rest = trimmed
-    if (fn_rest ~ /^function[ \t]/) {
-      sub(/^function/, "", fn_rest)
-      sub(/^[ \t]+/, "", fn_rest)
-    }
-    if (substr(fn_rest, length(fn_rest), 1) == "{") {
-      fn_rest = substr(fn_rest, 1, length(fn_rest) - 1)
-      sub(/[ \t]+$/, "", fn_rest)
-    }
-    if (length(fn_rest) >= 2 && substr(fn_rest, length(fn_rest) - 1) == "()") {
-      fn_name = substr(fn_rest, 1, length(fn_rest) - 2)
-      sub(/[ \t]+$/, "", fn_name)
-      if (fn_name ~ /^[a-zA-Z_]/) {
-        # Every character after the first must be a name character; the
-        # reference accepts `:` so bashunit::fn() reads as a declaration.
-        for (i = 2; i <= length(fn_name); i++) {
-          c = substr(fn_name, i, 1)
-          if (c !~ /[a-zA-Z0-9_:]/) { return 1 }
-        }
-        return 0
-      }
-    }
-  }
+  # A declaration, with at most the start of the body and a comment behind it.
+  if (bu_declared(trimmed) != "" && _bu_body ~ /^[ \t]*([{(]?$|([{(][ \t]+)?#)/) { return 0 }
 
   # Case arms: something, then `)`, then end of line or a comment. The `)` only
   # closes an arm when no `(` opened earlier on the line, so `x=$(foo)`,
