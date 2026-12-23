@@ -194,10 +194,14 @@ function build::strip_comments() {
   # is jq's C-level recursive descent and only the matched paths are updated,
   # and `-c` skips pretty-printing 57 MB that shfmt immediately re-parses.
   # Same filter, byte-identical artifact, 6.5s -> 2.6s.
+  # The second part is for the comments in awk programs, which are strings here, in
+  # variables with _AWK in their name. Behind a backslash, such a line is no comment.
   local jq_filter='(.. | objects | select(has("Comments")) | .Comments) |= map(select(
         ((.Text // "") | startswith("!")) or
         ((.Text // "") | test("^ src/.*\\.sh$"))
-      ))'
+      ))
+    | (.Stmts[].Cmd.Assigns[]? | select(.Name.Value | test("_AWK(_|$)")) |
+        .Value.Parts[]? | select(.Type == "SglQuoted").Value) |= gsub("(?<!\\\\)\n[ \t]*#[^\n]*"; "")'
   if ! shfmt -ln=bash --to-json <"$file" \
     | jq -c "$jq_filter" \
     | shfmt -i 2 --from-json >"$temp_file"; then
