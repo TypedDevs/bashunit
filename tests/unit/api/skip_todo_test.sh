@@ -70,3 +70,23 @@ function test_todo_output_with_pending_details() {
     "Todo output with pending details" "Incomplete because pending details")"
   assert_same "$expected" "$(bashunit::todo "Incomplete because pending details")"
 }
+
+function skip_in_a_helper() {
+  bashunit::skip "no docker"
+}
+
+function test_a_skip_in_a_helper_names_the_test() {
+  assert_same \
+    "$(bashunit::console_results::print_skipped_test "A skip in a helper names the test" "no docker")" \
+    "$(skip_in_a_helper)"
+}
+
+function todo_in_a_helper() {
+  bashunit::todo "the rest"
+}
+
+function test_a_todo_in_a_helper_names_the_test() {
+  assert_same \
+    "$(bashunit::console_results::print_incomplete_test "A todo in a helper names the test" "the rest")" \
+    "$(todo_in_a_helper)"
+}

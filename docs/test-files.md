@@ -93,7 +93,7 @@ function test_reads_from_the_database() {
 |---------------------|-------------------------------------------------------------|
 | `@timeout <seconds>` | Overrides `--test-timeout` for this test, in both directions. `0` disables the timeout for this test even when the run sets one. |
 | `@retry <n>`         | Overrides `--retry` for this test. |
-| `@skip [reason]`     | Reports the test as skipped with the reason; the body and the hooks never run. |
+| `@skip [reason]`     | Reports the test as skipped with the reason; the body, the hooks and the data provider never run. |
 
 The association follows the `# @tag` rule: other comment lines keep the block
 open, a **blank line breaks it**, and both `function test_x` and `test_x()`
@@ -113,6 +113,8 @@ function set_up() {
 }
 ```
 :::
+
+A [skip](/skipping-incomplete#skip-from-a-hook) in `set_up` skips the test.
 
 ## `tear_down` function
 
@@ -142,7 +144,7 @@ A failing command, a failed assertion or a non-zero function status makes `set_u
 
 Calling `exit` is different, see [Scripts that call `exit`](#scripts-that-call-exit).
 
-If you want a missing optional dependency to skip tests instead of failing them, end the hook with an explicit success, for example `command -v jq >/dev/null 2>&1 && HAS_JQ=true; return 0`, then call `bashunit::skip` inside the tests.
+If you want a missing optional dependency to skip the tests instead of failing them, [skip them in the hook](/skipping-incomplete#skip-from-a-hook), for example with `bashunit::skip_unless_command jq`.
 
 ::: code-group
 ```bash [Example]
@@ -164,7 +166,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
 fi
 ```
 
-To leave a test file early without an error, use `return`. A run that finds no tests at all still fails, so if no other file runs, skip each test instead. The `bashunit::skip_*` helpers also call `exit`, so call them inside a test.
+To leave a test file early without an error, use `return`. A run that finds no tests at all still fails, so if no other file runs, skip the tests in `set_up_before_script` instead.
 
 `tear_down_after_script` does not run after an `exit` in `set_up_before_script`. Release what the hook acquired before you call it.
 

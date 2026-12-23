@@ -72,8 +72,14 @@ function bashunit::runner::load_bench_files() {
       bashunit::runner::restore_workdir
       continue
     fi
-    bashunit::runner::call_bench_functions "$bench_file" "$filter"
-    local bench_status=$?
+    local bench_status=0
+    if [ "$_BASHUNIT_FILE_SKIPPED" = true ]; then
+      bashunit::console_results::print_skipped_test "$bench_file" "$_BASHUNIT_HOOK_SKIP_REASON"
+      bashunit::state::add_tests_skipped
+    else
+      bashunit::runner::call_bench_functions "$bench_file" "$filter"
+      bench_status=$?
+    fi
     bashunit::runner::run_tear_down_after_script "$bench_file"
     bashunit::runner::clean_set_up_and_tear_down_after_script
     bashunit::cleanup_script_temp_files

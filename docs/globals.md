@@ -124,7 +124,8 @@ bashunit::print_line 40 '='   # 40 equals signs
 
 ## Conditional skips
 
-These mark the test skipped **and end it**, so no `&& return` is needed. See
+These mark the test skipped **and end it**, so no `&& return` is needed. In a hook they skip
+the test, or all tests of the file. See
 [Skipping and incomplete tests](/skipping-incomplete#conditional-skips).
 
 - `bashunit::skip_if <condition> [reason]` — skip when the condition succeeds.

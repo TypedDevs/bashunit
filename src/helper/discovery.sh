@@ -339,7 +339,8 @@ function bashunit::helper::_count_tests_by_sourcing() {
         bashunit::helper::build_provider_map "$file"
         for fn_name in "${functions_to_run[@]+"${functions_to_run[@]}"}"; do
           bashunit::helper::provider_for_function "$fn_name"
-          if [ -z "$_BASHUNIT_PROVIDER_FN_OUT" ]; then
+          bashunit::helper::annotations_for_function "$fn_name"
+          if [ -z "$_BASHUNIT_PROVIDER_FN_OUT" ] || [ "$_BASHUNIT_ANNOT_SKIP_OUT" = true ]; then
             count=$((count + 1))
             continue
           fi

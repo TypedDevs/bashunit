@@ -34,6 +34,36 @@ function test_skip_annotation_reports_the_test_skipped_with_its_reason() {
   assert_not_contains "unreachable" "$output"
 }
 
+function test_skip_annotation_runs_no_hook() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  printf '%s\n' \
+    'function set_up() { echo set_up >>"$LOG"; }' \
+    'function tear_down() { echo tear_down >>"$LOG"; }' \
+    '# @skip not now' \
+    'function test_without_its_hooks() { echo test >>"$LOG"; }' >"$dir/skip_test.sh"
+
+  LOG="$dir/log" run_bashunit --no-parallel "$dir/skip_test.sh" >/dev/null 2>&1 || true
+
+  assert_file_not_exists "$dir/log"
+}
+
+function test_skip_annotation_does_not_run_the_data_provider() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  printf '%s\n' \
+    'function rows() { echo rows >>"$LOG"; no_such_command_docker ps; }' \
+    '# @skip needs docker' \
+    '# @data_provider rows' \
+    'function test_with_rows() { echo test >>"$LOG"; }' >"$dir/rows_test.sh"
+
+  output=$(LOG="$dir/log" NO_COLOR=1 run_bashunit --no-parallel --detailed "$dir/rows_test.sh" 2>&1) || true
+
+  assert_contains "↷ Skipped: With rows    needs docker" "$output"
+  assert_contains "1 skipped, 1 total" "$output"
+  assert_file_not_exists "$dir/log"
+}
+
 function test_skip_annotation_works_without_a_reason_and_on_both_definition_styles() {
   local output
   output=$(run_fixture "" "test_annotated_skip_without_reason")

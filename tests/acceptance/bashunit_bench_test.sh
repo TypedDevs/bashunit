@@ -151,3 +151,20 @@ function test_bench_fails_when_a_file_cannot_be_sourced() {
 
   assert_general_error "" "" "$ec"
 }
+
+function test_a_skip_in_the_hook_of_a_bench_file_skips_its_benchmarks() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  printf 'function set_up_before_script() { bashunit::skip_if true "no docker"; }\nfunction bench_skipped() { :; }\n' \
+    >"$dir/skipped_bench.sh"
+
+  local ec=0
+  local output
+  output=$(./bashunit bench "$dir/skipped_bench.sh" 2>&1) || ec=$?
+
+  assert_same 0 "$ec"
+  assert_contains "skipped_bench.sh" "$output"
+  assert_contains "no docker" "$output"
+  assert_not_contains "Bench skipped" "$output"
+  assert_not_contains "No benchmarks found" "$output"
+}

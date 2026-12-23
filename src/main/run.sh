@@ -411,7 +411,7 @@ function bashunit::main::exec_benchmarks() {
 
   # Missing paths and files without bench_ functions must fail as empty runs,
   # matching test, instead of reporting success without measurements.
-  if [ "${#_BASHUNIT_BENCH_NAMES[@]}" -eq 0 ]; then
+  if [ "${#_BASHUNIT_BENCH_NAMES[@]}" -eq 0 ] && [ "$_BASHUNIT_TESTS_SKIPPED" -eq 0 ]; then
     printf "\n%s%s%s\n" "$_BASHUNIT_COLOR_RETURN_ERROR" " No benchmarks found " \
       "$_BASHUNIT_COLOR_DEFAULT"
     exit 1

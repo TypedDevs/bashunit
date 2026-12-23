@@ -69,6 +69,7 @@ These problems were already there, but the run could end with exit code 0.
 - JSON reports include the run outcome and the failing assertion's location. Invalid arguments are reported as JSON too (#1491)
 - The JUnit, JSON and TAP reports say why a test was skipped, or what is left to do in one with `bashunit::todo` (#1581)
 - A `bashunit` hook for the [pre-commit](https://bashunit.com/installation#pre-commit) framework blocks a commit when a test fails (#1467)
+- A skip in `set_up` skips the test, and one in `set_up_before_script` all tests of the file, for example `bashunit::skip_unless_command docker`. The first failed the test, and the second stopped the whole run or had no effect. A benchmark file can be skipped like this too (#1587)
 
 ### Changed
 
@@ -124,6 +125,9 @@ These problems were already there, but the run could end with exit code 0.
 - Before Bash 4.4, a command that fails in `<(...)` no longer disturbs the hook around it, for example `done < <(grep x file)` without a match. In `set_up_before_script`, the rest of the run started a second time, and `tear_down` failed (#1587)
 - A hook ends when a function that it calls fails. It was reported as failed, but its other commands still ran (#1587)
 - On Bash 4.4 and newer, a file hook that uses `set -e` and fails no longer stops the run. Only its file fails (#1587)
+- On Bash 3, `bashunit::skip_if` and `bashunit::skip_unless` no longer fail a hook when their condition is false (#1587)
+- A test with `# @skip` runs neither `tear_down` nor its data provider, and counts once. A provider that failed also failed the test (#1587)
+- A skip or `bashunit::todo` in a helper function shows the name of the test. It showed the name of the function (#1587)
 - Ctrl-C, SIGTERM and SIGHUP during a file hook stop the run, after the file's `tear_down_after_script`. The hook only failed, and the next file started (#1551)
 - After such a signal, a command that fails in `tear_down_after_script` ends the hook, as in a normal run. The hook went on, so a failed `cd` followed by `rm` could delete files in the wrong folder. With `--watch`, every hook but `tear_down` went on like this (#1551)
 - A signal while `tear_down_after_script` runs lets it finish before the run stops (#1551)

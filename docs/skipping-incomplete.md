@@ -108,6 +108,38 @@ the test finishes having asserted nothing. It is reported as **risky** rather
 than passing, which is the only hint you get.
 :::
 
+## Skip from a hook
+
+A skip in [`set_up`](/test-files#set-up-function) skips the test that is about to run. A skip in [`set_up_before_script`](/test-files#set-up-before-script-function) skips every test of the file. The conditional skips end the hook, too:
+
+::: code-group
+```bash [Example]
+function set_up_before_script() {
+  bashunit::skip_unless_command docker
+
+  docker pull --quiet alpine
+}
+
+function test_starts_in_a_container() {
+  assert_same "hello" "$(docker run --rm alpine echo hello)"
+}
+
+function test_container_has_no_bash() {
+  assert_unsuccessful_code "$(docker run --rm alpine bash)"
+}
+```
+```[Output]
+↷ Skipped: Starts in a container    requires docker
+↷ Skipped: Container has no bash    requires docker
+
+Tests:      2 skipped, 2 total
+```
+:::
+
+The matching `tear_down` or `tear_down_after_script` still runs, so it must not need what is missing.
+
+A skip cannot end the hook from a subshell, or from a function that the hook calls in an `if` or before `||`. The tests are skipped then too, but the rest of the hook runs first.
+
 ## bashunit::todo
 > `bashunit::todo "[pending]"`
 

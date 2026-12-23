@@ -53,20 +53,23 @@ function bashunit::runner::cleanup_on_exit() {
   # Additionally, the stdout redirect from execute_test_hook leaks into the
   # EXIT trap. Restore stdout from saved FD 5 so export_subshell_context
   # output reaches test_execution_result.
-  if [ "${_BASHUNIT_SETUP_COMPLETED:-true}" != "true" ]; then
+  if [ "${_BASHUNIT_SETUP_COMPLETED:-true}" = false ]; then
     exec 1>&5
     bashunit::runner::print_unfinished_hook_output
-    if [ -z "${_BASHUNIT_TEST_HOOK_FAILURE:-}" ]; then
-      bashunit::state::set_test_hook_failure "set_up"
-      bashunit::state::set_test_hook_message \
-        "${_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT:-Hook 'set_up' called exit with status $exit_code}"
-    fi
-    if [ "$exit_code" -eq 0 ]; then
-      exit_code=1
+    # A skip in set_up ends the test too.
+    if [ "$exit_code" -ne 0 ] || [ "$_BASHUNIT_ASSERTIONS_SKIPPED" -eq 0 ]; then
+      if [ -z "${_BASHUNIT_TEST_HOOK_FAILURE:-}" ]; then
+        bashunit::state::set_test_hook_failure "set_up"
+        bashunit::state::set_test_hook_message \
+          "${_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT:-Hook 'set_up' called exit with status $exit_code}"
+      fi
+      if [ "$exit_code" -eq 0 ]; then
+        exit_code=1
+      fi
     fi
   fi
 
-  local teardown_status
+  local teardown_status=0
   if [ "$_BASHUNIT_RUNNER_TEAR_DOWN_STARTED" = true ]; then
     # tear_down called exit, with its output still redirected.
     exec 1>&5
@@ -78,7 +81,7 @@ function bashunit::runner::cleanup_on_exit() {
     fi
     teardown_status=$exit_code
     exit_code=$_BASHUNIT_RUNNER_TEST_STATUS
-  else
+  elif [ "${_BASHUNIT_SETUP_COMPLETED:-true}" != not_started ]; then
     _BASHUNIT_RUNNER_TEAR_DOWN_STARTED=true
     _BASHUNIT_RUNNER_TEST_STATUS=$exit_code
     # All that is left of the failure when tear_down ends the shell as well.
@@ -209,6 +212,12 @@ function bashunit::runner::print_unfinished_hook_output() {
   [ -z "$_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT" ] || builtin printf '%s\n' "$_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT"
 }
 
+# The subshell level of a hook that runs for the whole file, empty while none runs.
+_BASHUNIT_HOOK_DEPTH=""
+# Whether the last hook asked to skip, and why.
+_BASHUNIT_HOOK_SKIPPED=false
+_BASHUNIT_HOOK_SKIP_REASON=""
+
 # Whether this is the process of a <( ) or >( ). Bash before 4.4 does not count it as a
 # subshell, so there it is further away from the main shell than $BASH_SUBSHELL says. The hook
 # can have changed PATH, or have doubles of commands.
@@ -259,6 +268,8 @@ function bashunit::runner::execute_file_hook() {
   hook_output_file=$_BASHUNIT_RUNNER_HOOK_FILE
 
   bashunit::env::enter_file_code "running $hook_name in" "$test_file" "$hook_output_file" all
+  local skipped_before=$_BASHUNIT_ASSERTIONS_SKIPPED
+  _BASHUNIT_HOOK_ENDED_BY_SKIP=false _BASHUNIT_TEST_SKIP_REASON="" _BASHUNIT_HOOK_DEPTH=$BASH_SUBSHELL
 
   # The trap ends the hook at a command that fails. Not -e, which would end the run, and which
   # Bash 3.2 ignores for a file that source does not find. Without a subshell, the variables
@@ -278,9 +289,17 @@ function bashunit::runner::execute_file_hook() {
   set +Eeu +o pipefail
   # This hook's own trap replaced the file's.
   _BASHUNIT_RUNNER_FILE_ERR_TRAP=""
+  _BASHUNIT_HOOK_DEPTH=""
   bashunit::env::leave_file_code
+  [ "$_BASHUNIT_HOOK_ENDED_BY_SKIP" != true ] || status=0
   if bashunit::env::file_code_failed_an_assertion && [ "$status" -eq 0 ]; then
     status=1
+  fi
+  _BASHUNIT_HOOK_SKIPPED=false
+  if [ "$_BASHUNIT_ASSERTIONS_SKIPPED" -gt "$skipped_before" ]; then
+    # What it skips is counted test by test.
+    _BASHUNIT_ASSERTIONS_SKIPPED=$skipped_before
+    _BASHUNIT_HOOK_SKIPPED=true _BASHUNIT_HOOK_SKIP_REASON=$_BASHUNIT_TEST_SKIP_REASON
   fi
 
   bashunit::runner::read_hook_output_to_slot "$hook_output_file"
@@ -303,9 +322,13 @@ function bashunit::runner::run_set_up() {
   bashunit::runner::execute_test_hook 'set_up'
 }
 
+# Whether set_up_before_script skipped the tests of the file.
+_BASHUNIT_FILE_SKIPPED=false
+
 function bashunit::runner::run_set_up_before_script() {
   local test_file="$1"
   bashunit::internal_log "run_set_up_before_script"
+  _BASHUNIT_FILE_SKIPPED=false
 
   # From here this shell owes the file's teardown: the hook can acquire something
   # and then fail or be interrupted.
@@ -328,6 +351,7 @@ function bashunit::runner::run_set_up_before_script() {
   # Execute the hook (render_header=false since header is already rendered)
   bashunit::runner::execute_file_hook 'set_up_before_script' "$test_file" false
   local status=$?
+  _BASHUNIT_FILE_SKIPPED=$_BASHUNIT_HOOK_SKIPPED
   # The hook can also define the teardown.
   bashunit::runner::mark_file_teardown_pending "$test_file"
 
