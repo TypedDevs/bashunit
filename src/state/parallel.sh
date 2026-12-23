@@ -53,53 +53,20 @@ function bashunit::state::aggregate_parallel_results() {
         [ -z "$line" ] || result_line=$line
       done <"$result_file"
 
-      local failed="${result_line##*##ASSERTIONS_FAILED=}"
-      failed="${failed%%##*}"
-      failed=${failed:-0}
+      if ! bashunit::state::decode_counts "$result_line"; then
+        bashunit::internal_log "aggregate_parallel_results" "unparseable result file:$result_file"
+      fi
+      local failed=$_BASHUNIT_STATE_COUNTS_FAILED_OUT passed=$_BASHUNIT_STATE_COUNTS_PASSED_OUT
+      local skipped=$_BASHUNIT_STATE_COUNTS_SKIPPED_OUT incomplete=$_BASHUNIT_STATE_COUNTS_INCOMPLETE_OUT
+      local snapshot=$_BASHUNIT_STATE_COUNTS_SNAPSHOT_OUT exit_code=$_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT
 
-      local passed="${result_line##*##ASSERTIONS_PASSED=}"
-      passed="${passed%%##*}"
-      passed=${passed:-0}
-
-      local skipped="${result_line##*##ASSERTIONS_SKIPPED=}"
-      skipped="${skipped%%##*}"
-      skipped=${skipped:-0}
-
-      local incomplete="${result_line##*##ASSERTIONS_INCOMPLETE=}"
-      incomplete="${incomplete%%##*}"
-      incomplete=${incomplete:-0}
-
-      local snapshot="${result_line##*##ASSERTIONS_SNAPSHOT=}"
-      snapshot="${snapshot%%##*}"
-      snapshot=${snapshot:-0}
-
-      local exit_code="${result_line##*##TEST_EXIT_CODE=}"
-      exit_code="${exit_code%%##*}"
-      exit_code=${exit_code:-0}
-
-      # Read separately from the block above, and defaulted on its own, because a
-      # payload without the field would leave the strip a no-op and hand the
-      # guard below arbitrary text -- which would mark every test failed.
+      # Not one of the common fields: only the runner adds it, after a retry.
       local retries=0
       case "$result_line" in
       *"##TEST_RETRIES="*)
         retries="${result_line##*##TEST_RETRIES=}"
         retries="${retries%%##*}"
         case "$retries" in '' | *[!0-9]*) retries=0 ;; esac
-        ;;
-      esac
-
-      # A truncated or non-payload .result line leaves every ##KEY= strip a
-      # no-op, so these fields hold arbitrary text. `$(( ))` on such text is a
-      # fatal arithmetic syntax error and `[ -gt ]` reports "integer expression
-      # expected", so an unreadable result must degrade to zeros rather than
-      # abort the aggregation. One `case` over the concatenation, no fork.
-      case "$failed$passed$skipped$incomplete$snapshot$exit_code" in
-      *[!0-9]*)
-        failed=0 passed=0 skipped=0 incomplete=0 snapshot=0
-        # An unparseable result is a failed test, not a silently passing one.
-        exit_code=1
-        bashunit::internal_log "aggregate_parallel_results" "unparseable result file:$result_file"
         ;;
       esac
 

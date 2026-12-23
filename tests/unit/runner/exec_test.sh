@@ -4,9 +4,9 @@
 # The "##KEY=value##" subshell result record has two writers:
 # bashunit::state::export_subshell_context (canonical) and the timeout-path copy
 # bashunit::runner::build_timeout_result. They live in different files, so a
-# field added to one silently shortens the record the other emits, and every
-# reader (runner::extract_result_counts, state::aggregate_parallel_results)
-# then mis-parses timed-out tests. Folding the two writers into one function
+# field added to one silently shortens the record the other emits, and the
+# reader (state::decode_counts) then mis-parses timed-out tests. Folding the two
+# writers into one function
 # would put a call on the per-test hot path that #762/#764 deliberately
 # stripped; pinning the layout costs nothing at runtime and fails the moment
 # the copies diverge.
@@ -42,7 +42,7 @@ function test_timeout_result_uses_the_same_field_layout_as_the_state_writer() {
 function test_timeout_result_reports_the_conventional_timed_out_exit_code() {
   bashunit::runner::extract_result_counts "$(bashunit::runner::build_timeout_result)"
 
-  assert_same "124" "$_BASHUNIT_RUNNER_COUNTS_EXIT_CODE_OUT"
-  assert_same "0" "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT"
-  assert_same "0" "$_BASHUNIT_RUNNER_COUNTS_PASSED_OUT"
+  assert_same "124" "$_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT"
+  assert_same "0" "$_BASHUNIT_STATE_COUNTS_FAILED_OUT"
+  assert_same "0" "$_BASHUNIT_STATE_COUNTS_PASSED_OUT"
 }

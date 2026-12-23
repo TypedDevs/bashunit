@@ -115,9 +115,9 @@ function build_encoded_result() {
 function test_extract_result_counts_writes_counts_to_slots() {
   bashunit::runner::extract_result_counts "$(build_encoded_result 2 3 0 0 0 5)"
 
-  assert_same "2" "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT"
-  assert_same "3" "$_BASHUNIT_RUNNER_COUNTS_PASSED_OUT"
-  assert_same "5" "$_BASHUNIT_RUNNER_COUNTS_EXIT_CODE_OUT"
+  assert_same "2" "$_BASHUNIT_STATE_COUNTS_FAILED_OUT"
+  assert_same "3" "$_BASHUNIT_STATE_COUNTS_PASSED_OUT"
+  assert_same "5" "$_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT"
 }
 
 function test_extract_result_counts_does_not_mutate_cumulative_state() {
@@ -137,7 +137,7 @@ $(build_encoded_result 1 0 0 0 0 0)"
 
   bashunit::runner::extract_result_counts "$result"
 
-  assert_same "1" "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT"
+  assert_same "1" "$_BASHUNIT_STATE_COUNTS_FAILED_OUT"
 }
 
 function test_extract_subshell_type_strips_brackets_into_slot() {

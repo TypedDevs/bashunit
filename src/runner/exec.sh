@@ -941,13 +941,13 @@ function bashunit::runner::record_test_result() {
   # an execution error. An independently detected runtime error still wins.
   local exit_code_is_unexplained=false
   if [ "$test_exit_code" -ne 0 ] &&
-    { [ "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT" -eq 0 ] || [ "$timed_out" = true ]; }; then
+    { [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -eq 0 ] || [ "$timed_out" = true ]; }; then
     exit_code_is_unexplained=true
   fi
 
   if [ -n "$runtime_error" ] || [ "$exit_code_is_unexplained" = true ]; then
     local failed_assertions=""
-    if [ "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT" -gt 0 ] || [ "$timed_out" = true ]; then
+    if [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -gt 0 ] || [ "$timed_out" = true ]; then
       failed_assertions=$subshell_output
     fi
     bashunit::runner::report_test_error "$test_file" "$fn_name" "$label" "$duration" \
@@ -1120,7 +1120,7 @@ function bashunit::runner::run_test_attempts() {
       # read, so moving it ahead commits nothing.
       bashunit::runner::extract_result_counts "$test_execution_result"
       bashunit::runner::detect_attempt_error "$test_execution_result" "$attempt_runtime_output" \
-        "$_BASHUNIT_RUNNER_COUNTS_EXIT_CODE_OUT"
+        "$_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT"
       local attempt_runtime_error=$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT
       local attempt_display_output=$_BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT
       # An error did not end a timed-out test, so it stays in the output.
@@ -1128,8 +1128,8 @@ function bashunit::runner::run_test_attempts() {
       # Mirror the commit-phase failure test exactly (runtime error, non-zero exit,
       # or a failed assertion); snapshot/incomplete/skipped/risky are not failures.
       if [ -z "$attempt_runtime_error" ] &&
-        [ "$_BASHUNIT_RUNNER_COUNTS_EXIT_CODE_OUT" -eq 0 ] &&
-        [ "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT" -eq 0 ]; then
+        [ "$_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT" -eq 0 ] &&
+        [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -eq 0 ]; then
         break
       fi
       # Only reached when the attempt failed, so this is the first failure.
@@ -1143,8 +1143,8 @@ function bashunit::runner::run_test_attempts() {
     # The inner loop only exits with a failure once the retries are exhausted,
     # so reaching here with one means this iteration is the verdict.
     if [ -n "$attempt_runtime_error" ] ||
-      [ "$_BASHUNIT_RUNNER_COUNTS_EXIT_CODE_OUT" -ne 0 ] ||
-      [ "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT" -ne 0 ]; then
+      [ "$_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT" -ne 0 ] ||
+      [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -ne 0 ]; then
       failed_iteration=$iteration
       break
     fi

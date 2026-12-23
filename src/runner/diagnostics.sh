@@ -533,7 +533,7 @@ function bashunit::runner::detect_runtime_error() {
 # Arguments: $1 - the encoded result, $2 - the output of the test, $3 - its exit code
 function bashunit::runner::detect_attempt_error() {
   bashunit::runner::detect_runtime_error "$2" "$3"
-  if [ -z "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" ] || [ "$_BASHUNIT_RUNNER_COUNTS_FAILED_OUT" -eq 0 ]; then
+  if [ -z "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT" ] || [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -eq 0 ]; then
     return 0
   fi
 
