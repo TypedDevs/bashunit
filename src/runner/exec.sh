@@ -29,7 +29,7 @@ function bashunit::runner::order_functions_for_script() {
   if bashunit::env::is_random_order_enabled && [ "${#ordered[@]}" -gt 1 ]; then
     local _base _crc _fn_seed
     _base=$(bashunit::env::seed)
-    _crc=$(printf '%s' "$script" | cksum | cut -d' ' -f1)
+    _crc=$(printf '%s' "$script" | bashunit::dependencies::run cksum | bashunit::dependencies::run cut -d' ' -f1)
     _fn_seed=$(((_base + _crc) & 2147483647))
     local -a _shuffled_fns=()
     local _sfn
@@ -161,7 +161,7 @@ function bashunit::runner::report_provider_error() {
   if bashunit::parallel::is_enabled; then
     bashunit::runner::parallel_suite_dir_to_slot
     local suite_dir=$_BASHUNIT_RUNNER_SUITE_DIR_OUT
-    [ -d "$suite_dir" ] || (exec mkdir -p "$suite_dir")
+    [ -d "$suite_dir" ] || bashunit::dependencies::run mkdir -p "$suite_dir"
     local payload="##ASSERTIONS_FAILED=0##ASSERTIONS_PASSED=0##ASSERTIONS_SKIPPED=0"
     payload="$payload##ASSERTIONS_INCOMPLETE=0##ASSERTIONS_SNAPSHOT=0##TEST_EXIT_CODE=1##"
     printf '%s\n' "$payload" \
@@ -273,7 +273,7 @@ function bashunit::runner::call_test_functions() {
   # (every worker would still pay the mkdir fork).
   if [ "$in_workers" = true ]; then
     bashunit::runner::parallel_suite_dir_to_slot
-    (exec mkdir -p "$_BASHUNIT_RUNNER_SUITE_DIR_OUT") 2>/dev/null || true
+    bashunit::dependencies::run mkdir -p "$_BASHUNIT_RUNNER_SUITE_DIR_OUT" 2>/dev/null || true
   fi
 
   for fn_name in "${functions_to_run[@]+"${functions_to_run[@]}"}"; do
@@ -638,9 +638,9 @@ function bashunit::runner::signal_test_processes() {
   for pid in $targets; do
     case "$pid" in '' | *[!0-9]* | 0 | 1 | "$$") continue ;; esac
     if [ "$kind" = group ]; then
-      builtin kill -"$signal" -"$pid" 2>/dev/null || builtin kill -"$signal" "$pid" 2>/dev/null || true
+      bashunit::runner::signal -"$signal" -"$pid" || builtin kill -"$signal" "$pid" 2>/dev/null || true
     else
-      builtin kill -"$signal" "$pid" 2>/dev/null || true
+      bashunit::runner::signal -"$signal" "$pid" || true
     fi
   done
 }
@@ -714,7 +714,7 @@ function bashunit::runner::stop_test_processes() {
   if [ "$cleanup_pending" = false ]; then
     if ! builtin kill -TERM -"$watchdog_pid" 2>/dev/null; then
       pkill -P "$watchdog_pid" 2>/dev/null || true
-      builtin kill -TERM "$watchdog_pid" 2>/dev/null || true
+      bashunit::runner::signal -TERM "$watchdog_pid" || true
     fi
   fi
   wait "$watchdog_pid" 2>/dev/null || true
@@ -758,6 +758,13 @@ function bashunit::runner::require_timeout_result() {
   _BASHUNIT_RUNNER_EXEC_OUT=$before$result
 }
 
+# Sends a signal to a process of the run, without a message when it is gone. A test file
+# can have a double of `kill`.
+# Arguments: as for kill
+function bashunit::runner::signal() {
+  builtin kill "$@" 2>/dev/null
+}
+
 ##
 # Runs the test body with a watchdog that kills it after BASHUNIT_TEST_TIMEOUT
 # seconds. The body runs as a backgrounded job in its own process group (set -m)
@@ -783,7 +790,7 @@ function bashunit::runner::run_with_timeout() {
   local out_file marker_file
   out_file="$("$MKTEMP" "$tmp_dir/bashunit_timeout_out.XXXXXXX")"
   marker_file="$("$MKTEMP" "$tmp_dir/bashunit_timeout_marker.XXXXXXX")"
-  rm -f "$marker_file"
+  bashunit::dependencies::run rm -f "$marker_file"
   local _BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE="$marker_file"
 
   # Both jobs run in their own process group (set -m) so each can be killed as a
@@ -811,19 +818,19 @@ function bashunit::runner::run_with_timeout() {
     # two checks read as "is my run still going, and is the test still running?".
     waited=0
     while [ "$waited" -lt "$secs" ]; do
-      kill -0 "$$" 2>/dev/null || exit 0
-      kill -0 "$test_pid" 2>/dev/null || exit 0
-      sleep 1
+      bashunit::runner::signal -0 "$$" || exit 0
+      bashunit::runner::signal -0 "$test_pid" || exit 0
+      "$_BASHUNIT_SLEEP" 1
       waited=$((waited + 1))
     done
     # Only a still-running test can have timed out. Without this guard a watchdog
     # that outlived a missed teardown (see below) would mark an already-finished
     # fast test as timed out.
-    kill -0 "$test_pid" 2>/dev/null || exit 0
+    bashunit::runner::signal -0 "$test_pid" || exit 0
     # Cancellation must leave the watchdog alive once cleanup needs its KILL bound.
     trap '' TERM
     : >"$marker_file"
-    kill -TERM -"$test_pid" 2>/dev/null
+    bashunit::runner::signal -TERM -"$test_pid"
     # Poll for the body to go instead of sleeping a flat window. The TERM has to
     # kill whatever the body blocked on, wake bash, reach the EXIT trap and run
     # tear_down; a flat 0.3s was a scheduling hiccup, not a grace, and on a
@@ -832,11 +839,11 @@ function bashunit::runner::run_with_timeout() {
     # case leaves as soon as the body is reaped -- sooner than the old sleep.
     grace_ticks=0
     while [ "$grace_ticks" -lt 20 ]; do
-      kill -0 "$test_pid" 2>/dev/null || break
-      sleep 0.1
+      bashunit::runner::signal -0 "$test_pid" || break
+      "$_BASHUNIT_SLEEP" 0.1
       grace_ticks=$((grace_ticks + 1))
     done
-    kill -KILL -"$test_pid" 2>/dev/null
+    bashunit::runner::signal -KILL -"$test_pid"
   ) </dev/null >/dev/null 2>&1 &
   local watchdog_pid=$!
   _BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID=$watchdog_pid
@@ -850,12 +857,12 @@ function bashunit::runner::run_with_timeout() {
   # group-only kill intermittently misses, letting the watchdog sleep its full
   # timeout and fire against a test that already passed. The direct-pid signal is
   # always deliverable; the group signal also reaps the `sleep` child.
-  kill -TERM "$watchdog_pid" 2>/dev/null
-  kill -TERM -"$watchdog_pid" 2>/dev/null
+  bashunit::runner::signal -TERM "$watchdog_pid"
+  bashunit::runner::signal -TERM -"$watchdog_pid"
   wait "$watchdog_pid" 2>/dev/null
   _BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID=""
 
-  _BASHUNIT_RUNNER_EXEC_OUT="$(cat "$out_file" 2>/dev/null)"
+  _BASHUNIT_RUNNER_EXEC_OUT="$(bashunit::dependencies::run cat "$out_file" 2>/dev/null)"
   if [ -f "$marker_file" ]; then
     _BASHUNIT_RUNNER_TIMED_OUT="true"
     bashunit::runner::read_stopped_command "$marker_file"
@@ -865,7 +872,7 @@ function bashunit::runner::run_with_timeout() {
     bashunit::runner::require_result "$status"
   fi
 
-  rm -f "$out_file" "$marker_file"
+  bashunit::dependencies::run rm -f "$out_file" "$marker_file"
 }
 
 function bashunit::runner::run_test() {

@@ -31,7 +31,7 @@ function bashunit::runner::load_bench_files() {
 
     source_err=""
     if [ -s "$source_err_file" ]; then
-      source_err="$(cat "$source_err_file")"
+      source_err="$(<"$source_err_file")"
     fi
     if [ "$source_status" -ne 0 ]; then
       local message="$source_err"

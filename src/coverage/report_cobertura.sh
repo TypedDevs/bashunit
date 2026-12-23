@@ -55,7 +55,7 @@ function bashunit::coverage::report_cobertura() {
   mkdir -p "$(dirname "$output_file")"
 
   local timestamp
-  timestamp=$(exec date +%s)
+  timestamp=$(bashunit::dependencies::run date +%s)
 
   # Package accumulators, grouped by the dotted directory of the repo-relative
   # path. Parallel indexed arrays instead of declare -A (Bash 3.0): the lookup

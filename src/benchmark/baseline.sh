@@ -29,7 +29,7 @@ function bashunit::benchmark::baseline_load() {
     [ -n "$name" ] || continue
     _BASHUNIT_BASELINE_NAMES[${#_BASHUNIT_BASELINE_NAMES[@]}]="$name"
     _BASHUNIT_BASELINE_MEDIANS[${#_BASHUNIT_BASELINE_MEDIANS[@]}]="$median"
-  done < <(env LC_ALL=C awk '
+  done < <(bashunit::dependencies::run env LC_ALL=C awk '
     # The document is bashunit s own, one field per line, so the pairing is a
     # matter of remembering the last "function" seen before each "median_ms".
     /"function"[[:space:]]*:/ {
@@ -86,7 +86,7 @@ function bashunit::benchmark::baseline_delta() {
   local now=$2
   local tolerance=$3
 
-  env LC_ALL=C awk -v before="$before" -v now="$now" -v tol="$tolerance" '
+  bashunit::dependencies::run env LC_ALL=C awk -v before="$before" -v now="$now" -v tol="$tolerance" '
     BEGIN {
       before = before + 0
       now = now + 0

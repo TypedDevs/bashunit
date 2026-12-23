@@ -14,7 +14,7 @@ function bashunit::helper::encode_base64() {
   if [ "$_BASHUNIT_BASE64_WRAP_FLAG" = true ]; then
     printf '%s' "$value" | "$_BASHUNIT_BASE64" -w 0
   elif [ -n "$_BASHUNIT_BASE64" ]; then
-    printf '%s' "$value" | "$_BASHUNIT_BASE64" | tr -d '\n'
+    printf '%s' "$value" | "$_BASHUNIT_BASE64" | bashunit::dependencies::run tr -d '\n'
   else
     printf '%s' "$value" | openssl enc -base64 -A
   fi

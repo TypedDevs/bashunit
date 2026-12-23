@@ -118,7 +118,8 @@ function bashunit::str::strip_ansi_to_slot() {
   esac
   # Preserve literal backslashes with printf %s while normalizing control bytes.
   # Interpreting escapes would make distinct strings compare equal.
-  _BASHUNIT_STR_STRIPPED_OUT=$(printf '%s' "$input" | sed -E 's/\x1B\[[0-9;]*[mK]//g; s/[[:cntrl:]]//g')
+  _BASHUNIT_STR_STRIPPED_OUT=$(printf '%s' "$input" |
+    bashunit::dependencies::run sed -E 's/\x1B\[[0-9;]*[mK]//g; s/[[:cntrl:]]//g')
 }
 
 _BASHUNIT_STR_CUT_OUT=""

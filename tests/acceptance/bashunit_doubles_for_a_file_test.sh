@@ -41,6 +41,47 @@ function provide_doubles() {
   bashunit::data_set "bashunit::spy wait"
 }
 
+# The watchdog of a timeout has its files and its clock in the shell of the file.
+# @data_provider provide_doubles_that_a_timeout_could_meet
+function test_a_double_for_the_whole_file_does_not_disturb_a_timeout() {
+  _write a_test.sh "function set_up_before_script() { bashunit::mock $1; }
+function test_quick() { assert_same 1 1; }
+function test_quick_failure() { assert_same 1 2; }"
+
+  _run_dir "$2" --test-timeout 20
+
+  assert_contains "1 passed, 1 failed, 2 total" "$RUN_OUTPUT"
+  assert_not_contains "timed out" "$RUN_OUTPUT"
+}
+
+function provide_doubles_that_a_timeout_could_meet() {
+  local double
+  for double in "cat echo doubled" "kill 0" "rm 0" "sleep 0"; do
+    bashunit::data_set "$double" --no-parallel
+    bashunit::data_set "$double" --parallel
+  done
+}
+
+function test_doubles_do_not_change_how_a_failure_looks() {
+  local names="awk cat cut date env git grep head rm sed tail tr" plain
+  _write a_test.sh "function set_up() {
+  for name in \$DOUBLES; do bashunit::mock \$name echo doubled; done
+}
+function test_with_a_difference() { assert_same \$'one\\ntwo\\nthree' \$'one\\n2\\nthree'; }
+function test_with_output() { echo 'some output'; assert_contains x abc; }
+function test_with_an_error() { no_such_command_here; }"
+
+  DOUBLES="" _run_dir --no-parallel
+  plain=$RUN_OUTPUT
+  DOUBLES=$names _run_dir --no-parallel
+
+  assert_same "$(_without_times "$plain")" "$(_without_times "$RUN_OUTPUT")"
+}
+
+function _without_times() {
+  sed -e 's/[0-9.]*m\{0,1\}s$/TIME/' -e 's/  *TIME$/ TIME/' <<<"$1"
+}
+
 function test_a_double_of_date_does_not_change_the_reports() {
   local dir
   dir="$(bashunit::temp_dir)"

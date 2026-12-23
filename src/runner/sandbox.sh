@@ -219,7 +219,7 @@ function bashunit::sandbox::begin_test() {
   _BASHUNIT_SANDBOX_VIOLATION_FILE="$_BASHUNIT_SANDBOX_DIR/violation-$$-${_BASHUNIT_RUNNER_FILE_SLOT}\
 -${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}-$_BASHUNIT_SANDBOX_VIOLATION_SEQ"
   export _BASHUNIT_SANDBOX_VIOLATION_FILE
-  rm -f "$_BASHUNIT_SANDBOX_VIOLATION_FILE" 2>/dev/null || true
+  bashunit::dependencies::run rm -f "$_BASHUNIT_SANDBOX_VIOLATION_FILE" 2>/dev/null || true
 }
 
 ##
@@ -250,7 +250,7 @@ function bashunit::sandbox::violation_of_test() {
   while IFS= read -r first; do
     [ -n "$first" ] && break
   done <"$_BASHUNIT_SANDBOX_VIOLATION_FILE"
-  rm -f "$_BASHUNIT_SANDBOX_VIOLATION_FILE" 2>/dev/null || true
+  bashunit::dependencies::run rm -f "$_BASHUNIT_SANDBOX_VIOLATION_FILE" 2>/dev/null || true
 
   [ -n "$first" ] || return 1
   _BASHUNIT_SANDBOX_COMMAND_OUT=$first

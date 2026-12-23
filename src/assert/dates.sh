@@ -16,7 +16,7 @@ function bashunit::date::_bsd_to_epoch() {
   *) return 1 ;;
   esac
   # BSD date accepts an unparsed suffix, so validate the complete shape first.
-  date -j -f "$format" "$input" +%s 2>/dev/null
+  bashunit::dependencies::run date -j -f "$format" "$input" +%s 2>/dev/null
 }
 
 function bashunit::date::to_epoch() {
@@ -48,8 +48,8 @@ function bashunit::date::to_epoch() {
     local utc_norm="${utc_input/T/ }"
     local epoch
     # GNU/BusyBox: parse in explicit UTC
-    epoch=$(TZ=UTC date -d "$utc_input" +%s 2>/dev/null) && { echo "$epoch"; return 0; }
-    epoch=$(TZ=UTC date -d "$utc_norm" +%s 2>/dev/null) && { echo "$epoch"; return 0; }
+    epoch=$(TZ=UTC bashunit::dependencies::run date -d "$utc_input" +%s 2>/dev/null) && { echo "$epoch"; return 0; }
+    epoch=$(TZ=UTC bashunit::dependencies::run date -d "$utc_norm" +%s 2>/dev/null) && { echo "$epoch"; return 0; }
     # BSD: use +0000 offset which %z understands
     epoch=$(bashunit::date::_bsd_to_epoch "${utc_input}+0000") && { echo "$epoch"; return 0; }
     echo "$input"
@@ -70,14 +70,14 @@ function bashunit::date::to_epoch() {
   # Format conversion (GNU vs BSD date)
   local epoch
   # Try GNU date first (-d flag) with original input
-  epoch=$(date -d "$input" +%s 2>/dev/null) && {
+  epoch=$(bashunit::dependencies::run date -d "$input" +%s 2>/dev/null) && {
     echo "$epoch"
     return 0
   }
   # If input has timezone offset, parse in UTC and adjust manually (BusyBox)
   case "$input" in
   *[+-][0-9][0-9][0-9][0-9])
-    epoch=$(TZ=UTC date -d "$normalized" +%s 2>/dev/null) && {
+    epoch=$(TZ=UTC bashunit::dependencies::run date -d "$normalized" +%s 2>/dev/null) && {
       local ilen=${#input}
       local ostart=$((ilen - 5))
       local osign="${input:$ostart:1}"
@@ -94,7 +94,7 @@ function bashunit::date::to_epoch() {
   esac
   # Try GNU date with normalized (space-separated) input
   if [ "$normalized" != "$input" ]; then
-    epoch=$(date -d "$normalized" +%s 2>/dev/null) && {
+    epoch=$(bashunit::dependencies::run date -d "$normalized" +%s 2>/dev/null) && {
       echo "$epoch"
       return 0
     }

@@ -4,18 +4,18 @@ function bashunit::math::calculate() {
   local expr="$*"
 
   if bashunit::dependencies::has_bc; then
-    echo "$expr" | bc
+    echo "$expr" | bashunit::dependencies::run bc
     return
   fi
 
   case "$expr" in
   *.*)
     if bashunit::dependencies::has_awk; then
-      awk "BEGIN { print ($expr) }"
+      "$AWK" "BEGIN { print ($expr) }"
       return
     fi
     # Downgrade to integer math by stripping decimals
-    expr=$(echo "$expr" | sed -E 's/([0-9]+)\.[0-9]+/\1/g')
+    expr=$(echo "$expr" | bashunit::dependencies::run sed -E 's/([0-9]+)\.[0-9]+/\1/g')
     ;;
   esac
 
@@ -24,7 +24,7 @@ function bashunit::math::calculate() {
   # (clock durations) never produce one, so the no-bc path stays fork-free.
   case "$expr" in
   0[0-9]* | *[!0-9.]0[0-9]*)
-    expr=$(echo "$expr" | sed -E 's/\b0*([1-9][0-9]*)/\1/g')
+    expr=$(echo "$expr" | bashunit::dependencies::run sed -E 's/\b0*([1-9][0-9]*)/\1/g')
     ;;
   esac
 
@@ -196,19 +196,19 @@ function bashunit::math::is_le() {
   right=${right#+}
 
   if bashunit::dependencies::has_bc; then
-    [ "$(echo "$left <= $right" | bc)" = "1" ]
+    [ "$(echo "$left <= $right" | bashunit::dependencies::run bc)" = "1" ]
     return
   fi
 
   if bashunit::dependencies::has_awk; then
-    awk -v a="$left" -v b="$right" 'BEGIN { exit !(a <= b) }'
+    "$AWK" -v a="$left" -v b="$right" 'BEGIN { exit !(a <= b) }'
     return
   fi
 
   # Downgrade to integer comparison by stripping decimals, matching
   # bashunit::math::calculate's no-bc/no-awk fallback.
-  left=$(echo "$left" | sed -E 's/([0-9]+)\.[0-9]+/\1/g')
-  right=$(echo "$right" | sed -E 's/([0-9]+)\.[0-9]+/\1/g')
+  left=$(echo "$left" | bashunit::dependencies::run sed -E 's/([0-9]+)\.[0-9]+/\1/g')
+  right=$(echo "$right" | bashunit::dependencies::run sed -E 's/([0-9]+)\.[0-9]+/\1/g')
   [ "$left" -le "$right" ]
 }
 

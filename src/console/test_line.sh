@@ -299,7 +299,7 @@ function bashunit::console_results::print_failed_test() {
     printf '%s\n' "$actual" >"$_actual_file"
     line="$line
 $(bashunit::console_results::render_diff "$_expected_file" "$_actual_file")"
-    rm -f "$_expected_file" "$_actual_file"
+    bashunit::dependencies::run rm -f "$_expected_file" "$_actual_file"
   fi
   case "$failure_condition_message" in
   "but got ") bashunit::console_results::invisible_difference_to_slot "$expected" "$actual" ;;
@@ -342,11 +342,11 @@ function bashunit::console_results::print_failed_snapshot_test() {
 
     line="$line
 $(bashunit::console_results::render_diff "$snapshot_file" "$actual_file")"
-    rm "$actual_file"
+    bashunit::dependencies::run rm "$actual_file"
   else
     line="$line
 $(bashunit::console_results::snapshot_line_diff \
-      "$(cat "$snapshot_file")" "$actual_content")"
+      "$(<"$snapshot_file")" "$actual_content")"
   fi
 
   bashunit::console_results::test_location_to_slot
@@ -497,7 +497,7 @@ function bashunit::console_results::print_worker_stderr() {
   local noise='child setpgid ('
 
   # Nothing but noise means no block at all, so a clean run stays quiet.
-  grep -qv "$noise" "$stderr_file" || return 0
+  "$GREP" -qv "$noise" "$stderr_file" || return 0
 
   # To stderr, which is where this text came from: on stdout it landed ahead of
   # the document `--output json|junit` promises that stream is, so a worker that
@@ -505,5 +505,5 @@ function bashunit::console_results::print_worker_stderr() {
   # unparseable.
   printf "\n%sStderr from %s%s\n" \
     "$_BASHUNIT_COLOR_SKIPPED" "$test_file" "$_BASHUNIT_COLOR_DEFAULT" >&2
-  grep -v "$noise" "$stderr_file" | sed 's/^/|/' >&2
+  "$GREP" -v "$noise" "$stderr_file" | bashunit::dependencies::run sed 's/^/|/' >&2
 }

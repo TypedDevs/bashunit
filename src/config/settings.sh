@@ -133,7 +133,7 @@ function bashunit::env::is_internal_log_enabled() {
 # call cycle instead of papering over it with a duplicated predicate.
 ##
 function bashunit::current_timestamp() {
-  date +"%Y-%m-%d %H:%M:%S"
+  bashunit::dependencies::run date +"%Y-%m-%d %H:%M:%S"
 }
 
 # shellcheck disable=SC2145

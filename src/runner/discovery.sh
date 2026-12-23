@@ -188,7 +188,7 @@ function bashunit::runner::finish_file_workers() {
   bashunit::state::aggregate_parallel_results "$TEMP_DIR_PARALLEL_TEST_SUITE"
   if [ -n "$spinner_pid" ]; then
     disown "$spinner_pid" 2>/dev/null || true
-    kill "$spinner_pid" 2>/dev/null || true
+    builtin kill "$spinner_pid" 2>/dev/null || true
     printf "\r  \r"
   fi
 
@@ -299,7 +299,7 @@ function bashunit::runner::run_test_file() {
   local source_err
   source_err=""
   if [ -s "$source_err_file" ]; then
-    source_err="$(cat "$source_err_file")"
+    source_err="$(<"$source_err_file")"
   fi
   if [ "$source_status" -ne 0 ]; then
     local message="$source_err"

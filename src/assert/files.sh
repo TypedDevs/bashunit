@@ -253,9 +253,9 @@ function assert_files_equals() {
     fi
   done
 
-  if ! diff -q -- "$expected" "$actual" >/dev/null 2>&1; then
+  if ! bashunit::dependencies::run diff -q -- "$expected" "$actual" >/dev/null 2>&1; then
     bashunit::assert::fail_with "" "${expected}" "to have the same content as" "${actual}" \
-      "Diff" "$(diff -u "$expected" "$actual" | sed '1,2d')"
+      "Diff" "$(bashunit::dependencies::run diff -u "$expected" "$actual" | bashunit::dependencies::run sed '1,2d')"
     return
   fi
 
@@ -278,7 +278,7 @@ function assert_files_not_equals() {
   done
 
   local diff_status=0
-  diff -q -- "$expected" "$actual" >/dev/null 2>&1 || diff_status=$?
+  bashunit::dependencies::run diff -q -- "$expected" "$actual" >/dev/null 2>&1 || diff_status=$?
 
   if [ "$diff_status" -ne 1 ]; then
     local reason="to have other content than"
@@ -381,7 +381,8 @@ function assert_file_permissions() {
   fi
 
   local actual
-  actual="$(stat -c '%a' "$file" 2>/dev/null || stat -f '%Lp' "$file" 2>/dev/null)"
+  actual="$(bashunit::dependencies::run stat -c '%a' "$file" 2>/dev/null ||
+    bashunit::dependencies::run stat -f '%Lp' "$file" 2>/dev/null)"
 
   local expected_dec actual_dec
   expected_dec="$(bashunit::assert::_octal_to_decimal "$expected")"

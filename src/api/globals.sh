@@ -3,15 +3,15 @@
 # This file provides a set of global functions to developers.
 
 function bashunit::current_dir() {
-  dirname "${BASH_SOURCE[1]}"
+  bashunit::dependencies::run dirname "${BASH_SOURCE[1]}"
 }
 
 function bashunit::current_filename() {
-  basename "${BASH_SOURCE[1]}"
+  bashunit::dependencies::run basename "${BASH_SOURCE[1]}"
 }
 
 function bashunit::caller_filename() {
-  dirname "${BASH_SOURCE[2]}"
+  bashunit::dependencies::run dirname "${BASH_SOURCE[2]}"
 }
 
 function bashunit::caller_line() {
@@ -85,9 +85,7 @@ function bashunit::cleanup_testcase_temp_files() {
     matches=("$BASHUNIT_TEMP_DIR/${BASHUNIT_CURRENT_TEST_ID}"_*)
     # The skip path must return success under set -e.
     if [ -e "${matches[0]:-}" ]; then
-      # `exec` skips a mocked rm. `command rm` does too, but on Bash 3.2 it
-      # replaces the shell of a parallel worker.
-      (exec rm -rf "${matches[@]}")
+      bashunit::dependencies::run rm -rf "${matches[@]}"
     fi
   fi
 }
@@ -100,14 +98,14 @@ function bashunit::cleanup_script_temp_files() {
     if [ ! -e "$BASHUNIT_TEMP_DIR/${BASHUNIT_CURRENT_SCRIPT_ID}_.mark" ]; then
       return 0
     fi
-    rm -rf "$BASHUNIT_TEMP_DIR/${BASHUNIT_CURRENT_SCRIPT_ID}"_*
+    bashunit::dependencies::run rm -rf "$BASHUNIT_TEMP_DIR/${BASHUNIT_CURRENT_SCRIPT_ID}"_*
   fi
 }
 
 function bashunit::print_line() {
   local length="${1:-70}" # Default to 70 if not passed
   local char="${2:--}"    # Default to '-' if not passed
-  printf '%*s\n' "$length" '' | tr ' ' "$char"
+  printf '%*s\n' "$length" '' | bashunit::dependencies::run tr ' ' "$char"
 }
 
 function bashunit::data_set() {

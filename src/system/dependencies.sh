@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 
+# Runs a program itself, also when a test has a double with its name. With `exec` in a
+# subshell, because `command` can end the shell around it on Bash 3.2.
+# Arguments: $@ - the program and its arguments
+function bashunit::dependencies::run() {
+  (builtin exec "$@")
+}
+
 function bashunit::dependencies::has_perl() {
   command -v perl >/dev/null 2>&1
 }

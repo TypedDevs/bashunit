@@ -184,14 +184,14 @@ function bashunit::main::print_run_settings() {
   if bashunit::env::is_simple_output_enabled; then
     echo ""
   fi
-  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '#'
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | bashunit::dependencies::run tr ' ' '#'
   printf "%s\n" "Filter:      ${filter:-None}"
   printf "%s\n" "Total files: ${#_BASHUNIT_MAIN_TEST_FILES[@]}"
   printf "%s\n" "Test files:"
   printf -- "- %s\n" "${_BASHUNIT_MAIN_TEST_FILES[@]}"
-  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '.'
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | bashunit::dependencies::run tr ' ' '.'
   bashunit::env::print_verbose
-  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '#'
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | bashunit::dependencies::run tr ' ' '#'
 }
 
 function bashunit::main::print_run_results() {

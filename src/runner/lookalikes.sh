@@ -9,7 +9,7 @@ _BASHUNIT_RUNNER_LOOKALIKES=""
 # Prints "<name>\t<name that runs>" for the names that look like a test or a hook.
 # Arguments: $1 - names of functions, one per line
 function bashunit::runner::names_that_run() {
-  env LC_ALL=C awk '
+  bashunit::dependencies::run env LC_ALL=C awk '
     function add_hooks(hook, keys,    count, list, i) {
       count = split(keys, list, " ")
       for (i = 1; i <= count; i++) hooks[list[i]] = hook
@@ -61,7 +61,7 @@ function bashunit::runner::find_lookalikes() {
     {
       printf '%s\n' "$names" "" "$@" ""
       declare -f
-    } | env LC_ALL=C awk "$_BASHUNIT_HELPER_AWK_DEFINED_NAME"'
+    } | bashunit::dependencies::run env LC_ALL=C awk "$_BASHUNIT_HELPER_AWK_DEFINED_NAME"'
     function count_mentions(line, mentions,    count, words, i) {
       count = split(line, words, /[][[:space:]!"#$%&\047()*+,.\/:;<=>?@\\^`{|}~]+/)
       for (i = 1; i <= count; i++) if (words[i] in wanted) mentions[words[i]]++

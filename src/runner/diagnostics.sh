@@ -582,13 +582,13 @@ function bashunit::runner::print_verbose_test_summary() {
     echo ""
   fi
 
-  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '='
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | bashunit::dependencies::run tr ' ' '='
   printf "%s\n" "File:     $test_file"
   printf "%s\n" "Function: $fn_name"
   printf "%s\n" "Duration: $duration ms"
   [ -n "$raw_text" ] && printf "%s" "Raw text: $raw_text"
   printf "%s\n" "$test_execution_result"
-  printf '%*s\n' "$TERMINAL_WIDTH" '' | tr ' ' '-'
+  printf '%*s\n' "$TERMINAL_WIDTH" '' | bashunit::dependencies::run tr ' ' '-'
 }
 
 function bashunit::runner::render_running_file_header() {

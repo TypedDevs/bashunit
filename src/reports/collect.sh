@@ -7,7 +7,7 @@
 # first step, so the definition of "what is an ANSI escape sequence" for
 # report output lives in exactly one place instead of one regex per format.
 function bashunit::reports::__strip_ansi() {
-  printf '%s' "$1" | sed -e 's/\x1b\[[0-9;]*[a-zA-Z]//g'
+  printf '%s' "$1" | bashunit::dependencies::run sed -e 's/\x1b\[[0-9;]*[a-zA-Z]//g'
 }
 
 _BASHUNIT_REPORTS_TEST_FAILURE_LINES=()
@@ -247,7 +247,7 @@ function bashunit::reports::load_spooled() {
   _BASHUNIT_REPORTS_TEST_OUTPUTS=() _BASHUNIT_REPORTS_TEST_COMPARED=()
 
   # Without `sort`, such as after a hook that changes PATH, only the order is another one.
-  (exec sort -o "$REPORTS_OUTPUT_PATH" "$REPORTS_OUTPUT_PATH") 2>/dev/null || true
+  bashunit::dependencies::run sort -o "$REPORTS_OUTPUT_PATH" "$REPORTS_OUTPUT_PATH" 2>/dev/null || true
 
   local record_token record file test_name status duration assertions failure_message line retries test_output
   local has_failure has_output test_function failure_line compared

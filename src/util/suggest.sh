@@ -118,8 +118,8 @@ function bashunit::suggest::closest_function() {
   # Other frameworks write assertEquals.
   case "$name" in
   *[ABCDEFGHIJKLMNOPQRSTUVWXYZ]*)
-    name=$(printf '%s\n' "$name" | env LC_ALL=C sed 's/\([a-z0-9]\)\([A-Z]\)/\1_\2/g' |
-      tr 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' 'abcdefghijklmnopqrstuvwxyz')
+    name=$(printf '%s\n' "$name" | bashunit::dependencies::run env LC_ALL=C sed 's/\([a-z0-9]\)\([A-Z]\)/\1_\2/g' |
+      bashunit::dependencies::run tr 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' 'abcdefghijklmnopqrstuvwxyz')
     ;;
   esac
   for closest in "$name" "${name#bashunit::}" "bashunit::$name" "bashunit::${name#bashunit:}"; do

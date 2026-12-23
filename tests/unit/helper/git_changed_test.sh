@@ -172,7 +172,13 @@ function test_git_changed_ref_falls_back_to_head_without_an_origin() {
   assert_same "HEAD" "$(cd "$repo" && export BASHUNIT_CHANGED_REF='' && bashunit::helper::git_changed_ref)"
 }
 
+# The helper calls the real git, so its way to the programs has to allow the double.
+function allow_doubles() {
+  function bashunit::dependencies::run() { "$@"; }
+}
+
 function test_get_latest_tag() {
+  allow_doubles
   bashunit::mock git <<EOF
 fc9aac40eb8e5ad4483f08d79eb678a3650dcf78        refs/tags/0.1.0
 a17e6816669ec8d0f18ed8c6d5564df9fc699bf9        refs/tags/0.10.0
@@ -185,6 +191,7 @@ EOF
 }
 
 function test_get_latest_tag_ignores_floating_major_tags() {
+  allow_doubles
   bashunit::mock git <<EOF
 fc9aac40eb8e5ad4483f08d79eb678a3650dcf78        refs/tags/0.38.0
 3977be123b0b73cfdf4b4eff46b909f37aa83b3c        refs/tags/0.39.0

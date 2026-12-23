@@ -149,7 +149,7 @@ function _assert_timeout_teardown_survives_late_term() {
   events="$dir/events"
   marker="$dir/marker"
   cat >"$fixture" <<'TEST'
-function kill() {
+function bashunit::runner::signal() {
   if [ "$1" = -TERM ]; then
     case "${2:-}" in
     -*)
@@ -167,7 +167,7 @@ function kill() {
       ;;
     esac
   fi
-  builtin kill "$@"
+  builtin kill "$@" 2>/dev/null
 }
 function tear_down() {
   printf 'started\n' >>"$TIMEOUT_EVENTS"
@@ -218,11 +218,11 @@ function test_timeout_still_stops_a_hanging_teardown_after_the_grace() {
   fixture="$dir/hanging_test.sh"
   marker="$dir/marker"
   cat >"$fixture" <<'TEST'
-function kill() {
+function bashunit::runner::signal() {
   if [ "$1" = -KILL ]; then
     : >"$TIMEOUT_MARKER.killed"
   fi
-  builtin kill "$@"
+  builtin kill "$@" 2>/dev/null
 }
 function tear_down() {
   : >"$TIMEOUT_MARKER.started"

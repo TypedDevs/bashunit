@@ -26,7 +26,8 @@ function bashunit::reports::__xml_escape_to_slot() {
     ;;
   esac
   # Bash 3 takes minutes to replace something in a long text.
-  _BASHUNIT_REPORTS_XML_ESCAPE_OUT=$(printf '%s\n' "$text" | env LC_ALL=C awk -v BINMODE=3 '{
+  _BASHUNIT_REPORTS_XML_ESCAPE_OUT=$(printf '%s\n' "$text" |
+    bashunit::dependencies::run env LC_ALL=C awk -v BINMODE=3 '{
     gsub(/\033\[[0-9;]*[A-Za-z]/, "")
     gsub(/[\001-\010\013\014\016-\037]/, "")
     gsub(/&/, "\\&amp;")
@@ -179,7 +180,7 @@ function bashunit::reports::__print_junit_case() {
 ##
 function bashunit::reports::print_junit_xml() {
   local timestamp
-  timestamp=$(exec date '+%Y-%m-%dT%H:%M:%S')
+  timestamp=$(bashunit::dependencies::run date '+%Y-%m-%dT%H:%M:%S')
 
   # The tests of a file are a suite, in the order of the first test of each file. In a
   # parallel run they are mixed, so a suite knows its first and last row, and each row the

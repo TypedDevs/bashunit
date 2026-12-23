@@ -15,8 +15,7 @@ function bashunit::runner::parse_result_parallel() {
   local execution_result=$1
   bashunit::runner::parallel_suite_dir_to_slot
   local test_suite_dir=$_BASHUNIT_RUNNER_SUITE_DIR_OUT
-  # With exec, a double of mkdir in the test file is not used.
-  [ -d "$test_suite_dir" ] || (exec mkdir -p "$test_suite_dir")
+  [ -d "$test_suite_dir" ] || bashunit::dependencies::run mkdir -p "$test_suite_dir"
 
   local unique_test_result_file="${test_suite_dir}/${_BASHUNIT_RUNNER_RESULT_ORDINAL}.result"
 
@@ -52,7 +51,7 @@ function bashunit::runner::publish_file_hook_failure() {
 
   bashunit::runner::parallel_suite_dir_to_slot
   local test_suite_dir=$_BASHUNIT_RUNNER_SUITE_DIR_OUT
-  [ -d "$test_suite_dir" ] || (exec mkdir -p "$test_suite_dir")
+  [ -d "$test_suite_dir" ] || bashunit::dependencies::run mkdir -p "$test_suite_dir"
 
   # Hand-built rather than exported: export_subshell_context would carry the
   # assertion totals this file's own tests already published, and the aggregator
