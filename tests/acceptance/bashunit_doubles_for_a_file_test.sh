@@ -323,3 +323,24 @@ function bench_a() { whoami; }'
   assert_file_exists "$DIR/log"
   assert_file_not_contains "$DIR/log" "whoami of a"
 }
+
+# For example a Mac with the date of GNU, or a newer jq.
+# @data_provider provide_files_that_set_path
+function test_a_path_for_the_whole_run_is_also_for_the_assertions() {
+  mkdir "$DIR/bin"
+  printf '#!/bin/sh\necho 1704153600\n' >"$DIR/bin/date"
+  chmod +x "$DIR/bin/date"
+  _write "$1" "PATH=\"$DIR/bin:\$PATH\""
+  _write a_test.sh 'function test_a() { assert_date_equals "the special day" 1704153600; }'
+  local bin=$PWD/bashunit output
+
+  output="$(cd "$DIR" && HOME=$DIR "$bin" --no-color "$2" a_test.sh 2>&1)" || true
+
+  assert_contains "1 passed, 1 total" "$output"
+}
+
+function provide_files_that_set_path() {
+  bashunit::data_set bootstrap.sh --boot=bootstrap.sh
+  bashunit::data_set .env --no-parallel
+  bashunit::data_set .bash_profile --login
+}

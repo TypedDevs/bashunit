@@ -122,3 +122,17 @@ function test_the_target_of_a_link_is_read_with_a_double_of_readlink() {
 
   assert_symlink_to "$DIR/a" "$DIR/link"
 }
+
+function test_files_that_cannot_be_compared_are_not_different() {
+  big="$(printf '%02000000d' 0)"
+  export big
+
+  assert_assertion_fails assert_files_not_equals "$DIR/a" "$DIR/same"
+}
+
+function test_assertions_work_with_a_read_only_path() {
+  readonly PATH
+
+  assert_assertion_fails assert_files_not_equals "$DIR/a" "$DIR/same"
+  assert_assertion_passes assert_date_equals 2024-01-02 2024-01-02
+}

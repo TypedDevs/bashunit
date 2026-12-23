@@ -117,6 +117,7 @@ function bashunit::runner::load_test_files() {
   local bootstrap_err_trap=""
   case "$-" in *E*) bootstrap_err_trap=$(trap -p ERR) ;; esac
   bashunit::doubles::remember_bootstrap
+  bashunit::dependencies::remember_path
 
   local test_file source_err_file source_status
   for test_file in "${files[@]+"${files[@]}"}"; do

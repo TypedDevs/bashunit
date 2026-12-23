@@ -452,6 +452,7 @@ function bashunit::runner::execute_test_body() {
 
   if bashunit::env::is_login_shell_enabled; then
     bashunit::runner::source_login_shell_profiles
+    bashunit::dependencies::remember_path
   fi
 
   # Enable coverage tracking early to include set_up/tear_down hooks

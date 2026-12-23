@@ -7,6 +7,7 @@ function bashunit::runner::load_bench_files() {
   local -a files
   files=("$@")
   bashunit::doubles::remember_bootstrap
+  bashunit::dependencies::remember_path
 
   local bench_file
   for bench_file in "${files[@]+"${files[@]}"}"; do

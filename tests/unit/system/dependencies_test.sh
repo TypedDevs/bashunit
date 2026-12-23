@@ -69,3 +69,30 @@ function test_run_changes_no_path_outside() {
 
   assert_same "$before" "$PATH"
 }
+
+function test_run_works_with_a_read_only_path() {
+  _write_program a_program real
+  local PATH="$DIR:$PATH"
+
+  assert_same real "$(readonly PATH && bashunit::dependencies::run a_program 2>&1)"
+  assert_same real "$(set -e && readonly PATH && bashunit::dependencies::run a_program 2>&1)"
+}
+
+function test_run_says_that_a_program_is_missing() {
+  local output status=0
+  output="$(set -e && bashunit::dependencies::run no_such_program 2>&1)" || status=$?
+
+  assert_same 127 "$status"
+  assert_contains ": no_such_program: command not found" "$output"
+}
+
+function test_has_keeps_the_places_of_programs_that_a_test_sets() {
+  _write_program a_program "from hash"
+  hash -p "$DIR/a_program" another_name
+
+  assert_successful_code "$(bashunit::dependencies::has cat)"
+  bashunit::dependencies::has cat
+  bashunit::dependencies::has no_such_program || true
+
+  assert_same "from hash" "$(another_name)"
+}

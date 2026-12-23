@@ -277,10 +277,11 @@ function assert_files_not_equals() {
     fi
   done
 
-  local diff_status=0
-  bashunit::dependencies::run diff -q -- "$expected" "$actual" >/dev/null 2>&1 || diff_status=$?
+  local diff_status=0 answer
+  answer=$(bashunit::dependencies::run diff -q -- "$expected" "$actual" 2>/dev/null) || diff_status=$?
 
-  if [ "$diff_status" -ne 1 ]; then
+  # The status alone can be the one of a program that did not start.
+  if [ "$diff_status" -ne 1 ] || [ -z "$answer" ]; then
     local reason="to have other content than"
     if [ "$diff_status" -ne 0 ]; then
       reason="to be readable, like"
