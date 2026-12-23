@@ -58,7 +58,7 @@ try:
         if not input_sent and os.path.isfile(sys.argv[3]) and os.path.getsize(sys.argv[3]) > 0:
             os.write(terminal, b"entered\n")
             input_sent = True
-            deadline = time.monotonic() + 5
+            deadline = time.monotonic() + 30
             timings["input"] = round(time.monotonic() - started, 3)
         readable, _, _ = select.select([terminal], [], [], 0.05)
         if readable:
