@@ -349,6 +349,7 @@ function bashunit::env::fail_ended_run() {
   fi
   # A teardown after a signal ends here, before the handler has stopped the rest.
   if [ -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ]; then
+    bashunit::runner::stop_test_processes tree "$(jobs -pr)"
     pkill -P $$
   fi
   if bashunit::parallel::is_enabled; then

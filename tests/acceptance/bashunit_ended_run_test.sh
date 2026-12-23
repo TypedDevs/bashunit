@@ -358,6 +358,26 @@ function test_an_interrupted_run_stops_a_server_when_the_teardown_exits() {
 }
 
 # @data_provider provide_modes
+function test_an_interrupted_run_stops_what_ignores_its_signal_when_the_teardown_exits() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  {
+    printf 'function %s() {\n' set_up_before_script
+    printf "  bash -c 'trap \"\" TERM; echo \$\$ >\"%s\"; while :; do sleep 0.1; done' &\n" "$DIR/pids"
+    printf '  while [ ! -s "%s" ]; do sleep 0.05; done\n}\n' "$DIR/pids"
+    printf 'function %s() { exit 1; }\n' tear_down_after_script
+    printf 'function %s() { : >"%s/started"; sleep 30; }\n' test_with_a_stubborn_server "$DIR"
+  } >"$DIR/a_test.sh"
+
+  _interrupt "$1" --skip-env-file --no-color "$DIR/a_test.sh"
+
+  assert_same 1 "$STATUS"
+  assert_empty "$(_servers_left)"
+  kill -KILL "$(cat "$DIR/pids")" 2>/dev/null || true
+}
+
+# @data_provider provide_modes
 function test_a_signal_during_the_file_teardown_lets_it_finish_once() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "Unix process signals" && return

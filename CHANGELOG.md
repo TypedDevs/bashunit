@@ -29,6 +29,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - With `--test-timeout`, a double of `sleep`, `rm`, `cat` or `kill` in `set_up_before_script` no longer fails all tests of the file (#1596)
 - With `--sandbox`, the JSON assertions and those of folders work without `--sandbox-allow jq,ls` (#1596)
 - A run deletes all its temporary files. Those of a bootstrap file, of `tear_down_after_script` and of a listing stayed, and after Ctrl-C those of coverage, `assert_exec` and `--test-timeout` (#1597)
+- After Ctrl-C, a server that ignores the signal is stopped also when `tear_down_after_script` calls `exit` (#1597)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 
