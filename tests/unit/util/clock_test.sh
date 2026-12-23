@@ -34,7 +34,7 @@ function mock_date_seconds() {
 
 function test_the_clock_does_not_use_a_double_of_a_program() {
   local name path
-  for name in date perl; do
+  for name in date awk; do
     path=$(
       # shellcheck source=/dev/null
       source src/util/clock.sh
