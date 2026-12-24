@@ -158,7 +158,7 @@ function test_a_signal_before_a_worker_starts_leaves_the_file_teardown_to_the_ma
   assert_same a_test.sh "$_BASHUNIT_FILE_TEARDOWN_PENDING"
 }
 
-# Bash 3 also runs the handler in a subshell that starts at the moment of the signal.
+# Bash 3.2 also runs the handler in a subshell that starts at the moment of the signal.
 # @data_provider provide_signal_handlers
 function test_a_signal_handler_does_nothing_in_a_subshell() {
   local setter=$1 handler=$2 output
@@ -177,4 +177,16 @@ function test_a_signal_handler_does_nothing_in_a_subshell() {
 function provide_signal_handlers() {
   bashunit::data_set bashunit::main::trap_signals bashunit::main::cleanup
   bashunit::data_set bashunit::runner::set_file_worker_traps bashunit::runner::cleanup_worker_on_signal
+}
+
+function test_stopping_processes_after_the_end_of_a_run_does_not_miss_the_scratch_directory() {
+  local _BASHUNIT_RUN_OUTPUT_DIR output
+  _BASHUNIT_RUN_OUTPUT_DIR="$(bashunit::temp_dir)/deleted"
+  sleep 5 &
+  local pid=$!
+
+  output=$(bashunit::runner::stop_test_processes tree "$pid" 2>&1)
+
+  assert_empty "$output"
+  assert_directory_not_exists "$_BASHUNIT_RUN_OUTPUT_DIR"
 }

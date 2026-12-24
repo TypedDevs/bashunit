@@ -570,7 +570,7 @@ function bashunit::runner::set_file_worker_traps() {
   trap 'bashunit::env::on_own_exit bashunit::runner::fail_ended_file_hook' EXIT
 }
 
-# Bash 3 copies a signal that has just come into the subshell that it starts, and runs the
+# Bash 3.2 copies a signal that has just come into the subshell that it starts, and runs the
 # handler there, too. The shell that set the handler does the work, so the copy does nothing.
 # Arguments: $1 - BASH_SUBSHELL of the shell that set the handler
 function bashunit::runner::is_signal_of_parent() {
