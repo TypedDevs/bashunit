@@ -67,8 +67,16 @@ function assert_json_contains() {
   local expected="$2"
   local json="$3"
 
-  local result
-  if ! result=$(builtin printf '%s' "$json" | bashunit::dependencies::run jq -e -r "$key" 2>/dev/null); then
+  local result found=true
+  result=$(builtin printf '%s' "$json" | bashunit::dependencies::run jq -e -r "$key" 2>/dev/null) || found=false
+  # Git Bash can lose the status. A text has quotes without -r, the values have none.
+  case "$result" in null | false | "")
+    if [ "$(builtin printf '%s' "$json" | bashunit::dependencies::run jq "$key" 2>/dev/null)" = "$result" ]; then
+      found=false
+    fi
+    ;;
+  esac
+  if [ "$found" = false ]; then
     bashunit::assert::fail_with "" "${json}" "to have key" "${key}"
     return
   fi

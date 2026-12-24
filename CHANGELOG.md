@@ -16,6 +16,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ### Changed
 
+- A failure of `assert_equals` shows the lines of a short text, as it did for a long one. They were joined to one (#1600)
 - Reports of a parallel run list the tests in the order of the files, as in a sequential run. The HTML report has one table per file again (#1594)
 
 ### Performance
@@ -39,6 +40,8 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - `assert_json_contains` finds a string with the text `null` (#1598)
 - On macOS, the lists of failed and skipped tests no longer end at a byte that is no character, such as one of Latin-1 (#1598)
 - The `Rerun:` line keeps letters such as `ß` in the name of a test on Bash 3.2 (#1598)
+- `assert_exec` fails when there is no file for the output, for example on a full disk. The command did not run, and `--exit 1` passed (#1600)
+- `assert_json_contains` does not depend on the exit status of `jq` alone, which Git Bash can lose (#1600)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 

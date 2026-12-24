@@ -50,3 +50,12 @@ function test_a_snapshot_with_a_placeholder_can_have_a_byte_that_is_no_character
   assert_assertion_passes assert_match_snapshot $'caf\351 today end' "$file"
   assert_assertion_fails assert_match_snapshot $'caf\350 today end' "$file"
 }
+
+function test_a_failure_of_assert_equals_shows_the_lines() {
+  export BASHUNIT_SIMPLE_OUTPUT=false
+  local output
+  output=$(assert_equals $'\none\n\ttwo' $'one\n\033[31mthree\033[0m\n')
+
+  assert_contains "one…" "$output"
+  assert_not_contains "onet" "$output"
+}

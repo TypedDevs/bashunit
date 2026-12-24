@@ -114,6 +114,21 @@ function bashunit::str::strip_ansi_to_slot() {
     bashunit::str::edit_bytes $'s/\x1b\\[[0-9;]*[mK]//g; s/[[:cntrl:]]//g')
 }
 
+# The same, but a short text keeps its lines as well, for people to read. Newlines at both
+# ends are cut.
+function bashunit::str::strip_ansi_lines_to_slot() {
+  local rest=$1 lines=""
+  while [ "${#rest}" -le 1024 ]; do
+    case "$rest" in *$'\n'*) ;; *) break ;; esac
+    bashunit::str::strip_ansi_to_slot "${rest%%$'\n'*}"
+    [ -z "$lines$_BASHUNIT_STR_STRIPPED_OUT" ] || lines="$lines$_BASHUNIT_STR_STRIPPED_OUT"$'\n'
+    rest=${rest#*$'\n'}
+  done
+  bashunit::str::strip_ansi_to_slot "$rest"
+  bashunit::str::trim_newlines_to_slot "$lines$_BASHUNIT_STR_STRIPPED_OUT"
+  _BASHUNIT_STR_STRIPPED_OUT=$_BASHUNIT_STR_TRIMMED_OUT
+}
+
 # Runs sed for a text of the user. In the C locale: in another one, the sed of macOS stops at
 # a byte that is no character, and two texts that differ are both empty.
 # Arguments: $1 - the commands
