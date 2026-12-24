@@ -209,7 +209,7 @@ function test_b_behind_a_skip() { assert_same 1 1; }' "$mode"
 
 # @data_provider provide_run_modes
 function test_the_doubles_of_a_bootstrap_file_are_the_same_in_each_file() {
-  _write bootstrap.sh 'bashunit::mock whoami <<<"nobody \$HOME"
+  _write bootstrap.sh 'bashunit::mock whoami <<<"~"
 bashunit::mock id echo "no id"
 bashunit::spy basename "echo no name"'
   _write a_test.sh 'function set_up_before_script() {
@@ -222,7 +222,7 @@ function test_a_replaces_doubles() {
   assert_not_same "no id" "$(id)"
 }'
   _write b_test.sh 'function test_b() {
-  assert_same "nobody \$HOME, no id, no name" "$(whoami), $(id), $(basename)"
+  assert_same "~, no id, no name" "$(whoami), $(id), $(basename)"
   assert_have_been_called basename
 }
 function test_b_can_remove_them() {

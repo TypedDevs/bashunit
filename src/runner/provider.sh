@@ -129,18 +129,15 @@ function bashunit::runner::parse_data_provider_args() {
   if [ "$in_quotes" = true ] || [ "$ansi_quoted" = true ]; then
     return 2
   fi
-  args[args_count]="$current_arg"
-  args_count=$((args_count + 1))
-  # Remove all trailing empty strings
-  while [ "$args_count" -gt 0 ]; do
-    local last_idx=$((args_count - 1))
-    if [ -z "${args[$last_idx]}" ]; then
-      unset 'args[$last_idx]'
-      args_count=$((args_count - 1))
-    else
-      break
-    fi
-  done
+  if [ -n "$current_arg" ] || [ "$had_quotes" = true ]; then
+    args[args_count]="$current_arg"
+    args_count=$((args_count + 1))
+  fi
+  # As above, only the empty text that data_set writes at the end is no value.
+  if [ "$args_count" -gt 0 ] && [ -z "${args[args_count - 1]}" ]; then
+    args_count=$((args_count - 1))
+    unset 'args[args_count]'
+  fi
   local arg
   for arg in ${args+"${args[@]}"}; do
     bashunit::runner::print_provider_value "$arg" "$output_format"

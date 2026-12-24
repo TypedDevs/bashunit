@@ -322,6 +322,15 @@ function assert_same() {
   bashunit::state::add_assertions_passed
 }
 
+# Compares two texts of strip_ansi_to_slot. A long one still has its newlines, for the
+# message, but they do not count.
+function bashunit::assert::_is_equal_text() {
+  [ "$1" != "$2" ] || return 0
+  case "$1$2" in *$'\n'*) ;; *) return 1 ;; esac
+  [ "$(builtin printf '%s' "$1" | bashunit::dependencies::run env LC_ALL=C tr -d '\n')" = \
+    "$(builtin printf '%s' "$2" | bashunit::dependencies::run env LC_ALL=C tr -d '\n')" ]
+}
+
 function assert_equals() {
   bashunit::assert::should_skip && return 0
   if [ "$#" -lt 2 ]; then
@@ -338,7 +347,7 @@ function assert_equals() {
   bashunit::str::strip_ansi_to_slot "$expected"
   local expected_cleaned=$_BASHUNIT_STR_STRIPPED_OUT
 
-  if [ "$expected_cleaned" != "$actual_cleaned" ]; then
+  if ! bashunit::assert::_is_equal_text "$expected_cleaned" "$actual_cleaned"; then
     bashunit::assert::fail_with "${label_override:-}" "${expected_cleaned}" "but got " "${actual_cleaned}"
     return
   fi
@@ -362,7 +371,7 @@ function assert_not_equals() {
   bashunit::str::strip_ansi_to_slot "$expected"
   local expected_cleaned=$_BASHUNIT_STR_STRIPPED_OUT
 
-  if [ "$expected_cleaned" = "$actual_cleaned" ]; then
+  if bashunit::assert::_is_equal_text "$expected_cleaned" "$actual_cleaned"; then
     bashunit::assert::fail_with "${label_override:-}" "${expected_cleaned}" "to not be" "${actual_cleaned}"
     return
   fi
@@ -1330,7 +1339,7 @@ function bashunit::assert::_validate_range_args() {
 
 ##
 # Asserts the actual value is within +/- delta of the expected value:
-# |actual - expected| <= delta. Supports floats via bashunit::math::calculate.
+# |actual - expected| <= delta, also for decimals.
 # Arguments: $1 - expected, $2 - actual, $3 - delta
 ##
 function assert_within_delta() {
@@ -1352,61 +1361,7 @@ function assert_within_delta() {
     return
   fi
 
-  # A leading `+` is valid to _is_numeric but not to bc, which returns an empty
-  # string for `+5 - 5` and made the comparison below fail. Stripped once here so
-  # both the fixed-point path and the bc/awk fallback see a plain number.
-  expected=${expected#+}
-  actual=${actual#+}
-  delta=${delta#+}
-
-  # Scaling to integers avoids two bc/awk process chains per assertion.
-  # bc cannot parse the leading + accepted by _is_numeric.
-  local scale expected_places actual_places delta_places
-  bashunit::math::decimals_to_slot "$expected"
-  expected_places=$_BASHUNIT_MATH_DECIMALS_OUT
-  bashunit::math::decimals_to_slot "$actual"
-  actual_places=$_BASHUNIT_MATH_DECIMALS_OUT
-  bashunit::math::decimals_to_slot "$delta"
-  delta_places=$_BASHUNIT_MATH_DECIMALS_OUT
-  scale=$expected_places
-  if [ "$actual_places" -gt "$scale" ]; then
-    scale=$actual_places
-  fi
-  if [ "$delta_places" -gt "$scale" ]; then
-    scale=$delta_places
-  fi
-
-  local padded_expected padded_actual padded_delta
-  bashunit::math::pad_to_slot "$expected" "$scale"
-  padded_expected=$_BASHUNIT_MATH_PADDED_OUT
-  bashunit::math::pad_to_slot "$actual" "$scale"
-  padded_actual=$_BASHUNIT_MATH_PADDED_OUT
-  bashunit::math::pad_to_slot "$delta" "$scale"
-  padded_delta=$_BASHUNIT_MATH_PADDED_OUT
-
-  if bashunit::math::scale_pair_to_slots "$padded_expected" "$padded_actual"; then
-    local scaled_diff=$((_BASHUNIT_MATH_SCALED_L_OUT - _BASHUNIT_MATH_SCALED_R_OUT))
-    if [ "$scaled_diff" -lt 0 ]; then
-      scaled_diff=$((-scaled_diff))
-    fi
-    if bashunit::math::scale_pair_to_slots "$padded_delta" "$padded_expected"; then
-      if [ "$scaled_diff" -gt "$_BASHUNIT_MATH_SCALED_L_OUT" ]; then
-        bashunit::assert::fail_with "" "${actual}" "to be within ${delta} of" "${expected}"
-        return
-      fi
-
-      bashunit::state::add_assertions_passed
-      return
-    fi
-  fi
-
-  local diff
-  diff="$(bashunit::math::calculate "$expected - $actual")"
-  case "$diff" in
-  -*) diff="${diff#-}" ;;
-  esac
-
-  if [ "$(bashunit::math::calculate "$diff <= $delta")" != "1" ]; then
+  if ! bashunit::math::is_within "$expected" "$actual" "$delta"; then
     bashunit::assert::fail_with "" "${actual}" "to be within ${delta} of" "${expected}"
     return
   fi
@@ -1522,28 +1477,19 @@ function bashunit::format_to_regex() {
 }
 
 # Whether a text matches a format as a whole. grep compares line by line, so the line ends
-# of a text with several lines become another character.
+# of a text with several lines become another character. In the C locale, because in another
+# one a byte that is no character matches nothing, and the placeholders are all ASCII.
 # Arguments: $1 - the format, $2 - the text
 function bashunit::assert::_matches_format() {
-  local regex
+  local regex count text=$2
   regex="$(bashunit::format_to_regex "$1")"
   regex=${regex//$'\n'/$'\v'}
-  if bashunit::assert::_is_line_like "$regex" "$2"; then
-    return 0
-  fi
-  bashunit::assert::_replace_other_bytes "$2" &&
-    bashunit::assert::_is_line_like "$regex" "$_BASHUNIT_REPORTS_VALID_TEXT_OUT"
-}
-
-function bashunit::assert::_is_line_like() {
-  local count
-  case "$2" in
-  *$'\n'*)
-    count=$({ builtin printf '%s' "$2" | bashunit::dependencies::run tr '\n' '\v' && echo; } |
-      "$GREP" -cE -e "$1") || true
+  case "$text" in *$'\n'*)
+    text=$(builtin printf '%s' "$text" | bashunit::dependencies::run env LC_ALL=C tr '\n' '\v')
     ;;
-  *) count=$(builtin printf '%s\n' "$2" | "$GREP" -cE -e "$1") || true ;;
   esac
+  count=$(builtin printf '%s\n' "$text" |
+    bashunit::dependencies::run env LC_ALL=C "$GREP" -cE -e "$regex") || true
   [ "${count:-0}" -gt 0 ]
 }
 

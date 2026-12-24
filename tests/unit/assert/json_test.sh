@@ -37,6 +37,12 @@ function test_successful_assert_json_contains_numeric() {
   assert_empty "$(assert_json_contains ".count" "42" '{"count":42}')"
 }
 
+function test_successful_assert_json_contains_the_text_null() {
+  if [ "$_JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
+  assert_assertion_passes assert_json_contains ".name" "null" '{"name":"null"}'
+  assert_assertion_fails assert_json_contains ".name" "null" '{"name":null}'
+}
+
 function test_unsuccessful_assert_json_contains_wrong_value() {
   if [ "$_JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
   local json='{"name":"bashunit"}'

@@ -10,7 +10,8 @@ function bashunit::reports::__json_escape_to_slot() {
   case "$text" in
   *[[:cntrl:]]*)
     [ "${2:-false}" = true ] ||
-      text=$(bashunit::reports::__strip_ansi "$text" | bashunit::dependencies::run tr -d '\000-\010\013\014\016-\037')
+      text=$(bashunit::reports::__strip_ansi "$text" |
+        bashunit::dependencies::run env LC_ALL=C tr -d '\000-\010\013\014\016-\037')
     ;;
   *)
     if [ "${#text}" -lt 500 ]; then

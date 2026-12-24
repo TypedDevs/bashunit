@@ -68,8 +68,7 @@ function assert_json_contains() {
   local json="$3"
 
   local result
-  if ! result=$(builtin printf '%s' "$json" | bashunit::dependencies::run jq -e -r "$key" 2>/dev/null) ||
-    [ "$result" = "null" ]; then
+  if ! result=$(builtin printf '%s' "$json" | bashunit::dependencies::run jq -e -r "$key" 2>/dev/null); then
     bashunit::assert::fail_with "" "${json}" "to have key" "${key}"
     return
   fi

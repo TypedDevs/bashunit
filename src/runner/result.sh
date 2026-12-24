@@ -154,7 +154,10 @@ function bashunit::runner::write_failure_result_output() {
   [ -z "$failed_assertions" ] || failure_block="$failure_block"$'\n'"$failed_assertions"
   if [ -n "$rerun_function" ]; then
     bashunit::helper::test_id_to_slot "$test_file" "$rerun_function"
-    printf '%s\n    Rerun: %q test --id %q\n' "$failure_block" "$_BASHUNIT_COMMAND" "$_BASHUNIT_HELPER_TEST_ID_OUT"
+    bashunit::str::word_to_slot "$_BASHUNIT_COMMAND"
+    local command=$_BASHUNIT_STR_WORD_OUT
+    bashunit::str::word_to_slot "$_BASHUNIT_HELPER_TEST_ID_OUT"
+    printf '%s\n    Rerun: %s test --id %s\n' "$failure_block" "$command" "$_BASHUNIT_STR_WORD_OUT"
   else
     printf '%s\n' "$failure_block"
   fi >>"$FAILURES_OUTPUT_PATH"

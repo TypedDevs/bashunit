@@ -17,7 +17,7 @@ function bashunit::console_results::print_failing_tests_and_reset() {
       echo -e "${_BASHUNIT_COLOR_BOLD}There were $total_failed failures:${_BASHUNIT_COLOR_DEFAULT}\n"
     fi
 
-    bashunit::dependencies::run sed -e '${/^$/d;}' -e 's/^/|/' "$FAILURES_OUTPUT_PATH"
+    bashunit::str::edit_bytes $'${/^$/d;}\ns/^/|/' <"$FAILURES_OUTPUT_PATH"
     bashunit::dependencies::run rm "$FAILURES_OUTPUT_PATH"
 
     echo ""
@@ -45,7 +45,7 @@ function bashunit::console_results::print_profile_and_reset() {
   while IFS=$'\t' read -r duration name file; do
     formatted=$(bashunit::console_results::format_duration "$duration")
     printf "  %s\t%s (%s)\n" "$formatted" "$name" "$file"
-  done < <(bashunit::dependencies::run sort -t"$(printf '\t')" -k1 -rn "$PROFILE_OUTPUT_PATH" |
+  done < <(bashunit::dependencies::run env LC_ALL=C sort -t $'\t' -k1 -rn "$PROFILE_OUTPUT_PATH" |
     bashunit::dependencies::run head -n "$count")
 
   echo ""
@@ -78,8 +78,7 @@ function bashunit::console_results::flush_deferred_block() {
     echo -e "${_BASHUNIT_COLOR_BOLD}There were ${total} ${plural}:${_BASHUNIT_COLOR_DEFAULT}\n"
   fi
 
-  bashunit::dependencies::run tr -d '\r' <"$output_path" |
-    bashunit::dependencies::run sed -e '/^[[:space:]]*$/d' -e 's/^/|/'
+  bashunit::str::edit_bytes $'s/\r//g\n/^[[:space:]]*$/d\ns/^/|/' <"$output_path"
   bashunit::dependencies::run rm "$output_path"
 
   echo ""

@@ -400,3 +400,23 @@ function test_comparisons_keep_large_integer_precision_without_bc() {
   assert_empty "$(assert_greater_than -9007199254740992001 -9007199254740992000 2>&1)"
   assert_empty "$(assert_less_than -9007199254740992000 -9007199254740992001 2>&1)"
 }
+
+# @data_provider provide_long_numbers_with_a_delta
+function test_assert_within_delta_knows_all_digits_of_a_long_number() {
+  bashunit::mock bashunit::dependencies::has_bc false
+
+  assert_assertion_passes assert_within_delta "$1" "$2" "$3"
+  assert_assertion_passes assert_within_delta "$2" "$1" "$3"
+  assert_assertion_fails assert_within_delta "$1" "$2" "$4"
+  assert_assertion_fails assert_within_delta "$2" "$1" "$4"
+}
+
+function provide_long_numbers_with_a_delta() {
+  bashunit::data_set 1720705883457000000 1720705883457000005 5 4
+  bashunit::data_set 1720705883457000000.5 1720705883457000001 0.5 0.4
+  bashunit::data_set -612800073666140948.000000001 -612800073666140949.000000001 1 0.9
+  bashunit::data_set 999999999999999999999 1000000000000000000000 1 0
+  bashunit::data_set 0001720705883457000000.25 +1720705883457000000.5 .25 0.2
+  bashunit::data_set -1720705883457000000.5 0.5 1720705883457000001 1720705883457000000.9
+  bashunit::data_set 999999999999999999999.5 1000000000000000000000 +0.5 -1
+}

@@ -19,11 +19,33 @@ function bashunit::date::_bsd_to_epoch() {
   bashunit::dependencies::run date -j -f "$format" "$input" +%s 2>/dev/null
 }
 
+# Returns 1 for a day that its month does not have, and for a time zone that nobody has. The
+# date of macOS and the one of BusyBox count on, so 2023-02-30 is March 2.
+# Arguments: $1 - a date, with an offset without a colon
+function bashunit::date::_is_real() {
+  case "$1" in
+  *[+-]0[0-9][0-5][0-9] | *[+-]1[0-4][0-5][0-9]) ;;
+  *:[0-9][0-9][+-][0-9][0-9][0-9][0-9]) return 1 ;;
+  esac
+  case "$1" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*) ;; *) return 0 ;; esac
+  local year=$((10#${1:0:4})) month=$((10#${1:5:2})) day=$((10#${1:8:2})) days=31
+  case "$month" in
+  4 | 6 | 9 | 11) days=30 ;;
+  2)
+    days=28
+    if [ $((year % 4)) -eq 0 ] && { [ $((year % 100)) -ne 0 ] || [ $((year % 400)) -eq 0 ]; }; then
+      days=29
+    fi
+    ;;
+  esac
+  [ "$day" -ge 1 ] && [ "$day" -le "$days" ]
+}
+
 function bashunit::date::to_epoch() {
   local input="$1"
 
-  # GNU date treats an empty input as now; date assertions must reject it.
-  if [ -z "$input" ]; then
+  # GNU date treats an empty or blank input as today; date assertions must reject it.
+  if [ -z "${input//[[:space:]]/}" ]; then
     echo "$input"
     return 1
   fi
@@ -40,6 +62,11 @@ function bashunit::date::to_epoch() {
   case "$input" in
   *[+-][0-9][0-9]:[0-9][0-9]) input="${input%:??}${input##*:}" ;;
   esac
+
+  if ! bashunit::date::_is_real "$input"; then
+    echo "$1"
+    return 1
+  fi
 
   # Handle Z (UTC) suffix explicitly: BusyBox needs TZ=UTC, BSD needs +0000
   case "$input" in

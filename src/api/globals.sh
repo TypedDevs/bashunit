@@ -109,25 +109,11 @@ function bashunit::print_line() {
 }
 
 function bashunit::data_set() {
-  local arg
-  local first=true
-
+  local arg separator=""
   for arg in "$@"; do
-    if [ "$first" = true ]; then
-      # Bash 3.0 compatible: printf '%q' "" produces nothing in Bash 3.0
-      if [ -z "$arg" ]; then
-        printf "''"
-      else
-        printf '%q' "$arg"
-      fi
-      first=false
-    else
-      if [ -z "$arg" ]; then
-        printf " ''"
-      else
-        printf ' %q' "$arg"
-      fi
-    fi
+    printf '%s' "$separator"
+    bashunit::str::print_quoted "$arg"
+    separator=" "
   done
   # Sentinel empty string at end
   printf " ''\n"

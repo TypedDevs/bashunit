@@ -174,8 +174,7 @@ function bashunit::math::scale_pair_to_slots() {
 # exits 2 ("integer expression expected") on a fractional value instead of
 # comparing it, which silently mis-reports the wrong side as failing (see
 # bashunit::benchmark::print_results, whose `@max_ms` annotation allows
-# decimals). Mirrors bashunit::math::calculate's bc > awk > integer fallback
-# chain.
+# decimals).
 # Arguments: $1 - left operand, $2 - right operand
 # Returns: 0 when $1 <= $2, 1 otherwise
 ##
@@ -183,33 +182,93 @@ function bashunit::math::is_le() {
   local left="$1"
   local right="$2"
 
-  # Fork-free for plain decimals, which is nearly all of them.
   if bashunit::math::scale_pair_to_slots "$left" "$right"; then
     [ "$_BASHUNIT_MATH_SCALED_L_OUT" -le "$_BASHUNIT_MATH_SCALED_R_OUT" ]
     return
   fi
 
-  # bc cannot parse a leading `+`: it answers with a parse error on stderr and an
-  # empty result, which reads as "greater than" here. The fixed-point path above
-  # handles the sign itself, so only the fallbacks need it stripped.
-  left=${left#+}
-  right=${right#+}
+  # More digits than the shell can count with, and awk has only 16. Two texts of
+  # digits with the same length are in the order of their numbers.
+  local left_sign=+ right_sign=+ places
+  case "$left" in -*) left_sign=- ;; esac
+  case "$right" in -*) right_sign=- ;; esac
+  bashunit::math::decimals_to_slot "$left"
+  places=$_BASHUNIT_MATH_DECIMALS_OUT
+  bashunit::math::decimals_to_slot "$right"
+  [ "$places" -ge "$_BASHUNIT_MATH_DECIMALS_OUT" ] || places=$_BASHUNIT_MATH_DECIMALS_OUT
+  bashunit::math::pad_to_slot "${left#[+-]}" "$places"
+  left=${_BASHUNIT_MATH_PADDED_OUT/./}
+  bashunit::math::pad_to_slot "${right#[+-]}" "$places"
+  right=${_BASHUNIT_MATH_PADDED_OUT/./}
+  while [ "${#left}" -lt "${#right}" ]; do left="0$left"; done
+  while [ "${#right}" -lt "${#left}" ]; do right="0$right"; done
 
-  if bashunit::dependencies::has_bc; then
-    [ "$(echo "$left <= $right" | bashunit::dependencies::run bc)" = "1" ]
+  case "$left$right" in *[1-9]*) ;; *) return 0 ;; esac
+  case "$left_sign$right_sign" in
+  -+) return 0 ;;
+  +-) return 1 ;;
+  --) [[ ! "$left" < "$right" ]] ;;
+  *) [[ ! "$left" > "$right" ]] ;;
+  esac
+}
+
+_BASHUNIT_MATH_SUM_OUT=""
+
+# Adds two numbers of digits only, of any length, in parts that fit into the shell.
+function bashunit::math::sum_to_slot() {
+  if [ "${#1}" -le 17 ] && [ "${#2}" -le 17 ]; then
+    _BASHUNIT_MATH_SUM_OUT=$((10#$1 + 10#$2))
     return
   fi
+  local left=$1 right=$2 sum="" carry=0 at
+  while [ "${#left}" -lt "${#right}" ]; do left="0$left"; done
+  while [ "${#right}" -lt "${#left}" ]; do right="0$right"; done
+  while [ "${#left}" -gt 0 ]; do
+    at=$((${#left} > 17 ? ${#left} - 17 : 0))
+    # The 1 in front keeps the zeros behind it.
+    carry=$((10#${left:at} + 10#${right:at} + carry + 100000000000000000))
+    sum=${carry#?}$sum
+    carry=$((${carry%?????????????????} - 1))
+    left=${left:0:at} right=${right:0:at}
+  done
+  _BASHUNIT_MATH_SUM_OUT=$carry$sum
+}
 
-  if bashunit::dependencies::has_awk; then
-    "$AWK" -v a="$left" -v b="$right" 'BEGIN { exit !(a <= b) }'
+##
+# Whether two decimals are not further apart than a third one, without a process and
+# exact for any number of digits.
+# Arguments: $1 and $2 - the decimals, $3 - how far they can be apart
+##
+function bashunit::math::is_within() {
+  local left=$1 right=$2 delta=$3 places=0 number
+  for number in "$left" "$right" "$delta"; do
+    bashunit::math::decimals_to_slot "$number"
+    [ "$_BASHUNIT_MATH_DECIMALS_OUT" -le "$places" ] || places=$_BASHUNIT_MATH_DECIMALS_OUT
+  done
+  # From here on, whole numbers of the smallest unit.
+  bashunit::math::pad_to_slot "${left#+}" "$places"
+  left=${_BASHUNIT_MATH_PADDED_OUT/./}
+  bashunit::math::pad_to_slot "${right#+}" "$places"
+  right=${_BASHUNIT_MATH_PADDED_OUT/./}
+  bashunit::math::pad_to_slot "${delta#+}" "$places"
+  delta=${_BASHUNIT_MATH_PADDED_OUT/./}
+
+  case "$delta" in
+  -*[1-9]*) return 1 ;;
+  -*) delta=0 ;;
+  esac
+  case "$left $right" in
+  -*" -"*) left=${left#-} right=${right#-} ;;
+  *-*)
+    bashunit::math::sum_to_slot "${left#-}" "${right#-}"
+    bashunit::math::is_le "$_BASHUNIT_MATH_SUM_OUT" "$delta"
     return
-  fi
-
-  # Downgrade to integer comparison by stripping decimals, matching
-  # bashunit::math::calculate's no-bc/no-awk fallback.
-  left=$(echo "$left" | bashunit::dependencies::run sed -E 's/([0-9]+)\.[0-9]+/\1/g')
-  right=$(echo "$right" | bashunit::dependencies::run sed -E 's/([0-9]+)\.[0-9]+/\1/g')
-  [ "$left" -le "$right" ]
+    ;;
+  esac
+  bashunit::math::sum_to_slot "$left" "$delta"
+  bashunit::math::is_le "$right" "$_BASHUNIT_MATH_SUM_OUT" || return 1
+  bashunit::math::sum_to_slot "$right" "$delta"
+  bashunit::math::is_le "$left" "$_BASHUNIT_MATH_SUM_OUT"
 }
 
 ##
