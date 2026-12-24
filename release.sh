@@ -983,7 +983,8 @@ function release::git_commit_and_tag() {
   fi
 
   git add "${RELEASE_FILES[@]}"
-  git commit -m "release: $new_version"
+  # A clean-up of git in the background can still run when update_latest_branch makes a worktree.
+  git -c maintenance.auto=false -c gc.auto=0 commit -m "release: $new_version"
   release::log_success "Created commit"
 
   local major_tag
@@ -1017,8 +1018,9 @@ function release::update_latest_branch() {
     release::log_warning "Skipping 'latest' branch update"
     echo ""
     echo "To update manually, run:"
-    echo -e "  ${BLUE}git fetch origin && git worktree add --detach ../latest origin/latest && cd ../latest \\"
-    echo -e "    && git rebase $new_version && git push origin HEAD:refs/heads/latest --force-with-lease${NC}"
+    echo -e "  ${BLUE}git fetch --no-auto-gc origin && git worktree add --detach ../latest origin/latest \\"
+    echo -e "    && cd ../latest && git rebase $new_version \\"
+    echo -e "    && git push origin HEAD:refs/heads/latest --force-with-lease${NC}"
     return
   fi
 
@@ -1026,8 +1028,10 @@ function release::update_latest_branch() {
   # In a worktree of its own, so the branches and files of this clone stay as they are.
   local folder
   folder="$(mktemp -d)/latest"
+  # Without the clean-up that fetch starts in the background: it deletes a worktree that is not
+  # complete yet.
   if ! {
-    git fetch origin latest &&
+    git fetch --no-auto-gc origin latest &&
       git worktree add --quiet --detach "$folder" origin/latest &&
       git -C "$folder" rebase "$new_version" &&
       git -C "$folder" push origin HEAD:refs/heads/latest --force-with-lease
