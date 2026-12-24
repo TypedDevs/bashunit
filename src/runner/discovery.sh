@@ -141,16 +141,16 @@ function bashunit::runner::load_test_files() {
       bashunit::env::enter_file_code loading "$test_file" "$source_err_file" files
       # shellcheck source=/dev/null
       source "$test_file" >"$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT" 2>"$source_err_file"
-    else
+    elif bashunit::env::is_machine_output_enabled; then
+      # The document of such a format is alone on stdout.
       bashunit::env::enter_file_code loading "$test_file" "$source_err_file" stderr
-      if bashunit::env::is_machine_output_enabled; then
-        # The document of such a format is alone on stdout.
-        # shellcheck source=/dev/null
-        source "$test_file" >&2 2>"$source_err_file"
-      else
-        # shellcheck source=/dev/null
-        source "$test_file" 2>"$source_err_file"
-      fi
+      # shellcheck source=/dev/null
+      source "$test_file" >&2 2>"$source_err_file"
+    else
+      bashunit::env::enter_file_code loading "$test_file" "$source_err_file" stdout
+      # For ">&2", Bash moves stdout to a descriptor that only its own subshells have.
+      # shellcheck source=/dev/null
+      { source "$test_file" 2>"$source_err_file" >&"$_BASHUNIT_ENV_FILE_CODE_STDOUT"; } >&2
     fi
     bashunit::runner::finish_loading_file $? "$source_err_file"
     source_status=$_BASHUNIT_RUNNER_SOURCE_STATUS_OUT

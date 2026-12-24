@@ -3,37 +3,55 @@
 # A subshell, such as the loop behind a pipe, loses its counters when it ends. So it leaves
 # each result in a file for the shell of the test.
 
-# Where the output of the running code goes: the file of a hook, or "test" in a test, which
-# keeps its output open as descriptor 5. While a test file loads, only its stderr goes to
-# the file.
+# Where the output of the running code goes: the file of a hook, "test" in a test, which
+# keeps its output open as descriptor 5, or "bootstrap".
 _BASHUNIT_STATE_OUTPUT=""
+# Where stdout goes when that is another place, as while a test file loads: a file, or a
+# descriptor as /dev/fd/10.
+_BASHUNIT_STATE_STDOUT=""
 
 # Whether what goes to a descriptor ends up in that output, and not in something that
 # captures it. Compares descriptors: on macOS, a path and a descriptor of the same file
 # are on different devices.
 # Arguments: $1 - the descriptor
 function bashunit::state::prints_to_output() {
-  case "$_BASHUNIT_STATE_OUTPUT" in
+  local output=$_BASHUNIT_STATE_OUTPUT
+  [ "$1" != 1 ] || output=${_BASHUNIT_STATE_STDOUT:-$output}
+  case "$output" in
   "") return 1 ;;
-  test) bashunit::state::_are_the_same "/dev/fd/$1" /dev/fd/5 ;;
-  *)
+  test) bashunit::env::test_fd "/dev/fd/$1" -ef /dev/fd/5 ;;
+  bootstrap)
+    [ "$1" = 1 ] || return 1
+    bashunit::state::_prints_where_the_bootstrap_does
+    ;;
+  /dev/fd/*)
     # On Windows, no two descriptors of a device are the same.
-    if [ "$_BASHUNIT_STATE_OUTPUT" = /dev/null ] && [ -c "/dev/fd/$1" ] && [ ! -t "$1" ]; then
+    if bashunit::check_os::is_windows && [ -c "/dev/fd/$1" ] && [ -c "$output" ]; then
       return 0
     fi
-    bashunit::state::_are_the_same "/dev/fd/$1" /dev/fd/6 6<"$_BASHUNIT_STATE_OUTPUT"
+    bashunit::env::test_fd "/dev/fd/$1" -ef "$output"
+    ;;
+  *)
+    # The same there.
+    if [ "$output" = /dev/null ] && [ -c "/dev/fd/$1" ] && [ ! -t "$1" ]; then
+      return 0
+    fi
+    bashunit::env::test_fd "/dev/fd/$1" -ef /dev/fd/6 6<"$output"
     ;;
   esac
 }
 
-# On macOS, a descriptor cannot be found now and then while another process looks for its
-# own, so a "no" only counts after several tries.
-function bashunit::state::_are_the_same() {
-  local _
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    [ "$1" -ef "$2" ] && return 0
-  done
-  return 1
+# Whether the stdout of this subshell is the one of the bootstrap file. The file can use each
+# descriptor and move its stdout, so there is no copy to compare with.
+function bashunit::state::_prints_where_the_bootstrap_does() {
+  if ! bashunit::check_os::is_windows && [ -e "/proc/$$/fd/1" ]; then
+    [ /dev/fd/1 -ef "/proc/$$/fd/1" ]
+    return
+  fi
+  # Bash captures through a pipe, and takes errexit away there. The file starts with it.
+  bashunit::env::test_fd -p /dev/fd/1 || return 0
+  case "$-" in *e*) ;; *) return 1 ;; esac
+  ! shopt -q inherit_errexit 2>/dev/null
 }
 
 # The file, and the depth of the shell that reads it.

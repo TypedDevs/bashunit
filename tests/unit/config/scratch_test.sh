@@ -295,3 +295,30 @@ function provide_tmpdirs() {
   bashunit::data_set "relative/tmp" "$PWD/relative/tmp"
   bashunit::data_set "C:/Temp" "C:/Temp"
 }
+
+# On macOS, each single try fails now and then while other processes look for theirs.
+function test_an_open_descriptor_is_found_while_other_processes_look_for_theirs() {
+  local worker i n wrong=0 stop
+  stop="$(bashunit::temp_dir)/stop"
+  for worker in 1 2 3 4; do
+    for ((n = 0; n < 100000; n++)); do
+      [ -e "/dev/fd/$worker" ] || [ ! -f "$stop" ] || break
+    done &
+  done
+
+  for ((i = 0; i < 2000; i++)); do
+    bashunit::env::test_fd /dev/fd/1 -ef /dev/fd/1 || wrong=$((wrong + 1))
+  done
+  : >"$stop"
+  wait
+
+  assert_same 0 "$wrong"
+}
+
+function test_a_closed_descriptor_is_not_found() {
+  local status=0
+
+  bashunit::env::test_fd -e /dev/fd/59 || status=$?
+
+  assert_same 1 "$status"
+}

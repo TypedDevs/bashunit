@@ -799,7 +799,7 @@ file and use `export -f function_name` to make them available in test subshells.
 This is the recommended pattern for sharing functions across tests.
 :::
 
-Similarly, you can use load an additional file via the [command line](/command-line#environment-bootstrap).
+Similarly, you can load an additional file via the [command line](/command-line#environment-bootstrap).
 
 ::: code-group
 ```bash [Example]
@@ -813,6 +813,8 @@ BASHUNIT_BOOTSTRAP="tests/globals.sh"
 BASHUNIT_BOOTSTRAP="tests/bootstrap.sh"
 ```
 :::
+
+When an assertion in a bootstrap file fails, the run ends with exit code 1 before the first test.
 
 ### Bootstrap arguments
 

@@ -121,7 +121,7 @@ function bashunit::main::cmd_test() {
   bashunit::main::require_full_run_for_snapshots
   bashunit::main::select_rerun_paths
   _BASHUNIT_TEST_ARGUMENT_ERRORS=false
-  bashunit::main::load_test_bootstrap
+  bashunit::main::load_bootstrap
   bashunit::main::dispatch_test_run
 }
 
@@ -150,9 +150,7 @@ function bashunit::main::parse_test_options() {
       fi
       # Export all variables from the env file so they're available in subshells
       # (e.g., process substitution used in load_test_files)
-      set -o allexport
-      bashunit::main::run_bootstrap "$boot_file" "$@"
-      set +o allexport
+      bashunit::main::run_bootstrap "$boot_file" allexport "$@"
       # The options are validated next, and the bootstrap may have set pipefail.
       bashunit::runner::_supports_reliable_pipefail || set +o pipefail
       _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
@@ -814,28 +812,38 @@ function bashunit::main::select_rerun_paths() {
   printf "%s%s%s\n" "${_BASHUNIT_COLOR_SKIPPED}" "$notice" "${_BASHUNIT_COLOR_DEFAULT}" >&"$notice_fd"
 }
 
-function bashunit::main::load_test_bootstrap() {
+function bashunit::main::load_bootstrap() {
   # The default bootstrap may be absent, but a present broken file must fail.
   if [ -f "${BASHUNIT_BOOTSTRAP:-}" ]; then
-    bashunit::main::run_bootstrap "$BASHUNIT_BOOTSTRAP"
+    bashunit::main::run_bootstrap "$BASHUNIT_BOOTSTRAP" ""
   fi
 }
 
-# Arguments: $1 - the bootstrap file, $@ - the options that are not read yet
+# Arguments: $1 - the bootstrap file, $2 - "allexport" to export what it sets, or empty,
+#            $@ - the options that are not read yet
 function bashunit::main::run_bootstrap() {
   # A source error under set -e or an explicit exit can prevent returning.
   # Leave a marker for the EXIT trap rather than adding a bash -n process to
   # every cold start.
-  _BASHUNIT_LOADING_BOOTSTRAP="$1"
-  shift
-  if bashunit::main::is_stdout_reserved "$@"; then
-    # shellcheck disable=SC1090,SC2086
-    source "$_BASHUNIT_LOADING_BOOTSTRAP" ${BASHUNIT_BOOTSTRAP_ARGS:-} >&2
+  bashunit::env::enter_bootstrap "$1"
+  # From here on only, or each command would get the variables of bashunit, too.
+  [ -z "$2" ] || set -o allexport
+  if bashunit::main::is_stdout_reserved "${@:3}"; then
+    # shellcheck disable=SC2086
+    bashunit::main::source_bootstrap ${BASHUNIT_BOOTSTRAP_ARGS:-} >&2
   else
-    # shellcheck disable=SC1090,SC2086
-    source "$_BASHUNIT_LOADING_BOOTSTRAP" ${BASHUNIT_BOOTSTRAP_ARGS:-}
+    # shellcheck disable=SC2086
+    bashunit::main::source_bootstrap ${BASHUNIT_BOOTSTRAP_ARGS:-}
   fi
-  _BASHUNIT_LOADING_BOOTSTRAP=""
+  [ -z "$2" ] || set +o allexport
+  bashunit::env::finish_bootstrap
+}
+
+# A function of its own: without arguments, `source` hands the file those of the function
+# that calls it, such as "--boot".
+function bashunit::main::source_bootstrap() {
+  # shellcheck disable=SC1090
+  source "$_BASHUNIT_LOADING_BOOTSTRAP"
 }
 
 # Whether stdout is for a document or a list, also when an option that is not read yet

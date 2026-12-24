@@ -8,7 +8,7 @@ bashunit::coverage::scan_line 271
 bashunit::coverage::should_track 106
 bashunit::helper::build_provider_map 238
 bashunit::helper::build_tags_map 103
-bashunit::main::cmd_bench 159
+bashunit::main::cmd_bench 144
 bashunit::main::validate_config_or_exit 166
 bashunit::reports::generate_report_html 176
 bashunit::runner::call_test_functions 155

@@ -164,3 +164,43 @@ function test_a_duplicate_test_function_agrees() {
 
   assert_same "$(verdict --no-parallel "$fixture")" "$(verdict --parallel "$fixture")"
 }
+
+# The text that a test captures was one letter with --simple, and empty with --output.
+# @data_provider provide_output_options
+function test_a_captured_assertion_has_its_text_in_each_output_mode() {
+  local fixture code=0
+  fixture="$(parity_fixture captured 'function set_up() { TEXT="$(assert_same ready asleep)"; }
+function test_captures() {
+  assert_contains "asleep" "$TEXT"
+  assert_contains "but got" "$(assert_same 1 2)"
+  assert_contains "but got" "$(echo | while read -r _; do assert_same 1 2; done)"
+  assert_contains "not here" "$(bashunit::skip "not here")"
+  assert_empty "$(assert_same 1 1)"
+}')"
+
+  run_bashunit "$@" "$fixture" >/dev/null 2>&1 || code=$?
+
+  assert_same 0 "$code"
+}
+
+function provide_output_options() {
+  bashunit::data_set --detailed
+  bashunit::data_set --simple
+  bashunit::data_set --simple --parallel
+  bashunit::data_set --simple --strict
+  bashunit::data_set --no-progress
+  bashunit::data_set --failures-only
+  bashunit::data_set --output json
+  bashunit::data_set --output junit
+  bashunit::data_set --output tap
+}
+
+# In a subshell that the test does not capture, a failure is still one character.
+function test_a_simple_run_prints_one_character_for_a_failure_in_a_subshell() {
+  local fixture output
+  fixture="$(parity_fixture in_a_subshell 'function test_in_a_subshell() { (assert_same 1 2); }')"
+
+  output="$(run_bashunit --no-parallel --simple --no-color "$fixture" 2>&1)" || true
+
+  assert_contains $'F\n\nThere was 1 failure' "$output"
+}

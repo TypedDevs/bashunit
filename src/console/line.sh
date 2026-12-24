@@ -30,6 +30,21 @@ function bashunit::console_results::print_line() {
 
   bashunit::state::add_test_output "$type" "$line"
 
+  if [ -n "$_BASHUNIT_STATE_OUTPUT" ]; then
+    # Who captures the text of an assertion looks at it, so it is the same in each mode.
+    if [ "$BASH_SUBSHELL" -gt "$_BASHUNIT_STATE_SUBSHELL_DEPTH" ] && ! bashunit::state::prints_to_output 1; then
+      bashunit::console_results::print_in_one_piece "$line"
+      return
+    fi
+    if [ -n "$_BASHUNIT_HOOK_DEPTH" ]; then
+      # What a hook of the file prints says why it failed. In a data provider, it would be data.
+      [ -z "$_BASHUNIT_ENV_FILE_CODE" ] || bashunit::console_results::print_in_one_piece "$line"
+      return
+    fi
+    # The error that the file cannot be loaded has the text.
+    case "$_BASHUNIT_ENV_FILE_CODE$_BASHUNIT_LOADING_BOOTSTRAP:$type" in ?*:fail*) return ;; esac
+  fi
+
   if bashunit::env::is_no_progress_enabled; then
     return
   fi

@@ -318,8 +318,10 @@ function test_failure_location_in_the_hooks_of_a_file_and_outside_of_functions()
   assert_contains "        but got  'off'
         at $dir/b.sh:7
     at $dir/b.sh:5" "$output"
-  assert_contains "    but got  'y'
-    at $dir/c.sh:3" "$output"
+  assert_contains "        but got  'y'
+        at $dir/c.sh:3
+    at $dir/c.sh" "$output"
   assert_contains "\"failure_location\": { \"file\": \"$dir/a.sh\", \"line\": 3 }" "$(cat "$dir/report.json")"
   assert_contains "\"failure_location\": { \"file\": \"$dir/b.sh\", \"line\": 7 }" "$(cat "$dir/report.json")"
+  assert_contains "\"failure_location\": { \"file\": \"$dir/c.sh\", \"line\": 3 }" "$(cat "$dir/report.json")"
 }

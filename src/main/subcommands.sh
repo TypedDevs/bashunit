@@ -43,12 +43,7 @@ function bashunit::main::cmd_doc() {
         exit 1
       fi
     else
-      # A source error under set -e or an explicit exit can prevent this call
-      # from returning. The EXIT trap reports the uncleared bootstrap marker.
-      _BASHUNIT_LOADING_BOOTSTRAP="$boot_file"
-      # shellcheck disable=SC1090,SC2086
-      source "$boot_file" ${BASHUNIT_BOOTSTRAP_ARGS:-}
-      _BASHUNIT_LOADING_BOOTSTRAP=""
+      bashunit::main::run_bootstrap "$boot_file" ""
     fi
   fi
 
