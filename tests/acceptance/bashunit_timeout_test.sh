@@ -374,7 +374,7 @@ function test_hang_in_an_assertion() {
   assert_exec "sleep 23"
 }
 function test_hang_in_one_of_two() {
-  sleep 0 && sleep 24
+  true && sleep 24
   sleep 24
 }
 function test_hang_over_two_lines() {
@@ -400,13 +400,13 @@ EOF
 
   HANG_STATUS=0
   HANG_OUTPUT="$(cd "$HANG_DIR" && "$BASHUNIT_BIN" --skip-env-file --no-color --parallel --jobs 8 \
-    --test-timeout 1 hang_test.sh set_up_test.sh 2>&1)" || HANG_STATUS=$?
+    --test-timeout 2 hang_test.sh set_up_test.sh 2>&1)" || HANG_STATUS=$?
 }
 
 # Arguments: $1 - name of the test, $2 - command, $3 - place, $4 - its output, if any
 function _assert_hanging_test() {
   local expected
-  expected="✗ Error: $1"$'\n'"    Test timed out after 1s${2:+, last command: '$2'}"$'\n'"    at $3"
+  expected="✗ Error: $1"$'\n'"    Test timed out after 2s${2:+, last command: '$2'}"$'\n'"    at $3"
   [ -z "${4:-}" ] || expected="$expected"$'\n    Output:\n      '"$4"
 
   assert_contains "$expected"$'\n' "$HANG_OUTPUT"
