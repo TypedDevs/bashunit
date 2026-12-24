@@ -39,6 +39,45 @@ test('leaves out what bashunit does not run', () => {
   assert.deepEqual(names(source), ['test_real'])
 })
 
+test('finds the tests below something that looks like the start of a text', () => {
+  const lines = [
+    'assert_contains "cat <<EOF" "$output"',
+    "grep '<<EOF' script.sh",
+    'echo $((1 << BITS)) $(((2 + 1) << BITS))',
+    '((mask = 1 << BITS))',
+    'cat <<EOF',
+    `echo "it's $(echo "it's <<EOF")"`,
+    "echo $'it\\'s' \\' \\\"",
+    "# it's a comment",
+    `echo a#'b' $# \${#text} \${text#*\\'} "\${text:-it's}"`,
+    'case "$1" in a) echo "b" ;; esac',
+    'text=$(case a in a) echo b ;; esac)'
+  ]
+  for (const line of lines) assert.deepEqual(names(`${line}\nfunction test_a() {\n}`), ['test_a'], line)
+})
+
+test('leaves out the functions in a text with several lines', () => {
+  const texts = [
+    ["printf '%s' '", "'"],
+    ['echo "$(printf "a")', '"'],
+    ["echo $'it\\'s", "'"],
+    ['text="$(cat <<EOF', "it's not \"closed", 'EOF', ')"'],
+    ['text=$(cat <<\'EOF\' | sort', 'EOF', ')'],
+    ['cat <<E"O"F', 'EOF'],
+    ['text=`echo "', '"`'],
+    ['(', ')']
+  ]
+  for (const [start, ...end] of texts) {
+    const source = [start, 'function test_in_a_text() {', ...end, 'function test_real() {'].join('\n')
+    assert.deepEqual(names(source), ['test_real'], start)
+  }
+})
+
+test('finds the tests while a text has no end, because somebody still types it', () => {
+  const source = ['echo "a', 'function test_a() {', '}', 'b=$(date', 'function test_b() {', '}', "echo '"]
+  assert.deepEqual(names(source.join('\n')), ['test_a', 'test_b'])
+})
+
 test('knows the line and the tags of a test', () => {
   const source = [
     '#!/usr/bin/env bash',

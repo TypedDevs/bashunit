@@ -1,3 +1,5 @@
+import { linesInTexts } from './shell.ts'
+
 /** A test function in a file, with 0-based lines. */
 export interface TestFunction {
   name: string
@@ -12,21 +14,17 @@ const DEFINITION = new RegExp(
 )
 const TAG = /^[ \t]*#[ \t]*@tag[ \t]+(.+?)[ \t]*$/
 const FILE_TAGS = /^[ \t]*#[ \t]*@tags[ \t]+(.+?)[ \t]*$/
-const HEREDOC = /(?:^|[^<])<<(-?)[ \t]*(?:'([^']+)'|"([^"]+)"|\\?([A-Za-z_][\w.-]*))/g
 
 /** Finds the test functions of a file without running it, as bashunit would name them. */
 export function findTests(source: string): TestFunction[] {
   const tests = new Map<string, TestFunction>()
   const fileTags: string[] = []
   let tags: string[] = []
-  const heredocs: { end: string; tabs: boolean }[] = []
 
-  source.split(/\r?\n/).forEach((text, line) => {
-    const heredoc = heredocs[0]
-    if (heredoc) {
-      if ((heredoc.tabs ? text.replace(/^\t+/, '') : text) === heredoc.end) heredocs.shift()
-      return
-    }
+  const lines = source.split(/\r?\n/)
+  const inTexts = linesInTexts(lines)
+  lines.forEach((text, line) => {
+    if (inTexts.has(line)) return
 
     const comment = /^[ \t]*#/.test(text)
     if (comment) {
@@ -45,9 +43,6 @@ export function findTests(source: string): TestFunction[] {
       tests.set(name, { name, title: titleOf(name), line, tags })
     }
     if (text.trim() !== '') tags = []
-    for (const [, dash, single, double, plain] of text.matchAll(HEREDOC)) {
-      heredocs.push({ end: single ?? double ?? plain, tabs: dash === '-' })
-    }
   })
 
   return [...tests.values()].map((test) => ({ ...test, tags: [...new Set([...fileTags, ...test.tags])] }))

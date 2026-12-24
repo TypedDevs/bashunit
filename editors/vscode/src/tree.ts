@@ -1,5 +1,5 @@
 import * as vscode from 'vscode'
-import { findTests } from './discover.ts'
+import { findTests, titleOf } from './discover.ts'
 
 export const TEST_FILES = '**/*[tT]est.{sh,bash}'
 const NO_TEST_FILES = '**/node_modules/**'
@@ -58,10 +58,10 @@ export class TestTree {
   }
 
   /** The item of a function, also of one that only exists while bashunit runs the file. */
-  functionItem(file: vscode.TestItem, name: string, title: string): vscode.TestItem {
+  functionItem(file: vscode.TestItem, name: string): vscode.TestItem {
     const known = file.children.get(name)
     if (known) return known
-    const item = this.controller.createTestItem(name, title, file.uri)
+    const item = this.controller.createTestItem(name, titleOf(name), file.uri)
     file.children.add(item)
     return item
   }

@@ -132,14 +132,13 @@ export class Runner {
   private showReport(run: vscode.TestRun, root: string, files: FileTests[], report: Report): void {
     const results = resultsById(report.rows)
     const failures = failuresByFile(report.rows)
-    const titles = new Map(report.rows.map((row) => [row.id, row.name]))
     for (const tests of files) {
       const path = pathOf(root, tests.item)
       const missing = new Set(itemsOf(tests))
       for (const [id, result] of results) {
         const name = functionIn(id, path)
         if (name === undefined) continue
-        const item = this.tree.functionItem(tests.item, name, titles.get(id) ?? name)
+        const item = this.tree.functionItem(tests.item, name)
         missing.delete(item)
         if (result.state === 'skipped') run.skipped(item)
         else if (result.state === 'passed') run.passed(item, result.duration)
