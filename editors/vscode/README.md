@@ -2,6 +2,8 @@
 
 Run your [bashunit](https://bashunit.com) tests from the editor. bashunit is a testing library for Bash scripts.
 
+![The Test Explorer beside a failed test, which shows the expected and the actual value](images/test-explorer.png)
+
 - The Test Explorer lists the `test_` functions of your test files.
 - The icon beside a test runs it. You can also run a file, or all tests.
 - A failed test shows its message at the line where it failed. When two values differ, you see both side by side.
@@ -11,7 +13,7 @@ Run your [bashunit](https://bashunit.com) tests from the editor. bashunit is a t
 
 - bashunit 0.54.0 or newer, see [Installation](https://bashunit.com/installation). The extension uses `lib/bashunit`, `bashunit` or `node_modules/.bin/bashunit` of your project, or else the one in your `PATH`.
 - macOS or Linux. On Windows, open your project [in WSL](https://code.visualstudio.com/docs/remote/wsl).
-- Test files that end in `test.sh` or `Test.sh`.
+- Test files that end in `test.sh` or `test.bash`, also with a capital T.
 
 ## Settings
 

@@ -5,7 +5,7 @@ import { stripVTControlCharacters } from 'node:util'
 import * as vscode from 'vscode'
 import { commandArguments, findExecutable, pathIn, type Selection } from './command.ts'
 import { startBashunit, type Finished } from './process.ts'
-import { failuresByFile, functionIn, parseReport, resultsById, type Report, type Row } from './report.ts'
+import { failuresByFile, failuresOf, functionIn, parseReport, resultsById, type Report, type Row } from './report.ts'
 import type { TestTree } from './tree.ts'
 
 const HOW_TO_INSTALL =
@@ -119,8 +119,11 @@ export class Runner {
       if (report === undefined) failAll(run, items, reasonOf(finished))
       else this.showReport(run, root, files, parseReport(report))
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error)
-      failAll(run, items, isMissing(error) ? `Cannot find '${executable}'. ${HOW_TO_INSTALL}` : reason)
+      const message = error instanceof Error ? error.message : String(error)
+      const reason = isMissing(error) ? `Cannot find '${executable}'. ${HOW_TO_INSTALL}` : message
+      // The label of a test cuts it off, and a link works only in the output.
+      run.appendOutput(`${reason}\r\n`)
+      failAll(run, items, reason)
     } finally {
       await rm(reportFolder, { recursive: true, force: true })
     }
@@ -129,20 +132,19 @@ export class Runner {
   private showReport(run: vscode.TestRun, root: string, files: FileTests[], report: Report): void {
     const results = resultsById(report.rows)
     const failures = failuresByFile(report.rows)
-    const titles = new Map(report.rows.map((row) => [row.id, row.name]))
     for (const tests of files) {
       const path = pathOf(root, tests.item)
       const missing = new Set(itemsOf(tests))
       for (const [id, result] of results) {
         const name = functionIn(id, path)
         if (name === undefined) continue
-        const item = this.tree.functionItem(tests.item, name, titles.get(id) ?? name)
+        const item = this.tree.functionItem(tests.item, name)
         missing.delete(item)
         if (result.state === 'skipped') run.skipped(item)
         else if (result.state === 'passed') run.passed(item, result.duration)
-        else run.failed(item, result.failures.map((row) => messageOf(row, item)), result.duration)
+        else run.failed(item, result.failures.flatMap((row) => messagesOf(row, item)), result.duration)
       }
-      const reasons = (failures.get(path) ?? []).map((row) => messageOf(row, tests.item))
+      const reasons = (failures.get(path) ?? []).flatMap((row) => messagesOf(row, tests.item))
       if (reasons.length > 0) {
         // A set_up_before_script that fails leaves tests without a result, a tear_down_after_script does not.
         for (const item of missing.size > 0 ? missing : [tests.item]) run.errored(item, reasons)
@@ -185,13 +187,15 @@ function pathOf(root: string, file: vscode.TestItem): string {
   return pathIn(root, file.uri?.fsPath ?? '')
 }
 
-function messageOf(row: Row, item: vscode.TestItem): vscode.TestMessage {
-  const message = row.expected !== undefined && row.actual !== undefined
-    ? vscode.TestMessage.diff(row.message, row.expected, row.actual)
-    : new vscode.TestMessage(row.message || 'The test failed.')
-  const position = row.line === undefined ? item.range?.start : new vscode.Position(row.line - 1, 0)
-  if (item.uri && position) message.location = new vscode.Location(item.uri, position)
-  return message
+function messagesOf(row: Row, item: vscode.TestItem): vscode.TestMessage[] {
+  return failuresOf(row, item.label).map(({ text, line, expected, actual }) => {
+    const message = expected !== undefined && actual !== undefined
+      ? vscode.TestMessage.diff(text, expected, actual)
+      : new vscode.TestMessage(text)
+    const position = line === undefined ? item.range?.start : new vscode.Position(line - 1, 0)
+    if (item.uri && position) message.location = new vscode.Location(item.uri, position)
+    return message
+  })
 }
 
 function failAll(run: vscode.TestRun, items: vscode.TestItem[], reason: string): void {

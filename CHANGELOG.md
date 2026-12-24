@@ -42,6 +42,8 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - The `Rerun:` line keeps letters such as `ß` in the name of a test on Bash 3.2 (#1598)
 - `assert_exec` fails when there is no file for the output, for example on a full disk. The command did not run, and `--exit 1` passed (#1600)
 - `assert_json_contains` does not depend on the exit status of `jq` alone, which Git Bash can lose (#1600)
+- In the [VS Code extension](https://github.com/TypedDevs/bashunit/tree/main/editors/vscode), the label at a failed line says what went wrong. For most assertions, it had the name of the test. Each failed assertion of a test has a label at its own line (#1602)
+- The VS Code extension lists the same tests as `bashunit --list`. A `<<EOF` in a text or a `$((1 << BITS))` hid all tests below it, and functions in a text with several lines were listed (#1602)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 

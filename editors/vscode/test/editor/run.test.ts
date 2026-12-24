@@ -14,6 +14,8 @@ interface Outcome {
 
 const NO_TOKEN = new vscode.CancellationTokenSource().token
 let api: Api
+/** What the last run printed. */
+let output = ''
 
 /** Runs items and records what the extension reports about each function and each file. */
 async function outcomesOf(include: vscode.TestItem[] | undefined): Promise<Map<string, Outcome>> {
@@ -23,10 +25,13 @@ async function outcomesOf(include: vscode.TestItem[] | undefined): Promise<Map<s
     outcomes.set(item.parent ? `${item.parent.label}::${item.id}` : item.label, { state, messages })
   }
   const createTestRun = api.controller.createTestRun
+  output = ''
   api.controller.createTestRun = () =>
     ({
       started() {},
-      appendOutput() {},
+      appendOutput(text: string) {
+        output += text
+      },
       end() {},
       passed: record('passed'),
       failed: record('failed'),
@@ -100,6 +105,7 @@ suite('The Test Explorer', () => {
     assert.equal(message.expectedOutput, 'expected value')
     assert.equal(message.actualOutput, 'actual value')
     assert.equal(message.location?.range.start.line, 7)
+    assert.equal(message.message, "Expected 'expected value' but got 'actual value'")
     const [text] = outcomes.get('tests/results_test.sh::test_texts_differ')!.messages
     assert.equal(text.expectedOutput, 'one\ntwo\nthree')
     assert.equal(text.actualOutput, 'one\n2\nthree')
@@ -117,7 +123,9 @@ suite('The Test Explorer', () => {
       [...outcomes.keys()],
       ['tests/results_test.sh::test_passes', 'tests/results_test.sh::test_with_rows']
     )
-    assert.equal(outcomes.get('tests/results_test.sh::test_with_rows')!.messages.length, 1)
+    const [row, ...others] = outcomes.get('tests/results_test.sh::test_with_rows')!.messages
+    assert.equal(row.message, "('3') Expected '2' but got '3'")
+    assert.equal(others.length, 0)
   })
 
   test('gives each test behind a failed hook its reason', async () => {
@@ -154,6 +162,20 @@ suite('The Test Explorer', () => {
     const outcome = outcomes.get('tests/teardown_test.sh::test_new')!
     assert.equal(outcome.state, 'errored')
     assert.match(String(outcome.messages[0].message), /Save the file/)
+  })
+
+  test('says in the output how to get bashunit when it is missing', async () => {
+    const settings = vscode.workspace.getConfiguration('bashunit')
+    const path = settings.get('path')
+    await settings.update('path', 'no/such/bashunit')
+    try {
+      const outcomes = await outcomesOf([item('tests/results_test.sh', 'test_passes')])
+
+      assert.equal(outcomes.get('tests/results_test.sh::test_passes')!.state, 'errored')
+      assert.match(output, /^Cannot find '.*no\/such\/bashunit'\. Install bashunit \(https:/)
+    } finally {
+      await settings.update('path', path)
+    }
   })
 
   test('lists no file outside of the workspace', () => {
