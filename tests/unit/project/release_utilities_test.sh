@@ -443,6 +443,9 @@ function _create_tags_setup_repo() {
     git config user.name "bashunit test"
     git config commit.gpgsign false
     git config tag.gpgsign false
+    # A commit starts it as well, and then it works beside the test.
+    git config maintenance.auto false
+    git config gc.auto 0
     git commit -q --allow-empty -m "initial"
   )
   echo "$repo"
@@ -531,6 +534,21 @@ function _latest_setup_repo() {
     git tag 0.40.0
   ) >/dev/null 2>&1
   echo "$repo"
+}
+
+# Behind a fetch, git starts it in the background, and it deletes a worktree that is not
+# complete yet.
+function test_update_latest_branch_starts_no_clean_up_in_front_of_the_worktree() {
+  local dir repo output
+  dir="$(mktemp -d)"
+  repo="$(_latest_setup_repo "$dir")"
+  git -C "$repo" config maintenance.auto true
+
+  output=$(cd "$repo" && GIT_TRACE=1 FORCE_MODE=true release::update_latest_branch 0.40.0 2>&1) || true
+
+  assert_contains "git worktree add" "$output"
+  assert_not_contains "--auto" "${output%%git worktree add*}"
+  rm -rf "$repo" "$dir"
 }
 
 function test_update_latest_branch_when_a_fork_has_this_branch_too() {

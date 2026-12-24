@@ -1026,8 +1026,10 @@ function release::update_latest_branch() {
   # In a worktree of its own, so the branches and files of this clone stay as they are.
   local folder
   folder="$(mktemp -d)/latest"
+  # Without the automatic clean-up of git: fetch starts it in the background, and it deletes a
+  # worktree that is not complete yet.
   if ! {
-    git fetch origin latest &&
+    git -c maintenance.auto=false -c gc.auto=0 fetch origin latest &&
       git worktree add --quiet --detach "$folder" origin/latest &&
       git -C "$folder" rebase "$new_version" &&
       git -C "$folder" push origin HEAD:refs/heads/latest --force-with-lease
