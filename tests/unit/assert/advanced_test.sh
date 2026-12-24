@@ -444,3 +444,11 @@ function test_assert_exec_works_with_noclobber() {
 
   assert_exec "cat; echo err >&2" --stdin in --stdout in --stderr err
 }
+
+# Without the file, the command never ran, and the status of the failed redirect was its own.
+function test_assert_exec_fails_when_it_has_no_file_for_the_output() {
+  # shellcheck disable=SC2034 # The assertion uses it.
+  local MKTEMP=false
+
+  assert_assertion_fails assert_exec "exit 1" --exit 1
+}

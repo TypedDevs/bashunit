@@ -43,6 +43,18 @@ function test_successful_assert_json_contains_the_text_null() {
   assert_assertion_fails assert_json_contains ".name" "null" '{"name":null}'
 }
 
+# Git Bash lost the status of jq once.
+function test_assert_json_contains_does_not_need_the_status_of_jq() {
+  if [ "$_JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
+  function bashunit::dependencies::run() { ("$@") || true; }
+
+  assert_assertion_fails assert_json_contains ".name" "null" '{"name":null}'
+  assert_assertion_fails assert_json_contains ".name" "false" '{"name":false}'
+  assert_assertion_fails assert_json_contains ".name" "" 'no json'
+  assert_assertion_passes assert_json_contains ".name" "false" '{"name":"false"}'
+  assert_assertion_passes assert_json_contains ".name" "" '{"name":""}'
+}
+
 function test_unsuccessful_assert_json_contains_wrong_value() {
   if [ "$_JQ_AVAILABLE" = false ]; then bashunit::skip "jq required"; return; fi
   local json='{"name":"bashunit"}'

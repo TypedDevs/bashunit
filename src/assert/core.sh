@@ -348,7 +348,10 @@ function assert_equals() {
   local expected_cleaned=$_BASHUNIT_STR_STRIPPED_OUT
 
   if ! bashunit::assert::_is_equal_text "$expected_cleaned" "$actual_cleaned"; then
-    bashunit::assert::fail_with "${label_override:-}" "${expected_cleaned}" "but got " "${actual_cleaned}"
+    bashunit::str::strip_ansi_lines_to_slot "$expected"
+    expected_cleaned=$_BASHUNIT_STR_STRIPPED_OUT
+    bashunit::str::strip_ansi_lines_to_slot "$actual"
+    bashunit::assert::fail_with "${label_override:-}" "${expected_cleaned}" "but got " "$_BASHUNIT_STR_STRIPPED_OUT"
     return
   fi
 
@@ -739,12 +742,13 @@ function assert_exec() {
 
   # The end of the run deletes them too, when the command never ends.
   local stdout_file stderr_file stdin_file
-  stdout_file="$("$MKTEMP" "$_BASHUNIT_RUN_OUTPUT_DIR/exec.XXXXXXXX")"
-  stderr_file="$stdout_file.stderr"
-  stdin_file="$stdout_file.stdin"
+  if ! stdout_file="$("$MKTEMP" "$_BASHUNIT_RUN_OUTPUT_DIR/exec.XXXXXXXX")"; then
+    bashunit::assert::fail_with "" "${cmd}" "to run, but there is no file for its output"
+    return
+  fi
+  stderr_file="$stdout_file.stderr" stdin_file="$stdout_file.stdin"
 
-  # Declare separately to preserve the command's status, and capture failure
-  # with || so set -e cannot stop the assertion before it checks that status.
+  # With ||, so that set -e cannot stop the assertion before it checks the status.
   local exit_code=0
   if $check_stdin; then
     builtin printf '%s' "$stdin_input" >"$stdin_file"
@@ -753,9 +757,8 @@ function assert_exec() {
     eval "$cmd" >|"$stdout_file" 2>"$stderr_file" || exit_code=$?
   fi
 
-  local stdout
+  local stdout stderr
   stdout=$(<"$stdout_file")
-  local stderr
   stderr=$(<"$stderr_file")
 
   bashunit::dependencies::run rm -f "$stdout_file" "$stderr_file" "$stdin_file"
