@@ -46,7 +46,8 @@ test('reads the rows of a report', () => {
 })
 
 test('names what is wrong with a report', () => {
-  assert.throws(() => parseReport('{"summary": {}, "tests": []}'), /needs bashunit 0\.54\.0 or newer, see https:/)
+  const old = '{"summary": {}, "tests": []}'
+  assert.throws(() => parseReport(old), /needs bashunit 0\.54\.0 or newer, see https:.*#updating/)
   assert.throws(() => parseReport('[]'), /The report is no object/)
   assert.throws(() => parseReport(report(row({ status: 'lost' }))), /unknown status 'lost'/)
   assert.throws(() => parseReport(report({ status: 'passed' })), /no file or name/)
@@ -134,6 +135,7 @@ test('a failure has a name only when the tree shows another one', () => {
   assert.equal(textOf(["✗ Failed: A ('a', 'b')", ...lines]), "('a', 'b') Expected 'a' to be empty")
   assert.equal(textOf(['✗ Failed: The port', ...lines]), "The port: Expected 'a' to be empty")
   assert.equal(textOf(['✗ Failed: The port:', ...lines]), "The port: Expected 'a' to be empty")
+  assert.equal(textOf(['✗ Failed: The', 'port', ...lines]), "The port: Expected 'a' to be empty")
   assert.equal(textOf(['no database'], { name: 'Set up' }), 'Set up: no database')
   assert.equal(textOf(['no database'], { name: "A ('a')" }), "('a') no database")
 })
@@ -155,8 +157,21 @@ test('each failure of a test has its own line', () => {
   // The line of the report is then that of the assertion.
   const [elsewhere] = all(['a: not found (lib.sh:5)', ...compared])
   assert.deepEqual(elsewhere, ['a: not found (lib.sh:5)', undefined, undefined, undefined])
-  // Version 0.54.0 has the values of the assertion, but only the text of the error.
-  assert.deepEqual(all(['a: not found (tests/a_test.sh:12)']), [['a: not found', 12, undefined, undefined]])
+})
+
+test('version 0.54.0 has the text of an error only, and the values of the assertion before it', () => {
+  const all = (message: string, values: object) =>
+    failures([message], values).map(({ text, line, expected, actual }) => [text, line, expected, actual])
+  assert.deepEqual(all('a: not found (tests/a_test.sh:12)', { expected: '1', actual: '2\n3' }), [
+    ['a: not found', 12, undefined, undefined],
+    ["Expected '1' but got '2…'", undefined, '1', '2\n3']
+  ])
+  // The line of the report is that of the assertion when the error is in another file.
+  assert.deepEqual(all('a: not found (lib.sh:3)', { expected: '1', actual: '2' }), [
+    ['a: not found (lib.sh:3)', undefined, undefined, undefined],
+    ["Expected '1' but got '2'", 12, '1', '2']
+  ])
+  assert.equal(all('a: not found (tests/a_test.sh:12)', {}).length, 1)
 })
 
 test('the place of a failure is the last one in its text, or else that of the report', () => {

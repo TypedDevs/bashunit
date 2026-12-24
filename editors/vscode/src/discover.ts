@@ -22,7 +22,7 @@ export function findTests(source: string): TestFunction[] {
   let tags: string[] = []
 
   const lines = source.split(/\r?\n/)
-  const inTexts = linesInTexts(lines)
+  const inTexts = linesInTexts(lines, (line) => DEFINITION.test(line))
   lines.forEach((text, line) => {
     if (inTexts.has(line)) return
 

@@ -59,6 +59,8 @@ test('finds the tests below something that looks like the start of a text', () =
     // The quotes below would end a text that is open by mistake, and hide the test for good.
     assert.deepEqual(names(`${line}\nfunction test_a() {\n}\necho '"'`), ['test_a'], line)
   }
+  const word = ['text=$(echo in case of x in y)', 'function test_a() {', '}']
+  assert.deepEqual(names([...word, 'b=$(', 'case a', 'in', 'a) ;;', 'esac', ')'].join('\n')), ['test_a'])
 })
 
 test('leaves out the functions in a text with several lines', () => {
@@ -70,7 +72,8 @@ test('leaves out the functions in a text with several lines', () => {
     ['text=$(cat <<\'EOF\' | sort', 'EOF', ')'],
     ['cat <<E"O"F', 'EOF'],
     ['text=`echo "', '"`'],
-    ['(', ')']
+    ['(', ')'],
+    ['page=$(name)#"', '"']
   ]
   for (const [start, ...end] of texts) {
     const source = [start, 'function test_in_a_text() {', ...end, 'function test_real() {'].join('\n')
@@ -81,6 +84,12 @@ test('leaves out the functions in a text with several lines', () => {
 test('finds the tests while a text has no end, because somebody still types it', () => {
   const source = ['echo "a', 'function test_a() {', '}', 'b=$(date', 'function test_b() {', '}', "echo '"]
   assert.deepEqual(names(source.join('\n')), ['test_a', 'test_b'])
+  // An open quote turns all texts behind it inside out.
+  const four = ['a', 'b', 'c', 'd'].map((name) => `function test_${name}() {\n  assert_same "x" 'y'\n}`).join('\n')
+  for (const typed of ['assert_same "x', "assert_same 'x", 'echo $(date', 'cat <<EOF', 'x=${y']) {
+    const text = four.replace(`assert_same "x" 'y'`, typed)
+    assert.deepEqual(names(text), ['test_a', 'test_b', 'test_c', 'test_d'], typed)
+  }
 })
 
 test('knows the line and the tags of a test', () => {

@@ -130,17 +130,33 @@ const HEADING = /^✗ (?:Failed|Error): /
 export function failuresOf(row: Row, title: string): Failure[] {
   const blocks = row.message.split(/\n(?=✗ (?:Failed|Error): )/)
   const compared = blocks.findIndex((block) => HEADING.test(block))
-  return blocks.map((block, index) => {
+  const failures = blocks.map((block, index) => {
     if (!HEADING.test(block)) {
       const { text, line } = takePlace(block, ` (${row.file}:`, ')')
       return { text: nameBeside(row.name, title) + (text || 'The test failed.'), line }
     }
     const { text, line = row.line } = takePlace(block, `\n    at ${row.file}:`, '')
-    const [heading, ...details] = text.split('\n')
-    const name = nameBeside(heading.replace(HEADING, ''), title)
+    // A name can have several lines, and the others are indented.
+    const [heading] = text.split(/\n {4}/, 1)
+    const details = text.split('\n').slice(heading.split('\n').length)
+    const name = nameBeside(heading.replace(HEADING, '').replaceAll('\n', ' '), title)
     const failure = { text: name + withSummary(details).join('\n'), line }
     return index === compared ? { ...failure, expected: row.expected, actual: row.actual } : failure
   })
+  const { expected, actual } = row
+  if (compared < 0 && expected !== undefined && actual !== undefined) {
+    // Version 0.54.0 leaves out the text of an assertion that failed next to the error.
+    const text = `Expected ${quoted(expected)} but got ${quoted(actual)}`
+    // Without a line of the error, the one of the report belongs to the assertion.
+    failures.push({ text, line: failures[0].line === undefined ? row.line : undefined, expected, actual })
+  }
+  return failures
+}
+
+/** The first line of a value. */
+function quoted(value: string): string {
+  const [first, ...others] = value.split('\n')
+  return `'${first}${others.length > 0 ? '…' : ''}'`
 }
 
 /** Cuts `<start><number><end>` out of a text, because the editor shows the place itself. */
