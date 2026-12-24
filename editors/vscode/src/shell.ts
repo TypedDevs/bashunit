@@ -1,6 +1,7 @@
 /** What can go on in the next line. Parentheses are code or arithmetic, where << shifts bits. */
-type Kind = 'single' | 'ansi' | 'double' | 'parameter' | 'backtick' | 'code' | 'arithmetic'
+type Kind = 'single' | 'ansi' | 'double' | 'parameter' | 'backtick' | 'code' | 'arithmetic' | 'case'
 
+const CASE = /^case[ \t].*[ \t]in([ \t]|$)/
 const DELIMITER = /^<<(-?)[ \t]*((?:\\.|'[^']*'|"[^"]*"|[^\s;&|<>()'"\\])+)/
 
 /** So many texts without an end only exist in a file that is no script. */
@@ -39,7 +40,8 @@ function scanLine(text: string, open: { kind: Kind; line: number }[], line: numb
   const push = (kind: Kind): number => open.push({ kind, line })
   for (let at = 0; at < text.length; at++) {
     const kind = open.at(-1)?.kind ?? 'code'
-    const isCode = kind === 'code' || kind === 'backtick'
+    const isCode = kind === 'code' || kind === 'backtick' || kind === 'case'
+    const isWordStart = (): boolean => /^$|[\s;&|()]/.test(text[at - 1] ?? '')
     const char = text[at]
     const next = text[at + 1]
     if (kind === 'single' || kind === 'ansi') {
@@ -68,10 +70,15 @@ function scanLine(text: string, open: { kind: Kind; line: number }[], line: numb
       open.pop()
     } else if (char === '}' && kind === 'parameter') {
       open.pop()
-    } else if (char === "'" && kind !== 'double' && !(kind === 'parameter' && open.at(-2)?.kind === 'double')) {
+    } else if (char === "'" && kind !== 'double') {
       push('single')
-    } else if (char === '#' && isCode && /^$|[\s;&|()]/.test(text[at - 1] ?? '')) {
+    } else if (char === '#' && isCode && isWordStart()) {
       break
+    } else if (char === 'c' && isCode && open.length > 0 && isWordStart() && CASE.test(text.slice(at))) {
+      // Its patterns have a closing parenthesis only, which would end a substitution.
+      push('case')
+    } else if (char === 'e' && kind === 'case' && isWordStart() && /^esac\b/.test(text.slice(at))) {
+      open.pop()
     } else if (char === '<' && next === '<' && isCode) {
       const [start, dash, word] = DELIMITER.exec(text.slice(at)) ?? ['<<<', '', '']
       if (word) documents.push({ end: word.replace(/\\(.)|['"]/g, '$1'), tabs: dash === '-' })

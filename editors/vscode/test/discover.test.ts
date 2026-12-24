@@ -49,11 +49,16 @@ test('finds the tests below something that looks like the start of a text', () =
     `echo "it's $(echo "it's <<EOF")"`,
     "echo $'it\\'s' \\' \\\"",
     "# it's a comment",
-    `echo a#'b' $# \${#text} \${text#*\\'} "\${text:-it's}"`,
+    `echo a#'b' $# \${#text} \${text#*\\'} "\${text:-'a}b'}"`,
     'case "$1" in a) echo "b" ;; esac',
-    'text=$(case a in a) echo b ;; esac)'
+    'text=$(case a in a) echo b ;; esac)',
+    `text="$(case a in\n  a) echo "it's" ;;\n  (b) echo 'no "end"' ;;\nesac)"`,
+    'text=$(echo case a in b)'
   ]
-  for (const line of lines) assert.deepEqual(names(`${line}\nfunction test_a() {\n}`), ['test_a'], line)
+  for (const line of lines) {
+    // The quotes below would end a text that is open by mistake, and hide the test for good.
+    assert.deepEqual(names(`${line}\nfunction test_a() {\n}\necho '"'`), ['test_a'], line)
+  }
 })
 
 test('leaves out the functions in a text with several lines', () => {

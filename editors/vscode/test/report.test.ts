@@ -100,6 +100,9 @@ test('the first line of a failure says what went wrong', () => {
   assert.equal(textOf(['a: command not found (tests/a_test.sh:12)']), 'a: command not found')
   assert.equal(textOf(['']), 'The test failed.')
   assert.equal(textOf([heading]), 'The test failed.')
+  assert.equal(textOf([heading, '    Message:', '      ', '      Second line']), 'Second line')
+  const [first] = textOf([heading, '    Expected', '      ', '      b', '    to be empty']).split('\n')
+  assert.equal(first, "Expected 'b…' to be empty")
 })
 
 test('the lines below it have what the first line leaves out', () => {
@@ -130,6 +133,7 @@ test('a failure has a name only when the tree shows another one', () => {
   const lines = ["    Expected 'a'", '    to be empty']
   assert.equal(textOf(["✗ Failed: A ('a', 'b')", ...lines]), "('a', 'b') Expected 'a' to be empty")
   assert.equal(textOf(['✗ Failed: The port', ...lines]), "The port: Expected 'a' to be empty")
+  assert.equal(textOf(['✗ Failed: The port:', ...lines]), "The port: Expected 'a' to be empty")
   assert.equal(textOf(['no database'], { name: 'Set up' }), 'Set up: no database')
   assert.equal(textOf(['no database'], { name: "A ('a')" }), "('a') no database")
 })

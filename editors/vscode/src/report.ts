@@ -156,14 +156,17 @@ function takePlace(text: string, start: string, end: string): { text: string; li
 /** What a name says beyond the title: the values of a data provider, or that it is another one. */
 function nameBeside(name: string, title: string): string {
   if (name === title) return ''
-  return name.startsWith(`${title} (`) ? `${name.slice(title.length + 1)} ` : `${name}: `
+  return name.startsWith(`${title} (`) ? `${name.slice(title.length + 1)} ` : `${name.replace(/:$/, '')}: `
 }
 
 /** Joins `Expected 'a'` and `to contain 'b'`. A value with several lines stands below its label. */
 function withSummary(indented: string[]): string[] {
   const details = indented.map((line) => line.replace(/^ {4}/, ''))
   if (details.length === 0) return ['The test failed.']
-  if (details[0] === 'Message:') return details.slice(1).map((line) => line.replace(/^ {2}/, ''))
+  // Blank lines at the start would leave nothing for the label.
+  if (details[0] === 'Message:') {
+    return details.slice(1).map((line) => line.replace(/^ {2}/, '')).join('\n').trimStart().split('\n')
+  }
   const message = /^Message: '(.*)'$/.exec(details[0])
   if (message) return [message[1], ...details.slice(1)]
 
@@ -173,7 +176,8 @@ function withSummary(indented: string[]): string[] {
     const label = details[next++]
     const start = next
     while (!label.endsWith("'") && details[next]?.startsWith('  ')) next++
-    parts.push(next > start ? `${label} '${details[start].trim()}…'` : label.replace(/ +'/, " '"))
+    const [value] = details.slice(start, next).join('\n').trimStart().split('\n')
+    parts.push(next > start ? `${label} '${value}…'` : label.replace(/ +'/, " '"))
   } while (parts.length < 2 && parts[0].startsWith("Expected '") && next < details.length)
   const isWhole = next === parts.length
   return [parts.join(' '), ...(isWhole ? details.slice(next) : ['', ...details])]
