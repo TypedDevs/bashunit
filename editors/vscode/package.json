@@ -90,5 +90,8 @@
   },
   "overrides": {
     "mocha": "^11.7.5"
+  },
+  "vsce": {
+    "baseImagesUrl": "https://github.com/TypedDevs/bashunit/raw/HEAD/editors/vscode"
   }
 }
