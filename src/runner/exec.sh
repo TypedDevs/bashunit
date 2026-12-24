@@ -681,7 +681,8 @@ function bashunit::runner::stop_test_processes() {
   local kind="$1" roots="$2" target_pids="$2" pid watchdog_pid cleanup_pending=false
   local IFS=$' \t\n'
   [ -n "$roots" ] || return 0
-  if bashunit::env::ensure_run_output_dir; then
+  # A run that is over has deleted it.
+  if [ -d "$_BASHUNIT_RUN_OUTPUT_DIR" ] && bashunit::env::ensure_run_output_dir; then
     : >"$_BASHUNIT_RUN_OUTPUT_DIR/interrupted"
   fi
   if [ "$kind" = tree ]; then

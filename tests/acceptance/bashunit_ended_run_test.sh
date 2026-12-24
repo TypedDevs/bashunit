@@ -399,6 +399,18 @@ function test_a_signal_during_the_file_teardown_lets_it_finish_once() {
   assert_contains "Caught SIGTERM" "$OUTPUT"
 }
 
+# Without it, a signal between the last test and the teardown lost the teardown.
+function test_a_worker_owes_the_file_teardown_until_it_runs() {
+  printf 'function %s() { echo "owed: ${_BASHUNIT_FILE_TEARDOWN_PENDING##*/}" >"%s/log"; }\n' \
+    tear_down_after_script "$DIR" >"$DIR/a_test.sh"
+  printf 'function %s() { assert_same 1 1; }\n' test_before_teardown >>"$DIR/a_test.sh"
+
+  _run --parallel "$DIR/a_test.sh"
+
+  assert_same 0 "$STATUS"
+  assert_same "owed: a_test.sh" "$(cat "$DIR/log")"
+}
+
 # The run then waits for the files that are still running. A signal must end that
 # wait, whether it arrives while the teardown runs or after its `exit`.
 # @data_provider provide_moments
