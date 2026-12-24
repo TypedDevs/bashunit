@@ -6,61 +6,72 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ### Breaking changes
 
-- A double from `set_up_before_script`, or from the top level of a test file, ends with the file, as the docs say. It stayed active in all files behind it, so a file could pass or fail because of another one. For doubles in all files, use a [bootstrap file](https://bashunit.com/configuration#bootstrap) (#1595)
-- Assertions no longer use the doubles of a test, or programs that it puts first in `PATH`. With a double of `diff`, `ls` or `jq`, `assert_files_equals`, `assert_is_directory_empty` and the JSON assertions could pass for the wrong reason (#1596)
+bashunit reports more failures that it used to hide, so a suite that passed with 0.54.0 can fail now.
+
+- A double from `set_up_before_script`, or from the top level of a test file, ends with the file, as the docs say. It stayed active in the files behind it. For doubles in all files, use a [bootstrap file](https://bashunit.com/configuration#bootstrap) (#1595)
+- Assertions no longer use the doubles of a test, or programs that it puts first in `PATH`. With a double of `diff`, `ls` or `jq`, some passed for the wrong reason (#1596)
+- A failed assertion in a bootstrap file ends the run with exit code 1. At the top level of a test file, one in a `( )` or behind a pipe fails the run (#1604)
 - With `--strict` on macOS, a test fails at `source missing.sh 2>/dev/null`, also with `|| true` behind it. Before Bash 4.2, a test ends there, and it passed (#1596)
-- On macOS, `assert_equals` no longer passes for two different texts that have a byte of another encoding, such as Latin-1, together with a backslash or more than 1,024 characters. `assert_match_snapshot_ignore_colors` and `assert_string_not_matches_format` had the same gap (#1598)
 - `assert_equals` and `assert_not_equals` ignore newlines in every text, as the docs say. They counted in a text with a backslash or more than 1,024 characters (#1598)
-- A date that does not exist, such as `2023-02-30`, fails the date assertions on macOS and Alpine as well. A blank one and a time zone such as `+15:00` fail on Linux, too (#1598)
-- Without `bc`, `assert_less_than`, `assert_within_delta` and the others use all digits of a number. They used only 16, too few for times in nanoseconds (#1598)
-- A failed assertion in a [bootstrap file](https://bashunit.com/configuration#bootstrap) ends the run with exit code 1. It was counted, but the run went on and passed (#1604)
-- At the top level of a test file, a failed assertion in a `( )` or behind a pipe fails the run, as it does in a test. It was only printed (#1604)
+- On macOS, `assert_equals`, `assert_match_snapshot_ignore_colors` and `assert_string_not_matches_format` no longer pass by mistake for some texts with a byte of another encoding, such as Latin-1 (#1598)
+- Date assertions fail on every system for a date that does not exist, such as `2023-02-30`, for a blank one and for a time zone such as `+15:00` (#1598)
+- Without `bc`, number assertions such as `assert_less_than` and `assert_within_delta` use all digits. They used only 16, too few for times in nanoseconds (#1598)
 
 ### Changed
 
-- `exec >file` at the top level of a test file no longer moves the output of the whole run. In a bootstrap file, it still does (#1604)
 - A failure of `assert_equals` shows the lines of a short text, as it did for a long one. They were joined to one (#1600)
-- Reports of a parallel run list the tests in the order of the files, as in a sequential run. The HTML report has one table per file again (#1594)
+- Reports of a parallel run list the tests in the order of the files, and the HTML report has one table per file again (#1594)
 - For a flaky test, the JUnit report and the annotations of GitHub say `on retry 1` and no longer `after 1 retries` (#1603)
+- `exec >file` at the top level of a test file no longer moves the output of the whole run. In a bootstrap file, it still does (#1604)
 
 ### Performance
 
-- The standalone file is 26 KB smaller, with tabs for its indentation (#1597)
 - On macOS with its Bash 3.2, a run of 100 tests with a JUnit report takes 1.3 instead of 5.2 seconds of CPU time, and with another report about a third less (#1594)
+- The standalone file is 26 KB smaller (#1597)
 
 ### Fixed
 
-- Values of data providers keep their control characters, such as those of colors, next to `&`, `|`, `;` or `*` (#1594)
-- The JUnit report of benchmarks is valid when their path has an `&` (#1594)
-- A double of `awk`, `mkdir` or `perl` in `set_up_before_script` no longer ends the run, or loses its tests with `--parallel` (#1594)
-- On Windows, `--sandbox` blocks programs such as `curl.exe` when a test calls them as `curl` (#1595)
-- A double of `date`, `cat`, `stat`, `sed` or `tr` in a test no longer fails assertions such as `assert_date_equals`, or changes how a failure looks (#1596)
-- With `--test-timeout`, a double of `sleep`, `rm`, `cat` or `kill` in `set_up_before_script` no longer fails all tests of the file (#1596)
-- With `--sandbox`, the JSON assertions and those of folders work without `--sandbox-allow jq,ls` (#1596)
-- A run deletes all its temporary files. Those of a bootstrap file, of `tear_down_after_script` and of a listing stayed, and after Ctrl-C those of coverage, `assert_exec` and `--test-timeout` (#1597)
-- After Ctrl-C, a server that ignores the signal is stopped also when `tear_down_after_script` calls `exit` (#1597)
-- A `~` in `bashunit::data_set` is no longer the home folder on Bash 3.2, the one of macOS (#1598)
-- Empty values at the end of `bashunit::data_set` are no longer lost next to a value with a control character and a `*`, `&`, `;` or `|` (#1598)
-- `assert_json_contains` finds a string with the text `null` (#1598)
-- On macOS, the lists of failed and skipped tests no longer end at a byte that is no character, such as one of Latin-1 (#1598)
-- The `Rerun:` line keeps letters such as `ß` in the name of a test on Bash 3.2 (#1598)
+#### Assertions and data providers
+
+- On macOS, a busy parallel run no longer misses a failed assertion in a subshell now and then (#1604)
 - `assert_exec` fails when there is no file for the output, for example on a full disk. The command did not run, and `--exit 1` passed (#1600)
-- `assert_json_contains` does not depend on the exit status of `jq` alone, which Git Bash can lose (#1600)
-- In the [VS Code extension](https://github.com/TypedDevs/bashunit/tree/main/editors/vscode), the label at a failed line says what went wrong. For most assertions, it had the name of the test. Each failed assertion of a test has a label at its own line (#1602)
-- The VS Code extension lists the same tests as `bashunit --list`. A `<<EOF` in a text or a `$((1 << BITS))` hid all tests below it, and functions in a text with several lines were listed (#1602)
-- All reports have the failed assertions of a test next to its shell error or timeout. They had only the error, so a pull request did not show the other reason (#1603)
-- The JSON, JUnit and GitHub reports say why the first attempt of a flaky test failed, also when it was a shell error, a timeout or an exit code. The message was empty (#1603)
-- In the JSON report, `expected` and `actual` always belong to the line of `failure_location`. With a shell error or a broken data provider, they came from another failure (#1603)
-- With `--simple`, `--no-progress` or `--output`, a failed assertion in a data provider or in a hook of the file says what it expected. With `--simple`, the only reason was the letter `F` (#1604)
-- A failed assertion at the top level of a test file is in the summary and in the reports. They had only `An assertion outside its functions failed` (#1604)
-- A test that captures the text of an assertion, as in `$(assert_same 1 2)`, gets it in each output mode. With `--simple` it was one letter, and with `--no-progress` or `--output` empty, so the test could fail there only (#1604)
+- `assert_json_contains` finds a string with the text `null`, and no longer depends on an exit status that Git Bash can lose (#1598, #1600)
+- `$(assert_same 1 2)` captures the whole text of the failure in each output mode. With `--simple`, `--no-progress` or `--output`, it was one letter or empty (#1604)
+- Data providers keep control characters, such as those of colors, next to `&`, `|`, `;` or `*`, and the empty values at the end of such a row (#1594, #1598)
+- On Bash 3.2, the one of macOS, a `~` in `bashunit::data_set` is no longer the home folder (#1598)
 - `bashunit::todo` in a data provider no longer becomes a row of its data (#1604)
-- On macOS, a busy parallel run no longer misses a failed assertion in a subshell now and then. With many processes at once, the system does not find an open descriptor in up to four of ten tries (#1604)
+
+#### Doubles and sandbox
+
+- Doubles of common programs, such as `awk`, `cat`, `date`, `rm` or `sleep`, no longer end the run, lose its tests with `--parallel`, fail a file with `--test-timeout`, or change an assertion or the text of a failure (#1594, #1596)
+- With `--sandbox`, the JSON assertions and those of folders work without `--sandbox-allow jq,ls` (#1596)
+- On Windows, `--sandbox` blocks programs such as `curl.exe` when a test calls them as `curl` (#1595)
+
+#### Reports and output
+
+- Reports and the summary have every failed assertion, also next to a shell error or a timeout, and at the top level of a test file (#1603, #1604)
+- The JSON, JUnit and GitHub reports say why the first attempt of a flaky test failed, also when it was a shell error, a timeout or an exit code (#1603)
+- In the JSON report, `expected` and `actual` always belong to the line of `failure_location` (#1603)
+- With `--simple`, `--no-progress` or `--output`, a failed assertion in a data provider or in a hook of the file says what it expected (#1604)
 - With `--output`, the error of a test file that ends the run goes to stderr. It was on stdout, in place of the document (#1604)
+- The JUnit report of benchmarks is valid when their path has an `&` (#1594)
+- On macOS, the lists of failed and skipped tests no longer end at a byte that is not valid UTF-8, and on Bash 3.2 the `Rerun:` line keeps letters such as `ß` (#1598)
+
+#### Signals and cleanup
+
+- When a signal such as Ctrl-C stops a parallel run, `tear_down_after_script` runs once and to its end (#1606)
+- After Ctrl-C, a server that ignores the signal is stopped also when `tear_down_after_script` calls `exit` (#1597)
+- A run deletes all its temporary files, also after Ctrl-C, and a late signal no longer prints that the scratch directory disappeared (#1597, #1606)
+
+#### Command line
+
 - `bashunit watch` goes on when the bootstrap file cannot be loaded, and runs the tests once it is repaired (#1604)
 - With `--boot <file>`, the file no longer gets the options of bashunit as its arguments, so `${1:-production}` is `production` and not `--boot` (#1604)
-- When a signal such as Ctrl-C stops a parallel run, `tear_down_after_script` runs once and to its end. At a bad moment, it ran twice, stopped halfway or did not run (#1606)
-- A signal at the very end of a run no longer prints that the scratch directory disappeared (#1606)
+
+#### VS Code extension
+
+- The label at a failed line of the [extension](https://github.com/TypedDevs/bashunit/tree/main/editors/vscode) says what went wrong, and each failed assertion has its own (#1602)
+- The extension lists the same tests as `bashunit --list`, also behind a `<<EOF` in a text or a `$((1 << BITS))`, and no functions that are only text (#1602)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 
