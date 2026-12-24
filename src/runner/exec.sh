@@ -47,6 +47,8 @@ function bashunit::runner::order_functions_for_script() {
 # Whether the data provider of the test asked to skip it, and why.
 _BASHUNIT_PROVIDER_SKIPPED=false
 _BASHUNIT_PROVIDER_SKIP_REASON=""
+# The text of its failed assertions.
+_BASHUNIT_PROVIDER_FAILURES=""
 
 # Runs the data provider _BASHUNIT_PROVIDER_FN_OUT as a subshell of a hook, so its assertions
 # and skips leave their results.
@@ -55,7 +57,7 @@ _BASHUNIT_PROVIDER_SKIP_REASON=""
 function bashunit::runner::run_provider() {
   local _BASHUNIT_ASSERTIONS_PASSED=0 _BASHUNIT_ASSERTIONS_FAILED=0 _BASHUNIT_ASSERTIONS_SKIPPED=0
   local _BASHUNIT_ASSERTIONS_INCOMPLETE=0 _BASHUNIT_ASSERTIONS_SNAPSHOT=0 _BASHUNIT_ASSERTION_FAILED_IN_TEST=0
-  local _BASHUNIT_STATE_OUTPUT=$1 _BASHUNIT_HOOK_DEPTH=$BASH_SUBSHELL
+  local _BASHUNIT_STATE_OUTPUT=$1 _BASHUNIT_STATE_STDOUT="" _BASHUNIT_HOOK_DEPTH=$BASH_SUBSHELL
   local _BASHUNIT_TEST_OUTPUT="" _BASHUNIT_TEST_SKIP_REASON=""
   bashunit::state::set_test_row
   bashunit::state::expect_subshells "$1.subshells"
@@ -64,6 +66,8 @@ function bashunit::runner::run_provider() {
   if [ "$_BASHUNIT_ASSERTIONS_SKIPPED" -gt 0 ]; then
     _BASHUNIT_PROVIDER_SKIPPED=true _BASHUNIT_PROVIDER_SKIP_REASON=$_BASHUNIT_TEST_SKIP_REASON
   fi
+  bashunit::state::failures_to_slot "$_BASHUNIT_TEST_OUTPUT"
+  _BASHUNIT_PROVIDER_FAILURES=$_BASHUNIT_STATE_FAILURES_OUT
   [ "$_BASHUNIT_ASSERTIONS_FAILED" -eq 0 ]
 }
 
@@ -83,7 +87,7 @@ function bashunit::runner::read_provider_rows() {
     location=$_BASHUNIT_RUNNER_FUNCTION_LOCATION_OUT
     [ -z "$_BASHUNIT_TEST_FAILURE_LINE" ] || location=$1:$_BASHUNIT_TEST_FAILURE_LINE
     reason="data provider '$provider' failed: an assertion in it failed"
-    output=$(<"$rows_file")
+    output=$_BASHUNIT_PROVIDER_FAILURES
   elif [ "$_BASHUNIT_PROVIDER_SKIPPED" = true ]; then
     return 0
   elif [ -s "$err_file" ]; then

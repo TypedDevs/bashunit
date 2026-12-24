@@ -21,9 +21,10 @@ function bashunit::runner::load_bench_files() {
     : >"$source_err_file" 2>/dev/null || source_err_file=/dev/null
     _BASHUNIT_RUNNER_LOAD_ERROR=""
     trap 'bashunit::runner::note_load_error $? "${BASH_SOURCE[0]}" "$LINENO"' ERR
-    bashunit::env::enter_file_code loading "$bench_file" "$source_err_file" stderr
+    bashunit::env::enter_file_code loading "$bench_file" "$source_err_file" stdout
+    # As in load_test_files.
     # shellcheck source=/dev/null
-    source "$bench_file" 2>"$source_err_file"
+    { source "$bench_file" 2>"$source_err_file" >&"$_BASHUNIT_ENV_FILE_CODE_STDOUT"; } >&2
     bashunit::runner::finish_loading_file $? "$source_err_file"
     source_status=$_BASHUNIT_RUNNER_SOURCE_STATUS_OUT
     # Reset the loop's shell-mode invariant; a bench file may set -euo at top

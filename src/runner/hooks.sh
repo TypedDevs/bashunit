@@ -242,7 +242,7 @@ _BASHUNIT_HOOK_SKIP_REASON=""
 # can have changed PATH, or have doubles of commands.
 function bashunit::runner::is_process_substitution() {
   if [ "$((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))" -ge 404 ] ||
-    { [ ! -p /dev/fd/0 ] && [ ! -p /dev/fd/1 ]; }; then
+    { ! bashunit::env::test_fd -p /dev/fd/0 && ! bashunit::env::test_fd -p /dev/fd/1; }; then
     return 1
   fi
   local level=0 pid

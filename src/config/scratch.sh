@@ -187,15 +187,45 @@ function bashunit::env::cleanup_run_output_dir() {
 # failure leaves.
 _BASHUNIT_LOADING_BOOTSTRAP=""
 
+# Arguments: $1 - why it did not load, if known
 function bashunit::env::report_unfinished_bootstrap() {
   if [ -n "${_BASHUNIT_LOADING_BOOTSTRAP:-}" ]; then
+    bashunit::env::failures_of_file_code_to_slot
+    [ -z "$_BASHUNIT_STATE_FAILURES_OUT" ] || printf '%s\n' "$_BASHUNIT_STATE_FAILURES_OUT" >&2
     printf "%sError: the bootstrap file did not load: '%s'.%s\n" \
       "${_BASHUNIT_COLOR_FAILED}" "$_BASHUNIT_LOADING_BOOTSTRAP" \
       "${_BASHUNIT_COLOR_DEFAULT}" >&2
-    printf "%s\n" "It ended the shell before any test ran (a syntax error, or an 'exit')." >&2
+    printf "%s\n" "${1:-It ended the shell before any test ran (a syntax error, or an 'exit').}" >&2
     _BASHUNIT_LOADING_BOOTSTRAP=""
+    # `bashunit watch` waits until somebody has repaired it.
+    [ "${_BASHUNIT_WATCH_CALLER:-}" != "$PPID" ] || exit 0
     exit 1
   fi
+}
+
+# Call before a bootstrap file runs.
+# Arguments: $1 - the file
+function bashunit::env::enter_bootstrap() {
+  _BASHUNIT_LOADING_BOOTSTRAP=$1
+  _BASHUNIT_STATE_OUTPUT=bootstrap _BASHUNIT_TEST_OUTPUT=""
+  local file=$_BASHUNIT_RUN_OUTPUT_DIR/bootstrap.subshells
+  if [ -s "$file" ]; then : >"$file"; fi
+  bashunit::state::expect_subshells "$file"
+}
+
+# Ends the run when an assertion of the bootstrap file failed.
+function bashunit::env::finish_bootstrap() {
+  bashunit::state::collect_from_subshells
+  if [ "$_BASHUNIT_ASSERTIONS_FAILED" -gt 0 ]; then
+    bashunit::env::report_unfinished_bootstrap "An assertion in it failed."
+  fi
+  _BASHUNIT_LOADING_BOOTSTRAP="" _BASHUNIT_STATE_OUTPUT="" _BASHUNIT_STATE_SUBSHELL_FILE=""
+}
+
+# Writes the text of the failed assertions into _BASHUNIT_STATE_FAILURES_OUT.
+function bashunit::env::failures_of_file_code_to_slot() {
+  bashunit::state::collect_from_subshells
+  bashunit::state::failures_to_slot "$_BASHUNIT_TEST_OUTPUT"
 }
 
 # What this shell is running of a test file: its top level, or a file hook. An
@@ -209,12 +239,23 @@ _BASHUNIT_ENV_FILE_CODE_STDERR=""
 _BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT=""
 _BASHUNIT_ENV_FILE_CODE_FAILED_BEFORE=0
 
+# The `[` for descriptors, such as "-e /dev/fd/10". On macOS, the system does not find an open
+# one now and then while other processes look for theirs: with 16 of them, in four of ten
+# tries. So a "no" only counts after many.
+function bashunit::env::test_fd() {
+  local left
+  for ((left = 40; left > 0; left--)); do
+    [ "$@" ] && return 0
+  done
+  return 1
+}
+
 _BASHUNIT_ENV_FREE_FD_OUT=""
 
 # First descriptor from $1 up that this shell has not opened.
 function bashunit::env::find_free_fd() {
   local fd=$1
-  while [ "$fd" -lt 64 ] && [ -e "/dev/fd/$fd" ]; do
+  while [ "$fd" -lt 64 ] && bashunit::env::test_fd -e "/dev/fd/$fd"; do
     fd=$((fd + 1))
   done
   _BASHUNIT_ENV_FREE_FD_OUT=$fd
@@ -230,7 +271,8 @@ function bashunit::env::find_free_fd() {
 # Arguments: $1 - what is about to happen, to read before the file's name,
 #            $2 - the test file, $3 - the file taking the output,
 #            $4 - where stdout goes: "all" for the same file, "files" for one of
-#                 its own, "stderr" when only stderr is redirected
+#                 its own, "stdout" or "stderr" for that stream of the run, both with
+#                 ">&2" as the first redirect
 ##
 function bashunit::env::enter_file_code() {
   bashunit::env::find_free_fd 3
@@ -242,7 +284,11 @@ function bashunit::env::enter_file_code() {
 
   # Bash opens the file on the first free descriptor from 3. With 3 to 9 taken,
   # that is $first, which is free again once the first stream has moved.
-  if [ "$file_fd" -ge 10 ]; then
+  if [ "$file_fd" -ge 10 ] && { [ "$4" = stdout ] || [ "$4" = stderr ]; }; then
+    # ">&2" has moved stdout to $first already, so the file is on $second.
+    bashunit::env::find_free_fd $((second + 1))
+    second=$_BASHUNIT_ENV_FREE_FD_OUT
+  elif [ "$file_fd" -ge 10 ]; then
     local swap=$first
     first=$second
     second=$swap
@@ -252,16 +298,18 @@ function bashunit::env::enter_file_code() {
       second=$_BASHUNIT_ENV_FREE_FD_OUT
     fi
   fi
-  if [ "$4" = stderr ]; then
-    second=$first
-    first=""
-  fi
   _BASHUNIT_ENV_FILE_CODE_STDOUT=$first
   _BASHUNIT_ENV_FILE_CODE_STDERR=$second
   _BASHUNIT_ENV_FILE_CODE_FILE=$2
   _BASHUNIT_ENV_FILE_CODE_OUTPUT=$3
   _BASHUNIT_ENV_FILE_CODE=$1
   _BASHUNIT_STATE_OUTPUT=$3
+  case "$4" in
+  stdout) _BASHUNIT_STATE_STDOUT=/dev/fd/$first ;;
+  stderr) _BASHUNIT_STATE_STDOUT=/dev/fd/$second ;;
+  files) _BASHUNIT_STATE_STDOUT=$_BASHUNIT_RUNNER_SOURCE_OUT_FILE_OUT ;;
+  *) _BASHUNIT_STATE_STDOUT="" ;;
+  esac
   bashunit::state::set_test_row
 
   _BASHUNIT_ENV_FILE_CODE_FAILED_BEFORE=$_BASHUNIT_ASSERTIONS_FAILED
@@ -270,6 +318,7 @@ function bashunit::env::enter_file_code() {
   bashunit::state::expect_subshells "$3.subshells"
   # A failed assertion in the code of an earlier file would skip the ones in this.
   _BASHUNIT_ASSERTION_FAILED_IN_TEST=0
+  _BASHUNIT_TEST_OUTPUT=""
 }
 
 # An assertion records its failure and returns, so the status of the code that
@@ -281,7 +330,7 @@ function bashunit::env::file_code_failed_an_assertion() {
 
 function bashunit::env::leave_file_code() {
   _BASHUNIT_ENV_FILE_CODE=""
-  _BASHUNIT_STATE_OUTPUT=""
+  _BASHUNIT_STATE_OUTPUT="" _BASHUNIT_STATE_STDOUT=""
 }
 
 ##
@@ -295,16 +344,22 @@ function bashunit::env::recover_from_file_code() {
   # The code may have left strict options or an ERR trap behind.
   set +Eeu
   trap - ERR
-  if [ -n "$_BASHUNIT_ENV_FILE_CODE_STDOUT" ] && [ -e "/dev/fd/$_BASHUNIT_ENV_FILE_CODE_STDOUT" ]; then
-    exec >&"$_BASHUNIT_ENV_FILE_CODE_STDOUT"
+  local stdout=$_BASHUNIT_ENV_FILE_CODE_STDOUT stderr=$_BASHUNIT_ENV_FILE_CODE_STDERR
+  if bashunit::env::test_fd -e "/dev/fd/$stdout"; then
+    exec >&"$stdout"
   fi
-  if [ -e "/dev/fd/$_BASHUNIT_ENV_FILE_CODE_STDERR" ]; then
-    exec 2>&"$_BASHUNIT_ENV_FILE_CODE_STDERR"
+  if bashunit::env::test_fd -e "/dev/fd/$stderr"; then
+    exec 2>&"$stderr"
   fi
 
   # Read it all before anything is printed: where a stream could not be pointed
   # back, it still leads to this same file.
   _BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT=$("$CAT" "$_BASHUNIT_ENV_FILE_CODE_OUTPUT" 2>/dev/null) || true
+  if [ "$_BASHUNIT_ENV_FILE_CODE" = loading ]; then
+    bashunit::env::failures_of_file_code_to_slot
+    local output=$_BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT failures=$_BASHUNIT_STATE_FAILURES_OUT
+    [ -z "$failures" ] || _BASHUNIT_ENV_FILE_CODE_OUTPUT_OUT=${output:+$output$'\n'}$failures
+  fi
 }
 
 _BASHUNIT_ENV_EXIT_DEPTH=0

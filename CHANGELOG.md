@@ -13,9 +13,12 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - `assert_equals` and `assert_not_equals` ignore newlines in every text, as the docs say. They counted in a text with a backslash or more than 1,024 characters (#1598)
 - A date that does not exist, such as `2023-02-30`, fails the date assertions on macOS and Alpine as well. A blank one and a time zone such as `+15:00` fail on Linux, too (#1598)
 - Without `bc`, `assert_less_than`, `assert_within_delta` and the others use all digits of a number. They used only 16, too few for times in nanoseconds (#1598)
+- A failed assertion in a [bootstrap file](https://bashunit.com/configuration#bootstrap) ends the run with exit code 1. It was counted, but the run went on and passed (#1604)
+- At the top level of a test file, a failed assertion in a `( )` or behind a pipe fails the run, as it does in a test. It was only printed (#1604)
 
 ### Changed
 
+- `exec >file` at the top level of a test file no longer moves the output of the whole run. In a bootstrap file, it still does (#1604)
 - A failure of `assert_equals` shows the lines of a short text, as it did for a long one. They were joined to one (#1600)
 - Reports of a parallel run list the tests in the order of the files, as in a sequential run. The HTML report has one table per file again (#1594)
 - For a flaky test, the JUnit report and the annotations of GitHub say `on retry 1` and no longer `after 1 retries` (#1603)
@@ -48,6 +51,14 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - All reports have the failed assertions of a test next to its shell error or timeout. They had only the error, so a pull request did not show the other reason (#1603)
 - The JSON, JUnit and GitHub reports say why the first attempt of a flaky test failed, also when it was a shell error, a timeout or an exit code. The message was empty (#1603)
 - In the JSON report, `expected` and `actual` always belong to the line of `failure_location`. With a shell error or a broken data provider, they came from another failure (#1603)
+- With `--simple`, `--no-progress` or `--output`, a failed assertion in a data provider or in a hook of the file says what it expected. With `--simple`, the only reason was the letter `F` (#1604)
+- A failed assertion at the top level of a test file is in the summary and in the reports. They had only `An assertion outside its functions failed` (#1604)
+- A test that captures the text of an assertion, as in `$(assert_same 1 2)`, gets it in each output mode. With `--simple` it was one letter, and with `--no-progress` or `--output` empty, so the test could fail there only (#1604)
+- `bashunit::todo` in a data provider no longer becomes a row of its data (#1604)
+- On macOS, a busy parallel run no longer misses a failed assertion in a subshell now and then. With many processes at once, the system does not find an open descriptor in up to four of ten tries (#1604)
+- With `--output`, the error of a test file that ends the run goes to stderr. It was on stdout, in place of the document (#1604)
+- `bashunit watch` goes on when the bootstrap file cannot be loaded, and runs the tests once it is repaired (#1604)
+- With `--boot <file>`, the file no longer gets the options of bashunit as its arguments, so `${1:-production}` is `production` and not `--boot` (#1604)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 

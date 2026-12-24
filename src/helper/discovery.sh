@@ -348,7 +348,7 @@ function bashunit::helper::_count_tests_by_sourcing() {
           fi
           # Not in a $( ), which would wait for a server that the provider starts.
           (
-            _BASHUNIT_HOOK_DEPTH=0
+            _BASHUNIT_HOOK_DEPTH=0 _BASHUNIT_STATE_OUTPUT="$_BASHUNIT_RUN_OUTPUT_DIR/counted_rows"
             bashunit::helper::execute_function_if_exists "$_BASHUNIT_PROVIDER_FN_OUT"
           ) >"$_BASHUNIT_RUN_OUTPUT_DIR/counted_rows"
           bashunit::helper::split_provider_rows "$(<"$_BASHUNIT_RUN_OUTPUT_DIR/counted_rows")"

@@ -74,14 +74,7 @@ function bashunit::main::cmd_bench() {
       fi
       # Export all variables from the env file so they're available in subshells
       # (e.g., process substitution used in load_test_files)
-      set -o allexport
-      # A source error under set -e or an explicit exit can prevent this call
-      # from returning. The EXIT trap reports the uncleared bootstrap marker.
-      _BASHUNIT_LOADING_BOOTSTRAP="$boot_file"
-      # shellcheck disable=SC1090,SC2086
-      source "$boot_file" ${BASHUNIT_BOOTSTRAP_ARGS:-}
-      _BASHUNIT_LOADING_BOOTSTRAP=""
-      set +o allexport
+      bashunit::main::run_bootstrap "$boot_file" allexport
       shift
       ;;
     -vvv | --verbose)
@@ -142,15 +135,7 @@ function bashunit::main::cmd_bench() {
     done
   fi
 
-  # The default bootstrap may be absent, but a present broken file must fail.
-  if [ -f "${BASHUNIT_BOOTSTRAP:-}" ]; then
-    # A source error under set -e or an explicit exit can prevent this call
-    # from returning. The EXIT trap reports the uncleared bootstrap marker.
-    _BASHUNIT_LOADING_BOOTSTRAP="$BASHUNIT_BOOTSTRAP"
-    # shellcheck disable=SC1090,SC2086
-    source "$BASHUNIT_BOOTSTRAP" ${BASHUNIT_BOOTSTRAP_ARGS:-}
-    _BASHUNIT_LOADING_BOOTSTRAP=""
-  fi
+  bashunit::main::load_bootstrap
 
   set +euo pipefail
 

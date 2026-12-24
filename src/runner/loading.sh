@@ -40,7 +40,8 @@ function bashunit::runner::finish_loading_file() {
   bashunit::env::leave_file_code
   if bashunit::env::file_code_failed_an_assertion; then
     _BASHUNIT_RUNNER_SOURCE_STATUS_OUT=1
-    printf "%s\n" "An assertion outside its functions failed." >>"$2"
+    bashunit::state::failures_to_slot "$_BASHUNIT_TEST_OUTPUT"
+    printf '%s\n' "An assertion outside its functions failed." "$_BASHUNIT_STATE_FAILURES_OUT" >>"$2"
   elif [ "$1" -eq 0 ] && [ -s "$2" ]; then
     bashunit::runner::drop_readonly_errors_to_slot "$(<"$2")" "$_BASHUNIT_ENV_FILE_CODE_FILE"
     local printed=$_BASHUNIT_RUNNER_LOAD_OUTPUT_OUT

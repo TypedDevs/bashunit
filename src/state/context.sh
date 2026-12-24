@@ -52,6 +52,21 @@ function bashunit::state::add_test_output() {
   fi
 }
 
+_BASHUNIT_STATE_FAILURES_OUT=""
+
+# Writes the failures among the recorded results into the slot, one below the other.
+# Arguments: $1 - what add_test_output recorded
+function bashunit::state::failures_to_slot() {
+  local rest=$1 result failures=""
+  while :; do
+    case "$rest" in *$'\x1e['*) ;; *) break ;; esac
+    rest=${rest#*$'\x1e['}
+    result=${rest%%$'\x1e['*}
+    case "$result" in fail*) failures=${failures:+$failures$'\n'}${result#*]} ;; esac
+  done
+  _BASHUNIT_STATE_FAILURES_OUT=$failures
+}
+
 _BASHUNIT_STATE_PLAIN_OUTPUT_OUT=""
 
 # Writes the recorded results into the slot without their types, each on a line of
