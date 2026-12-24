@@ -402,7 +402,69 @@ function bashunit::runner::locate_hook_error() {
   fi
 }
 
-##
+# Writes what went wrong, its place and what else the test printed into the slots of
+# locate_error.
+# Arguments: $1 - test file, $2 - runtime error, $3 - what the test printed, $4 - exit code,
+#            $5 - the hook that failed, if any, $6 - its message, $7 - whether the test timed
+#            out, $8 - its failed assertions, $9 - the line of the first one
+function bashunit::runner::explain_error() {
+  local test_file=$1 runtime_error=$2 runtime_output=$3 test_exit_code=$4
+  local hook_failure=$5 hook_message=$6 timed_out=$7 failed_assertions=$8 failure_line=$9
+
+  # The console has just shown them, and the summary repeats them below the error.
+  if [ -n "$failed_assertions" ]; then
+    runtime_output="$(bashunit::runner::extract_assertion_runtime_output "$runtime_output" "$failed_assertions")"
+  fi
+  if [ "$timed_out" = true ]; then
+    bashunit::runner::drop_stop_message_to_slot "$runtime_output"
+    runtime_output=$_BASHUNIT_RUNNER_STOPPED_OUTPUT_OUT
+  fi
+  if [ -n "$hook_message" ] && { [ -n "$hook_failure" ] || [ -z "$runtime_error" ]; }; then
+    bashunit::runner::locate_hook_error "$hook_message" "$runtime_output" "$test_file"
+  else
+    bashunit::runner::locate_error "$runtime_error" "$runtime_output" "$test_file"
+  fi
+  local error_message=$_BASHUNIT_RUNNER_ERROR_TEXT_OUT
+  local location=$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT
+  if [ "$_BASHUNIT_RUNNER_USAGE_ERROR_OUT" = true ] && [ -z "$hook_failure" ] && [ -n "$failure_line" ]; then
+    location="$test_file:$failure_line"
+  fi
+
+  # When the test was killed by a signal (or timed out), replace an empty or
+  # generic "Killed" message with a specific cause.
+  if [ -z "$hook_failure" ]; then
+    local kill_message
+    kill_message=$(bashunit::runner::classify_kill_signal "$test_exit_code")
+    if [ -n "$kill_message" ]; then
+      case "$error_message" in
+      '' | *[Kk]illed* | *[Tt]erminated*) error_message="$kill_message" ;;
+      esac
+    fi
+  fi
+
+  # A test that exceeded BASHUNIT_TEST_TIMEOUT gets a clear, specific message.
+  if [ "$timed_out" = "true" ]; then
+    local command=$_BASHUNIT_RUNNER_STOPPED_COMMAND_OUT
+    error_message="Test timed out after ${_BASHUNIT_RUNNER_TIMEOUT_SECS}s${command:+, last command: '$command'}"
+    location=$_BASHUNIT_RUNNER_STOPPED_LOCATION_OUT
+  fi
+  if [ -z "$error_message" ]; then
+    local failed_command=""
+    if [ -s "$_BASHUNIT_STATE_FAILURE_MARKER.command" ]; then
+      bashunit::runner::read_failed_command "$_BASHUNIT_STATE_FAILURE_MARKER.command"
+      failed_command=$_BASHUNIT_RUNNER_STOPPED_COMMAND_OUT
+      location=$_BASHUNIT_RUNNER_STOPPED_LOCATION_OUT
+    fi
+    if [ -n "$failed_command" ]; then
+      error_message="The command '$failed_command' failed with exit code $test_exit_code"
+    else
+      error_message="The last command of the test failed with exit code $test_exit_code"
+    fi
+  fi
+  _BASHUNIT_RUNNER_ERROR_TEXT_OUT=$error_message
+  _BASHUNIT_RUNNER_ERROR_LOCATION_OUT=$location
+}
+
 function bashunit::runner::halt_if_stop_on_failure() {
   bashunit::env::is_stop_on_failure_enabled || return 0
 

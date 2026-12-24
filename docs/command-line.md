@@ -765,9 +765,9 @@ The `--report-json` flag writes machine-readable results for scripts, dashboards
 
 On a completed run, `outcome` is `passed`, `tests_failed`, or `no_tests_selected`. A failed coverage threshold also produces `tests_failed`, even when every test passed. An empty selection exits 1 by default and exits 0 with `--pass-with-no-tests`. The stdout and file reports use the same fields.
 
-A failed row’s `failure_location` gives the test file and the line of the first failed assertion or of the shell error. For a helper, the line points to the call in the test body. The value is `null` when the line is unknown or in another file. The `message` of a shell error ends with its file and line, for example `kubectl: command not found (src/deploy.sh:14)`. For a skipped or incomplete test, it is the reason of `bashunit::skip` or `bashunit::todo`.
+A failed row’s `failure_location` gives the test file and the line of the first failed assertion or of the shell error. For a helper, the line points to the call in the test body. The value is `null` when the line is unknown or in another file. The `message` of a shell error ends with its file and line, for example `kubectl: command not found (src/deploy.sh:14)`. When assertions of the test failed as well, they follow below it. For a skipped or incomplete test, it is the reason of `bashunit::skip` or `bashunit::todo`.
 
-When the first failed assertion of a test compared two values, `expected` and `actual` hold them as they are, also with several lines. They are missing after other failures, such as one of `assert_contains` or a shell error.
+When the first failed assertion of a test compared two values, `expected` and `actual` hold them as they are, also with several lines. They belong to the line of `failure_location`, so they are missing when it is about another failure, such as one of `assert_contains` or a shell error.
 
 If execution arguments are invalid, `--output json` writes an `invalid_arguments` outcome and a `diagnostic` string to stdout. The command also prints the diagnostic to stderr and exits 1.
 
@@ -1262,17 +1262,17 @@ The flaky count is a facet of `passed`, not a seventh outcome, which is why it
 is not added to the total. Without it a retried failure is indistinguishable
 from a clean run, and flakiness never gets triaged.
 
-Every report carries the status, along with the **first attempt's** failure
-message (the diagnostic value, otherwise discarded when the retry overwrites
-it) and the retry count:
+Every report counts it. Some also say why the **first attempt** failed, which the
+retry would otherwise discard:
 
 | Format | Output |
 |--------|--------|
-| JUnit | `<flakyFailure>` inside the `<testcase>`, rendered natively by Jenkins and GitLab. Not counted in `failures` |
+| JUnit | `<flakyFailure>` with the reason inside the `<testcase>`, rendered natively by Jenkins and GitLab. Not counted in `failures` |
 | TAP | `ok N - name # TODO flaky (retried 1/2)` |
-| JSON | `"status": "flaky"`, `"retries": N`, plus a `flaky` key in the summary |
+| JSON | `"status": "flaky"`, `"retries": N` and the reason as `message`, plus a `flaky` key in the summary |
 | HTML | its own row styling |
-| GitHub Actions | a `::warning` annotation |
+| Markdown | a row in the table of results |
+| GitHub Actions | a `::warning` annotation with the reason |
 
 Add `--fail-on-flaky` to turn a flaky run red, mirroring
 [`--fail-on-risky`](#test-options):

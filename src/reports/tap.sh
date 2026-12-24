@@ -49,9 +49,10 @@ function bashunit::reports::__print_tap_text() {
       gsub(/\302[\200-\237]/, "")
       gsub(/\342\200[\250\251]/, " ")
       if (name != "" && index($0, heading) == 1) {
-        $0 = substr($0, length(heading) + 1)
+        # Below an error or another failure, the name tells where the next one starts.
+        if (NR > 1) { below = 1 } else { $0 = substr($0, length(heading) + 1) }
         if ($0 == name) { next }
-      } else if (name != "") {
+      } else if (name != "" && !below) {
         sub(/^    /, "")
       }
       if (!started) {
