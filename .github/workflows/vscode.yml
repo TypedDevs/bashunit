@@ -57,6 +57,14 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # The download of an editor breaks off now and then, and this version never changes.
+      - name: Keep the oldest editor
+        if: matrix.version != 'stable'
+        uses: actions/cache@v4
+        with:
+          path: editors/vscode/.vscode-test
+          key: vscode-${{ matrix.version }}-${{ runner.os }}-${{ runner.arch }}
+
       - name: Tests in the editor
         run: xvfb-run -a npm run test:editor
         env:
