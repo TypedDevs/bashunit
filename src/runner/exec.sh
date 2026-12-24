@@ -908,7 +908,7 @@ function bashunit::runner::run_test() {
   local test_execution_result=$_BASHUNIT_RUNNER_ATTEMPT_RESULT_OUT
   local timed_out=$_BASHUNIT_RUNNER_ATTEMPT_TIMED_OUT_OUT
   local retries_used=$_BASHUNIT_RUNNER_ATTEMPT_RETRIES_OUT
-  local first_attempt_result=$_BASHUNIT_RUNNER_ATTEMPT_FIRST_FAILURE_OUT
+  local first_failure=$_BASHUNIT_RUNNER_ATTEMPT_FIRST_FAILURE_OUT
   local repeat_note=""
   if [ "$_BASHUNIT_RUNNER_ATTEMPT_FAILED_ITERATION_OUT" -gt 0 ] && [ "$repeat_max" -gt 1 ]; then
     repeat_note="(failed on iteration $_BASHUNIT_RUNNER_ATTEMPT_FAILED_ITERATION_OUT of $repeat_max)"
@@ -967,7 +967,7 @@ function bashunit::runner::run_test() {
 
   # Retain the test's captured output for the report writers (JUnit
   # <system-out>): add_test consumes it in whichever status branch fires below.
-  local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$fn_name"
+  local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$fn_name" _BASHUNIT_REPORTS_CURRENT_COMPARED=$_BASHUNIT_STATE_FAILURE_MARKER
   bashunit::runner::extract_encoded_field "$test_execution_result" TEST_FAILURE_LINE
   local _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=$_BASHUNIT_RUNNER_FIELD_OUT
   bashunit::reports::set_current_test_output "$runtime_output" "$subshell_output"
@@ -992,14 +992,8 @@ function bashunit::runner::record_test_result() {
 
   bashunit::runner::extract_encoded_field "$test_execution_result" "TEST_TITLE"
   local encoded_test_title=$_BASHUNIT_RUNNER_FIELD_OUT
-  bashunit::runner::extract_encoded_field "$test_execution_result" "TEST_HOOK_FAILURE"
-  local hook_failure=$_BASHUNIT_RUNNER_FIELD_OUT
-  bashunit::runner::extract_encoded_field "$test_execution_result" "TEST_HOOK_MESSAGE"
-  bashunit::runner::decode_text_to_slot "$_BASHUNIT_RUNNER_FIELD_OUT"
-  local hook_message=$_BASHUNIT_RUNNER_TEXT_OUT
-  if [ "$timed_out" = true ]; then
-    hook_failure="" hook_message=""
-  fi
+  bashunit::runner::hook_failure_to_slots "$test_execution_result" "$timed_out"
+  local hook_failure=$_BASHUNIT_RUNNER_HOOK_FAILURE_OUT hook_message=$_BASHUNIT_RUNNER_HOOK_MESSAGE_OUT
 
   local test_title=""
   [ -n "$encoded_test_title" ] && test_title="$(bashunit::helper::decode_base64 "$encoded_test_title")"
@@ -1010,15 +1004,7 @@ function bashunit::runner::record_test_result() {
   bashunit::state::reset_test_title
   bashunit::state::reset_current_test_interpolated_function_name
 
-  # A failed assertion explains a non-zero body exit and must not also become
-  # an execution error. An independently detected runtime error still wins.
-  local exit_code_is_unexplained=false
-  if [ "$test_exit_code" -ne 0 ] &&
-    { [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -eq 0 ] || [ "$timed_out" = true ]; }; then
-    exit_code_is_unexplained=true
-  fi
-
-  if [ -n "$runtime_error" ] || [ "$exit_code_is_unexplained" = true ]; then
+  if bashunit::runner::has_test_error "$runtime_error" "$test_exit_code" "$timed_out"; then
     local failed_assertions=""
     if [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -gt 0 ] || [ "$timed_out" = true ]; then
       failed_assertions=$subshell_output
@@ -1065,7 +1051,31 @@ function bashunit::runner::record_test_result() {
   fi
 
   bashunit::runner::report_passed_test "$test_file" "$label" "$duration" \
-    "$total_assertions" "$retries_used" "$retry_max" "$first_attempt_result"
+    "$total_assertions" "$retries_used" "$retry_max" "$first_failure"
+}
+
+_BASHUNIT_RUNNER_HOOK_FAILURE_OUT=""
+_BASHUNIT_RUNNER_HOOK_MESSAGE_OUT=""
+
+# Writes the hook that failed and its message into the slots.
+# Arguments: $1 - the result of a test, $2 - whether it timed out
+function bashunit::runner::hook_failure_to_slots() {
+  _BASHUNIT_RUNNER_HOOK_FAILURE_OUT="" _BASHUNIT_RUNNER_HOOK_MESSAGE_OUT=""
+  [ "$2" != true ] || return 0
+  bashunit::runner::extract_encoded_field "$1" "TEST_HOOK_FAILURE"
+  _BASHUNIT_RUNNER_HOOK_FAILURE_OUT=$_BASHUNIT_RUNNER_FIELD_OUT
+  bashunit::runner::extract_encoded_field "$1" "TEST_HOOK_MESSAGE"
+  bashunit::runner::decode_text_to_slot "$_BASHUNIT_RUNNER_FIELD_OUT"
+  _BASHUNIT_RUNNER_HOOK_MESSAGE_OUT=$_BASHUNIT_RUNNER_TEXT_OUT
+}
+
+# A failed assertion explains a non-zero body exit and must not also become
+# an execution error. An independently detected runtime error still wins.
+# Arguments: $1 - runtime error, $2 - exit code, $3 - whether the test timed out
+function bashunit::runner::has_test_error() {
+  [ -z "$1" ] || return 0
+  [ "$2" -ne 0 ] || return 1
+  [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -eq 0 ] || [ "$3" = true ]
 }
 
 _BASHUNIT_RUNNER_RETRY_MAX_OUT=0
@@ -1143,10 +1153,6 @@ function bashunit::runner::run_test_attempts() {
   local test_execution_result
   local timed_out="false"
   local retries_used=0
-  # The losing attempts are overwritten by the next iteration, so the first
-  # failure -- the only evidence of what the flakiness looks like -- is kept here
-  # before it is lost.
-  local first_attempt_result=""
   local iteration=0
   local failed_iteration=0
   # Retry wraps ONLY execution: a failed attempt is judged from its encoded
@@ -1160,7 +1166,6 @@ function bashunit::runner::run_test_attempts() {
   while [ "$iteration" -lt "$repeat_max" ]; do
     iteration=$((iteration + 1))
     retries_used=0
-    first_attempt_result=""
     while :; do
       if [ "$measure_duration" = true ]; then
         bashunit::clock::now_to_slot
@@ -1203,11 +1208,13 @@ function bashunit::runner::run_test_attempts() {
         [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -eq 0 ]; then
         break
       fi
-      # Only reached when the attempt failed, so this is the first failure.
-      if [ -z "$first_attempt_result" ]; then
-        first_attempt_result="$test_execution_result"
-      fi
       [ "$retries_used" -ge "$retry_max" ] && break
+      # The next attempt overwrites this one, and the first failure is the only evidence of
+      # what the flakiness looks like.
+      if [ "$retries_used" -eq 0 ]; then
+        bashunit::runner::first_failure_to_slot "$test_file" "$test_execution_result" \
+          "$attempt_runtime_error" "$attempt_display_output" "$timed_out"
+      fi
       retries_used=$((retries_used + 1))
     done
 
@@ -1224,12 +1231,52 @@ function bashunit::runner::run_test_attempts() {
   _BASHUNIT_RUNNER_ATTEMPT_RESULT_OUT=$test_execution_result
   _BASHUNIT_RUNNER_ATTEMPT_TIMED_OUT_OUT=$timed_out
   _BASHUNIT_RUNNER_ATTEMPT_RETRIES_OUT=$retries_used
-  _BASHUNIT_RUNNER_ATTEMPT_FIRST_FAILURE_OUT=$first_attempt_result
   _BASHUNIT_RUNNER_ATTEMPT_FAILED_ITERATION_OUT=$failed_iteration
   _BASHUNIT_RUNNER_ATTEMPT_ERROR_OUT=$attempt_runtime_error
   _BASHUNIT_RUNNER_ATTEMPT_DISPLAY_OUT=$attempt_display_output
   _BASHUNIT_RUNNER_ATTEMPT_OUTPUT_OUT=$attempt_runtime_output
   _BASHUNIT_RUNNER_ATTEMPT_START_OUT=$start_time
+}
+
+# Writes why the first attempt of a test failed into the slot, as the reports show it when a
+# later one passes.
+# Arguments: $1 - test file, $2 - result, $3 - runtime error, $4 - what the test printed,
+#            $5 - whether it timed out
+function bashunit::runner::first_failure_to_slot() {
+  _BASHUNIT_RUNNER_ATTEMPT_FIRST_FAILURE_OUT=""
+  bashunit::reports::is_enabled || return 0
+  local failed_assertions=""
+  if [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -gt 0 ] || [ "$5" = true ]; then
+    bashunit::runner::decode_subshell_output "$2"
+    bashunit::state::plain_output_to_slot "$_BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT"
+    failed_assertions=$_BASHUNIT_STATE_PLAIN_OUTPUT_OUT
+  fi
+  if ! bashunit::runner::has_test_error "$3" "$_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT" "$5"; then
+    _BASHUNIT_RUNNER_ATTEMPT_FIRST_FAILURE_OUT=$failed_assertions
+    return 0
+  fi
+
+  bashunit::runner::extract_encoded_field "$2" TEST_FAILURE_LINE
+  local failure_line=$_BASHUNIT_RUNNER_FIELD_OUT
+  bashunit::runner::hook_failure_to_slots "$2" "$5"
+  bashunit::runner::explain_error "$1" "$3" "$4" "$_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT" \
+    "$_BASHUNIT_RUNNER_HOOK_FAILURE_OUT" "$_BASHUNIT_RUNNER_HOOK_MESSAGE_OUT" "$5" "$failed_assertions" "$failure_line"
+  bashunit::runner::reported_error_to_slot "$_BASHUNIT_RUNNER_ERROR_TEXT_OUT" \
+    "$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT" "$failed_assertions"
+  _BASHUNIT_RUNNER_ATTEMPT_FIRST_FAILURE_OUT=$_BASHUNIT_RUNNER_REPORTED_ERROR_OUT
+}
+
+_BASHUNIT_RUNNER_REPORTED_ERROR_OUT=""
+
+# Writes the message of an error for the reports into the slot. They have no other place for
+# the failed assertions of the same test.
+# Arguments: $1 - error, $2 - "<file>:<line>", if it is known, $3 - results of the assertions
+function bashunit::runner::reported_error_to_slot() {
+  _BASHUNIT_RUNNER_REPORTED_ERROR_OUT="$1${2:+ ($2)}"
+  # Those of a stopped test can be a skip only.
+  if [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -gt 0 ]; then
+    _BASHUNIT_RUNNER_REPORTED_ERROR_OUT="$_BASHUNIT_RUNNER_REPORTED_ERROR_OUT"$'\n'"$3"
+  fi
 }
 
 # Reports a test that errored: a runtime error, or a non-zero exit no failed
@@ -1260,65 +1307,22 @@ function bashunit::runner::report_test_error() {
 
   bashunit::state::add_tests_failed
   bashunit::rerun::record "$test_file" "$fn_name"
-  # The console has just shown them, and the summary repeats them below the error.
-  if [ -n "$failed_assertions" ]; then
-    runtime_output="$(bashunit::runner::extract_assertion_runtime_output "$runtime_output" "$failed_assertions")"
-  fi
-  if [ "$timed_out" = true ]; then
-    bashunit::runner::drop_stop_message_to_slot "$runtime_output"
-    runtime_output=$_BASHUNIT_RUNNER_STOPPED_OUTPUT_OUT
-  fi
-  if [ -n "$hook_message" ] && { [ -n "$hook_failure" ] || [ -z "$runtime_error" ]; }; then
-    bashunit::runner::locate_hook_error "$hook_message" "$runtime_output" "$test_file"
-  else
-    bashunit::runner::locate_error "$runtime_error" "$runtime_output" "$test_file"
-  fi
-  local error_message=$_BASHUNIT_RUNNER_ERROR_TEXT_OUT
+  bashunit::runner::explain_error "$test_file" "$runtime_error" "$runtime_output" "$test_exit_code" \
+    "$hook_failure" "$hook_message" "$timed_out" "$failed_assertions" "$_BASHUNIT_REPORTS_CURRENT_FAILURE_LINE"
+  local error_message="$_BASHUNIT_RUNNER_ERROR_TEXT_OUT${repeat_note:+ $repeat_note}"
   local location=$_BASHUNIT_RUNNER_ERROR_LOCATION_OUT
   runtime_output=$_BASHUNIT_RUNNER_ERROR_OUTPUT_OUT
-  if [ "$_BASHUNIT_RUNNER_USAGE_ERROR_OUT" = true ] && [ -z "$hook_failure" ] &&
-    [ -n "$_BASHUNIT_REPORTS_CURRENT_FAILURE_LINE" ]; then
-    location="$test_file:$_BASHUNIT_REPORTS_CURRENT_FAILURE_LINE"
-  fi
 
-  # When the test was killed by a signal (or timed out), replace an empty or
-  # generic "Killed" message with a specific cause.
-  if [ -z "$hook_failure" ]; then
-    local kill_message
-    kill_message=$(bashunit::runner::classify_kill_signal "$test_exit_code")
-    if [ -n "$kill_message" ]; then
-      case "$error_message" in
-      '' | *[Kk]illed* | *[Tt]erminated*) error_message="$kill_message" ;;
-      esac
-    fi
+  # Both values of a failed assertion belong to its line.
+  if [ "${location%:*}" = "$test_file" ] && [ "${location##*:}" != "$_BASHUNIT_REPORTS_CURRENT_FAILURE_LINE" ]; then
+    _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=${location##*:} _BASHUNIT_REPORTS_CURRENT_COMPARED=""
   fi
-
-  # A test that exceeded BASHUNIT_TEST_TIMEOUT gets a clear, specific message.
-  if [ "$timed_out" = "true" ]; then
-    local command=$_BASHUNIT_RUNNER_STOPPED_COMMAND_OUT
-    error_message="Test timed out after ${_BASHUNIT_RUNNER_TIMEOUT_SECS}s${command:+, last command: '$command'}"
-    location=$_BASHUNIT_RUNNER_STOPPED_LOCATION_OUT
-  fi
-  if [ -z "$error_message" ]; then
-    local failed_command=""
-    if [ -s "$_BASHUNIT_STATE_FAILURE_MARKER.command" ]; then
-      bashunit::runner::read_failed_command "$_BASHUNIT_STATE_FAILURE_MARKER.command"
-      failed_command=$_BASHUNIT_RUNNER_STOPPED_COMMAND_OUT
-      location=$_BASHUNIT_RUNNER_STOPPED_LOCATION_OUT
-    fi
-    if [ -n "$failed_command" ]; then
-      error_message="The command '$failed_command' failed with exit code $test_exit_code"
-    else
-      error_message="The last command of the test failed with exit code $test_exit_code"
-    fi
-  fi
-  error_message="$error_message${repeat_note:+ $repeat_note}"
-
-  if [ "${location%:*}" = "$test_file" ]; then
-    _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=${location##*:}
-  fi
+  # The error has the note already.
+  local reported_assertions=$failed_assertions
+  [ -z "$repeat_note" ] || reported_assertions=${failed_assertions%$'\n'"    $repeat_note"}
+  bashunit::runner::reported_error_to_slot "$error_message" "$location" "$reported_assertions"
   bashunit::reports::add_test_failed "$test_file" "$failure_label$row" "$duration" "$total_assertions" \
-    "$error_message${location:+ ($location)}"
+    "$_BASHUNIT_RUNNER_REPORTED_ERROR_OUT"
 
   local shown_location=$location
   if [ -z "$location" ] && [ -n "$hook_failure" ]; then
@@ -1392,8 +1396,8 @@ function bashunit::runner::report_risky_test() {
 }
 
 # Reports a passing test, flaky when it needed a retry to pass.
-# Arguments: test file, label, duration, assertions, retries used, retry max, first
-#            failed attempt
+# Arguments: test file, label, duration, assertions, retries used, retry max, why the
+#            first attempt failed
 function bashunit::runner::report_passed_test() {
   local test_file=$1
   local label=$2
@@ -1401,7 +1405,7 @@ function bashunit::runner::report_passed_test() {
   local total_assertions=$4
   local retries_used=$5
   local retry_max=$6
-  local first_attempt_result=$7
+  local first_failure=$7
 
   # A test that only passed after retrying is annotated so flakiness stays visible.
   _BASHUNIT_RETRY_NOTE=""
@@ -1418,10 +1422,6 @@ function bashunit::runner::report_passed_test() {
   # the exit code only changes under --fail-on-flaky.
   if [ "$retries_used" -gt 0 ]; then
     bashunit::state::add_tests_flaky
-    bashunit::runner::decode_subshell_output "$first_attempt_result"
-    local first_failure=$_BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT
-    bashunit::state::plain_output_to_slot "$first_failure"
-    first_failure=$_BASHUNIT_STATE_PLAIN_OUTPUT_OUT
     bashunit::reports::add_test_flaky "$test_file" "$label$_BASHUNIT_TEST_ROW" "$duration" \
       "$total_assertions" "$first_failure" "$retries_used"
     bashunit::internal_log "Test flaky" "$label" "retries:$retries_used"

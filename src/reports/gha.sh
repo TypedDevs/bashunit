@@ -54,7 +54,7 @@ function bashunit::reports::print_gha_annotations() {
         ;;
       flaky)
         level="warning"
-        message="Test passed only after ${_BASHUNIT_REPORTS_TEST_RETRIES[$i]:-0} retries: $failure_message"
+        message="Test passed only on retry ${_BASHUNIT_REPORTS_TEST_RETRIES[$i]:-0}: $failure_message"
         ;;
       incomplete)
         level="notice"

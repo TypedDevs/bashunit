@@ -18,6 +18,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 - A failure of `assert_equals` shows the lines of a short text, as it did for a long one. They were joined to one (#1600)
 - Reports of a parallel run list the tests in the order of the files, as in a sequential run. The HTML report has one table per file again (#1594)
+- For a flaky test, the JUnit report and the annotations of GitHub say `on retry 1` and no longer `after 1 retries` (#1603)
 
 ### Performance
 
@@ -44,6 +45,9 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - `assert_json_contains` does not depend on the exit status of `jq` alone, which Git Bash can lose (#1600)
 - In the [VS Code extension](https://github.com/TypedDevs/bashunit/tree/main/editors/vscode), the label at a failed line says what went wrong. For most assertions, it had the name of the test. Each failed assertion of a test has a label at its own line (#1602)
 - The VS Code extension lists the same tests as `bashunit --list`. A `<<EOF` in a text or a `$((1 << BITS))` hid all tests below it, and functions in a text with several lines were listed (#1602)
+- All reports have the failed assertions of a test next to its shell error or timeout. They had only the error, so a pull request did not show the other reason (#1603)
+- The JSON, JUnit and GitHub reports say why the first attempt of a flaky test failed, also when it was a shell error, a timeout or an exit code. The message was empty (#1603)
+- In the JSON report, `expected` and `actual` always belong to the line of `failure_location`. With a shell error or a broken data provider, they came from another failure (#1603)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 

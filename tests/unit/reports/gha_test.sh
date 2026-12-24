@@ -223,5 +223,5 @@ function test_gha_annotates_a_flaky_test_as_a_warning() {
   content=$(bashunit::reports::print_gha_annotations)
 
   assert_contains "::warning" "$content"
-  assert_contains "only after 2 retries" "$content"
+  assert_contains "only on retry 2: " "$content"
 }

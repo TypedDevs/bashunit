@@ -79,7 +79,7 @@ function test_junit_reports_a_flaky_failure_carrying_the_first_attempt() {
   local report
   report="$(cat "$REPORT_DIR/report.xml")"
 
-  assert_contains "<flakyFailure" "$report"
+  assert_contains '<flakyFailure message="Test passed on retry 1">' "$report"
   assert_contains "failed-on-attempt-1" "$report"
   # Flaky is a pass, so it must not inflate the failure count.
   assert_contains 'failures="0"' "$report"
@@ -121,4 +121,5 @@ function test_github_actions_annotates_a_flaky_test_as_a_warning() {
     --retry 1 --filter test_a_flaky --log-gha "$REPORT_DIR/gha.log" "$FIXTURE" >/dev/null 2>&1
 
   assert_contains "::warning" "$(cat "$REPORT_DIR/gha.log")"
+  assert_contains "::Test passed only on retry 1: " "$(cat "$REPORT_DIR/gha.log")"
 }

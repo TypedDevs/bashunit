@@ -129,9 +129,9 @@ function bashunit::reports::add_test() {
     "$file":*) line="${_BASHUNIT_TEST_LOCATION##*:}" ;;
   esac
 
-  local compared=""
-  if [ -n "${_BASHUNIT_REPORTS_CURRENT_FUNCTION:-}" ] && [ -f "$_BASHUNIT_STATE_FAILURE_MARKER.expected" ]; then
-    compared=$_BASHUNIT_STATE_FAILURE_MARKER
+  local compared=${_BASHUNIT_REPORTS_CURRENT_COMPARED:-}
+  if [ -n "$compared" ] && [ ! -f "$compared.expected" ]; then
+    compared=""
   fi
 
   # Sidecars avoid Bash 3's bytewise read on large diagnostics.

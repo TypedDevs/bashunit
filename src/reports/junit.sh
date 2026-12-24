@@ -158,7 +158,7 @@ function bashunit::reports::__print_junit_case() {
     # Jenkins and GitLab render flakyFailure natively, and it does not count
     # towards failures="" -- which is the point: the test passed.
     bashunit::reports::__xml_escape_to_slot "$failure_message"
-    printf '      <flakyFailure message="Test passed after %s retries">%s</flakyFailure>\n' \
+    printf '      <flakyFailure message="Test passed on retry %s">%s</flakyFailure>\n' \
       "${_BASHUNIT_REPORTS_TEST_RETRIES[$1]:-0}" "$_BASHUNIT_REPORTS_XML_ESCAPE_OUT"
     ;;
   *)
