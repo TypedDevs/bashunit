@@ -564,18 +564,38 @@ function bashunit::runner::fail_ended_file_hook() {
 # Arguments: $1 - the file that exists when this worker has reported everything
 function bashunit::runner::set_file_worker_traps() {
   _BASHUNIT_FILE_WORKER_END_MARKER=$1
-  trap 'bashunit::runner::cleanup_worker_on_signal' TERM
+  # shellcheck disable=SC2064
+  trap "bashunit::runner::is_signal_of_parent $BASH_SUBSHELL || bashunit::runner::cleanup_worker_on_signal" TERM
   bashunit::env::own_exit_trap
   trap 'bashunit::env::on_own_exit bashunit::runner::fail_ended_file_hook' EXIT
 }
 
+# Bash 3 copies a signal that has just come into the subshell that it starts, and runs the
+# handler there, too. The shell that set the handler does the work, so the copy does nothing.
+# Arguments: $1 - BASH_SUBSHELL of the shell that set the handler
+function bashunit::runner::is_signal_of_parent() {
+  [ "$BASH_SUBSHELL" != "$1" ] || bashunit::runner::is_process_substitution
+}
+
 # The file workers that this shell has started, for the handler below.
 _BASHUNIT_FILE_WORKER_PIDS=""
+# While a worker starts, `$!` from before it, with a mark in front.
+_BASHUNIT_FILE_WORKER_STARTING=""
+
+# A signal can come after a worker has started and before its number is noted. The worker
+# then has the teardown of the file, and this shell must not run it as well.
+function bashunit::runner::note_starting_file_worker() {
+  if [ -n "$_BASHUNIT_FILE_WORKER_STARTING" ] && [ "$_BASHUNIT_FILE_WORKER_STARTING" != "before:$!" ]; then
+    _BASHUNIT_FILE_WORKER_PIDS="$_BASHUNIT_FILE_WORKER_PIDS $!" _BASHUNIT_FILE_TEARDOWN_PENDING=""
+  fi
+  _BASHUNIT_FILE_WORKER_STARTING=""
+}
 
 # Stops them, and waits until each one has run the teardown of its file. `jobs` leaves out
 # those that have ended, because the system can have given their number to another process.
 function bashunit::runner::stop_file_workers() {
   local IFS=$' \t\n' pid running=""
+  bashunit::runner::note_starting_file_worker
   for pid in $(jobs -pr); do
     case " $_BASHUNIT_FILE_WORKER_PIDS " in *" $pid "*) running="$running $pid" ;; esac
   done

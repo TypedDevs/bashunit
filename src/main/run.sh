@@ -115,9 +115,11 @@ function bashunit::main::narrow_test_files() {
 }
 
 function bashunit::main::trap_signals() {
-  trap 'bashunit::main::cleanup INT' SIGINT
-  trap 'bashunit::main::cleanup TERM' SIGTERM
-  trap 'bashunit::main::cleanup HUP' SIGHUP
+  local signal
+  for signal in INT TERM HUP; do
+    # shellcheck disable=SC2064
+    trap "bashunit::runner::is_signal_of_parent $BASH_SUBSHELL || bashunit::main::cleanup $signal" "$signal"
+  done
 }
 
 function bashunit::main::prepare_run() {
@@ -472,7 +474,8 @@ function bashunit::main::cleanup() {
     printf "%sCaught SIG%s, killing all child processes...%s\n" \
       "${_BASHUNIT_COLOR_SKIPPED}" "$signal" "${_BASHUNIT_COLOR_DEFAULT}"
   fi
-  if bashunit::env::ensure_run_output_dir; then
+  # A run that is over has deleted it.
+  if [ -d "$_BASHUNIT_RUN_OUTPUT_DIR" ] && bashunit::env::ensure_run_output_dir; then
     : >"$_BASHUNIT_RUN_OUTPUT_DIR/interrupted"
   fi
   # The tests first, so that their tear_down runs before the one of the file, as in a normal

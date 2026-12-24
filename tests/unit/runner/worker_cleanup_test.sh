@@ -134,3 +134,47 @@ function test_a_signal_handler_does_not_wait_for_the_guard_when_the_test_ends() 
 
   assert_file_not_exists "$dir/guard"
 }
+
+function test_a_signal_while_a_worker_starts_leaves_the_file_teardown_to_the_worker() {
+  local _BASHUNIT_FILE_WORKER_PIDS="" _BASHUNIT_FILE_TEARDOWN_PENDING=a_test.sh
+  local _BASHUNIT_FILE_WORKER_STARTING="before:$!"
+  sleep 0 &
+  local pid=$!
+
+  bashunit::runner::note_starting_file_worker
+
+  assert_same " $pid" "$_BASHUNIT_FILE_WORKER_PIDS"
+  assert_empty "$_BASHUNIT_FILE_TEARDOWN_PENDING"
+}
+
+function test_a_signal_before_a_worker_starts_leaves_the_file_teardown_to_the_main_process() {
+  sleep 0 &
+  local _BASHUNIT_FILE_WORKER_PIDS="" _BASHUNIT_FILE_TEARDOWN_PENDING=a_test.sh
+  local _BASHUNIT_FILE_WORKER_STARTING="before:$!"
+
+  bashunit::runner::note_starting_file_worker
+
+  assert_empty "$_BASHUNIT_FILE_WORKER_PIDS"
+  assert_same a_test.sh "$_BASHUNIT_FILE_TEARDOWN_PENDING"
+}
+
+# Bash 3 also runs the handler in a subshell that starts at the moment of the signal.
+# @data_provider provide_signal_handlers
+function test_a_signal_handler_does_nothing_in_a_subshell() {
+  local setter=$1 handler=$2 output
+  output=$(
+    function trap() { [ "${2#SIG}" != TERM ] || COMMAND=$1; }
+    eval "function $handler() { echo handled; }"
+    "$setter" end_marker
+    (eval "$COMMAND")
+    printf '%s\n' "$(eval "$COMMAND")"
+    eval "$COMMAND"
+  )
+
+  assert_same $'\nhandled' "$output"
+}
+
+function provide_signal_handlers() {
+  bashunit::data_set bashunit::main::trap_signals bashunit::main::cleanup
+  bashunit::data_set bashunit::runner::set_file_worker_traps bashunit::runner::cleanup_worker_on_signal
+}

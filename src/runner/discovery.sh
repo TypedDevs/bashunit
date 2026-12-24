@@ -405,6 +405,7 @@ function bashunit::runner::run_test_file() {
   if bashunit::parallel::is_enabled; then
     bashunit::runner::wait_for_job_slot
     bashunit::runner::add_worker_stderr "$test_file"
+    _BASHUNIT_FILE_WORKER_STARTING="before:$!"
     # Run file teardown inside the worker, after its per-test workers finish,
     # so the parent cannot remove fixtures while tests are still reading them.
     {
@@ -419,16 +420,13 @@ function bashunit::runner::run_test_file() {
       # Bash suppress errexit in every function and subshell it calls, including a
       # set_up hook that must abort on failure.
       bashunit::runner::call_test_functions "$test_file" "$_cached_fns"
-      # Settles the debt the parent recorded before dispatch, so a signal that
-      # lands from here on cannot run the hook a second time.
-      _BASHUNIT_FILE_TEARDOWN_PENDING=""
       bashunit::runner::run_tear_down_after_script "$test_file"
       # A hook failure recorded in here dies with the subshell, so
       # publish it the way a test publishes its result. Reads $? directly, so
       # nothing may come between it and the call above.
       bashunit::runner::end_file_worker "$?" "$test_file"
     } 2>"${worker_stderr_paths[worker_stderr_count - 1]}" &
-    _BASHUNIT_FILE_WORKER_PIDS="$_BASHUNIT_FILE_WORKER_PIDS $!" _BASHUNIT_FILE_TEARDOWN_PENDING=""
+    bashunit::runner::note_starting_file_worker
   else
     # Read after, never `call_test_functions || file_status=$?`: a command on
     # the left of `||` runs with errexit ignored, and bash carries that down

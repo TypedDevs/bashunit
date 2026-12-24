@@ -59,6 +59,8 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 - With `--output`, the error of a test file that ends the run goes to stderr. It was on stdout, in place of the document (#1604)
 - `bashunit watch` goes on when the bootstrap file cannot be loaded, and runs the tests once it is repaired (#1604)
 - With `--boot <file>`, the file no longer gets the options of bashunit as its arguments, so `${1:-production}` is `production` and not `--boot` (#1604)
+- When a signal such as Ctrl-C stops a parallel run, `tear_down_after_script` runs once and to its end. At a bad moment, it ran twice, stopped halfway or did not run (#1606)
+- A signal at the very end of a run no longer prints that the scratch directory disappeared (#1606)
 
 ## [0.54.0](https://github.com/TypedDevs/bashunit/compare/0.53.0...0.54.0) - 2026-12-23
 

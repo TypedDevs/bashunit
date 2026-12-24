@@ -27,7 +27,10 @@ function _run_cleanup() {
     function bashunit::dependencies::run() { printf '%s\n' "$1" >>"$order"; }
     function bashunit::runner::stop_active_test() { printf 'test\n' >>"$order"; }
     function bashunit::runner::stop_file_workers() { printf 'workers\n' >>"$order"; }
-    function bashunit::env::ensure_run_output_dir() { return 1; }
+    function bashunit::env::ensure_run_output_dir() {
+      [ -d "$_BASHUNIT_RUN_OUTPUT_DIR" ] || printf 'scratch\n' >>"$order"
+      return 1
+    }
     function bashunit::cleanup_script_temp_files() { printf 'temp-files\n' >>"$order"; }
     function bashunit::parallel::cleanup() { :; }
     function bashunit::env::cleanup_run_output_dir() { :; }
@@ -80,4 +83,14 @@ function test_cleanup_tells_its_watcher_that_the_run_was_stopped() {
   local _BASHUNIT_WATCH_CALLER=$PPID
   _run_cleanup "$dir/order"
   assert_same 130 "$CLEANUP_STATUS"
+}
+
+function test_cleanup_after_the_end_of_a_run_does_not_miss_the_scratch_directory() {
+  local dir
+  dir="$(bashunit::temp_dir cleanup_ended)"
+  local _BASHUNIT_RUN_OUTPUT_DIR="$dir/deleted"
+
+  _run_cleanup "$dir/order"
+
+  assert_not_contains "scratch" "$(cat "$dir/order")"
 }
