@@ -1,12 +1,24 @@
 name: Publish the VS Code extension
 
-# Started by hand, because the extension has its own version. It needs two secrets, in the
-# environment "vscode-marketplace". That one has to allow the branch main only, or else a
-# changed copy of this file on another branch could read them:
-#   VSCE_PAT  a token of the publisher TypedDevs, https://marketplace.visualstudio.com/manage
-#   OVSX_PAT  a token of the namespace TypedDevs, https://open-vsx.org/user-settings/tokens
+# Started by hand, because the extension has its own version. No token is stored: GitHub proves
+# which workflow is running, and the registries trust this one. The trust is set at
+#   https://marketplace.visualstudio.com/manage, publisher TypedDevs, "Trusted Publishing"
+#   https://open-vsx.org/user-settings/trusted-publishers
+# The field for the environment has to be "vscode-marketplace" there. That one allows the branch
+# main only. Without it, a changed copy of this file on any branch could publish.
+# Open VSX trusts a workflow only for an extension that exists, so its first version goes up by
+# hand: npx ovsx publish, with a token in OVSX_PAT.
 on:
   workflow_dispatch:
+    inputs:
+      registry:
+        description: Where to publish
+        type: choice
+        default: marketplace
+        options:
+          - marketplace
+          - open-vsx
+          - both
 
 permissions:
   contents: read
@@ -20,10 +32,13 @@ jobs:
     uses: ./.github/workflows/vscode.yml
 
   publish:
-    name: Publish to the Marketplace and Open VSX
+    name: Publish to ${{ inputs.registry }}
     if: github.repository == 'TypedDevs/bashunit' && github.ref == 'refs/heads/main'
     needs: verify
     environment: vscode-marketplace
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -38,8 +53,9 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # A script of a package could publish as well, because it runs in this job.
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Download the tested package
         uses: actions/download-artifact@v4
@@ -48,11 +64,9 @@ jobs:
           path: editors/vscode
 
       - name: Publish to the Marketplace
-        run: npx vsce publish --skip-duplicate --packagePath bashunit.vsix
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        if: inputs.registry != 'open-vsx'
+        run: npx vsce publish --oidc --skip-duplicate --packagePath bashunit.vsix
 
       - name: Publish to Open VSX
-        run: npx ovsx publish --skip-duplicate bashunit.vsix
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        if: inputs.registry != 'marketplace'
+        run: npx ovsx publish --trusted-publishing --skip-duplicate bashunit.vsix

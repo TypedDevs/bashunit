@@ -47,8 +47,9 @@ jobs:
           cache: npm
           cache-dependency-path: editors/vscode/package-lock.json
 
+      # Without the scripts of the packages, because vscode-publish.yml publishes what is built here.
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Check types
         run: npm run typecheck
