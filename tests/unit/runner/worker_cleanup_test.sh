@@ -187,6 +187,7 @@ function test_stopping_processes_after_the_end_of_a_run_does_not_miss_the_scratc
 
   output=$(bashunit::runner::stop_test_processes tree "$pid" 2>&1)
 
-  assert_empty "$output"
+  # The ps of Git Bash prints a line of its own.
+  assert_not_contains "disappeared" "$output"
   assert_directory_not_exists "$_BASHUNIT_RUN_OUTPUT_DIR"
 }
