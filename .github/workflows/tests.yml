@@ -24,7 +24,8 @@ jobs:
   ubuntu:
     name: "Ubuntu - ${{ matrix.name }}"
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    # Without --parallel, the suite takes 8 to 12 minutes.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -119,7 +120,8 @@ jobs:
           LANG: ${{ matrix.lang }}
           LC_ALL: ${{ matrix.lang }}
           TZ: ${{ matrix.tz }}
-        run: make test
+          BASHUNIT_PARALLEL_JOBS: 4
+        run: make test/parallel
 
   macos:
     name: macOS tests
