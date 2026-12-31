@@ -175,7 +175,4 @@ function bashunit::reports::generate_report_html() {
     echo "</body>"
     echo "</html>"
   } >"$output_file"
-
-  # Clean up temporary file
-  bashunit::dependencies::run rm -f "$temp_file"
 }

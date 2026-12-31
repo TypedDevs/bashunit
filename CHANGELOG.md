@@ -11,6 +11,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 - Numbers that bashunit cannot use are an error. `--jobs` and `--retry` with a very large number never ended, and `--coverage-min`, `--shard` and `# @timeout` were ignored with one. The largest is 999999999, and 9223372036854775807 for `--seed`
 - `BASHUNIT_SHARD_INDEX` without `BASHUNIT_SHARD_TOTAL`, or the other way round, is an error. Each runner ran all the tests
 - `BASHUNIT_BOOTSTRAP` with a file that does not exist is an error, as with `--boot`. The tests ran without it. Only the default `tests/bootstrap.sh` can be missing
+- A run ends with exit code 1 when it cannot write a report, for example because a test deleted the folder. Only the LCOV and the HTML report of the coverage did
 - `BASHUNIT_PROFILE_COUNT` has to be at least 1, and `BASHUNIT_BENCH_BASELINE_TOLERANCE` a percentage. A typo gave an empty table or a tolerance of 0
 - `--snapshot-prune` deletes nothing when a test was skipped or is incomplete, or when a test deleted the temporary files of the run. It deleted snapshots that are in use. With `--exclude-filter`, it is an error, as with `--filter`
 - A benchmark that returns another status than 0, for example because a command does not exist, fails the run and is not measured. The reports have it as well: `failed` in JSON, `<failure>` in JUnit XML

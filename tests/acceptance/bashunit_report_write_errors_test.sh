@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# The paths of the reports are checked before the run, but a test can delete their folder.
+
+function set_up() {
+  DIR="$(bashunit::temp_dir)"
+  mkdir "$DIR/out"
+  printf 'function test_deletes_the_folder() { rm -rf "%s/out"; assert_true true; }\n' "$DIR" >"$DIR/a_test.sh"
+}
+
+# @data_provider provide_reports
+function test_a_report_that_cannot_be_written_fails_the_run() {
+  local ec=0 output
+  output=$(run_bashunit "$1" "$DIR/out/report" "$DIR/a_test.sh" 2>&1) || ec=$?
+
+  assert_same 1 "$ec"
+  assert_contains "1 passed" "$output"
+  assert_contains "Error: $2 could not be written: '$DIR/out/report'." "$output"
+}
+
+function provide_reports() {
+  bashunit::data_set --report-json "JSON report"
+  bashunit::data_set --report-junit "JUnit report"
+  bashunit::data_set --report-html "HTML report"
+  bashunit::data_set --report-tap "TAP report"
+  bashunit::data_set --report-md "Markdown report"
+  bashunit::data_set --log-gha "GitHub Actions log"
+}
+
+function test_a_cobertura_report_that_cannot_be_written_fails_the_run() {
+  local ec=0 output
+  # Its writer creates a missing folder, but not in place of a file.
+  printf 'function test_replaces_the_folder() { rm -rf "%s/out"; : >"%s/out"; assert_true true; }\n' \
+    "$DIR" "$DIR" >"$DIR/a_test.sh"
+
+  output=$(run_bashunit --no-coverage-report --coverage-report-cobertura "$DIR/out/report" \
+    --coverage-paths "$DIR" "$DIR/a_test.sh" 2>&1) || ec=$?
+
+  assert_same 1 "$ec"
+  assert_contains "Error: Coverage Cobertura report could not be written: '$DIR/out/report'." "$output"
+}
+
+function test_every_report_fails_and_not_only_the_first() {
+  local ec=0 output
+  output=$(run_bashunit --parallel --report-json "$DIR/out/json" --report-tap "$DIR/out/tap" \
+    --output json "$DIR/a_test.sh" 2>"$DIR/errors") || ec=$?
+
+  assert_same 1 "$ec"
+  assert_file_contains "$DIR/errors" "Error: JSON report could not be written"
+  assert_file_contains "$DIR/errors" "Error: TAP report could not be written"
+  assert_same "{" "${output%%$'\n'*}"
+}
+
+# @data_provider provide_bench_reports
+function test_a_benchmark_report_that_cannot_be_written_fails_the_run() {
+  printf 'function bench_deletes_the_folder() { rm -rf "%s/out"; }\n' "$DIR" >"$DIR/a_bench.sh"
+
+  local ec=0 output
+  output=$(./bashunit bench "$1" "$DIR/out/report" "$DIR/a_bench.sh" 2>&1) || ec=$?
+
+  assert_same 1 "$ec"
+  assert_contains "Error: $2 could not be written: '$DIR/out/report'." "$output"
+}
+
+function provide_bench_reports() {
+  bashunit::data_set --report-json "JSON report"
+  bashunit::data_set --report-junit "JUnit report"
+  bashunit::data_set --baseline-update "Baseline"
+}
+
+function test_reports_that_can_be_written_do_not_fail_the_run() {
+  printf 'function test_leaves_the_folder() { assert_true true; }\n' >"$DIR/a_test.sh"
+
+  local ec=0 output
+  output=$(run_bashunit --report-json "$DIR/out/1" --report-junit "$DIR/out/2" --report-html "$DIR/out/3" \
+    --report-tap "$DIR/out/4" --report-md "$DIR/out/5" --log-gha "$DIR/out/6" \
+    --coverage-report-cobertura "$DIR/out/7" --coverage-paths "$DIR" --no-coverage-report \
+    "$DIR/a_test.sh" 2>&1) || ec=$?
+
+  assert_same 0 "$ec"
+  assert_not_contains "could not be written" "$output"
+}

@@ -1870,9 +1870,12 @@ bashunit --env missing.sh tests/
 bashunit --report-json /nope/dir/out.json tests/
 ```
 ```[Output]
-Error: cannot read the bootstrap file: 'missing.sh'.
+Error: the bootstrap file does not exist: 'missing.sh'.
 Error: BASHUNIT_REPORT_JSON cannot be written: '/nope/dir/out.json'.
 ```
+
+When a report cannot be written at the end, for example because a test deleted its folder,
+the run says so and exits with `1`.
 
 ::: tip
 A `0` exit code means nothing *failed* — a run that was entirely skipped, incomplete or

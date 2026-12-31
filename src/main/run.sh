@@ -231,6 +231,19 @@ function bashunit::main::print_run_results() {
   _BASHUNIT_MAIN_EXIT_CODE=$?
 }
 
+# Writes one report. A run whose report is missing must not end with 0.
+# Arguments: $1 - name for the error, $2 - file, $3 - function that writes it,
+#            $@ - its arguments behind the file
+function bashunit::main::write_report() {
+  local name=$1 file=$2 writer=$3
+  shift 3
+  if ! "$writer" "$file" "$@"; then
+    printf "Error: %s could not be written: '%s'.\n" "$name" "$file" >&2
+    _BASHUNIT_MAIN_EXIT_CODE=1
+    return 1
+  fi
+}
+
 function bashunit::main::write_reports() {
   # Rows first, and the Markdown summary before print_profile_and_reset below
   # removes the profile records that summary reads.
@@ -252,7 +265,7 @@ function bashunit::main::write_reports() {
   fi
 
   if [ -n "$BASHUNIT_REPORT_MD" ]; then
-    bashunit::reports::generate_report_md "$BASHUNIT_REPORT_MD"
+    bashunit::main::write_report "Markdown report" "$BASHUNIT_REPORT_MD" bashunit::reports::generate_report_md
   elif bashunit::env::should_append_step_summary; then
     bashunit::reports::append_step_summary
   fi
@@ -284,25 +297,26 @@ function bashunit::main::write_reports() {
   fi
 
   if [ -n "$BASHUNIT_LOG_JUNIT" ]; then
-    bashunit::reports::generate_junit_xml "$BASHUNIT_LOG_JUNIT"
+    bashunit::main::write_report "JUnit report" "$BASHUNIT_LOG_JUNIT" bashunit::reports::generate_junit_xml
   fi
 
   if [ -n "$BASHUNIT_LOG_GHA" ]; then
-    bashunit::reports::generate_gha_log "$BASHUNIT_LOG_GHA"
+    bashunit::main::write_report "GitHub Actions log" "$BASHUNIT_LOG_GHA" bashunit::reports::generate_gha_log
   fi
 
   if [ -n "$BASHUNIT_REPORT_HTML" ]; then
-    bashunit::reports::generate_report_html "$BASHUNIT_REPORT_HTML"
+    bashunit::main::write_report "HTML report" "$BASHUNIT_REPORT_HTML" bashunit::reports::generate_report_html
   fi
 
   if [ -n "$BASHUNIT_REPORT_TAP" ]; then
-    bashunit::reports::generate_report_tap "$BASHUNIT_REPORT_TAP"
+    bashunit::main::write_report "TAP report" "$BASHUNIT_REPORT_TAP" bashunit::reports::generate_report_tap
   fi
 
   bashunit::main::write_coverage_reports
 
   if [ -n "$BASHUNIT_REPORT_JSON" ]; then
-    bashunit::reports::generate_report_json "$BASHUNIT_REPORT_JSON" "$_BASHUNIT_MAIN_EXIT_CODE"
+    bashunit::main::write_report "JSON report" "$BASHUNIT_REPORT_JSON" \
+      bashunit::reports::generate_report_json "$_BASHUNIT_MAIN_EXIT_CODE"
   fi
 
   # The same writers, aimed at stdout instead of a file, so a pipeline needs no
@@ -334,26 +348,23 @@ function bashunit::main::write_coverage_reports() {
     fi
 
     if [ -n "$BASHUNIT_COVERAGE_REPORT" ]; then
-      if bashunit::coverage::report_lcov "$BASHUNIT_COVERAGE_REPORT"; then
+      if bashunit::main::write_report "Coverage report" "$BASHUNIT_COVERAGE_REPORT" \
+        bashunit::coverage::report_lcov; then
         if ! bashunit::env::is_machine_output_enabled && ! bashunit::coverage::is_diff_enabled; then
           echo ""
           echo "Coverage report written to: $BASHUNIT_COVERAGE_REPORT"
         fi
-      else
-        printf "Error: Coverage report could not be written: '%s'.\n" "$BASHUNIT_COVERAGE_REPORT" >&2
-        _BASHUNIT_MAIN_EXIT_CODE=1
       fi
     fi
 
     if [ -n "$BASHUNIT_COVERAGE_REPORT_COBERTURA" ]; then
-      bashunit::coverage::report_cobertura "$BASHUNIT_COVERAGE_REPORT_COBERTURA"
+      bashunit::main::write_report "Coverage Cobertura report" "$BASHUNIT_COVERAGE_REPORT_COBERTURA" \
+        bashunit::coverage::report_cobertura
     fi
 
     if [ -n "$BASHUNIT_COVERAGE_REPORT_HTML" ]; then
-      if ! bashunit::coverage::report_html "$BASHUNIT_COVERAGE_REPORT_HTML"; then
-        printf "Error: Coverage HTML report could not be written: '%s'.\n" "$BASHUNIT_COVERAGE_REPORT_HTML" >&2
-        _BASHUNIT_MAIN_EXIT_CODE=1
-      fi
+      bashunit::main::write_report "Coverage HTML report" "$BASHUNIT_COVERAGE_REPORT_HTML" \
+        bashunit::coverage::report_html
     fi
 
     # Check minimum threshold
@@ -428,16 +439,16 @@ function bashunit::main::exec_benchmarks() {
   # After the table, so a writer failure cannot swallow the results a human
   # was going to read anyway.
   if [ -n "${BASHUNIT_BENCH_REPORT_JSON:-}" ]; then
-    bashunit::benchmark::report_json "$BASHUNIT_BENCH_REPORT_JSON"
+    bashunit::main::write_report "JSON report" "$BASHUNIT_BENCH_REPORT_JSON" bashunit::benchmark::report_json
   fi
   if [ -n "${BASHUNIT_BENCH_REPORT_JUNIT:-}" ]; then
-    bashunit::benchmark::report_junit "$BASHUNIT_BENCH_REPORT_JUNIT"
+    bashunit::main::write_report "JUnit report" "$BASHUNIT_BENCH_REPORT_JUNIT" bashunit::benchmark::report_junit
   fi
 
   # Recording the new baseline before comparing against the old one: a run
   # meant to refresh the reference should write it whatever the verdict.
   if [ -n "${BASHUNIT_BENCH_BASELINE_UPDATE:-}" ]; then
-    bashunit::benchmark::report_json "$BASHUNIT_BENCH_BASELINE_UPDATE"
+    bashunit::main::write_report "Baseline" "$BASHUNIT_BENCH_BASELINE_UPDATE" bashunit::benchmark::report_json
   fi
 
   if [ -n "${BASHUNIT_BENCH_BASELINE:-}" ]; then
@@ -452,7 +463,7 @@ function bashunit::main::exec_benchmarks() {
   # benchmarks found" and the baseline gate, so a failure alongside a file that
   # did run left the run green. The error reached the human reading the log and
   # never reached CI, which is the worst of the two.
-  if [ "$(bashunit::state::get_tests_failed)" -gt 0 ]; then
+  if [ "$(bashunit::state::get_tests_failed)" -gt 0 ] || [ "$_BASHUNIT_MAIN_EXIT_CODE" -ne 0 ]; then
     exit 1
   fi
 
