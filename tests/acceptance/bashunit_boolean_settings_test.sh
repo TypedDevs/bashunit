@@ -75,8 +75,8 @@ function test_an_option_replaces_an_unusable_setting() {
   assert_same 0 "$ec"
 }
 
-# Not from a .env file, because Git Bash drops the carriage return when it sources one.
 function test_the_error_shows_a_windows_line_end() {
+  bashunit::skip_if "bashunit::check_os::is_windows" "Git Bash drops the carriage return, so the setting works"
   assert_contains "Error: BASHUNIT_VERBOSE must be true or false, got 'true\\r'." \
     "$(export BASHUNIT_VERBOSE=$'true\r' && run_in_dir a_test.sh)"
 }
