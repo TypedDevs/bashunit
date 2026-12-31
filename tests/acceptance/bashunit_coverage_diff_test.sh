@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# --coverage-diff restricts the coverage text report to lines changed against a
-# base ref (#1032).
-
-# Builds a repo containing a source file, a test that covers part of it, and a
-# `base` branch on the initial commit.
+# Creates a repository with a source file, a test for a part of it, and a `base` branch on the
+# first commit.
 function _diff_project() {
   local repo
   repo="$(cd "$(bashunit::temp_dir diff_project)" && pwd)"
@@ -46,7 +43,6 @@ function _run_diff_coverage() { # $1 repo, $2.. extra args
 function test_diff_coverage_reports_only_changed_lines() {
   local repo
   repo="$(_diff_project)"
-  # Touch only the covered function's body line.
   (cd "$repo" && sed 's/COVERED_OUT="covered"/COVERED_OUT="covered now"/' lib.sh >tmp && mv tmp lib.sh)
 
   local output
@@ -67,8 +63,7 @@ function test_diff_coverage_reports_an_uncovered_changed_line() {
   assert_contains "Total: 0/1 (0%)" "$output"
 }
 
-# A docs-only or comment-only change has nothing executable to answer for, so
-# the diff percentage is 100 rather than 0 — otherwise it would fail a gate.
+# Without a line to cover, 0% would fail the check.
 function test_diff_coverage_is_one_hundred_when_nothing_executable_changed() {
   local repo
   repo="$(_diff_project)"
@@ -92,10 +87,8 @@ function test_without_the_flag_the_whole_file_report_is_unchanged() {
   assert_not_contains "Diff Coverage" "$output"
 }
 
-# The gate must follow the report: a PR that fully covers its own change passes
-# even when the file as a whole is poorly covered.
-# Echoes the exit code; the reporting helper pipes through sed, which would
-# otherwise report sed's status instead of bashunit's.
+# Only the changed lines count, also when most of the file is not covered.
+# Prints the exit code, because the other helper ends with sed.
 function _diff_coverage_code() { # $1 repo, $2.. extra args
   local repo="$1"
   shift
@@ -167,7 +160,7 @@ function test_running_outside_a_repository_fails_loudly() {
     echo 'function test_covered() { assert_not_empty "$(covered)"; }'
   } >"$dir/suite_test.sh"
 
-  # Captured before the cd: inside the subshell $PWD is already the temp dir.
+  # Before the cd.
   local root="$PWD"
   local output
   output="$( (cd "$dir" && "$root/bashunit" --no-parallel --coverage \
@@ -176,12 +169,7 @@ function test_running_outside_a_repository_fails_loudly() {
   assert_contains "needs a git repository" "$output"
 }
 
-# --- a changed file that no test executed (#1054) ---------------------------
-
-# The gate exists to catch exactly this: a PR adding a fully untested file used
-# to pass, because the report iterated the files that RAN, so the new file was
-# skipped, the changed-line total stayed 0, and the empty-set-is-100% rule
-# (right for a docs-only commit) applied.
+# The report also has to know a new file that no test runs.
 function test_a_new_file_no_test_executed_is_reported_at_zero() {
   local repo
   repo="$(_diff_project)"
@@ -221,8 +209,6 @@ function test_the_gate_fails_for_a_new_untested_file() {
   assert_equals "1" "$ec"
 }
 
-# #1032's behaviour, preserved: nothing changed anywhere is still 100% and
-# still passes, which is what keeps a docs-only commit green.
 function test_no_changed_executable_lines_still_passes_the_gate() {
   local repo
   repo="$(_diff_project)"
@@ -239,8 +225,6 @@ function test_no_changed_executable_lines_still_passes_the_gate() {
   assert_equals "0" "$ec"
 }
 
-# A changed file the coverage paths do not cover must not be counted, however
-# untested it is.
 function test_a_changed_file_outside_the_coverage_paths_is_not_counted() {
   local repo
   repo="$(_diff_project)"
@@ -264,13 +248,10 @@ function test_a_changed_file_outside_the_coverage_paths_is_not_counted() {
 function test_a_deleted_file_does_not_break_the_report() {
   local repo
   repo="$(_diff_project)"
-  # `|| true`: under --strict a non-zero from this setup would end the test
-  # before it asserts anything.
+  # With `|| true`, because strict mode would end the test.
   (cd "$repo" && git rm -q lib.sh) >/dev/null 2>&1 || true
 
-  # `|| true`: the suite sources the file this test just deleted, so the child
-  # run exits non-zero, and under --strict (pipefail) that would end this test
-  # at the assignment instead of at the assertion.
+  # With `|| true`, because the tests of this project need the deleted file and fail.
   local output
   output="$(_run_diff_coverage "$repo" --coverage-diff base || true)"
 

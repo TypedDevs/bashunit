@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Every value but `true` used to count as false, so BASHUNIT_SANDBOX=1 ran without a sandbox.
+# Any other value than `true` would count as false, so BASHUNIT_SANDBOX=1 would be no sandbox.
 
 function set_up_before_script() {
   BASHUNIT_BIN="$PWD/bashunit"

@@ -320,16 +320,10 @@ function test_decode_base64_returns_empty_for_empty_value() {
   assert_same "" "$(bashunit::helper::decode_base64 "")"
 }
 
-# --- layering ------------------------------------------------------------------
-# The state module owns counters and the per-test payload. It rendered progress
-# lines until #868, which was both a layering inversion and the sole reason for
-# the state -> parallel call cycle #862 broke. Grepped rather than exercised, so
-# the edge cannot come back through a path no test happens to cover. Globbed over
-# the whole module: pointed at a single file it would pass vacuously the moment
-# that file is split or renamed.
+# src/state/ keeps numbers, and must not print them or know the workers. This searches the code,
+# because a test does not come to each line.
 function test_state_does_not_call_the_renderer_or_parallel() {
-  # `|| true`: no match is the passing case, and grep exiting 1 would sink the
-  # whole pipeline under --strict's pipefail.
+  # With `|| true`, because no match is the good case, and strict mode would end the test.
   local offenders
   offenders=$({ "$GREP" -oE "bashunit::(console_results|console_header|parallel|runner)::[a-z_]+" \
     src/state/*.sh || true; } | sort -u | tr '\n' ' ')
@@ -337,31 +331,17 @@ function test_state_does_not_call_the_renderer_or_parallel() {
   assert_same "" "${offenders% }"
 }
 
-# The greps in this file only mean something if `src/state/*.sh` actually resolves
-# to real files. #946 moved state.sh once already while a path-shaped contract
-# stayed green, checking nothing; the fix was globbing the whole module instead of
-# one file. That still goes vacuous if the *module itself* is ever renamed or
-# moved: an unmatched glob is passed to grep as its own literal, unexpanded
-# string, which fails "No such file", is swallowed by `|| true` above and below,
-# and reports a clean pass having scanned zero lines.
+# Without a file, the search above would find nothing and pass.
 function test_state_module_glob_resolves_to_real_files() {
   set -- src/state/*.sh
 
   assert_file_exists "$1"
 }
 
-# state and assert call each other: assert -> state (recording pass/fail) is the
-# expected, dominant direction. The reverse exists too, narrowly:
-# bashunit::assert_once's marker (src/assert/once.sh) shares state's per-test reset
-# lifecycle, so state calls exactly two assert:: functions to participate in it --
-# once_reset (cleared on the same per-test reset state already does) and
-# once_is_absorbing (gates whether a pass is counted or absorbed into an open
-# marker). That is a deliberate, narrow, already-shipped exception (#921) -- not
-# license for state to reach into assert generally. Anything else here is the same
-# layering shape as the console/parallel/runner cycle above (#868/#862).
+# assertions call src/state/, and not the other way round. The one exception is
+# bashunit::assert_once: a new test resets it, and an assertion asks whether it counts.
 function test_state_only_calls_the_documented_assert_once_functions() {
-  # `|| true` on both greps: no match is the passing case for the second one (every
-  # line got excluded), and the first one the same way as the test above.
+  # With `|| true`, because no match is the good case, and strict mode would end the test.
   local offenders
   offenders=$({ "$GREP" -ohE "bashunit::assert::[a-z_]+" src/state/*.sh || true; } |
     sort -u |

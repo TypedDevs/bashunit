@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 
-# A source file entered the tracked list the first time one of its lines
-# executed, so a file no test ever reached was absent from the report and could
-# not lower the percentage. Coverage was measured over the files that ran, not
-# over the files the user asked about (#1053).
+# The report has all files of the coverage paths, also those that no test runs.
 
 function set_up() {
   WORK="$(bashunit::temp_dir)/seed"
@@ -29,8 +26,7 @@ function seed_with() { # $1 = paths, $2 = excludes
   BASHUNIT_COVERAGE_PATHS="$1"
   BASHUNIT_COVERAGE_EXCLUDE="${2:-}"
   bashunit::coverage::init
-  # Seeding happens once, at report time: the denominator is a reporting
-  # concern, and doing it in init made every capture-only run walk the project.
+  # init does not do it, because a run that only records does not need the list.
   bashunit::coverage::seed_tracked_files
   bashunit::coverage::get_tracked_files
 }
@@ -65,27 +61,22 @@ function test_a_single_file_path_is_seeded() {
   assert_not_contains "ran.sh" "$tracked"
 }
 
-# Seeded paths are normalized, because the capture path records normalized
-# paths: the same file listed twice reports once with no hits at all.
+# With two names for a file, the report would have it twice.
 function test_a_seeded_path_is_absolute() {
   local tracked
   tracked=$(seed_with "$WORK/src")
 
   assert_not_contains "./" "$tracked"
-  # Normalized, so the expectation has to be too: $TMPDIR can carry a trailing
-  # slash, and the seed collapses it exactly as the capture path does.
+  # $TMPDIR can end in a slash.
   assert_contains "$(bashunit::coverage::normalize_path "$WORK/src/never.sh")" "$tracked"
 }
 
-# Defined behaviour: seeding happens once, before the run. A file that appears
-# afterwards is still tracked if it executes, but is not seeded.
+# Such a file counts when a test runs it.
 function test_a_file_created_after_seeding_is_not_seeded() {
   local tracked
   tracked=$(seed_with "$WORK/src")
   printf 'function late() { :; }\n' >"$WORK/src/late.sh"
 
-  # Seeding runs once per run; a file that appears afterwards is still tracked
-  # if it executes, but the report does not invent it.
   assert_not_contains "late.sh" "$tracked"
 }
 
