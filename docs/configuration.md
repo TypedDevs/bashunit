@@ -1312,7 +1312,17 @@ A form that still works but is on its way out warns for at least one minor
 release before it is removed in a major one.
 :::
 
-No option is deprecated right now.
+Deprecated right now:
+
+| Deprecated | Use instead |
+|------------|-------------|
+| `# data_provider` | [`# @data_provider`](/data-providers) |
+
+The warning comes once per run, with the first place:
+
+```
+Deprecated: `# data_provider` at tests/login_test.sh:12. Use `# @data_provider` instead.
+```
 
 ## Related
 

@@ -41,6 +41,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 
 ### Changed
 
+- `# data_provider` without the `@` is deprecated. It still works, and a run warns once on stderr with the first place. Write `# @data_provider`
 - A failure of `assert_equals` shows the lines of a short text, as it did for a long one. They were joined to one (#1600)
 - Reports of a parallel run list the tests in the order of the files, and the HTML report has one table per file again (#1594)
 - For a flaky test, the JUnit report and the annotations of GitHub say `on retry 1` and no longer `after 1 retries` (#1603)

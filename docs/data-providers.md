@@ -10,8 +10,8 @@ Data providers run the same test function with different sets of arguments.
 
 Add a `@data_provider` comment before a test function to name its provider. The provider supplies the argument sets and determines how many times the test runs:
 
-> **Note**: The previous `# data_provider` syntax is still supported but
-> deprecated. Use the `@` prefix.
+> **Note**: `# data_provider` without the `@` is [deprecated](/configuration#deprecations). It
+> still works, and a run warns once with the first place.
 
 ::: code-group
 ```bash [Example]
