@@ -393,6 +393,17 @@ function bashunit::runner::run_set_up_before_script() {
   return $status
 }
 
+# Counts the functions of a file whose set_up_before_script failed. The failure of the
+# hook counts for the first one.
+# Arguments: $1 - names of the functions
+function bashunit::runner::fail_unrun_functions() {
+  local IFS=$' \t\n' fn counted=false
+  for fn in $1; do
+    [ "$counted" = false ] || bashunit::state::add_tests_failed
+    counted=true
+  done
+}
+
 function bashunit::runner::run_tear_down() {
   bashunit::internal_log "run_tear_down"
   bashunit::runner::execute_test_hook 'tear_down'
@@ -545,7 +556,7 @@ _BASHUNIT_FILE_WORKER_END_MARKER=""
 # worker as killed.
 # Arguments: $1 - the status of the file teardown
 function bashunit::runner::end_file_worker() {
-  bashunit::runner::publish_file_hook_failure "$1"
+  bashunit::runner::publish_failure "$1" tear_down_after_script
   : >"$_BASHUNIT_FILE_WORKER_END_MARKER"
 }
 
@@ -621,22 +632,26 @@ function bashunit::runner::cleanup_worker_on_signal() {
   exit 143
 }
 
+# Not in front of the document of JSON or JUnit, whose XML declaration has to be the first
+# byte. TAP has the line, because it is printed line by line.
+function bashunit::runner::print_blank_line_after_file() {
+  if ! bashunit::env::is_simple_output_enabled &&
+    ! bashunit::env::is_failures_only_enabled &&
+    ! bashunit::env::is_no_progress_enabled &&
+    ! bashunit::env::is_json_output_enabled &&
+    ! bashunit::env::is_junit_output_enabled &&
+    ! bashunit::parallel::is_enabled; then
+    echo ""
+  fi
+}
+
 function bashunit::runner::run_tear_down_after_script() {
   local test_file="$1"
   bashunit::internal_log "run_tear_down_after_script"
 
   # Check if hook exists first
   if ! declare -F "tear_down_after_script" >/dev/null 2>&1; then
-    # JSON and JUnit write one final document, so console blank lines must not
-    # precede them. TAP streams per line and retains its snapshot spacing.
-    if ! bashunit::env::is_simple_output_enabled &&
-      ! bashunit::env::is_failures_only_enabled &&
-      ! bashunit::env::is_no_progress_enabled &&
-      ! bashunit::env::is_json_output_enabled &&
-      ! bashunit::env::is_junit_output_enabled &&
-      ! bashunit::parallel::is_enabled; then
-      echo ""
-    fi
+    bashunit::runner::print_blank_line_after_file
     return 0
   fi
 
@@ -680,23 +695,7 @@ function bashunit::runner::run_tear_down_after_script() {
     bashunit::console_results::print_hook_completed "tear_down_after_script" "$duration_ms"
   fi
 
-  # Add blank line after tear_down output.
-  #
-  # Same guards as the early-return path above, json and junit included: this
-  # line is console decoration, and under `--output` it landed on stdout ahead
-  # of the document. XML wants its declaration at byte 0, so an ordinary
-  # tear_down_after_script -- the hook did not have to fail -- was enough to
-  # make the report malformed. JSON tolerates leading whitespace, which is why
-  # only the XML showed it. tap is still excluded on purpose: it streams line
-  # by line, so a blank line between files is valid there.
-  if ! bashunit::env::is_simple_output_enabled &&
-    ! bashunit::env::is_failures_only_enabled &&
-    ! bashunit::env::is_no_progress_enabled &&
-    ! bashunit::env::is_json_output_enabled &&
-    ! bashunit::env::is_junit_output_enabled &&
-    ! bashunit::parallel::is_enabled; then
-    echo ""
-  fi
+  bashunit::runner::print_blank_line_after_file
 
   return $status
 }

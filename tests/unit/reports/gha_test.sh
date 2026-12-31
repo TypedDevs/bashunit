@@ -2,52 +2,12 @@
 
 # shellcheck disable=SC2034 # The writers read these variables
 
-function set_up_before_script() {
-  _TEMP_OUTPUT_FILE=""
-}
-
 function set_up() {
-  # Reset all report arrays before each test
-  _BASHUNIT_REPORTS_TEST_FILES=()
-  _BASHUNIT_REPORTS_TEST_NAMES=()
-  _BASHUNIT_REPORTS_TEST_STATUSES=()
-  _BASHUNIT_REPORTS_TEST_DURATIONS=()
-  _BASHUNIT_REPORTS_TEST_ASSERTIONS=()
-  _BASHUNIT_REPORTS_TEST_FAILURES=()
-  _BASHUNIT_REPORTS_TEST_LINES=()
-  _BASHUNIT_REPORTS_TEST_RETRIES=()
-  _BASHUNIT_REPORTS_TEST_OUTPUTS=()
-  _BASHUNIT_REPORTS_CURRENT_OUTPUT=""
-  _BASHUNIT_TEST_LOCATION=""
-
-  # Unset report env vars by default
-  unset BASHUNIT_LOG_JUNIT
-  unset BASHUNIT_REPORT_HTML
-  unset BASHUNIT_LOG_GHA
-  unset BASHUNIT_REPORT_TAP
-
-  # These tests ask whether a *file* report was configured. Stdout annotations
-  # and the Markdown step summary are two further reasons to collect rows, and
-  # both switch themselves on inside GitHub Actions, so pin them off to keep the
-  # answer independent of the ambient CI environment.
-  export BASHUNIT_GHA_ANNOTATIONS=never
-  unset GITHUB_STEP_SUMMARY
-  unset BASHUNIT_REPORT_MD
-
-  # Create temp file for output tests
-  _TEMP_OUTPUT_FILE=$(mktemp)
+  isolate_report_state
 }
 
 function tear_down() {
-  # Clean up temp files
-  [[ -n "$_TEMP_OUTPUT_FILE" && -f "$_TEMP_OUTPUT_FILE" ]] && rm -f "$_TEMP_OUTPUT_FILE"
-
-  # Restore env vars
-  unset BASHUNIT_LOG_JUNIT
-  unset BASHUNIT_REPORT_HTML
-  unset BASHUNIT_LOG_GHA
-  unset BASHUNIT_GHA_ANNOTATIONS
-  unset BASHUNIT_REPORT_MD
+  restore_report_state
 }
 
 # === GitHub Actions log generation tests ===

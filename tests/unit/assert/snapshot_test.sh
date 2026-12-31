@@ -187,17 +187,15 @@ function test_snapshot_compare_routes_a_custom_placeholder_to_the_matcher() {
 }
 
 function test_snapshot_normalize_actual_strips_cr_and_trailing_newlines() {
-  local _snapshot_normalized
-  bashunit::snapshot::normalize_actual $'line1\r\nline2\r\n\n\n'
+  bashunit::snapshot::normalize_actual_to_slot $'line1\r\nline2\r\n\n\n'
 
-  assert_same $'line1\nline2' "$_snapshot_normalized"
+  assert_same $'line1\nline2' "$_BASHUNIT_SNAPSHOT_ACTUAL_OUT"
 }
 
 function test_snapshot_normalize_actual_keeps_inner_blank_lines() {
-  local _snapshot_normalized
-  bashunit::snapshot::normalize_actual $'a\n\nb\n'
+  bashunit::snapshot::normalize_actual_to_slot $'a\n\nb\n'
 
-  assert_same $'a\n\nb' "$_snapshot_normalized"
+  assert_same $'a\n\nb' "$_BASHUNIT_SNAPSHOT_ACTUAL_OUT"
 }
 
 function test_snapshot_placeholder_matches_variable_middle() {

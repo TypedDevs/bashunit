@@ -28,9 +28,9 @@ function bashunit::coverage::report_html() {
 
     local executable hit pct
     bashunit::coverage::cached_stats_to_slots "$file"
-    executable="$_BASHUNIT_COVERAGE_SPLIT_EXEC_OUT"
-    hit="$_BASHUNIT_COVERAGE_SPLIT_HIT_OUT"
-    pct="$_BASHUNIT_COVERAGE_SPLIT_PCT_OUT"
+    executable="$_BASHUNIT_COVERAGE_FILE_STATS_EXEC_OUT"
+    hit="$_BASHUNIT_COVERAGE_FILE_STATS_HIT_OUT"
+    pct="$_BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT"
 
     total_executable=$((total_executable + executable))
     total_hit=$((total_hit + hit))

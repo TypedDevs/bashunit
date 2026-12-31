@@ -469,11 +469,10 @@ function bu_propagate(sl, hits, total,   ln, start, max, fill, h, open, d, was, 
 }
 '
 
-# Count executable and hit lines for all files in one awk invocation.
-# Input is <hits block>	<source>. Output is <executable>	<hit>	<source>.
-# Put the source path last so embedded tabs remain part of the path.
+# Read one <hits block>	<source> pair of the manifest into src, its lines sl[1..total]
+# and hits. The programs for a manifest start with this rule.
 # shellcheck disable=SC2016
-_BASHUNIT_COVERAGE_AWK_STATS='
+_BASHUNIT_COVERAGE_AWK_READ_SOURCE='
 {
   hitsfile = $0
   sub(/\t.*$/, "", hitsfile)
@@ -498,7 +497,15 @@ _BASHUNIT_COVERAGE_AWK_STATS='
   close(src)
 
   bu_propagate(sl, hits, total)
+}
+'
 
+# Count executable and hit lines for all files in one awk invocation.
+# Output is <executable>	<hit>	<source>.
+# Put the source path last so embedded tabs remain part of the path.
+# shellcheck disable=SC2016
+_BASHUNIT_COVERAGE_AWK_STATS='
+{
   executable = 0
   hit = 0
   for (ln = 1; ln <= total; ln++) {
@@ -528,30 +535,6 @@ function bu_arm_taken(s, e,   ln) {
 BEGIN { print "TN:" }
 
 {
-  hitsfile = $0
-  sub(/\t.*$/, "", hitsfile)
-  src = $0
-  sub(/^[^\t]*\t/, "", src)
-
-  split("", hits)
-  if (hitsfile != "") {
-    while ((getline hline < hitsfile) > 0) {
-      split(hline, hp, " ")
-      hits[hp[1] + 0] = hp[2] + 0
-    }
-    close(hitsfile)
-  }
-
-  total = 0
-  split("", sl)
-  while ((getline sline < src) > 0) {
-    total++
-    sl[total] = sline
-  }
-  close(src)
-
-  bu_propagate(sl, hits, total)
-
   bu_fn_reset()
   bu_br_reset()
   for (ln = 1; ln <= total; ln++) {
@@ -623,7 +606,8 @@ function bashunit::coverage::awk_rules() {
 ##
 function bashunit::coverage::awk_file_stats() {
   env LC_ALL=C "$AWK" \
-    "${_BASHUNIT_COVERAGE_AWK_RULES}${_BASHUNIT_COVERAGE_AWK_STATS}" \
+    "${_BASHUNIT_COVERAGE_AWK_RULES}${_BASHUNIT_COVERAGE_AWK_READ_SOURCE}\
+${_BASHUNIT_COVERAGE_AWK_STATS}" \
     "$1"
 }
 
@@ -635,6 +619,7 @@ function bashunit::coverage::awk_file_stats() {
 function bashunit::coverage::awk_lcov_report() {
   env LC_ALL=C "$AWK" \
     "${_BASHUNIT_COVERAGE_AWK_RULES}${_BASHUNIT_COVERAGE_AWK_FUNCTIONS}\
-${_BASHUNIT_COVERAGE_AWK_BRANCHES}${_BASHUNIT_COVERAGE_AWK_LCOV}" \
+${_BASHUNIT_COVERAGE_AWK_BRANCHES}${_BASHUNIT_COVERAGE_AWK_READ_SOURCE}\
+${_BASHUNIT_COVERAGE_AWK_LCOV}" \
     "$1"
 }

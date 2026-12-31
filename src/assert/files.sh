@@ -87,13 +87,9 @@ function assert_is_file_readable() {
 
   local expected="$1"
   bashunit::assert::wrong_path_to_slot file "$expected"
-  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be readable, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
-    return
-  fi
-
-  if [ ! -r "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be readable, but it is not"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ] || [ ! -r "$expected" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" \
+      "to be readable, ${_BASHUNIT_ASSERT_WRONG_PATH_OUT:-but it is not}"
     return
   fi
 
@@ -110,13 +106,9 @@ function assert_is_file_not_readable() {
 
   local expected="$1"
   bashunit::assert::wrong_path_to_slot file "$expected"
-  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be readable, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
-    return
-  fi
-
-  if [ -r "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be readable, but it is"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ] || [ -r "$expected" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" \
+      "to not be readable, ${_BASHUNIT_ASSERT_WRONG_PATH_OUT:-but it is}"
     return
   fi
 
@@ -133,13 +125,9 @@ function assert_is_file_writable() {
 
   local expected="$1"
   bashunit::assert::wrong_path_to_slot file "$expected"
-  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be writable, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
-    return
-  fi
-
-  if [ ! -w "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be writable, but it is not"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ] || [ ! -w "$expected" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" \
+      "to be writable, ${_BASHUNIT_ASSERT_WRONG_PATH_OUT:-but it is not}"
     return
   fi
 
@@ -156,13 +144,9 @@ function assert_is_file_not_writable() {
 
   local expected="$1"
   bashunit::assert::wrong_path_to_slot file "$expected"
-  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be writable, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
-    return
-  fi
-
-  if [ -w "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be writable, but it is"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ] || [ -w "$expected" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" \
+      "to not be writable, ${_BASHUNIT_ASSERT_WRONG_PATH_OUT:-but it is}"
     return
   fi
 
@@ -179,13 +163,9 @@ function assert_is_file_executable() {
 
   local expected="$1"
   bashunit::assert::wrong_path_to_slot file "$expected"
-  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be executable, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
-    return
-  fi
-
-  if [ ! -x "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to be executable, but it is not"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ] || [ ! -x "$expected" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" \
+      "to be executable, ${_BASHUNIT_ASSERT_WRONG_PATH_OUT:-but it is not}"
     return
   fi
 
@@ -202,13 +182,9 @@ function assert_is_file_not_executable() {
 
   local expected="$1"
   bashunit::assert::wrong_path_to_slot file "$expected"
-  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be executable, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
-    return
-  fi
-
-  if [ -x "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be executable, but it is"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ] || [ -x "$expected" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" \
+      "to not be executable, ${_BASHUNIT_ASSERT_WRONG_PATH_OUT:-but it is}"
     return
   fi
 
@@ -225,13 +201,9 @@ function assert_is_file_not_empty() {
 
   local expected="$1"
   bashunit::assert::wrong_path_to_slot file "$expected"
-  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be empty, $_BASHUNIT_ASSERT_WRONG_PATH_OUT"
-    return
-  fi
-
-  if [ ! -s "$expected" ]; then
-    bashunit::assert::fail_with "${2:-}" "${expected}" "to not be empty, but it is"
+  if [ -n "$_BASHUNIT_ASSERT_WRONG_PATH_OUT" ] || [ ! -s "$expected" ]; then
+    bashunit::assert::fail_with "${2:-}" "${expected}" \
+      "to not be empty, ${_BASHUNIT_ASSERT_WRONG_PATH_OUT:-but it is}"
     return
   fi
 

@@ -359,46 +359,25 @@ function bashunit::coverage::_resolve_output_files() {
   fi
 }
 
+# Appends what the workers wrote to "<file>.<pid>" to the file itself.
+# Arguments: $1 - the file
+function bashunit::coverage::_merge_worker_files() {
+  [ -n "$1" ] || return 0
+  local worker_file
+  for worker_file in "$1".*; do
+    [ -f "$worker_file" ] || continue
+    cat "$worker_file" >>"$1"
+    rm -f "$worker_file"
+  done
+}
+
 function bashunit::coverage::aggregate_parallel() {
   bashunit::coverage::invalidate_hits_aggregation
-  # Aggregate per-process coverage files created during parallel execution
-  local base_file="$_BASHUNIT_COVERAGE_DATA_FILE"
   local tracked_base="$_BASHUNIT_COVERAGE_TRACKED_FILES"
-  local test_hits_base="$_BASHUNIT_COVERAGE_TEST_HITS_FILE"
 
-  # Find and merge all per-process coverage data files
-  # Use nullglob to handle case when no files match
-  local pid_files pid_file
-  pid_files=$(ls -1 "${base_file}."* 2>/dev/null) || true
-  if [ -n "$pid_files" ]; then
-    while IFS= read -r pid_file; do
-      [ -f "$pid_file" ] || continue
-      cat "$pid_file" >>"$base_file"
-      rm -f "$pid_file"
-    done <<<"$pid_files"
-  fi
-
-  # Find and merge all per-process tracked files lists
-  pid_files=$(ls -1 "${tracked_base}."* 2>/dev/null) || true
-  if [ -n "$pid_files" ]; then
-    while IFS= read -r pid_file; do
-      [ -f "$pid_file" ] || continue
-      cat "$pid_file" >>"$tracked_base"
-      rm -f "$pid_file"
-    done <<<"$pid_files"
-  fi
-
-  # Find and merge all per-process test hits files
-  if [ -n "$test_hits_base" ]; then
-    pid_files=$(ls -1 "${test_hits_base}."* 2>/dev/null) || true
-    if [ -n "$pid_files" ]; then
-      while IFS= read -r pid_file; do
-        [ -f "$pid_file" ] || continue
-        cat "$pid_file" >>"$test_hits_base"
-        rm -f "$pid_file"
-      done <<<"$pid_files"
-    fi
-  fi
+  bashunit::coverage::_merge_worker_files "$_BASHUNIT_COVERAGE_DATA_FILE"
+  bashunit::coverage::_merge_worker_files "$tracked_base"
+  bashunit::coverage::_merge_worker_files "$_BASHUNIT_COVERAGE_TEST_HITS_FILE"
 
   # Deduplicate tracked files
   if [ -f "$tracked_base" ]; then

@@ -1,82 +1,66 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2155
 
+_BASHUNIT_SNAPSHOT_ACTUAL_OUT=""
+
 # Strips all carriage returns, then any trailing newlines, entirely in bash.
 # Reproduces the previous `$(echo -n "$in" | tr -d '\r')` (command substitution
-# drops trailing newlines) without the two forks. Result in _snapshot_normalized.
-function bashunit::snapshot::normalize_actual() {
-  local normalized="${1//$'\r'/}"
-  while :; do
-    case "$normalized" in
-    *$'\n') normalized="${normalized%$'\n'}" ;;
-    *) break ;;
-    esac
-  done
-  _snapshot_normalized=$normalized
+# drops trailing newlines) without the two forks.
+function bashunit::snapshot::normalize_actual_to_slot() {
+  bashunit::str::trim_newlines_to_slot "${1//$'\r'/}"
+  _BASHUNIT_SNAPSHOT_ACTUAL_OUT=$_BASHUNIT_STR_TRIMMED_OUT
 }
 
+_BASHUNIT_SNAPSHOT_PLAIN_OUT=""
+
+# Only fork sed when the input actually carries an escape sequence; plain,
+# colorless output takes a pure-bash fast path. The sed pattern is kept
+# identical to the historic one (strip `\x1B[...[mK]` only) so on-disk
+# snapshots stay byte-compatible.
+function bashunit::snapshot::strip_colors_to_slot() {
+  _BASHUNIT_SNAPSHOT_PLAIN_OUT=$1
+  case "$1" in
+  *$'\e'*)
+    _BASHUNIT_SNAPSHOT_PLAIN_OUT=$(builtin printf '%s' "$1" | bashunit::str::edit_bytes $'s/\x1b\\[[0-9;]*[mK]//g')
+    ;;
+  esac
+}
+
+# The four assertions look up the test and the snapshot themselves: both lookups count the
+# functions on the stack.
+
 function assert_match_snapshot() {
-  local _snapshot_normalized
-  bashunit::snapshot::normalize_actual "$1"
-  local actual=$_snapshot_normalized
   bashunit::helper::find_test_function_name_to_slot
   local test_fn=$_BASHUNIT_HELPER_TESTFN_OUT
   bashunit::snapshot::resolve_file "${2:-}" "$test_fn"
-  local snapshot_file=$_BASHUNIT_SNAPSHOT_FILE_OUT
 
-  bashunit::snapshot::assert "$actual" "$snapshot_file" "$test_fn"
+  bashunit::snapshot::assert "$1" "$_BASHUNIT_SNAPSHOT_FILE_OUT" "$test_fn"
 }
 
 function assert_match_named_snapshot() {
-  local snapshot_name=$1
-  local _snapshot_normalized
-  bashunit::snapshot::normalize_actual "$2"
-  local actual=$_snapshot_normalized
   bashunit::helper::find_test_function_name_to_slot
   local test_fn=$_BASHUNIT_HELPER_TESTFN_OUT
-  bashunit::snapshot::resolve_file "" "$test_fn" "$snapshot_name"
-  local snapshot_file=$_BASHUNIT_SNAPSHOT_FILE_OUT
+  bashunit::snapshot::resolve_file "" "$test_fn" "$1"
 
-  bashunit::snapshot::assert "$actual" "$snapshot_file" "$test_fn"
+  bashunit::snapshot::assert "$2" "$_BASHUNIT_SNAPSHOT_FILE_OUT" "$test_fn"
 }
 
 function assert_match_snapshot_ignore_colors() {
-  # Only fork sed when the input actually carries an escape sequence; plain,
-  # colorless output takes a pure-bash fast path. The sed pattern is kept
-  # identical to the historic one (strip `\x1B[...[mK]` only) so on-disk
-  # snapshots stay byte-compatible.
-  local stripped=$1
-  case "$stripped" in
-  *$'\e'*) stripped=$(builtin printf '%s' "$stripped" | bashunit::str::edit_bytes $'s/\x1b\\[[0-9;]*[mK]//g') ;;
-  esac
-  local _snapshot_normalized
-  bashunit::snapshot::normalize_actual "$stripped"
-  local actual=$_snapshot_normalized
   bashunit::helper::find_test_function_name_to_slot
   local test_fn=$_BASHUNIT_HELPER_TESTFN_OUT
   bashunit::snapshot::resolve_file "${2:-}" "$test_fn"
-  local snapshot_file=$_BASHUNIT_SNAPSHOT_FILE_OUT
 
-  bashunit::snapshot::assert "$actual" "$snapshot_file" "$test_fn"
+  bashunit::snapshot::strip_colors_to_slot "$1"
+  bashunit::snapshot::assert "$_BASHUNIT_SNAPSHOT_PLAIN_OUT" "$_BASHUNIT_SNAPSHOT_FILE_OUT" "$test_fn"
 }
 
 function assert_match_named_snapshot_ignore_colors() {
-  local snapshot_name=$1
-  # Keep this byte-compatible with assert_match_snapshot_ignore_colors: only
-  # ANSI sequences ending in m/K are stripped, and only when ESC is present.
-  local stripped=$2
-  case "$stripped" in
-  *$'\e'*) stripped=$(builtin printf '%s' "$stripped" | bashunit::str::edit_bytes $'s/\x1b\\[[0-9;]*[mK]//g') ;;
-  esac
-  local _snapshot_normalized
-  bashunit::snapshot::normalize_actual "$stripped"
-  local actual=$_snapshot_normalized
   bashunit::helper::find_test_function_name_to_slot
   local test_fn=$_BASHUNIT_HELPER_TESTFN_OUT
-  bashunit::snapshot::resolve_file "" "$test_fn" "$snapshot_name"
-  local snapshot_file=$_BASHUNIT_SNAPSHOT_FILE_OUT
+  bashunit::snapshot::resolve_file "" "$test_fn" "$1"
 
-  bashunit::snapshot::assert "$actual" "$snapshot_file" "$test_fn"
+  bashunit::snapshot::strip_colors_to_slot "$2"
+  bashunit::snapshot::assert "$_BASHUNIT_SNAPSHOT_PLAIN_OUT" "$_BASHUNIT_SNAPSHOT_FILE_OUT" "$test_fn"
 }
 
 # Strips the `./` resolve_file prepends and squeezes doubled slashes, so a path
@@ -311,11 +295,12 @@ $_BASHUNIT_SNAPSHOT_UNUSED_OUT
 EOF
 }
 
-# The shared tail of both snapshot assertions: record a first-time snapshot,
+# The shared tail of the snapshot assertions: record a first-time snapshot,
 # rewrite it under --snapshot-update, or compare against it.
 # Arguments: $1 - actual value, $2 - snapshot path, $3 - test function name
 function bashunit::snapshot::assert() {
-  local actual="$1"
+  bashunit::snapshot::normalize_actual_to_slot "$1"
+  local actual=$_BASHUNIT_SNAPSHOT_ACTUAL_OUT
   local snapshot_file="$2"
   local test_fn="$3"
 

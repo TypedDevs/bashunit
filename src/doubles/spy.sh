@@ -36,6 +36,15 @@ function bashunit::spy::times_to_slot() {
   fi
 }
 
+_BASHUNIT_SPY_PARAMS_FILE_OUT=""
+
+# Writes the file with the recorded calls of $1 into the slot, empty when $1 is no live spy.
+function bashunit::spy::params_file_to_slot() {
+  bashunit::doubles::variable_to_slot "$1"
+  local file_var="_BASHUNIT_SPY_${_BASHUNIT_DOUBLES_VARIABLE_OUT}_PARAMS_FILE"
+  _BASHUNIT_SPY_PARAMS_FILE_OUT=${!file_var-}
+}
+
 _BASHUNIT_SPY_CALL_OUT=""
 _BASHUNIT_SPY_CALL_ARGS_OUT=""
 _BASHUNIT_SPY_CALL_TOTAL_OUT=0
@@ -127,11 +136,9 @@ function bashunit::spy::call_log_to_slot() {
   local field=${2:-raw}
   _BASHUNIT_SPY_CALL_LOG_OUT=""
 
-  local variable
-  bashunit::doubles::variable_to_slot "$command"
-  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
-  local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
-  if [ -z "${!file_var-}" ] || [ ! -f "${!file_var}" ]; then
+  bashunit::spy::params_file_to_slot "$command"
+  local params_file=$_BASHUNIT_SPY_PARAMS_FILE_OUT
+  if [ ! -f "$params_file" ]; then
     return
   fi
 
@@ -157,7 +164,7 @@ function bashunit::spy::call_log_to_slot() {
       ${_BASHUNIT_COLOR_FAINT}${total}:${_BASHUNIT_COLOR_DEFAULT} ${value}"
       shown=$((shown + 1))
     fi
-  done <"${!file_var}"
+  done <"$params_file"
 
   if [ "$total" -eq 0 ]; then
     return
