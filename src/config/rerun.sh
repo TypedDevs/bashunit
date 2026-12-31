@@ -50,15 +50,30 @@ function bashunit::rerun::_compare_entries() {
   '"$program" "$@"
 }
 
+_BASHUNIT_RERUN_CACHE_OUT=""
+
+# Writes the entries of the cache into the slot. A missing file is an empty one.
+# Another run in the same folder can replace it between the check and the read, so a read
+# that fails counts only when a second one fails, too.
+# Arguments: $1 - the cache file
+# Returns: 1 when it cannot be read, with the reason on stderr
+function bashunit::rerun::_read_cache() {
+  local cache=$1
+  _BASHUNIT_RERUN_CACHE_OUT=""
+  [ -f "$cache" ] || return 0
+  { _BASHUNIT_RERUN_CACHE_OUT=$(<"$cache"); } 2>/dev/null && return 0
+  [ -f "$cache" ] || return 0
+  _BASHUNIT_RERUN_CACHE_OUT=$(<"$cache")
+}
+
 function bashunit::rerun::persist() {
-  local cache previous=""
+  local cache previous
   cache="$(bashunit::rerun::cache_file)"
   local collected="${RERUN_FAILED_OUTPUT_PATH:-}"
   local ran="${RERUN_RAN_OUTPUT_PATH:-}"
 
-  if [ -f "$cache" ]; then
-    previous=$(<"$cache")
-  fi
+  bashunit::rerun::_read_cache "$cache" || true
+  previous=$_BASHUNIT_RERUN_CACHE_OUT
   if [ -z "$previous" ] && [ ! -s "$collected" ]; then
     return 0
   fi
@@ -111,8 +126,8 @@ function bashunit::rerun::load() {
   local cache
   cache="$(bashunit::rerun::cache_file)"
   _BASHUNIT_RERUN_ENTRIES=""
-  [ -f "$cache" ] || return 0
-  _BASHUNIT_RERUN_ENTRIES="$(bashunit::dependencies::run cat "$cache" 2>/dev/null)"
+  bashunit::rerun::_read_cache "$cache" 2>/dev/null || return 1
+  _BASHUNIT_RERUN_ENTRIES=$_BASHUNIT_RERUN_CACHE_OUT
 }
 
 function bashunit::rerun::has_entries() {

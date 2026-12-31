@@ -380,3 +380,71 @@ function test_full_run_does_not_clear_history_without_successful_execution() {
   bashunit::rerun::persist "$1"
   assert_same 'deleted_test.sh:test_old' "$(cat "$BASHUNIT_RERUN_CACHE_DIR/last-failed")"
 }
+
+# Another run in the same folder replaces the cache between the check for the file and the
+# read. On a folder that Docker shares, it is gone for a moment. The trap runs right before
+# the command that reads.
+# Arguments: $1 - the file, $2 - "back" when it is there again after the read, $@ - the command
+function _while_the_cache_disappears() {
+  _RERUN_RACE_FILE=$1 _RERUN_RACE_END=$2
+  shift 2
+  set -T
+  trap 'case "$BASH_COMMAND" in
+    *"\$(<"*"\$cache"*)
+      if [ -f "$_RERUN_RACE_FILE" ] && [ ! -e "$_RERUN_RACE_FILE.gone" ]; then
+        mv "$_RERUN_RACE_FILE" "$_RERUN_RACE_FILE.gone"
+      fi ;;
+    "[ -f "*) if [ "$_RERUN_RACE_END" = back ] && [ -e "$_RERUN_RACE_FILE.gone" ]; then
+        cp "$_RERUN_RACE_FILE.gone" "$_RERUN_RACE_FILE"
+      fi ;;
+  esac' DEBUG
+  "$@"
+}
+
+function test_persist_counts_a_cache_that_disappears_as_empty() {
+  local cache="$BASHUNIT_RERUN_CACHE_DIR/last-failed"
+  mkdir -p "$BASHUNIT_RERUN_CACHE_DIR"
+  printf 'a_test.sh:test_old\n' >"$cache"
+  printf 'b_test.sh:test_new\n' >"$RERUN_FAILED_OUTPUT_PATH"
+
+  assert_empty "$(_while_the_cache_disappears "$cache" gone bashunit::rerun::persist 2>&1)"
+
+  assert_file_exists "$cache.gone"
+  assert_same 'b_test.sh:test_new' "$(cat "$cache")"
+}
+
+function test_persist_keeps_the_entries_of_a_cache_that_is_back() {
+  local cache="$BASHUNIT_RERUN_CACHE_DIR/last-failed"
+  mkdir -p "$BASHUNIT_RERUN_CACHE_DIR"
+  printf 'a_test.sh:test_old\n' >"$cache"
+  printf 'b_test.sh:test_new\n' >"$RERUN_FAILED_OUTPUT_PATH"
+
+  assert_empty "$(_while_the_cache_disappears "$cache" back bashunit::rerun::persist 2>&1)"
+
+  assert_file_exists "$cache.gone"
+  assert_same $'a_test.sh:test_old\nb_test.sh:test_new' "$(cat "$cache")"
+}
+
+function test_load_counts_a_cache_that_disappears_as_empty() {
+  local cache="$BASHUNIT_RERUN_CACHE_DIR/last-failed" status=0
+  mkdir -p "$BASHUNIT_RERUN_CACHE_DIR"
+  printf 'a_test.sh:test_old\n' >"$cache"
+
+  (_while_the_cache_disappears "$cache" gone bashunit::rerun::load) || status=$?
+
+  assert_file_exists "$cache.gone"
+  assert_same 0 "$status"
+}
+
+function test_persist_shows_why_a_cache_cannot_be_read() {
+  local cache="$BASHUNIT_RERUN_CACHE_DIR/last-failed"
+  mkdir -p "$BASHUNIT_RERUN_CACHE_DIR"
+  printf 'a_test.sh:test_old\n' >"$cache"
+  chmod 000 "$cache"
+  if [ -r "$cache" ]; then
+    bashunit::skip "this user can read every file"
+    return
+  fi
+
+  assert_contains "$cache" "$(bashunit::rerun::persist 2>&1)"
+}
