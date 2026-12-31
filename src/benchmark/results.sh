@@ -75,10 +75,6 @@ function bashunit::benchmark::add_result() {
 }
 
 function bashunit::benchmark::print_results() {
-  if ! bashunit::env::is_bench_mode_enabled; then
-    return
-  fi
-
   if ((${#_BASHUNIT_BENCH_NAMES[@]} == 0)); then
     return
   fi

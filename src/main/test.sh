@@ -98,8 +98,6 @@ function bashunit::main::cmd_test() {
   local raw_args_count=0
   local -a args=()
   local args_count=0
-  local assert_fn=""
-  local deprecated_assert_form=""
   local _bashunit_coverage_opt_set=false
   local _rerun_explicit_scope=""
 
@@ -107,7 +105,7 @@ function bashunit::main::cmd_test() {
   set -- ${_BASHUNIT_MAIN_SUITE_ARGV[@]+"${_BASHUNIT_MAIN_SUITE_ARGV[@]}"}
 
   bashunit::main::parse_test_options "$@"
-  if [ "$raw_args_count" -eq 0 ] && [ -z "$exact_id" ] && [ -z "$assert_fn" ]; then
+  if [ "$raw_args_count" -eq 0 ] && [ -z "$exact_id" ]; then
     local suite_path
     for suite_path in ${_BASHUNIT_MAIN_SUITE_PATHS_OUT[@]+"${_BASHUNIT_MAIN_SUITE_PATHS_OUT[@]}"}; do
       raw_args[raw_args_count]="$suite_path"
@@ -138,17 +136,7 @@ function bashunit::main::parse_test_options() {
 
     case "$1" in
     -e | --env | --boot)
-      local boot_file="${2%% *}"
-      local boot_args="${2#* }"
-      if [ "$boot_args" != "$2" ]; then
-        BASHUNIT_BOOTSTRAP_ARGS="$boot_args"
-        export -n BASHUNIT_BOOTSTRAP_ARGS
-      fi
-      if [ ! -f "$boot_file" ] || [ ! -r "$boot_file" ]; then
-        bashunit::main::report_unreadable_bootstrap "$boot_file" "$2"
-      fi
-      # Exported for the subshells that load the files.
-      bashunit::main::run_bootstrap "$boot_file" allexport "$@"
+      bashunit::main::load_env_option "$2" "${@:3}"
       # The options are validated next, and the bootstrap may have set pipefail.
       [ "$_BASHUNIT_BASH_GE_31" = 1 ] || set +o pipefail
       _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
@@ -214,22 +202,10 @@ function bashunit::main::optional_value_no_path_to_slot() {
 
 # Without the export, or a bashunit that a test starts would get the options of this run. An
 # env file with allexport can have set it.
-# Updates the caller's assertion name and test selection filters.
+# Updates the caller's test selection filters.
 function bashunit::main::parse_test_selection_option() {
   _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=1
   case "$1" in
-  -a | --assert)
-    # `bashunit assert` cannot take the options of a test, such as --env, so the old form stays.
-    # The warning names what the user typed.
-    deprecated_assert_form="bashunit $1"
-    if [ "$_SUBCOMMAND_IS_EXPLICIT" = true ]; then
-      deprecated_assert_form="bashunit test $1"
-    fi
-    bashunit::env::warn_deprecated \
-      "\`$deprecated_assert_form\`" "\`bashunit assert\`"
-    assert_fn="$2"
-    _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
-    ;;
   --id)
     if [ -z "${2:-}" ] || [ -n "$exact_id" ]; then
       bashunit::main::abort_argument_error \
@@ -639,9 +615,9 @@ function bashunit::main::reconcile_test_options() {
     _BASHUNIT_EXACT_FUNCTION=${_BASHUNIT_EXACT_FUNCTION//[%]3A/:}
     _BASHUNIT_EXACT_FUNCTION=${_BASHUNIT_EXACT_FUNCTION//[%]25/%}
     if [ "$id_path" = "$exact_id" ] || [ -z "$id_path" ] ||
-      [ -z "$_BASHUNIT_EXACT_FUNCTION" ] || [ "$raw_args_count" -gt 0 ] || [ -n "$assert_fn" ]; then
+      [ -z "$_BASHUNIT_EXACT_FUNCTION" ] || [ "$raw_args_count" -gt 0 ]; then
       bashunit::main::abort_argument_error \
-        '%s\n' 'Error: --id expects one path::function and cannot be used with another path or assert mode.'
+        '%s\n' 'Error: --id expects one path::function and cannot be used with another path.'
     fi
     bashunit::main::require_existing_path_or_exit "$id_path"
     if [ ! -f "$id_path" ]; then
@@ -670,42 +646,37 @@ function bashunit::main::test_at_line_or_exit() {
 function bashunit::main::expand_test_paths() {
   bashunit::helper::reset_test_paths
   if [ "$raw_args_count" -gt 0 ]; then
-    if [ -n "$assert_fn" ]; then
-      args=("${raw_args[@]}")
-      args_count="$raw_args_count"
-    else
-      _BASHUNIT_MAIN_PATHS_GIVEN=true
-      # No `< <(...)` in this loop: Bash 3 keeps each descriptor open until the function returns, and
-      # the one of macOS crashes near 256 of them.
-      local arg parsed_path selection files
-      for arg in "${raw_args[@]+"${raw_args[@]}"}"; do
-        bashunit::helper::parse_file_path_filter "$arg"
-        parsed_path=$_BASHUNIT_HELPER_PARSED_PATH_OUT
-        selection=$_BASHUNIT_HELPER_PARSED_FILTER_OUT
+    _BASHUNIT_MAIN_PATHS_GIVEN=true
+    # No `< <(...)` in this loop: Bash 3 keeps each descriptor open until the function returns, and
+    # the one of macOS crashes near 256 of them.
+    local arg parsed_path selection files
+    for arg in "${raw_args[@]+"${raw_args[@]}"}"; do
+      bashunit::helper::parse_file_path_filter "$arg"
+      parsed_path=$_BASHUNIT_HELPER_PARSED_PATH_OUT
+      selection=$_BASHUNIT_HELPER_PARSED_FILTER_OUT
 
-        # Without the filter, so that the message names the file.
-        bashunit::main::require_existing_path_or_exit "$parsed_path"
+      # Without the filter, so that the message names the file.
+      bashunit::main::require_existing_path_or_exit "$parsed_path"
 
-        files=$parsed_path
-        if [ ! -f "$parsed_path" ]; then
-          files=$(bashunit::helper::find_files_recursive "$parsed_path" '*[tT]est.sh') || true
-        fi
-        case "$selection" in
-        "__line__:"*)
-          # A line belongs to the first file of a pattern.
-          files=${files%%$'\n'*}
-          bashunit::main::test_at_line_or_exit "$files" "${selection#__line__:}"
-          selection="=$_BASHUNIT_MAIN_TEST_AT_LINE_OUT"
-          ;;
-        ?*) selection="~$selection" ;;
-        esac
+      files=$parsed_path
+      if [ ! -f "$parsed_path" ]; then
+        files=$(bashunit::helper::find_files_recursive "$parsed_path" '*[tT]est.sh') || true
+      fi
+      case "$selection" in
+      "__line__:"*)
+        # A line belongs to the first file of a pattern.
+        files=${files%%$'\n'*}
+        bashunit::main::test_at_line_or_exit "$files" "${selection#__line__:}"
+        selection="=$_BASHUNIT_MAIN_TEST_AT_LINE_OUT"
+        ;;
+      ?*) selection="~$selection" ;;
+      esac
 
-        bashunit::helper::add_test_path "$arg" "$files" "$selection"
-      done
-      bashunit::helper::merge_test_paths
-      args=("${_BASHUNIT_HELPER_MERGED_FILES_OUT[@]+"${_BASHUNIT_HELPER_MERGED_FILES_OUT[@]}"}")
-      args_count=${#args[@]}
-    fi
+      bashunit::helper::add_test_path "$arg" "$files" "$selection"
+    done
+    bashunit::helper::merge_test_paths
+    args=("${_BASHUNIT_HELPER_MERGED_FILES_OUT[@]+"${_BASHUNIT_HELPER_MERGED_FILES_OUT[@]}"}")
+    args_count=${#args[@]}
   fi
 
   if [ "$raw_args_count" -eq 1 ]; then
@@ -748,7 +719,7 @@ function bashunit::main::require_full_run_for_snapshots() {
 # run, or with all of these when no path was given. The runner then picks the
 # functions; --filter and --tag still apply on top.
 function bashunit::main::select_rerun_paths() {
-  if [ -n "$assert_fn" ] || ! bashunit::rerun::is_enabled; then
+  if ! bashunit::rerun::is_enabled; then
     return 0
   fi
   if ! bashunit::rerun::load; then
@@ -799,6 +770,21 @@ function bashunit::main::load_bootstrap() {
   fi
 }
 
+# Loads the file of --env or --boot. Behind a space, the value can have arguments for it.
+# Arguments: $1 - the value, $@ - the options that are not read yet
+function bashunit::main::load_env_option() {
+  local boot_file="${1%% *}" boot_args="${1#* }"
+  if [ "$boot_args" != "$1" ]; then
+    BASHUNIT_BOOTSTRAP_ARGS="$boot_args"
+    export -n BASHUNIT_BOOTSTRAP_ARGS
+  fi
+  if [ ! -f "$boot_file" ] || [ ! -r "$boot_file" ]; then
+    bashunit::main::report_unreadable_bootstrap "$boot_file" "$1"
+  fi
+  # Exported for the subshells that load the files.
+  bashunit::main::run_bootstrap "$boot_file" allexport "${@:2}"
+}
+
 # Arguments: $1 - the bootstrap file, $2 - "allexport" to export what it sets, or empty,
 #            $@ - the options that are not read yet
 function bashunit::main::run_bootstrap() {
@@ -847,7 +833,7 @@ function bashunit::main::dispatch_test_run() {
   elif [ "$raw_args_count" -eq 1 ]; then
     _rerun_scope="$_rerun_explicit_scope"
   fi
-  if [ -z "$assert_fn" ] && [ -z "$exact_id" ] && [ -z "$filter" ] && [ -z "$tag_filter" ] &&
+  if [ -z "$exact_id" ] && [ -z "$filter" ] && [ -z "$tag_filter" ] &&
     [ -z "$exclude_tag_filter" ] && [ -z "${BASHUNIT_EXCLUDE_FILTER:-}" ] &&
     [ "$_bashunit_cli_exclude_filter_count" -eq 0 ] &&
     ! bashunit::env::is_shard_enabled && ! bashunit::env::is_changed_enabled &&
@@ -864,25 +850,18 @@ function bashunit::main::dispatch_test_run() {
 
   # A test that fails must not end the run.
   set +euo pipefail
-  if [ -n "$assert_fn" ]; then
-    # A single assertion has no code to cover.
-    BASHUNIT_COVERAGE=false
-    export -n BASHUNIT_COVERAGE
-    bashunit::main::exec_assert "$assert_fn" ${args+"${args[@]}"}
+  if [ "${BASHUNIT_WATCH_MODE:-false}" = true ]; then
+    bashunit::main::watch_loop \
+      "$filter" "$tag_filter" "$exclude_tag_filter" \
+      ${args+"${args[@]}"}
   else
-    if [ "${BASHUNIT_WATCH_MODE:-false}" = true ]; then
-      bashunit::main::watch_loop \
+    if [ "$args_count" -gt 0 ]; then
+      bashunit::main::exec_tests \
         "$filter" "$tag_filter" "$exclude_tag_filter" \
-        ${args+"${args[@]}"}
+        "${args[@]}"
     else
-      if [ "$args_count" -gt 0 ]; then
-        bashunit::main::exec_tests \
-          "$filter" "$tag_filter" "$exclude_tag_filter" \
-          "${args[@]}"
-      else
-        bashunit::main::exec_tests \
-          "$filter" "$tag_filter" "$exclude_tag_filter"
-      fi
+      bashunit::main::exec_tests \
+        "$filter" "$tag_filter" "$exclude_tag_filter"
     fi
   fi
 }

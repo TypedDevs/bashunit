@@ -81,35 +81,6 @@ function test_the_error_shows_a_windows_line_end() {
     "$(export BASHUNIT_VERBOSE=$'true\r' && run_in_dir a_test.sh)"
 }
 
-# Other tools use these names, too.
-# @data_provider provide_unprefixed_names
-function test_a_name_without_the_prefix_does_not_stop_the_run() {
-  local ec=0 output
-  output=$(export "$1=1" && run_in_dir a_test.sh) || ec=$?
-
-  assert_same 0 "$ec"
-  assert_contains "1 passed" "$output"
-}
-
-function provide_unprefixed_names() {
-  bashunit::data_set VERBOSE
-  bashunit::data_set COVERAGE
-  bashunit::data_set NO_COLOR
-  bashunit::data_set SHOW_EXECUTION_TIME
-}
-
-function test_a_name_without_the_prefix_does_not_stop_a_nested_run() {
-  # An empty entry in .env exports the name with the prefix.
-  printf 'BASHUNIT_VERBOSE=\n' >"$DIR/.env"
-  printf 'function test_outer() { assert_successful_code "$("%s" b_test.sh)"; }\n' "$BASHUNIT_BIN" >"$DIR/a_test.sh"
-  printf 'function test_inner() { assert_true true; }\n' >"$DIR/b_test.sh"
-
-  local ec=0
-  VERBOSE=1 run_in_dir a_test.sh >/dev/null || ec=$?
-
-  assert_same 0 "$ec"
-}
-
 # @data_provider provide_bashunitrc_values
 function test_bashunitrc_ignores_what_a_shell_ignores_behind_a_value() {
   # The outer run can export it, and the environment wins over the file.

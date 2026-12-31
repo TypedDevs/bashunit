@@ -87,19 +87,7 @@ function test_add_result_handles_empty_max_ms() {
   assert_same "" "${_BASHUNIT_BENCH_MAX_MILLIS[0]}"
 }
 
-function test_print_results_returns_early_when_bench_mode_disabled() {
-  function bashunit::env::is_bench_mode_enabled() { return 1; }
-
-  _BASHUNIT_BENCH_NAMES=("test_fn")
-  local output
-  output=$(bashunit::benchmark::print_results)
-
-  assert_empty "$output"
-}
-
 function test_print_results_returns_early_when_no_results() {
-  function bashunit::env::is_bench_mode_enabled() { return 0; }
-
   _BASHUNIT_BENCH_NAMES=()
   local output
   output=$(bashunit::benchmark::print_results)
@@ -108,7 +96,6 @@ function test_print_results_returns_early_when_no_results() {
 }
 
 function test_print_results_outputs_header_without_threshold() {
-  function bashunit::env::is_bench_mode_enabled() { return 0; }
   function bashunit::env::is_simple_output_enabled() { return 1; }
   function bashunit::console_results::print_execution_time() { :; }
   function bashunit::print_line() { :; }
@@ -131,7 +118,6 @@ function test_print_results_outputs_header_without_threshold() {
 }
 
 function test_print_results_outputs_header_with_threshold() {
-  function bashunit::env::is_bench_mode_enabled() { return 0; }
   function bashunit::env::is_simple_output_enabled() { return 1; }
   function bashunit::console_results::print_execution_time() { :; }
   function bashunit::print_line() { :; }
@@ -149,7 +135,6 @@ function test_print_results_outputs_header_with_threshold() {
 }
 
 function test_print_results_outputs_row_without_threshold() {
-  function bashunit::env::is_bench_mode_enabled() { return 0; }
   function bashunit::env::is_simple_output_enabled() { return 1; }
   function bashunit::console_results::print_execution_time() { :; }
   function bashunit::print_line() { :; }
@@ -170,7 +155,6 @@ function test_print_results_outputs_row_without_threshold() {
 }
 
 function test_print_results_outputs_passing_threshold_status() {
-  function bashunit::env::is_bench_mode_enabled() { return 0; }
   function bashunit::env::is_simple_output_enabled() { return 1; }
   function bashunit::console_results::print_execution_time() { :; }
   function bashunit::print_line() { :; }
@@ -188,7 +172,6 @@ function test_print_results_outputs_passing_threshold_status() {
 }
 
 function test_print_results_outputs_failing_threshold_status() {
-  function bashunit::env::is_bench_mode_enabled() { return 0; }
   function bashunit::env::is_simple_output_enabled() { return 1; }
   function bashunit::console_results::print_execution_time() { :; }
   function bashunit::print_line() { :; }
@@ -207,7 +190,6 @@ function test_print_results_outputs_failing_threshold_status() {
 
 # `[ -le ]` cannot compare decimals.
 function test_print_results_outputs_passing_threshold_status_with_decimal_max_ms() {
-  function bashunit::env::is_bench_mode_enabled() { return 0; }
   function bashunit::env::is_simple_output_enabled() { return 1; }
   function bashunit::console_results::print_execution_time() { :; }
   function bashunit::print_line() { :; }
@@ -226,7 +208,6 @@ function test_print_results_outputs_passing_threshold_status_with_decimal_max_ms
 }
 
 function test_print_results_adds_newline_in_simple_mode() {
-  function bashunit::env::is_bench_mode_enabled() { return 0; }
   function bashunit::env::is_simple_output_enabled() { return 0; }
   function bashunit::console_results::print_execution_time() { :; }
   function bashunit::print_line() { :; }

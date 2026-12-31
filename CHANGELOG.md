@@ -6,22 +6,31 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ### Breaking changes
 
+#### Removed
+
+- Settings need the prefix `BASHUNIT_`. Write `BASHUNIT_VERBOSE` for `VERBOSE`, `BASHUNIT_COVERAGE` for `COVERAGE` and so on, in the environment, `.env` and `.bashunitrc`. One line on stderr names the old names that are set, and `BASHUNIT_NO_DEPRECATION_WARNINGS=true` switches it off. bashunit no longer gives the old names a default, so in your tests `$VERBOSE` is not set unless you set it, which is an error under `set -u`. `NO_COLOR` still works (#1613)
+- `bashunit test --assert` and `-a` are gone. Write `bashunit assert equals 1 1` for `bashunit -a equals 1 1`. `bashunit assert` takes `--env` and `--boot` now, so `bashunit --env boot.sh -a is_valid x` becomes `bashunit assert --env boot.sh is_valid x`. It loads no other bootstrap file (#1613)
+- `BASHUNIT_BENCH_MODE` is gone. Only `bashunit bench` read it, and set it itself. There is nothing to write instead (#1613)
+- The undocumented functions `bashunit::check_os::is_busybox`, `is_ubuntu` and `is_nixos` are gone, and the variable `_BASHUNIT_DISTRO`. bashunit did not use them any more (#1611)
+
+#### Failures that used to pass
+
 bashunit reports more failures that it used to hide, so a suite that passed with 0.54.0 can fail now.
 
-- Settings that are on or off, such as `BASHUNIT_COVERAGE` or `BASHUNIT_SANDBOX`, accept only `true` and `false`. With `1`, `yes` or `TRUE`, they were off without a word. The names without `BASHUNIT_` are not checked
-- Numbers that bashunit cannot use are an error. `--jobs` and `--retry` with a very large number never ended, and `--coverage-min`, `--shard` and `# @timeout` were ignored with one. The largest is 999999999, and 9223372036854775807 for `--seed`
-- `BASHUNIT_SHARD_INDEX` without `BASHUNIT_SHARD_TOTAL`, or the other way round, is an error. Each runner ran all the tests
-- `BASHUNIT_BOOTSTRAP` with a file that does not exist is an error, as with `--boot`. The tests ran without it. Only the default `tests/bootstrap.sh` can be missing
-- A run ends with exit code 1 when it cannot write a report, for example because a test deleted the folder or the disk is full. Only the LCOV and the HTML report of the coverage did
-- A parallel run ends with exit code 1 and an error when its report does not have all tests, because a test deleted the temporary files of the run. A report without tests looked fine
-- `BASHUNIT_PROFILE_COUNT` has to be at least 1, and `BASHUNIT_BENCH_BASELINE_TOLERANCE` a percentage. A typo gave an empty table or a tolerance of 0
-- `--snapshot-prune` deletes nothing when a test was skipped or is incomplete, or when a test deleted the temporary files of the run. It deleted snapshots that are in use. With `--exclude-filter`, it is an error, as with `--filter`, and so is `--snapshot-report-unused`
-- A benchmark that returns another status than 0, for example because a command does not exist, fails the run and is not measured. The reports have it as well: `failed` in JSON, `<failure>` in JUnit XML
-- The assertions about a spy fail when the test deleted the file with its calls. `assert_not_called` passed
-- On a system without `perl`, an empty value no longer matches every snapshot with a placeholder. `assert_match_snapshot ""` passed for `a::ignore::b`
-- A benchmark whose average is above its `@max_ms` ends the run with exit code 1, as the docs say. It was only red in the table
-- For benchmarks, `@revs=0`, `@its=0`, `@revs=1e3` and `@max_ms=9.9.9` are an error. They measured nothing, or something else
-- `--coverage-diff` and `--changed` with a ref that has no common commit with `HEAD`, as in a shallow clone, are an error. Nothing counted as changed, so the coverage was 100% and hardly any test ran
+- Settings that are on or off, such as `BASHUNIT_COVERAGE` or `BASHUNIT_SANDBOX`, accept only `true` and `false`. With `1`, `yes` or `TRUE`, they were off without a word (#1612)
+- Numbers that bashunit cannot use are an error. `--jobs` and `--retry` with a very large number never ended, and `--coverage-min`, `--shard` and `# @timeout` were ignored with one. The largest is 999999999, and 9223372036854775807 for `--seed` (#1612)
+- `BASHUNIT_SHARD_INDEX` without `BASHUNIT_SHARD_TOTAL`, or the other way round, is an error. Each runner ran all the tests (#1612)
+- `BASHUNIT_BOOTSTRAP` with a file that does not exist is an error, as with `--boot`. The tests ran without it. Only the default `tests/bootstrap.sh` can be missing (#1612)
+- A run ends with exit code 1 when it cannot write a report, for example because a test deleted the folder or the disk is full. Only the LCOV and the HTML report of the coverage did (#1612)
+- A parallel run ends with exit code 1 and an error when its report does not have all tests, because a test deleted the temporary files of the run. A report without tests looked fine (#1612)
+- `BASHUNIT_PROFILE_COUNT` has to be at least 1, and `BASHUNIT_BENCH_BASELINE_TOLERANCE` a percentage. A typo gave an empty table or a tolerance of 0 (#1612)
+- `--snapshot-prune` deletes nothing when a test was skipped or is incomplete, or when a test deleted the temporary files of the run. It deleted snapshots that are in use. With `--exclude-filter`, it is an error, as with `--filter`, and so is `--snapshot-report-unused` (#1612)
+- A benchmark that returns another status than 0, for example because a command does not exist, fails the run and is not measured. The reports have it as well: `failed` in JSON, `<failure>` in JUnit XML (#1612)
+- The assertions about a spy fail when the test deleted the file with its calls. `assert_not_called` passed (#1612)
+- On a system without `perl`, an empty value no longer matches every snapshot with a placeholder. `assert_match_snapshot ""` passed for `a::ignore::b` (#1612)
+- A benchmark whose average is above its `@max_ms` ends the run with exit code 1, as the docs say. It was only red in the table (#1612)
+- For benchmarks, `@revs=0`, `@its=0`, `@revs=1e3` and `@max_ms=9.9.9` are an error. They measured nothing, or something else (#1612)
+- `--coverage-diff` and `--changed` with a ref that has no common commit with `HEAD`, as in a shallow clone, are an error. Nothing counted as changed, so the coverage was 100% and hardly any test ran (#1612)
 - A double from `set_up_before_script`, or from the top level of a test file, ends with the file, as the docs say. It stayed active in the files behind it. For doubles in all files, use a [bootstrap file](https://bashunit.com/configuration#bootstrap) (#1595)
 - Assertions no longer use the doubles of a test, or programs that it puts first in `PATH`. With a double of `diff`, `ls` or `jq`, some passed for the wrong reason (#1596)
 - A failed assertion in a bootstrap file ends the run with exit code 1. At the top level of a test file, one in a `( )` or behind a pipe fails the run (#1604)
@@ -33,6 +42,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 
 ### Changed
 
+- `# data_provider` without the `@` is deprecated. It still works, and a run warns once on stderr with the first place. Write `# @data_provider` (#1613)
 - A failure of `assert_equals` shows the lines of a short text, as it did for a long one. They were joined to one (#1600)
 - Reports of a parallel run list the tests in the order of the files, and the HTML report has one table per file again (#1594)
 - For a flaky test, the JUnit report and the annotations of GitHub say `on retry 1` and no longer `after 1 retries` (#1603)
@@ -60,7 +70,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 - Doubles of common programs, such as `awk`, `cat`, `date`, `rm` or `sleep`, no longer end the run, lose its tests with `--parallel`, fail a file with `--test-timeout`, or change an assertion or the text of a failure (#1594, #1596)
 - With `--sandbox`, the JSON assertions and those of folders work without `--sandbox-allow jq,ls` (#1596)
 - On Windows, `--sandbox` blocks programs such as `curl.exe` when a test calls them as `curl` (#1595)
-- A run with `--sandbox` ends with an error when the sandbox cannot be created, for example on a full disk. The tests ran without it
+- A run with `--sandbox` ends with an error when the sandbox cannot be created, for example on a full disk. The tests ran without it (#1611)
 
 #### Reports and output
 
@@ -71,32 +81,32 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 - With `--output`, the error of a test file that ends the run goes to stderr. It was on stdout, in place of the document (#1604)
 - The JUnit report of benchmarks is valid when their path has an `&` (#1594)
 - On macOS, the lists of failed and skipped tests no longer end at a byte that is not valid UTF-8, and on Bash 3.2 the `Rerun:` line keeps letters such as `ß` (#1598)
-- In a parallel run with Bash 4.1 or newer, the HTML coverage report names the right tests for each line. When two files ran at the same time, it could name a test of the other file
-- The HTML coverage report no longer names a test for the lines that only `set_up_before_script` or `tear_down_after_script` ran. In a sequential run, it was the last test before them
+- In a parallel run with Bash 4.1 or newer, the HTML coverage report names the right tests for each line. When two files ran at the same time, it could name a test of the other file (#1612)
+- The HTML coverage report no longer names a test for the lines that only `set_up_before_script` or `tear_down_after_script` ran. In a sequential run, it was the last test before them (#1612)
 - Coverage does not count a `case` pattern with a parenthesis in it, such as `(a)` or `@(a|b))`, or one over several lines. Such a line never runs, so the percentage was too low (#1607)
 - Coverage does not count an empty arm of a `case` on one line, such as `*) ;;`. It has no command, so it never ran (#1607)
-- When coverage cannot count the lines that ran, or read a folder of `--coverage-paths`, it says why. The report only showed 0%, or left out the files
+- When coverage cannot count the lines that ran, or read a folder of `--coverage-paths`, it says why. The report only showed 0%, or left out the files (#1611, #1612)
 
 #### Signals and cleanup
 
 - When a signal such as Ctrl-C stops a parallel run, `tear_down_after_script` runs once and to its end (#1606)
-- After Ctrl-C, no server stays behind on Bash 3.0, or when a test deleted the temporary files of the run, and `tear_down_after_script` calls `exit`
+- After Ctrl-C, no server stays behind on Bash 3.0, or when a test deleted the temporary files of the run, and `tear_down_after_script` calls `exit` (#1612)
 - After Ctrl-C, a server that ignores the signal is stopped also when `tear_down_after_script` calls `exit` (#1597)
 - A run deletes all its temporary files, also after Ctrl-C, and a late signal no longer prints that the scratch directory disappeared (#1597, #1606)
 
 #### Command line
 
-- In `.bashunitrc`, a comment, spaces or a Windows line end behind the value of a `BASHUNIT_` setting no longer switch it off
-- In a `[suite:...]` section of `.bashunitrc`, a comment behind a value is ignored. It became part of the value
-- `BASHUNIT_PARALLEL_JOBS=auto` works like `--jobs auto`, also in `.env` and `.bashunitrc`. It was an error, although `.env.example` names it
-- Numbers with leading zeros are decimal, so `--shard 08/09` works, and `--shard 1/012` is `1/12` and no longer `1/10`
+- In `.bashunitrc`, a comment, spaces or a Windows line end behind the value of a `BASHUNIT_` setting no longer switch it off (#1612)
+- In a `[suite:...]` section of `.bashunitrc`, a comment behind a value is ignored. It became part of the value (#1612)
+- `BASHUNIT_PARALLEL_JOBS=auto` works like `--jobs auto`, also in `.env` and `.bashunitrc`. It was an error, although `.env.example` names it (#1612)
+- Numbers with leading zeros are decimal, so `--shard 08/09` works, and `--shard 1/012` is `1/12` and no longer `1/10` (#1612)
 - `bashunit watch` goes on when the bootstrap file cannot be loaded, and runs the tests once it is repaired (#1604)
 - With `--boot <file>`, the file no longer gets the options of bashunit as its arguments, so `${1:-production}` is `production` and not `--boot` (#1604)
-- On a system without `base64`, a failed test shows its message. bashunit uses `openssl` there, and names `base64` as missing when there is none
-- Without `awk`, `cat`, `grep` or `mktemp`, bashunit names the missing program. It ended with exit code 1 and no message
-- Two runs in the same folder no longer print `.bashunit/last-failed: No such file or directory` now and then
-- `--rerun-failed` says when it cannot read the list of failed tests. It ended with exit code 1 and no message
-- `install.sh` says why a download failed
+- On a system without `base64`, a failed test shows its message. bashunit uses `openssl` there, and names `base64` as missing when there is none (#1612)
+- Without `awk`, `cat`, `grep` or `mktemp`, bashunit names the missing program. It ended with exit code 1 and no message (#1612)
+- Two runs in the same folder no longer print `.bashunit/last-failed: No such file or directory` now and then (#1612)
+- `--rerun-failed` says when it cannot read the list of failed tests. It ended with exit code 1 and no message (#1611)
+- `install.sh` says why a download failed (#1611)
 
 #### VS Code extension
 

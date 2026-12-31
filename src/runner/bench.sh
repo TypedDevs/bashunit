@@ -100,9 +100,7 @@ function bashunit::runner::call_bench_functions() {
     return
   fi
 
-  if bashunit::env::is_bench_mode_enabled; then
-    bashunit::runner::render_running_file_header "$script"
-  fi
+  bashunit::runner::render_running_file_header "$script"
 
   local fn_name bench_function_status
   for fn_name in "${functions_to_run[@]+"${functions_to_run[@]}"}"; do

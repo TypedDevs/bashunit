@@ -47,7 +47,7 @@ function completions_bash_flags() {
 function completions_zsh_flags() {
   # Each punctuation char maps to a space (char-by-char); the repeated spaces are intentional.
   # shellcheck disable=SC2020
-  sed 's/\[[^]]*\]//g; s/(\([^)]*\))//g' "$ZSH_COMPLETION_FILE" |
+  sed '/local -a/d; s/\[[^]]*\]//g; s/(\([^)]*\))//g' "$ZSH_COMPLETION_FILE" |
     tr '{}(),"'"'"':' '      ' | tr ' \t' '\n\n' |
     grep -E '^--?[a-zA-Z][a-zA-Z0-9-]*$' |
     LC_ALL=C sort -u
@@ -96,6 +96,22 @@ function test_bash_completion_doc_flags_match_main_sh() {
     echo "$_BASHUNIT_COMPLETIONS_DOC_OPTS" | tr ' ' '\n' | grep -v '^$' | LC_ALL=C sort -u
   )
 
+  assert_same "$expected" "$actual"
+}
+
+function test_bash_completion_assert_flags_match_main_sh() {
+  local expected actual
+  expected=$(awk '/^function bashunit::main::cmd_assert\(\)/,/^}$/' src/main/assert.sh |
+    sed 's/ | --[a-z-]*=\*//g' |
+    grep -E '^[[:space:]]+--?[a-z][a-z-]*( \| --?[a-z][a-z-]*)*\)' |
+    sed 's/)$//' | tr -d ' ' | tr '|' '\n' | LC_ALL=C sort -u)
+  actual=$(
+    # shellcheck source=/dev/null
+    source "$BASH_COMPLETION_FILE" 2>/dev/null
+    echo "$_BASHUNIT_COMPLETIONS_ASSERT_OPTS" | tr ' ' '\n' | grep -v '^$' | LC_ALL=C sort -u
+  )
+
+  assert_contains "--env" "$expected"
   assert_same "$expected" "$actual"
 }
 

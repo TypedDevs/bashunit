@@ -222,11 +222,7 @@ Environment and help:
   -e, --env, --boot <file>     Load an env/bootstrap file (supports arguments)
   --skip-env-file              Ignore the settings in .env and .bashunitrc
   -l, --login                  Run tests in a login shell
-  -h, --help                   Show this help message
-
-Deprecated:
-  -a, --assert <fn> <args>     Run a standalone assertion
-                              deprecated: use '\''bashunit assert'\'''
+  -h, --help                   Show this help message'
 }
 # END GENERATED test flags
 
@@ -318,8 +314,8 @@ EOF
 
 function bashunit::console_header::print_assert_help() {
   cat <<EOF
-Usage: bashunit assert <function> [args...]
-  bashunit assert "<command>" <assertion1> <arg1> [<assertion2> <arg2>...]
+Usage: bashunit assert [options] <function> [args...]
+  bashunit assert [options] "<command>" <assertion1> <arg1> [<assertion2> <arg2>...]
 
 Run standalone assertion(s) without creating a test file.
 
@@ -339,8 +335,10 @@ Arguments:
   assertion                   Assertion name (exit_code, contains, equals, etc.)
   arg                         Expected value for the assertion
 
-Note: You can also use 'bashunit test --assert <fn> <args>' (deprecated).
-  The 'bashunit assert' subcommand is the recommended approach.
+Options, in front of the function or the command:
+  -e, --env, --boot <file>    Load an env/bootstrap file, for example with your own assertions
+                              (supports arguments)
+  -h, --help                  Show this help message
 
 More info: https://bashunit.com/standalone
 EOF

@@ -54,6 +54,11 @@ function test_get_provider_data_should_returns_empty_when_not_exists_provider_fu
     "$(provider_data_for "fake_function_get_not_existing_provider_data")"
 }
 
+# The fixture has an old comment, and this file is not about its warning.
+function set_up() {
+  _BASHUNIT_PROVIDER_OLD_FORM_NOTED=true
+}
+
 FIXTURE_PROVIDER_MAP="$(dirname "${BASH_SOURCE[0]}")/../fixtures/provider_map/sample_providers.sh"
 
 function provider_for() {

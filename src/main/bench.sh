@@ -10,9 +10,6 @@ function bashunit::main::cmd_bench() {
   local -a args=()
   local args_count=0
 
-  BASHUNIT_BENCH_MODE=true
-  export -n BASHUNIT_BENCH_MODE
-
   while [ $# -gt 0 ]; do
     case "$1" in
     -f | --filter)
@@ -54,17 +51,7 @@ function bashunit::main::cmd_bench() {
       export -n BASHUNIT_SIMPLE_OUTPUT
       ;;
     -e | --env | --boot)
-      local boot_file="${2%% *}"
-      local boot_args="${2#* }"
-      if [ "$boot_args" != "$2" ]; then
-        BASHUNIT_BOOTSTRAP_ARGS="$boot_args"
-        export -n BASHUNIT_BOOTSTRAP_ARGS
-      fi
-      if [ ! -f "$boot_file" ] || [ ! -r "$boot_file" ]; then
-        bashunit::main::report_unreadable_bootstrap "$boot_file" "$2"
-      fi
-      # Exported for the subshells that load the files.
-      bashunit::main::run_bootstrap "$boot_file" allexport
+      bashunit::main::load_env_option "$2"
       shift
       ;;
     -vvv | --verbose)

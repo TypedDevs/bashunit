@@ -49,6 +49,146 @@ _BASHUNIT_PROVIDER_MAP_ERREXIT=false
 _BASHUNIT_PROVIDER_MAP_TEST_FNS=""
 _BASHUNIT_PROVIDER_MAP_DYNAMIC=false
 
+_BASHUNIT_PROVIDER_OLD_FORM_NOTED=false
+_BASHUNIT_PROVIDER_OLD_FORM_PLACE=""
+
+# Warns once per run about "# data_provider". A worker leaves the place for the main process,
+# which takes the one of the first file.
+# Arguments: $1 - "<file>:<line>"
+function bashunit::helper::note_old_provider() {
+  [ "$_BASHUNIT_PROVIDER_OLD_FORM_NOTED" = false ] || return 0
+  # In a file hook, stderr is the output of the hook. leave_file_code comes back to it.
+  if [ -n "$_BASHUNIT_ENV_FILE_CODE" ]; then
+    _BASHUNIT_PROVIDER_OLD_FORM_PLACE=$1
+    return 0
+  fi
+  _BASHUNIT_PROVIDER_OLD_FORM_NOTED=true
+  if [ -n "${_BASHUNIT_FILE_WORKER_END_MARKER:-}" ]; then
+    local order="00000000$_BASHUNIT_REPORTS_FILE_ORDINAL"
+    { printf '%s\n' "$1" >"$TEMP_DIR_PARALLEL_TEST_SUITE/${order: -8}.old_provider"; } 2>/dev/null || true
+    return 0
+  fi
+  bashunit::env::warn_deprecated "\`# data_provider\` at $1" "\`# @data_provider\`"
+}
+
+function bashunit::helper::collect_old_provider() {
+  local file place=""
+  for file in "$TEMP_DIR_PARALLEL_TEST_SUITE"/*.old_provider; do
+    [ -f "$file" ] || return 0
+    IFS= read -r place <"$file" || true
+    bashunit::helper::note_old_provider "$place"
+    return 0
+  done
+}
+
+# For awk, behind _BASHUNIT_HELPER_AWK_DEFINED_NAME
+# shellcheck disable=SC2016 # awk expands these
+_BASHUNIT_HELPER_AWK_PROVIDER_MAP='
+    /^#[[:space:]]*bashunit:[[:space:]]*(no-parallel-tests|errexit)([[:space:],]|$)/ {
+      if (/no-parallel-tests/) { no_parallel = 1 }
+      if (/[[:space:],:]errexit([[:space:],]|$)/) { errexit = 1 }
+      next
+    }
+    /^[[:space:]]*#[[:space:]]*@?data_provider[[:space:]]+/ {
+      p = $0
+      sub(/^[[:space:]]*#[[:space:]]*@?data_provider[[:space:]]+/, "", p)
+      sub(/[[:space:]]+$/, "", p)
+      pending = p
+      pending_line = NR
+      # Without the "@", the form from before 0.20
+      pending_old = ($0 !~ /^[[:space:]]*#[[:space:]]*@/)
+      next
+    }
+    /^[[:space:]]*#[[:space:]]*@timeout([[:space:]]|=)/ {
+      v = $0
+      sub(/^[[:space:]]*#[[:space:]]*@timeout[[:space:]=]+/, "", v)
+      sub(/[[:space:]]+$/, "", v)
+      a_timeout = v
+      next
+    }
+    /^[[:space:]]*#[[:space:]]*@retry([[:space:]]|=)/ {
+      v = $0
+      sub(/^[[:space:]]*#[[:space:]]*@retry[[:space:]=]+/, "", v)
+      sub(/[[:space:]]+$/, "", v)
+      a_retry = v
+      next
+    }
+    /^[[:space:]]*#[[:space:]]*@skip([[:space:]]|$)/ {
+      v = $0
+      sub(/^[[:space:]]*#[[:space:]]*@skip[[:space:]]*/, "", v)
+      sub(/[[:space:]]+$/, "", v)
+      a_skip = 1
+      a_reason = v
+      next
+    }
+    # Any other comment keeps the block open, the same rule @tag follows.
+    /^[[:space:]]*#/ { next }
+    {
+      fn = defined_name($0)
+      is_fn = (fn != "")
+
+      # Only a definition at column 0 is sure to be there. With eval, a nested source or
+      # an indented definition, the file has to be loaded to count its tests.
+      if (is_fn && $0 !~ /^[[:space:]]/) {
+        # One list for all, because each row of the output costs time.
+        top_level_fns = top_level_fns " " fn
+      } else if (is_fn) {
+        dynamic = 1
+      }
+      # The text of a heredoc, or of a string over several lines, can look like a
+      # function. Such a file is counted by loading it too. A line is only checked for an
+      # open quote, because a wrong guess about the end of a text could hide a real test.
+      if (index($0, "<<") > 0) {
+        dynamic = 1
+      }
+      _t = $0
+      gsub(/\\./, "", _t)
+      gsub(/"[^"]*"/, "", _t)
+      gsub(/\047[^\047]*\047/, "", _t)
+      if (index(_t, "\047") > 0 || index(_t, "\"") > 0) {
+        dynamic = 1
+      }
+      if (match($0, /(^|[^[:alnum:]_])eval([^[:alnum:]_]|$)/) ||
+          match($0, /^[[:space:]]*(\.|source)[[:space:]]/)) {
+        dynamic = 1
+      }
+
+      if (pending != "" && NR - pending_line <= 2) {
+        if (is_fn) {
+          printf "%s\t%s\n", fn, pending
+          if (pending_old && !old_line) { old_line = pending_line }
+          pending = ""
+        }
+      } else if (pending != "" && NR - pending_line > 2) {
+        pending = ""
+      }
+
+      if (is_fn && (a_timeout != "" || a_retry != "" || a_skip != "")) {
+        # Tab is an IFS whitespace character, so `read` collapses a run of them
+        # and an empty interior field would shift every later one. Absent
+        # values therefore travel as a sentinel. The reason is free text, and
+        # `read` can take a line end for a part of its last letter, hence the "_".
+        printf "@@annot@@\t%s\t%s\t%s\t%s\t%s_\n", fn,
+          (a_timeout == "" ? "@@none@@" : a_timeout),
+          (a_retry == "" ? "@@none@@" : a_retry),
+          (a_skip == "" ? "0" : a_skip), a_reason
+      }
+      # A blank or code line ends the block for the next definition, whether or
+      # not this line was one.
+      a_timeout = ""
+      a_retry = ""
+      a_skip = ""
+      a_reason = ""
+    }
+    END {
+      printf "@@no_parallel@@\t%d\n", no_parallel
+      if (errexit) { printf "@@errexit@@\t1\n" }
+      if (old_line) { printf "@@old_provider@@\t%d\n", old_line }
+      if (dynamic) { printf "@@dynamic@@\t1\n" }
+      else { printf "@@testfns@@\t%s\n", top_level_fns }
+    }
+'
+
 # Scans the providers, annotations and functions of a script.
 # Arguments: $1 - path to the test script
 function bashunit::helper::build_provider_map() {
@@ -126,107 +266,7 @@ function bashunit::helper::build_provider_map() {
       before_content=$_BASHUNIT_PROVIDER_SHORT_CONTENT_OUT
       can_cache=true
     fi
-    local awk_program="$_BASHUNIT_HELPER_AWK_DEFINED_NAME"'
-    /^#[[:space:]]*bashunit:[[:space:]]*(no-parallel-tests|errexit)([[:space:],]|$)/ {
-      if (/no-parallel-tests/) { no_parallel = 1 }
-      if (/[[:space:],:]errexit([[:space:],]|$)/) { errexit = 1 }
-      next
-    }
-    /^[[:space:]]*#[[:space:]]*@?data_provider[[:space:]]+/ {
-      p = $0
-      sub(/^[[:space:]]*#[[:space:]]*@?data_provider[[:space:]]+/, "", p)
-      sub(/[[:space:]]+$/, "", p)
-      pending = p
-      pending_line = NR
-      next
-    }
-    /^[[:space:]]*#[[:space:]]*@timeout([[:space:]]|=)/ {
-      v = $0
-      sub(/^[[:space:]]*#[[:space:]]*@timeout[[:space:]=]+/, "", v)
-      sub(/[[:space:]]+$/, "", v)
-      a_timeout = v
-      next
-    }
-    /^[[:space:]]*#[[:space:]]*@retry([[:space:]]|=)/ {
-      v = $0
-      sub(/^[[:space:]]*#[[:space:]]*@retry[[:space:]=]+/, "", v)
-      sub(/[[:space:]]+$/, "", v)
-      a_retry = v
-      next
-    }
-    /^[[:space:]]*#[[:space:]]*@skip([[:space:]]|$)/ {
-      v = $0
-      sub(/^[[:space:]]*#[[:space:]]*@skip[[:space:]]*/, "", v)
-      sub(/[[:space:]]+$/, "", v)
-      a_skip = 1
-      a_reason = v
-      next
-    }
-    # Any other comment keeps the block open, the same rule @tag follows.
-    /^[[:space:]]*#/ { next }
-    {
-      fn = defined_name($0)
-      is_fn = (fn != "")
-
-      # Only a definition at column 0 is sure to be there. With eval, a nested source or
-      # an indented definition, the file has to be loaded to count its tests.
-      if (is_fn && $0 !~ /^[[:space:]]/) {
-        # One list for all, because each row of the output costs time.
-        top_level_fns = top_level_fns " " fn
-      } else if (is_fn) {
-        dynamic = 1
-      }
-      # The text of a heredoc, or of a string over several lines, can look like a
-      # function. Such a file is counted by loading it too. A line is only checked for an
-      # open quote, because a wrong guess about the end of a text could hide a real test.
-      if (index($0, "<<") > 0) {
-        dynamic = 1
-      }
-      _t = $0
-      gsub(/\\./, "", _t)
-      gsub(/"[^"]*"/, "", _t)
-      gsub(/\047[^\047]*\047/, "", _t)
-      if (index(_t, "\047") > 0 || index(_t, "\"") > 0) {
-        dynamic = 1
-      }
-      if (match($0, /(^|[^[:alnum:]_])eval([^[:alnum:]_]|$)/) ||
-          match($0, /^[[:space:]]*(\.|source)[[:space:]]/)) {
-        dynamic = 1
-      }
-
-      if (pending != "" && NR - pending_line <= 2) {
-        if (is_fn) {
-          printf "%s\t%s\n", fn, pending
-          pending = ""
-        }
-      } else if (pending != "" && NR - pending_line > 2) {
-        pending = ""
-      }
-
-      if (is_fn && (a_timeout != "" || a_retry != "" || a_skip != "")) {
-        # Tab is an IFS whitespace character, so `read` collapses a run of them
-        # and an empty interior field would shift every later one. Absent
-        # values therefore travel as a sentinel. The reason is free text, and
-        # `read` can take a line end for a part of its last letter, hence the "_".
-        printf "@@annot@@\t%s\t%s\t%s\t%s\t%s_\n", fn,
-          (a_timeout == "" ? "@@none@@" : a_timeout),
-          (a_retry == "" ? "@@none@@" : a_retry),
-          (a_skip == "" ? "0" : a_skip), a_reason
-      }
-      # A blank or code line ends the block for the next definition, whether or
-      # not this line was one.
-      a_timeout = ""
-      a_retry = ""
-      a_skip = ""
-      a_reason = ""
-    }
-    END {
-      printf "@@no_parallel@@\t%d\n", no_parallel
-      if (errexit) { printf "@@errexit@@\t1\n" }
-      if (dynamic) { printf "@@dynamic@@\t1\n" }
-      else { printf "@@testfns@@\t%s\n", top_level_fns }
-    }
-  '
+    local awk_program="$_BASHUNIT_HELPER_AWK_DEFINED_NAME$_BASHUNIT_HELPER_AWK_PROVIDER_MAP"
     if [ "$can_cache" = true ]; then
       # The scanner must see the same bytes the cache later validates.
       scan_rows=$("$AWK" "$awk_program" 2>/dev/null <<<"$before_content") || can_cache=false
@@ -247,6 +287,7 @@ function bashunit::helper::build_provider_map() {
     '') ;;
     @@no_parallel@@) [ "$provider" != 1 ] || _BASHUNIT_PROVIDER_MAP_NO_PARALLEL=true ;;
     @@errexit@@) _BASHUNIT_PROVIDER_MAP_ERREXIT=true ;;
+    @@old_provider@@) bashunit::helper::note_old_provider "$1:$provider" ;;
     @@testfns@@) _BASHUNIT_PROVIDER_MAP_TEST_FNS="$provider" ;;
     @@dynamic@@) _BASHUNIT_PROVIDER_MAP_DYNAMIC=true ;;
     @@annot@@)

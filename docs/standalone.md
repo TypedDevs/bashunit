@@ -70,6 +70,18 @@ The `assert_` prefix is optional when calling assertions:
 ```
 :::
 
+### Your Own Assertions
+
+Load the file that defines them with `--env`, in front of the name. `BASHUNIT_BOOTSTRAP` is only
+for the tests:
+
+```bash
+./bashunit assert --env tests/bootstrap.sh is_valid_json '{"a": 1}'
+```
+
+The value can have [arguments for the file](/command-line#environment-bootstrap), and what the
+file sets is exported to the command that you check.
+
 ## Lazy Evaluation
 
 Evaluate exit codes without executing commands directly with `$(...)`. This prevents CI interruption when commands return non-zero exit codes:

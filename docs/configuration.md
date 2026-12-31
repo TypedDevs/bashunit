@@ -72,8 +72,7 @@ an error, so that a typo cannot switch off a check without a word:
 Error: BASHUNIT_COVERAGE must be true or false, got 'yes'.
 ```
 
-An empty value is fine. The unprefixed names, such as `VERBOSE`, are not checked,
-because other tools use them as well: everything but `true` counts as `false`.
+An empty value is fine.
 
 ## Benchmark reports
 
@@ -889,13 +888,6 @@ quickly `tail -f` it while the tests run.
 > All internal messages emitted by bashunit are prefixed with `[INTERNAL]`.
 > You can toggle internal messages with `BASHUNIT_INTERNAL_LOG=true|false`.
 
-## Bench mode
-
-> `BASHUNIT_BENCH_MODE=true|false`
-
-Set by the `bashunit bench` subcommand and not meant to be configured by hand. `false` by
-default.
-
 ## Verbose
 
 > `BASHUNIT_VERBOSE=true|false`
@@ -1299,39 +1291,38 @@ BASHUNIT_COVERAGE_THRESHOLD_HIGH=90
 
 ## Deprecations
 
-Many settings also answer to an **unprefixed** name — `VERBOSE` as well as
-`BASHUNIT_VERBOSE`. Those are the ones that predate the `BASHUNIT_` prefix introduced in
-0.15.0, and they are deprecated: the names are generic enough that an
-unrelated tool exporting `COVERAGE=true` or `VERBOSE=true` silently
-reconfigures bashunit. Always use the prefixed name.
+### Settings without the prefix
 
-When a deprecated form is what supplied a value, bashunit says so on stderr:
+Up to 0.x, many settings also had a name without `BASHUNIT_`, such as `VERBOSE`. bashunit
+ignores these names now, in the environment, in `.env` and in `.bashunitrc`, because other
+tools use them as well. When one is set and the setting itself has no value, one line on
+stderr says so:
 
 ```
-Deprecated: the unprefixed `VERBOSE`. Use `BASHUNIT_VERBOSE` instead.
+bashunit ignores COVERAGE, VERBOSE. Use BASHUNIT_COVERAGE, BASHUNIT_VERBOSE.
 ```
 
-Settings added after the prefix ship **only** under `BASHUNIT_`, so an unprefixed form for
-them is ignored rather than warned about. `--retry`, `--seed`, `--order-by`, `--list`, and
-the snapshot and shard settings are all prefix-only.
-
-The warning goes to stderr, so it never corrupts a report on stdout. Silence it
-with:
+It comes once per run and never on stdout, where a report can be. When the name belongs to
+another tool, switch the line off:
 
 > `BASHUNIT_NO_DEPRECATION_WARNINGS=true`
 
 ::: tip Deprecation policy
 A form that still works but is on its way out warns for at least one minor
-release before it is removed in a major one. If you see one of these warnings,
-you have time to migrate — but the form will not be there forever.
+release before it is removed in a major one.
 :::
 
-Currently deprecated:
+Deprecated right now:
 
 | Deprecated | Use instead |
 |------------|-------------|
-| Unprefixed settings (`VERBOSE`, `COVERAGE`, …) | The `BASHUNIT_`-prefixed name |
-| `bashunit test --assert <fn>` | [`bashunit assert <fn>`](/standalone) |
+| `# data_provider` | [`# @data_provider`](/data-providers) |
+
+The warning comes once per run, with the first place:
+
+```
+Deprecated: `# data_provider` at tests/login_test.sh:12. Use `# @data_provider` instead.
+```
 
 ## Related
 
