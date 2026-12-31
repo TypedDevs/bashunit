@@ -601,7 +601,10 @@ function bashunit::coverage::scan_case_pattern() {
   local behind=""
   if [ -n "${_BASHUNIT_COVERAGE_SCAN_BEHIND_PATTERN+set}" ]; then
     behind=$_BASHUNIT_COVERAGE_SCAN_BEHIND_PATTERN
-    case "${behind#"${behind%%[![:space:]]*}"}" in '' | '#'*) ;; *) return 1 ;; esac
+    local after="${behind#"${behind%%[![:space:]]*}"}"
+    # The end of an empty arm.
+    case "$after" in ';;&'*) after=${after#???} ;; ';;'* | ';&'*) after=${after#??} ;; esac
+    case "${after#"${after%%[![:space:]]*}"}" in '' | '#'*) ;; *) return 1 ;; esac
   else
     # Only a backslash or an open quote takes it to the next line.
     case "$_BASHUNIT_COVERAGE_SCAN_CONTINUES:$_BASHUNIT_COVERAGE_SCAN_STACK" in

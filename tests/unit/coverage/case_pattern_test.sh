@@ -56,6 +56,10 @@ function provide_code() {
   bashunit::data_set '1 4 ' 'case "$1" in' '  (a | \' '    b)' '    ls' 'esac'
   bashunit::data_set '1 4 ' 'case "$1" in' '  ("a' 'b")' '    ls' 'esac'
   bashunit::data_set '1 2 4 7 8 ' 'x="$(' '  case "$1" in' '  (a)' '    ls' '    ;;' '  esac' ')"' '(ls)'
+  # Nothing runs in an arm without a command.
+  bashunit::data_set '1 6 ' 'case "$1" in' '  a) ;;' '  (b | c);; # a comment' '  "d")  ;&' '  @(e|f)) ;;&# g' \
+    '  h) ls ;;' '  *) ;;' 'esac'
+  bashunit::data_set '1 2 3 4 5 ' 'case "$1" in' '  a) : ;;' '  b) ls ;;' '  (c) (ls) ;;' '  "$(ls)") ;;' 'esac'
   # The command in the pattern runs.
   bashunit::data_set '1 2 3 ' 'case "$1" in' '  ("$(ls)")' '    ls' 'esac'
   # Text, and no code.

@@ -423,7 +423,8 @@ These lines are not counted toward coverage:
 - Function declaration lines (`foo() {`, `function foo {`)
 - Lines with only braces (`{` or `}`)
 - Control flow keywords (`then`, `else`, `fi`, `do`, `done`, `esac`, `in`)
-- Case statement patterns (`--option)`, `(--option)`, `*)`) and terminators (`;;`, `;&`, `;;&`)
+- Case statement patterns (`--option)`, `(--option)`, `*)`) and terminators (`;;`, `;&`, `;;&`), also together on
+  one line, as in `*) ;;`
 
 ### Statements That Span Several Lines
 

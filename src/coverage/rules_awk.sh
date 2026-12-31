@@ -388,7 +388,7 @@ function bu_scan_case_pattern(line,   k, state) {
   if (state != "K" && (state != "B" || line !~ /^[ \t]*;[;&]/)) { return 0 }
 
   if (_bu_pattern_ended) {
-    if (_bu_behind_pattern !~ /^[ \t]*(#|$)/) { return 0 }
+    if (_bu_behind_pattern !~ /^[ \t]*(;;&|;;|;&)?[ \t]*(#|$)/) { return 0 }
     line = substr(line, 1, length(line) - length(_bu_behind_pattern))
   } else {
     # Only a backslash or an open quote takes it to the next line.

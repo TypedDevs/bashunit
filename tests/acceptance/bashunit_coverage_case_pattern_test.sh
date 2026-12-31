@@ -12,6 +12,7 @@ function thing() {
       # Nothing to do.
       ;;
     (other) echo other ;;
+    nothing) ;;
     *)
       echo else
       ;;
@@ -22,7 +23,7 @@ SH
 source src/thing.sh
 function test_things() {
   local thing
-  for thing in case other else; do thing "$thing"; done
+  for thing in case other nothing else; do thing "$thing"; done
   assert_same 1 1
 }
 SH
@@ -35,9 +36,9 @@ SH
   assert_matches "thing +3/ +3 lines \(100%\)" "$output"
   assert_not_contains "Uncovered Lines" "$output"
   local page="$dir/html/files/src_thing_sh.html"
-  assert_same "2 6 8" "$(sed -n 's/^DA:\([0-9]*\),.*/\1/p' "$dir/lcov.info" | xargs)"
-  assert_same "2 6 8" "$(sed -n 's/.*<line number="\([0-9]*\)".*/\1/p' "$dir/cobertura.xml" | sort -un | xargs)"
-  assert_same "2 6 8" "$(sed -n 's/.*id="line-\([0-9]*\)" class="covered.*/\1/p' "$page" | xargs)"
+  assert_same "2 6 9" "$(sed -n 's/^DA:\([0-9]*\),.*/\1/p' "$dir/lcov.info" | xargs)"
+  assert_same "2 6 9" "$(sed -n 's/.*<line number="\([0-9]*\)".*/\1/p' "$dir/cobertura.xml" | sort -un | xargs)"
+  assert_same "2 6 9" "$(sed -n 's/.*id="line-\([0-9]*\)" class="covered.*/\1/p' "$page" | xargs)"
   assert_file_not_contains "$page" 'class="uncovered'
 }
 

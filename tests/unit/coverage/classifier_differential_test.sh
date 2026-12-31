@@ -179,7 +179,8 @@ function test_the_rule_sets_agree_on_the_quirk_cases() {
     # shellcheck disable=SC1003  # a pattern that goes on in the next line
     printf '%s\n' 'case x in' '  (a)' '    (ls)' '    ;; (b) # comment' '    echo K: "$x"' '    ;&' '  (c | \' \
       '    "d' 'e")' '    ls ;;&' '  (@(f|g))' '  (`ls`)' '  ("$(ls)" | \' '    h)' '  (i) ls ;;' '' '  # comment' \
-      '  (esac)' '    cat <<EOF ;;' '(j)' ';; (k)' 'EOF' '  (l)' 'esac' '(ls)'
+      '  (esac)' '    cat <<EOF ;;' '(j)' ';; (k)' 'EOF' '  (l)' '    ;;' \
+      '  m) ;;' '  n);;#o' '  (p) ;& # q' '  r) ;;&' '  s) : ;;' '  t) ; ;' '  *) ;; esac' '(ls)'
     printf '%s\n' 'case x in x) : ;; esac # comment ('
     printf '%s\n' 'x=$((1 << 2))' 'x="$((1 << 2))"' '((x = (1 << 2)))'
     printf '%s\n' 'x=$((1 <<(2 << 1)))' 'echo done'
