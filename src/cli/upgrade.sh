@@ -42,7 +42,7 @@ function bashunit::upgrade::upgrade() {
     rm -f "$download_file"
     return 1
   fi
-  local err_file="$_BASHUNIT_RUN_OUTPUT_DIR/upgrade_err"
+  local err_file="$_BASHUNIT_RUN_OUTPUT_DIR/${download_file##*/}.error"
   local download_status=0
   bashunit::io::download_to "$url" "$download_file" 2>"$err_file" || download_status=$?
 
