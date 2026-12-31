@@ -44,6 +44,51 @@ function test_a_bootstrap_that_is_a_directory_says_so() {
   assert_contains "is a directory" "$output"
 }
 
+function test_a_bootstrap_setting_that_does_not_exist_fails_the_run() {
+  pushd "$TMP_DIR" >/dev/null
+  printf 'function test_ok() { assert_same 1 1; }\n' >t_test.sh
+  printf 'function bench_ok() { :; }\n' >t_bench.sh
+
+  local output bench_output ec=0 bench_ec=0
+  output=$(BASHUNIT_BOOTSTRAP=typo.sh "$BASHUNIT_PATH" t_test.sh 2>&1) || ec=$?
+  bench_output=$(BASHUNIT_BOOTSTRAP=typo.sh "$BASHUNIT_PATH" bench t_bench.sh 2>&1) || bench_ec=$?
+  popd >/dev/null
+
+  assert_same 1 "$ec"
+  assert_contains "Error: the bootstrap file does not exist: 'typo.sh'." "$output"
+  assert_contains "The path comes from BASHUNIT_BOOTSTRAP." "$output"
+  assert_same 1 "$bench_ec"
+  assert_contains "Error: the bootstrap file does not exist: 'typo.sh'." "$bench_output"
+}
+
+function test_a_bootstrap_setting_that_does_not_exist_is_in_the_json_output() {
+  pushd "$TMP_DIR" >/dev/null
+  printf 'function test_ok() { assert_same 1 1; }\n' >t_test.sh
+
+  local output
+  output=$(BASHUNIT_BOOTSTRAP=typo.sh "$BASHUNIT_PATH" --output json t_test.sh 2>/dev/null) || true
+  popd >/dev/null
+
+  assert_contains '"outcome":"invalid_arguments"' "$output"
+}
+
+# @data_provider provide_optional_bootstraps
+function test_the_default_bootstrap_does_not_need_to_exist() {
+  pushd "$TMP_DIR" >/dev/null
+  printf 'function test_ok() { assert_same 1 1; }\n' >t_test.sh
+
+  local ec=0
+  BASHUNIT_BOOTSTRAP=$1 "$BASHUNIT_PATH" t_test.sh >/dev/null 2>&1 || ec=$?
+  popd >/dev/null
+
+  assert_same 0 "$ec"
+}
+
+function provide_optional_bootstraps() {
+  bashunit::data_set ""
+  bashunit::data_set "tests/bootstrap.sh"
+}
+
 # Readable, but not a regular file. /dev/null exists everywhere the suite runs.
 function test_a_bootstrap_that_is_not_a_regular_file_says_so() {
   pushd "$TMP_DIR" >/dev/null

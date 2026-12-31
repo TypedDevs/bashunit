@@ -10,6 +10,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 
 - Numbers that bashunit cannot use are an error. `--jobs` and `--retry` with a very large number never ended, and `--coverage-min`, `--shard` and `# @timeout` were ignored with one. The largest is 999999999, and 9223372036854775807 for `--seed`
 - `BASHUNIT_SHARD_INDEX` without `BASHUNIT_SHARD_TOTAL`, or the other way round, is an error. Each runner ran all the tests
+- `BASHUNIT_BOOTSTRAP` with a file that does not exist is an error, as with `--boot`. The tests ran without it. Only the default `tests/bootstrap.sh` can be missing
 - `BASHUNIT_PROFILE_COUNT` has to be at least 1, and `BASHUNIT_BENCH_BASELINE_TOLERANCE` a percentage. A typo gave an empty table or a tolerance of 0
 - For benchmarks, `@revs=0`, `@its=0`, `@revs=1e3` and `@max_ms=9.9.9` are an error. They measured nothing, or something else
 - `--coverage-diff` and `--changed` with a ref that has no common commit with `HEAD`, as in a shallow clone, are an error. Nothing counted as changed, so the coverage was 100% and hardly any test ran

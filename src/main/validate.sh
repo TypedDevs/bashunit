@@ -115,7 +115,8 @@ function bashunit::main::report_path_is_a_directory() {
 
 # Env flags split file arguments at the first space. When the complete value
 # names a readable file, explain the split and point to BASHUNIT_BOOTSTRAP,
-# which preserves spaces. Arguments are the split file and complete value.
+# which preserves spaces. Arguments are the split file, the complete value and the
+# setting that names the file, if it was not an option.
 function bashunit::main::report_unreadable_bootstrap() {
   local boot_file=$1
   local raw=$2
@@ -146,8 +147,21 @@ function bashunit::main::report_unreadable_bootstrap() {
       printf "%sso a path containing one cannot be used. Set BASHUNIT_BOOTSTRAP='%s' instead.%s\n" \
         "$_BASHUNIT_COLOR_FAINT" "$raw" "$_BASHUNIT_COLOR_DEFAULT"
     fi
+    if [ -n "${3:-}" ]; then
+      printf "%sThe path comes from %s.%s\n" "$_BASHUNIT_COLOR_FAINT" "$3" "$_BASHUNIT_COLOR_DEFAULT"
+    fi
   )
   bashunit::main::abort_argument_error '%s\n' "$diagnostic"
+}
+
+# Only the default bootstrap file may be missing.
+function bashunit::main::require_bootstrap_setting_or_exit() {
+  local file=${BASHUNIT_BOOTSTRAP:-}
+  if [ -z "$file" ] || { [ -f "$file" ] && [ -r "$file" ]; } ||
+    { [ "$file" = "$_BASHUNIT_DEFAULT_BOOTSTRAP" ] && [ ! -e "$file" ]; }; then
+    return 0
+  fi
+  bashunit::main::report_unreadable_bootstrap "$file" "$file" BASHUNIT_BOOTSTRAP
 }
 
 
@@ -421,7 +435,7 @@ On a shallow clone, fetch it first (git fetch --depth=... origin %s).%s\n" \
 # settings. Reject invalid numbers before comparisons or worker polling.
 function bashunit::main::validate_config_or_exit() {
   bashunit::main::validate_number_settings_or_exit
-
+  bashunit::main::require_bootstrap_setting_or_exit
   bashunit::main::validate_git_refs_or_exit
 
   local _report_var _report_path
@@ -504,6 +518,20 @@ function bashunit::main::validate_config_or_exit() {
       "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_LIST_FORMAT}" "${_BASHUNIT_COLOR_DEFAULT}"
     ;;
   esac
+}
+
+# The settings of bench. After parsing, so that the environment variables are covered, too.
+function bashunit::main::validate_bench_config_or_exit() {
+  bashunit::main::require_bootstrap_setting_or_exit
+  bashunit::main::require_baseline_tolerance_or_exit "${BASHUNIT_BENCH_BASELINE_TOLERANCE:-10}"
+
+  # The writable variant, not the creatable one: these writers do not create their directory.
+  local setting
+  for setting in BASHUNIT_BENCH_BASELINE_UPDATE BASHUNIT_BENCH_REPORT_JSON BASHUNIT_BENCH_REPORT_JUNIT; do
+    if [ -n "${!setting:-}" ]; then
+      bashunit::main::require_writable_path_or_exit "${!setting}" "$setting"
+    fi
+  done
 }
 
 # Validate comma-separated tag expressions with && terms and optional !.

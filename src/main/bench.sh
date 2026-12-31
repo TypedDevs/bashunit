@@ -102,17 +102,7 @@ function bashunit::main::cmd_bench() {
     shift
   done
 
-  # Checked after parsing so the matching environment variables are covered.
-  bashunit::main::require_baseline_tolerance_or_exit "${BASHUNIT_BENCH_BASELINE_TOLERANCE:-10}"
-  # require_writable_path_or_exit, not the creatable variant: these writers do
-  # not mkdir their directory, and the creatable check rejects a target that
-  # already exists (its ancestor walk stops on the file itself).
-  local report_setting
-  for report_setting in BASHUNIT_BENCH_BASELINE_UPDATE BASHUNIT_BENCH_REPORT_JSON BASHUNIT_BENCH_REPORT_JUNIT; do
-    if [ -n "${!report_setting:-}" ]; then
-      bashunit::main::require_writable_path_or_exit "${!report_setting}" "$report_setting"
-    fi
-  done
+  bashunit::main::validate_bench_config_or_exit
 
   # Expand positional arguments
   if [ "$raw_args_count" -gt 0 ]; then

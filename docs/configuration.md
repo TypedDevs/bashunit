@@ -814,6 +814,8 @@ BASHUNIT_BOOTSTRAP="tests/bootstrap.sh"
 ```
 :::
 
+A file that does not exist ends the run with an error. Only the default one can be missing.
+
 When an assertion in a bootstrap file fails, the run ends with exit code 1 before the first test.
 
 ### Bootstrap arguments

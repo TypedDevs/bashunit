@@ -818,7 +818,7 @@ function bashunit::main::select_rerun_paths() {
 }
 
 function bashunit::main::load_bootstrap() {
-  # The default bootstrap may be absent, but a present broken file must fail.
+  # require_bootstrap_setting_or_exit has refused any other file that is not there.
   if [ -f "${BASHUNIT_BOOTSTRAP:-}" ]; then
     bashunit::main::run_bootstrap "$BASHUNIT_BOOTSTRAP" ""
   fi
