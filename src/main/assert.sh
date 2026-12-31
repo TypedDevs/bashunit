@@ -36,7 +36,7 @@ function bashunit::main::cmd_assert() {
     exit 1
   fi
 
-  # Disable strict mode for assert execution
+  # An assertion that fails must not end the shell before it reports.
   set +euo pipefail
 
   if [ $# -ge 2 ] && ! bashunit::main::is_assertion_function "$first_arg" &&
@@ -49,10 +49,6 @@ function bashunit::main::cmd_assert() {
   fi
   exit $?
 }
-
-#############################
-# Watch mode
-#############################
 
 function bashunit::main::exec_assert() {
   local original_assert_fn=$1
@@ -91,12 +87,11 @@ function bashunit::main::exec_assert() {
   assert_exit_code)
     output=$(bashunit::main::handle_assert_exit_code "$last_arg")
     inner_exit_code=$?
-    # Remove the last argument and append the exit code
     args=("${args[@]:0:last_index}")
     args[last_index]="$inner_exit_code"
     ;;
   *)
-    # Every other assertion takes its argument as-is; no rewriting needed.
+    # Every other assertion takes its argument as it is.
     ;;
   esac
 
@@ -197,10 +192,8 @@ function bashunit::main::exec_multi_assert() {
     bashunit::state::set_test_title "assert ${assertion_name#assert_}"
 
     if bashunit::main::is_exit_code_assertion "$assertion_name"; then
-      # Exit code assertion: pass expected value and captured exit code
       "$assert_fn" "$assertion_arg" "" "$cmd_exit_code" 1>&2
     else
-      # Output assertion: pass expected value and captured stdout
       "$assert_fn" "$assertion_arg" "$stdout" 1>&2
     fi
 

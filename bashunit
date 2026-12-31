@@ -11,13 +11,11 @@ declare -r BASHUNIT_MIN_BASH_VERSION="3.0"
 function _check_bash_version() {
   local current_version
   if [[ -n ${BASHUNIT_TEST_BASH_VERSION:-} ]]; then
-    # Checks if BASHUNIT_TEST_BASH_VERSION is set (typically for testing purposes)
     current_version="${BASHUNIT_TEST_BASH_VERSION}"
   elif [[ -n ${BASH_VERSINFO+set} ]]; then
-    # Checks if the special Bash array BASH_VERSINFO exists. This array is only defined in Bash.
     current_version="${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"
   else
-    # If not in Bash (e.g., running from Zsh). The pipeline extracts just the major.minor version (e.g., 3.0).
+    # Another shell, such as zsh.
     current_version="$(bash --version | head -n1 | cut -d' ' -f4 | cut -d. -f1,2)"
   fi
 
@@ -96,11 +94,9 @@ source "$BASHUNIT_ROOT_DIR/src/runner/index.sh"
 source "$BASHUNIT_ROOT_DIR/src/benchmark/index.sh"
 source "$BASHUNIT_ROOT_DIR/src/main/index.sh"
 
-# check_os.sh initializes when sourced. Keep its initializer re-runnable for
-# tests that mock uname, without another uname or Linux os-release lookup here.
+# check_os.sh runs its own init when it loads.
 bashunit::clock::init
 
-# Subcommand detection
 _SUBCOMMAND=""
 # Whether the subcommand was typed or inferred. A deprecation warning quotes the
 # invocation back to the user, so it has to know which one they actually ran.
@@ -133,7 +129,6 @@ case "$_SUBCOMMAND" in
     ;;
 esac
 
-# Route to subcommand handler
 case "$_SUBCOMMAND" in
   test) bashunit::main::cmd_test "$@" ;;
   bench) bashunit::main::cmd_bench "$@" ;;
