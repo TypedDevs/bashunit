@@ -103,10 +103,12 @@ function bashunit::reports::generate_report_tap() {
 # Prints results in TAP version 13 format (https://testanything.org).
 ##
 function bashunit::reports::print_report_tap() {
-  local i total="${#_BASHUNIT_REPORTS_TEST_NAMES[@]}"
+  local i total="${#_BASHUNIT_REPORTS_TEST_NAMES[@]}" status=0
 
-  printf 'TAP version 13\n1..%d\n' "$total"
+  printf 'TAP version 13\n'
+  echo "1..$total" || status=1
   for ((i = 0; i < total; i++)); do
     bashunit::reports::print_tap_result "$i"
   done
+  return "$status"
 }

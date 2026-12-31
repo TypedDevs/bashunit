@@ -69,6 +69,29 @@ function provide_bench_reports() {
   bashunit::data_set --baseline-update "Baseline"
 }
 
+# @data_provider provide_reports
+function test_a_report_on_a_full_disk_fails_the_run() {
+  bashunit::skip_unless "[ -c /dev/full ]" "this system has no /dev/full"
+  printf 'function test_full_disk() { assert_same 1 2; }\n' >"$DIR/a_test.sh"
+
+  local output
+  output=$(run_bashunit "$1" /dev/full "$DIR/a_test.sh" 2>&1) || true
+
+  assert_contains "Error: $2 could not be written: '/dev/full'." "$output"
+}
+
+# @data_provider provide_bench_reports
+function test_a_benchmark_report_on_a_full_disk_fails_the_run() {
+  bashunit::skip_unless "[ -c /dev/full ]" "this system has no /dev/full"
+  printf 'function bench_full_disk() { :; }\n' >"$DIR/a_bench.sh"
+
+  local ec=0 output
+  output=$(./bashunit bench "$1" /dev/full "$DIR/a_bench.sh" 2>&1) || ec=$?
+
+  assert_same 1 "$ec"
+  assert_contains "Error: $2 could not be written: '/dev/full'." "$output"
+}
+
 function test_reports_that_can_be_written_do_not_fail_the_run() {
   printf 'function test_leaves_the_folder() { assert_true true; }\n' >"$DIR/a_test.sh"
 

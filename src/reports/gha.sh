@@ -34,7 +34,7 @@ function bashunit::reports::__gha_encode_property() {
 function bashunit::reports::print_gha_annotations() {
   local only="${1:-all}"
 
-  local i
+  local i write_status=0
   for i in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
     local file="${_BASHUNIT_REPORTS_TEST_FILES[$i]}"
     local name="${_BASHUNIT_REPORTS_TEST_NAMES[$i]}"
@@ -79,8 +79,9 @@ function bashunit::reports::print_gha_annotations() {
     local encoded_message encoded_name
     encoded_message=$(bashunit::reports::__gha_encode "$message")
     encoded_name=$(bashunit::reports::__gha_encode_property "$name")
-    echo "::${level} ${location},title=${encoded_name}::${encoded_message}"
+    echo "::${level} ${location},title=${encoded_name}::${encoded_message}" || write_status=1
   done
+  return "$write_status"
 }
 
 function bashunit::reports::generate_gha_log() {

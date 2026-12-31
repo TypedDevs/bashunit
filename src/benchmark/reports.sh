@@ -179,7 +179,7 @@ function bashunit::benchmark::report_json() {
 
     printf '  ],\n'
     bashunit::benchmark::_failed_json
-    printf '}\n'
+    echo '}'
   } >"$output_file"
 }
 
@@ -236,7 +236,7 @@ function bashunit::benchmark::report_junit() {
 
     bashunit::benchmark::_failed_junit
     printf '  </testsuite>\n'
-    printf '</testsuites>\n'
+    echo '</testsuites>'
   } >"$output_file"
 }
 

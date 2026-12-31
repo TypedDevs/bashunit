@@ -39,7 +39,7 @@ function bashunit::reports::__md_count_row() {
 # --report-md path, `>>` for the step summary, which belongs to the whole job.
 ##
 function bashunit::reports::print_report_md() {
-  local passed failed skipped incomplete snapshot risky flaky duration_ms
+  local passed failed skipped incomplete snapshot risky flaky duration_ms write_status=0
   passed=$(bashunit::state::get_tests_passed)
   failed=$(bashunit::state::get_tests_failed)
   skipped=$(bashunit::state::get_tests_skipped)
@@ -70,11 +70,12 @@ function bashunit::reports::print_report_md() {
   bashunit::reports::__md_count_row "Snapshot" "$snapshot"
   bashunit::reports::__md_count_row "Risky" "$risky"
   bashunit::reports::__md_count_row "Flaky" "$flaky"
-  echo ""
+  echo "" || write_status=1
 
-  bashunit::reports::__md_failures
-  bashunit::reports::__md_coverage
-  bashunit::reports::__md_profile
+  bashunit::reports::__md_failures || write_status=1
+  bashunit::reports::__md_coverage || write_status=1
+  bashunit::reports::__md_profile || write_status=1
+  return "$write_status"
 }
 
 ##

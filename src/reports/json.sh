@@ -154,6 +154,6 @@ function bashunit::reports::print_report_json() {
       seq=$((seq + 1))
     done
     printf '  ]\n'
-    printf '}\n'
+    echo '}'
   }
 }

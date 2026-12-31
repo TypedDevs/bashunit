@@ -232,6 +232,8 @@ function bashunit::main::print_run_results() {
 }
 
 # Writes one report. A run whose report is missing must not end with 0.
+# The writers use echo for the status, because the printf of Bash 3.0 returns 0 when it could
+# not write.
 # Arguments: $1 - name for the error, $2 - file, $3 - function that writes it,
 #            $@ - its arguments behind the file
 function bashunit::main::write_report() {
