@@ -142,7 +142,7 @@ structural.
 | Same basename in two modules does not collide | `build_test.sh` (#923) |
 | `state/` never calls the renderer or `parallel` | `state_test.sh` — globs `src/state/*.sh` (#868, #862) |
 | Shell completions match the flags `main/` actually parses | `completions_test.sh` |
-| Every unprefixed env alias is declared and listed | `env_deprecated_aliases_test.sh` |
+| No setting reads a name without the prefix | `unprefixed_names_test.sh` |
 | No Bash 4+ syntax anywhere in `src/` | `bash_compatibility_test.sh` |
 
 **These greps are the fragile part of the design.** A contract that greps a path passes

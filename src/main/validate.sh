@@ -155,13 +155,9 @@ function bashunit::main::report_unreadable_bootstrap() {
   bashunit::main::abort_argument_error '%s\n' "$diagnostic"
 }
 
-# Only the default bootstrap file may be missing, and one from the name BOOTSTRAP, which other
-# tools use as well.
+# Only the default bootstrap file may be missing.
 function bashunit::main::require_bootstrap_setting_or_exit() {
   local file=${BASHUNIT_BOOTSTRAP:-}
-  case "$_BASHUNIT_UNPREFIXED_IN_USE" in
-  *" BOOTSTRAP "*) [ "$file" != "${BOOTSTRAP:-}" ] || return 0 ;;
-  esac
   # /dev/null is the way to run without the default file.
   if [ -z "$file" ] || [ "$file" = /dev/null ]; then
     return 0

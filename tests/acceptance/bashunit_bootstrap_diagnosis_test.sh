@@ -66,19 +66,6 @@ function test_a_bootstrap_setting_that_does_not_exist_is_in_the_json_output() {
   assert_contains '"outcome":"invalid_arguments"' "$output"
 }
 
-# Another tool can use a name without the prefix for something else.
-function test_the_setting_without_the_prefix_does_not_need_to_exist() {
-  pushd "$TMP_DIR" >/dev/null
-  printf 'function test_ok() { assert_same 1 1; }\n' >t_test.sh
-
-  local ec=0
-  BOOTSTRAP=other-tool "$BASHUNIT_PATH" t_test.sh >/dev/null 2>&1 || ec=$?
-  BASHUNIT_BOOTSTRAP="" BOOTSTRAP=other-tool "$BASHUNIT_PATH" t_test.sh >/dev/null 2>&1 || ec=$?
-  popd >/dev/null
-
-  assert_same 0 "$ec"
-}
-
 # The nested run inherits the relative path, but not the folder.
 function test_a_nested_run_in_another_folder_ignores_the_bootstrap_of_the_outer_run() {
   mkdir -p "$TMP_DIR/outer" "$TMP_DIR/other"

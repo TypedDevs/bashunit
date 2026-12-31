@@ -6,9 +6,15 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 ### Breaking changes
 
+#### Removed
+
+- Settings need the prefix `BASHUNIT_`. Write `BASHUNIT_VERBOSE` for `VERBOSE`, `BASHUNIT_COVERAGE` for `COVERAGE` and so on, in the environment, `.env` and `.bashunitrc`. One line on stderr names the old names that are set, and `BASHUNIT_NO_DEPRECATION_WARNINGS=true` switches it off. `NO_COLOR` still works
+
+#### Failures that used to pass
+
 bashunit reports more failures that it used to hide, so a suite that passed with 0.54.0 can fail now.
 
-- Settings that are on or off, such as `BASHUNIT_COVERAGE` or `BASHUNIT_SANDBOX`, accept only `true` and `false`. With `1`, `yes` or `TRUE`, they were off without a word. The names without `BASHUNIT_` are not checked
+- Settings that are on or off, such as `BASHUNIT_COVERAGE` or `BASHUNIT_SANDBOX`, accept only `true` and `false`. With `1`, `yes` or `TRUE`, they were off without a word
 - Numbers that bashunit cannot use are an error. `--jobs` and `--retry` with a very large number never ended, and `--coverage-min`, `--shard` and `# @timeout` were ignored with one. The largest is 999999999, and 9223372036854775807 for `--seed`
 - `BASHUNIT_SHARD_INDEX` without `BASHUNIT_SHARD_TOTAL`, or the other way round, is an error. Each runner ran all the tests
 - `BASHUNIT_BOOTSTRAP` with a file that does not exist is an error, as with `--boot`. The tests ran without it. Only the default `tests/bootstrap.sh` can be missing
