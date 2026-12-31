@@ -40,6 +40,15 @@ function has_internet_connection() {
   ping -c 1 -W 3 google.com &>/dev/null
 }
 
+# Makes the time that Bash wrote into CPU_SECONDS a number.
+function cpu_seconds_to_number() {
+  # In some languages it has a decimal comma.
+  CPU_SECONDS="${CPU_SECONDS/,/.}"
+  # Seen once on Ubuntu: 0.:00. The ":" is the character behind the "9", so it probably is a
+  # fraction that was rounded up to the next whole second.
+  case "$CPU_SECONDS" in *.:*) CPU_SECONDS=$((${CPU_SECONDS%%.*} + 1)) ;; esac
+}
+
 # Runs a command and writes the CPU seconds that it took into CPU_SECONDS. For time
 # limits: in a parallel run of the whole suite, a test mostly waits for its turn, so
 # the time on the clock says little about its speed.
@@ -48,8 +57,7 @@ function measure_cpu() {
   file="$(bashunit::temp_file cpu_seconds)"
   { time "$@" 2>&9 9>&-; } 9>&2 2>"$file" || status=$?
   CPU_SECONDS="$(cat "$file")"
-  # In some languages it has a decimal comma.
-  CPU_SECONDS="${CPU_SECONDS/,/.}"
+  cpu_seconds_to_number
   return "$status"
 }
 
