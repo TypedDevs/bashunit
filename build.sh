@@ -7,7 +7,6 @@ case "${BASH_VERSION:-}" in
 esac
 
 source src/system/check_os.sh
-bashunit::check_os::init
 
 BASHUNIT_ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export BASHUNIT_ROOT_DIR

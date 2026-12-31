@@ -7,7 +7,6 @@ cd "$SCRIPT_DIR"
 # Exit codes
 declare -r EXIT_SUCCESS=0
 declare -r EXIT_VALIDATION_ERROR=1
-# shellcheck disable=SC2034 # Reserved for future use
 declare -r EXIT_EXECUTION_ERROR=2
 
 # Constants
