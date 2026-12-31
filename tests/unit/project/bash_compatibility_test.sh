@@ -31,10 +31,6 @@ function test_compatibility_scan_ignores_documentation_and_checks_nested_shell_f
   assert_contains "nested sources/runtime.sh:1:declare -A unsupported" "$hits"
 }
 
-function bashunit::compat::offenders() {
-  bashunit::compat::offenders_in "src/" "$1"
-}
-
 # Every "<file>:<line>" sitting in the then-branch of a version gate whose tier
 # is at least $2.
 #

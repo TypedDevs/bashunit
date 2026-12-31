@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# shellcheck disable=SC2034,SC2329 # Mock functions are invoked indirectly
+# shellcheck disable=SC2034 # The writers read these variables
 
 function set_up_before_script() {
   _TEMP_OUTPUT_FILE=""
@@ -50,20 +50,9 @@ function tear_down() {
   unset BASHUNIT_REPORT_MD
 }
 
-# Mock functions for report generation tests
-function _mock_state_functions() {
-  function bashunit::state::get_tests_passed() { echo "5"; }
-  function bashunit::state::get_tests_skipped() { echo "1"; }
-  function bashunit::state::get_tests_incomplete() { echo "2"; }
-  function bashunit::state::get_tests_snapshot() { echo "1"; }
-  function bashunit::state::get_tests_failed() { echo "1"; }
-  function bashunit::clock::total_runtime_in_milliseconds() { echo "1234"; }
-}
-
 # === JUnit XML generation tests ===
 
 function test_generate_junit_xml_creates_valid_xml_header() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "test.sh" "test_one" "100" "2" "passed"
@@ -78,7 +67,6 @@ function test_generate_junit_xml_creates_valid_xml_header() {
 }
 
 function test_generate_junit_xml_includes_testsuite_attributes() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "test.sh" "test_one" "100" "2" "passed"
@@ -95,7 +83,6 @@ function test_generate_junit_xml_includes_testsuite_attributes() {
 }
 
 function test_generate_junit_xml_includes_testcase_elements() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "my_test.sh" "test_example" "500" "3" "passed"
@@ -112,7 +99,6 @@ function test_generate_junit_xml_includes_testcase_elements() {
 }
 
 function test_generate_junit_xml_passed_has_no_children() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "test.sh" "test_ok" "200" "1" "passed"
@@ -126,7 +112,6 @@ function test_generate_junit_xml_passed_has_no_children() {
 }
 
 function test_generate_junit_xml_skipped_testcase() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "test.sh" "test_skip" "0" "0" "skipped"
@@ -140,7 +125,6 @@ function test_generate_junit_xml_skipped_testcase() {
 }
 
 function test_generate_junit_xml_incomplete_testcase() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "test.sh" "test_todo" "0" "0" "incomplete"
@@ -154,7 +138,6 @@ function test_generate_junit_xml_incomplete_testcase() {
 }
 
 function test_generate_junit_xml_failure_message_carries_the_real_reason() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   local failure_msg="Assertion failed: expected 42 but got 0"
@@ -170,7 +153,6 @@ function test_generate_junit_xml_failure_message_carries_the_real_reason() {
 }
 
 function test_generate_junit_xml_failure_element_with_xml_escaping() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   local failure_msg='Expected "value1" & "value2" to be > other'
@@ -185,7 +167,6 @@ function test_generate_junit_xml_failure_element_with_xml_escaping() {
 }
 
 function test_generate_junit_xml_strips_ansi_color_codes() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   local msg
@@ -201,7 +182,6 @@ function test_generate_junit_xml_strips_ansi_color_codes() {
 }
 
 function test_generate_junit_xml_flaky_testcase() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "test.sh" "test_flaky" "10" "1" "flaky" "expected 1 got 2" "2"
