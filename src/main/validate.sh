@@ -7,6 +7,8 @@ function bashunit::main::abort_argument_error() {
   # Each caller supplies a literal format and passes user input as separate arguments.
   # shellcheck disable=SC2059
   diagnostic=$(printf "$@")
+  # From a file with Windows line ends. The terminal would write over the message.
+  diagnostic=${diagnostic//$'\r'/\\r}
   printf '%s\n' "$diagnostic" >&2
   if [ "${_BASHUNIT_TEST_ARGUMENT_ERRORS:-false}" = true ] &&
     bashunit::main::wants_argument_json "${_BASHUNIT_MAIN_SUITE_ARGV[@]+"${_BASHUNIT_MAIN_SUITE_ARGV[@]}"}"; then
@@ -363,6 +365,29 @@ function bashunit::main::require_creatable_path_or_exit() {
     "${_BASHUNIT_COLOR_FAILED}" "$2" "$path" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
+# Any other value would count as false.
+function bashunit::main::validate_boolean_settings_or_exit() {
+  local IFS=$' \t\n' name setting
+  for name in $_BASHUNIT_BOOLEAN_SETTINGS; do
+    setting=BASHUNIT_$name
+    case "${!setting:-}" in
+    '' | true | false) ;;
+    *)
+      bashunit::main::abort_argument_error "%sError: %s must be true or false, got '%s'.%s\n" \
+        "${_BASHUNIT_COLOR_FAILED}" "$setting" "${!setting}" "${_BASHUNIT_COLOR_DEFAULT}"
+      ;;
+    esac
+  done
+  case "${BASHUNIT_SHOW_EXECUTION_TIME:-}" in
+  '' | true | false | auto) ;;
+  *)
+    bashunit::main::abort_argument_error \
+      "%sError: BASHUNIT_SHOW_EXECUTION_TIME must be true, false or auto, got '%s'.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$BASHUNIT_SHOW_EXECUTION_TIME" "${_BASHUNIT_COLOR_DEFAULT}"
+    ;;
+  esac
+}
+
 function bashunit::main::validate_number_settings_or_exit() {
   bashunit::main::normalize_number_setting_or_exit BASHUNIT_PARALLEL_JOBS --jobs
   bashunit::main::normalize_number_setting_or_exit BASHUNIT_RETRY --retry
@@ -447,6 +472,7 @@ On a shallow clone, fetch it first (git fetch --depth=... origin %s).%s\n" \
 # Validate after flag parsing to cover both CLI values and environment-only
 # settings. Reject invalid numbers before comparisons or worker polling.
 function bashunit::main::validate_config_or_exit() {
+  bashunit::main::validate_boolean_settings_or_exit
   bashunit::main::validate_number_settings_or_exit
   bashunit::main::require_bootstrap_setting_or_exit
   bashunit::main::validate_git_refs_or_exit
@@ -535,6 +561,7 @@ function bashunit::main::validate_config_or_exit() {
 
 # The settings of bench. After parsing, so that the environment variables are covered, too.
 function bashunit::main::validate_bench_config_or_exit() {
+  bashunit::main::validate_boolean_settings_or_exit
   bashunit::main::require_bootstrap_setting_or_exit
   bashunit::main::require_baseline_tolerance_or_exit "${BASHUNIT_BENCH_BASELINE_TOLERANCE:-10}"
 

@@ -1855,6 +1855,9 @@ bashunit --jobs abc tests/
 Error: BASHUNIT_PARALLEL_JOBS (--jobs) must be a non-negative integer, got 'abc'.
 ```
 
+The settings that are on or off accept only `true` and `false`, see
+[configuration](/configuration#true-or-false).
+
 The same check applies to the equivalent `BASHUNIT_*` environment variables, including
 the env-only `BASHUNIT_COVERAGE_THRESHOLD_LOW`, `BASHUNIT_COVERAGE_THRESHOLD_HIGH` and
 `BASHUNIT_PROFILE_COUNT`.

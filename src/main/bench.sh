@@ -121,6 +121,7 @@ function bashunit::main::cmd_bench() {
   fi
 
   bashunit::main::load_bootstrap
+  bashunit::main::validate_boolean_settings_or_exit
 
   set +euo pipefail
 

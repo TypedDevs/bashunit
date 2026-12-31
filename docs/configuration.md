@@ -16,7 +16,8 @@ stop `.env` and `.bashunitrc` from being read at all.
 ## Config file (.bashunitrc)
 
 As an alternative to a `.env` file, you can place a `.bashunitrc` file in the
-project root with `KEY=value` lines (blank lines and `#` comments are ignored):
+project root with `KEY=value` lines. Blank lines and `#` comments are ignored, also a comment
+or spaces behind the value of a `BASHUNIT_` setting:
 
 ```bash
 # .bashunitrc
@@ -61,6 +62,18 @@ empty entry is unconditional (hence the preservation rule above), while `.bashun
 parsed as literal `KEY=value` lines and only fills names that are not already set. The
 `--env` file is sourced the same way as `.env` but without that preservation pass, which
 is why blanking an entry there assigns an empty value instead of being ignored.
+
+### True or false
+
+A setting that is on or off takes `true` or `false`. Any other value, such as `1` or `yes`, is
+an error, so that a typo cannot switch off a check without a word:
+
+```
+Error: BASHUNIT_COVERAGE must be true or false, got 'yes'.
+```
+
+An empty value is fine. The unprefixed names, such as `VERBOSE`, are not checked,
+because other tools use them as well: everything but `true` counts as `false`.
 
 ## Benchmark reports
 
@@ -882,7 +895,7 @@ default.
 
 ## Verbose
 
-> `BASHUNIT_VERBOSE=bool`
+> `BASHUNIT_VERBOSE=true|false`
 
 Display internal details for each test.
 

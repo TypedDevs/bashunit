@@ -406,3 +406,17 @@ function test_gha_annotations_never_wins_over_github_actions() {
 
   assert_same "quiet" "$decision"
 }
+
+# The defaults are the source of truth. BASHUNIT_NO_DEPRECATION_WARNINGS has none.
+function test_every_boolean_setting_is_checked() {
+  local declared listed
+  declared=$({
+    grep -oE '^_BASHUNIT_DEFAULT_[A-Z_]+="(true|false)"' src/config/env.sh |
+      sed 's/^_BASHUNIT_DEFAULT_//;s/=.*//'
+    echo NO_DEPRECATION_WARNINGS
+  } | sort)
+  # shellcheck disable=SC2086 # One name per line
+  listed=$(printf '%s\n' $_BASHUNIT_BOOLEAN_SETTINGS | sort)
+
+  assert_same "$declared" "$listed"
+}

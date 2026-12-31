@@ -7,6 +7,22 @@ case "$0" in
 *) _BASHUNIT_COMMAND=./$0 ;;
 esac
 
+_BASHUNIT_ENV_SETTING_OUT=""
+
+# Removes what a shell ignores behind a value in .env: spaces, a carriage return and a comment.
+# Arguments: $1 - the text behind the "="
+function bashunit::env::trim_setting_to_slot() {
+  local text=$1 quoted=""
+  case "$text" in
+  \"*\"*) quoted=${text#\"} quoted=${quoted%%\"*} quoted=\"$quoted\" ;;
+  \'*\'*) quoted=${text#\'} quoted=${quoted%%\'*} quoted=\'$quoted\' ;;
+  esac
+  local rest=${text#"$quoted"}
+  # A "#" inside of a word does not start a comment.
+  case "$rest" in *[[:space:]]\#*) rest=${rest%%[[:space:]]\#*} ;; esac
+  _BASHUNIT_ENV_SETTING_OUT=$quoted${rest%"${rest##*[![:space:]]}"}
+}
+
 function bashunit::env::load_config_file() {
   local file=$1
   [ -f "$file" ] || return 0
@@ -43,6 +59,8 @@ function bashunit::env::load_config_file() {
     case "$key" in
     '' | *[!A-Za-z0-9_]* | [0-9]*) continue ;;
     esac
+
+    case "$key" in BASHUNIT_*) bashunit::env::trim_setting_to_slot "$val"; val=$_BASHUNIT_ENV_SETTING_OUT ;; esac
 
     # Strip surrounding matching quotes
     case "$val" in
@@ -134,6 +152,15 @@ STRICT_MODE STOP_ON_ASSERTION_FAILURE SKIP_ENV_FILE LOGIN_SHELL FAILURES_ONLY
 SHOW_OUTPUT_ON_FAILURE NO_DIFF NO_PROGRESS OUTPUT_FORMAT FAIL_ON_RISKY PROFILE
 PROFILE_COUNT TEST_TIMEOUT"
 
+# Without the prefix. tests/unit/config/settings_test.sh compares them with the defaults.
+_BASHUNIT_BOOLEAN_SETTINGS="COVERAGE COVERAGE_SHOW_LINE_HITS COVERAGE_SHOW_FUNCTIONS
+COVERAGE_SHOW_UNCOVERED PARALLEL_RUN SHOW_HEADER HEADER_ASCII_ART SIMPLE_OUTPUT STOP_ON_FAILURE
+PASS_WITH_NO_TESTS VERBOSE BENCH_MODE NO_OUTPUT INTERNAL_LOG SHOW_SKIPPED SHOW_INCOMPLETE
+STRICT_MODE STOP_ON_ASSERTION_FAILURE SKIP_ENV_FILE LOGIN_SHELL FAILURES_ONLY NO_COLOR NO_DIFF
+SHOW_OUTPUT_ON_FAILURE NO_PROGRESS FAIL_ON_RISKY SNAPSHOT_PRUNE SANDBOX PROFILE RANDOM_ORDER
+RERUN_FAILED FAIL_ON_FLAKY CHANGED LIST_TESTS LIST_TAGS SNAPSHOT_UPDATE SNAPSHOT_CREATE
+SNAPSHOT_REPORT_UNUSED NO_DEPRECATION_WARNINGS"
+
 # Record which unprefixed names are about to supply a value. Runs BEFORE the
 # `:=` block below, because after it the prefixed name is set either way and the
 # two cases are indistinguishable. Pure bash: a `compgen -v` capture would cost
@@ -149,6 +176,17 @@ for _bashunit_alias in $_BASHUNIT_DEPRECATED_ALIASES; do
   eval "_bashunit_alias_prefixed=\${BASHUNIT_$_bashunit_alias+set}"
   [ -n "$_bashunit_alias_prefixed" ] ||
     _bashunit_deprecated_in_use="$_bashunit_deprecated_in_use $_bashunit_alias"
+  # Other tools set names such as VERBOSE to 1, which must not become an error of the
+  # setting with the prefix. It counts as false, as before.
+  case "$_bashunit_alias_value:$_bashunit_alias" in
+  true:* | false:* | auto:SHOW_EXECUTION_TIME) ;;
+  *:SHOW_EXECUTION_TIME) BASHUNIT_SHOW_EXECUTION_TIME=auto ;;
+  *)
+    case " $_BASHUNIT_BOOLEAN_SETTINGS " in
+    *[[:space:]]"$_bashunit_alias"[[:space:]]*) eval "BASHUNIT_$_bashunit_alias=false" ;;
+    esac
+    ;;
+  esac
 done
 unset _bashunit_alias _bashunit_alias_prefixed _bashunit_alias_value
 

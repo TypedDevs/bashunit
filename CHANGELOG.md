@@ -8,6 +8,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 bashunit reports more failures that it used to hide, so a suite that passed with 0.54.0 can fail now.
 
+- Settings that are on or off, such as `BASHUNIT_COVERAGE` or `BASHUNIT_SANDBOX`, accept only `true` and `false`. With `1`, `yes` or `TRUE`, they were off without a word. The names without `BASHUNIT_` are not checked
 - Numbers that bashunit cannot use are an error. `--jobs` and `--retry` with a very large number never ended, and `--coverage-min`, `--shard` and `# @timeout` were ignored with one. The largest is 999999999, and 9223372036854775807 for `--seed`
 - `BASHUNIT_SHARD_INDEX` without `BASHUNIT_SHARD_TOTAL`, or the other way round, is an error. Each runner ran all the tests
 - `BASHUNIT_BOOTSTRAP` with a file that does not exist is an error, as with `--boot`. The tests ran without it. Only the default `tests/bootstrap.sh` can be missing
@@ -77,6 +78,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 
 #### Command line
 
+- In `.bashunitrc`, a comment, spaces or a Windows line end behind the value of a `BASHUNIT_` setting no longer switch it off
 - Numbers with leading zeros are decimal, so `--shard 08/09` works, and `--shard 1/012` is `1/12` and no longer `1/10`
 - `bashunit watch` goes on when the bootstrap file cannot be loaded, and runs the tests once it is repaired (#1604)
 - With `--boot <file>`, the file no longer gets the options of bashunit as its arguments, so `${1:-production}` is `production` and not `--boot` (#1604)
