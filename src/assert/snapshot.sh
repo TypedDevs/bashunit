@@ -331,18 +331,10 @@ function bashunit::snapshot::match_with_placeholder() {
   # comparing nothing. Setting RS to a byte the input cannot contain gives awk
   # the whole value as one record, so the anchors and the placeholder behave as
   # they do under perl.
-  if bashunit::dependencies::has_awk; then
-    printf '%s' "$actual" | REGEX="$regex" bashunit::dependencies::run env LC_ALL=C "$AWK" '
-      BEGIN { RS = "\001"; re = ENVIRON["REGEX"] }
-      { exit !($0 ~ re) }
-    ' && return 0 || return 1
-  fi
-
-  # Neither available: refuse rather than guess. A placeholder snapshot that
-  # cannot be evaluated must not report success.
-  printf '%sCannot match a snapshot placeholder: neither perl nor awk is available.%s\n' \
-    "${_BASHUNIT_COLOR_FAILED:-}" "${_BASHUNIT_COLOR_DEFAULT:-}" >&2
-  return 1
+  printf '%s' "$actual" | REGEX="$regex" bashunit::dependencies::run env LC_ALL=C "$AWK" '
+    BEGIN { RS = "\001"; re = ENVIRON["REGEX"] }
+    { exit !($0 ~ re) }
+  '
 }
 
 # Writes the resolved snapshot path into _BASHUNIT_SNAPSHOT_FILE_OUT (no fork).

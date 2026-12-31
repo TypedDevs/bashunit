@@ -1,37 +1,5 @@
 #!/usr/bin/env bash
 
-function bashunit::math::calculate() {
-  local expr="$*"
-
-  if bashunit::dependencies::has_bc; then
-    echo "$expr" | bashunit::dependencies::run bc
-    return
-  fi
-
-  case "$expr" in
-  *.*)
-    if bashunit::dependencies::has_awk; then
-      "$AWK" "BEGIN { print ($expr) }"
-      return
-    fi
-    # Downgrade to integer math by stripping decimals
-    expr=$(echo "$expr" | bashunit::dependencies::run sed -E 's/([0-9]+)\.[0-9]+/\1/g')
-    ;;
-  esac
-
-  # Remove leading zeros from integers so $((...)) does not read them as octal.
-  # Only fork sed when a leading zero is actually present — the common callers
-  # (clock durations) never produce one, so the no-bc path stays fork-free.
-  case "$expr" in
-  0[0-9]* | *[!0-9.]0[0-9]*)
-    expr=$(echo "$expr" | bashunit::dependencies::run sed -E 's/\b0*([1-9][0-9]*)/\1/g')
-    ;;
-  esac
-
-  local result=$((expr))
-  echo "$result"
-}
-
 _BASHUNIT_MATH_PADDED_OUT=""
 
 ##
@@ -83,22 +51,20 @@ _BASHUNIT_MATH_SCALED_R_OUT=""
 ##
 # Scales two decimal operands to a common integer scale so they can be compared
 # with plain `[ ]` arithmetic, writing them into
-# _BASHUNIT_MATH_SCALED_L_OUT / _BASHUNIT_MATH_SCALED_R_OUT. No fork: the
-# alternative is `bc` or `awk`, and both this and bashunit::math::is_le sit on a
-# per-assertion path where that costs a subshell plus a process.
+# _BASHUNIT_MATH_SCALED_L_OUT / _BASHUNIT_MATH_SCALED_R_OUT. No fork, because
+# bashunit::math::is_le sits on a per-assertion path.
 #
 # Deliberately narrow. It handles a plain decimal with an optional sign and
 # nothing else, and refuses anything it cannot represent exactly in 64-bit
-# integer arithmetic, so callers keep their existing bc/awk chain as a fallback
-# rather than this quietly returning a wrong answer.
+# integer arithmetic.
 #
 # Arguments: $1 - left operand, $2 - right operand
-# Returns: 0 and sets both slots, 1 when the pair must go to the fallback
+# Returns: 0 and sets both slots, 1 when it refuses the pair
 ##
 function bashunit::math::scale_pair_to_slots() {
   local left=$1 right=$2
 
-  # Exponent notation and anything non-numeric goes to the fallback.
+  # Exponent notation and anything non-numeric.
   case "$left$right" in
   '' | *[!0-9.+-]* | *e* | *E*) return 1 ;;
   esac
