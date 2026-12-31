@@ -78,11 +78,17 @@ function test_a_lost_test_is_noticed_next_to_a_failed_file_hook() {
     "$(run_bashunit --parallel --report-junit "$DIR/out/junit" "$DIR/b_test.sh" "$DIR/a_test.sh" 2>&1 || true)"
 }
 
+# In a parallel run, the test in the middle waits until another one has left its row: before
+# that, there is nothing to lose.
 # Arguments: $1 - what the test in the middle does
 function write_test_file_around() {
   {
+    printf 'function wait_for_a_row() {\n  local i=0\n'
+    printf '  [ "$BASHUNIT_PARALLEL_RUN" = true ] || return 0\n'
+    printf '  until compgen -G "$REPORTS_OUTPUT_PATH*.record" >/dev/null || [ "$i" -ge 200 ]; do\n'
+    printf '    sleep 0.05\n    i=$((i + 1))\n  done\n}\n'
     printf 'function test_before() { assert_true true; }\n'
-    printf 'function test_middle() { sleep 0.3; %s; assert_true true; }\n' "$1"
+    printf 'function test_middle() { wait_for_a_row; %s; assert_true true; }\n' "$1"
     printf 'function test_other() { assert_true true; }\n'
   } >"$DIR/a_test.sh"
 }
