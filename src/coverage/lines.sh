@@ -625,6 +625,15 @@ function bashunit::coverage::hits_file_for() {
   _BASHUNIT_COVERAGE_HITS_FILE_OUT="$dir/$name"
 }
 
+# The same for a pass over one file: aggregates the hits first, when nobody has, and names
+# /dev/null for a file without any.
+# Arguments: $1 - source file
+function bashunit::coverage::readable_hits_file_to_slot() {
+  bashunit::coverage::ensure_hits_aggregated
+  bashunit::coverage::hits_file_for "$1"
+  [ -f "$_BASHUNIT_COVERAGE_HITS_FILE_OUT" ] || _BASHUNIT_COVERAGE_HITS_FILE_OUT=/dev/null
+}
+
 # The path of the manifest written by write_batch_manifest, empty when there is
 # nothing to report on.
 _BASHUNIT_COVERAGE_MANIFEST_OUT=""
@@ -731,24 +740,15 @@ function bashunit::coverage::get_all_line_hits() {
     return
   fi
 
-  # Load this file's aggregated block. The parent normally aggregates once.
-  # direct callers, including unit tests, initialize it here.
-  bashunit::coverage::ensure_hits_aggregated
-
   local -a counts=()
   local count lineno maxln=0
-  local hits_file
-  bashunit::coverage::hits_file_for "$file"
-  hits_file=$_BASHUNIT_COVERAGE_HITS_FILE_OUT
-
-  if [ -n "$hits_file" ] && [ -f "$hits_file" ]; then
-    while read -r lineno count; do
-      if [ -n "$count" ]; then
-        counts[lineno]=$count
-        [ "$lineno" -gt "$maxln" ] && maxln=$lineno
-      fi
-    done <"$hits_file"
-  fi
+  bashunit::coverage::readable_hits_file_to_slot "$file"
+  while read -r lineno count; do
+    if [ -n "$count" ]; then
+      counts[lineno]=$count
+      [ "$lineno" -gt "$maxln" ] && maxln=$lineno
+    fi
+  done <"$_BASHUNIT_COVERAGE_HITS_FILE_OUT"
 
   if [ "$maxln" -eq 0 ]; then
     return

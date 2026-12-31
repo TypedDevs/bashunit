@@ -57,9 +57,6 @@ _BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT=""
 _BASHUNIT_COVERAGE_FILE_STATS_CLASS_OUT=""
 
 # Computes one file's executable/hit/pct/class into the four slots above.
-# Shared by get_file_stats and cached_stats_to_slots so the two cannot drift
-# on how compute_file_coverage's "executable:hit" string is parsed or how
-# pct/class are derived from it.
 function bashunit::coverage::_compute_file_stats() {
   local file="$1"
   local stats
@@ -81,13 +78,6 @@ function bashunit::coverage::_derive_file_stats() {
 
   bashunit::coverage::class_to_slot "$pct"
   _BASHUNIT_COVERAGE_FILE_STATS_CLASS_OUT="$_BASHUNIT_COVERAGE_CLASS_OUT"
-}
-
-# Get file coverage stats as "executable:hit:pct:class"
-function bashunit::coverage::get_file_stats() {
-  bashunit::coverage::_compute_file_stats "$1"
-  echo "${_BASHUNIT_COVERAGE_FILE_STATS_EXEC_OUT}:${_BASHUNIT_COVERAGE_FILE_STATS_HIT_OUT}:\
-${_BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT}:${_BASHUNIT_COVERAGE_FILE_STATS_CLASS_OUT}"
 }
 
 
@@ -137,62 +127,22 @@ function bashunit::coverage::_record_file_stats() {
   bashunit::coverage::lookup_put "_BASHUNIT_COVLOOKUP_STATS_" "$file" "$idx"
 }
 
-# Look up cached stats for a file, returns "executable:hit:pct:class"
 ##
-# Fills the four split slots for a file, without the command substitution
-# get_cached_stats costs its callers.
+# Fills the four slots of _compute_file_stats for a file, from the cache when it has it.
 # Arguments: $1 - source file
 ##
 function bashunit::coverage::cached_stats_to_slots() {
   local file="$1"
 
-  if bashunit::coverage::lookup_get "_BASHUNIT_COVLOOKUP_STATS_" "$file"; then
-    local idx="$_BASHUNIT_COVERAGE_LOOKUP_OUT"
-    _BASHUNIT_COVERAGE_SPLIT_EXEC_OUT="${_BASHUNIT_COVERAGE_STATS_EXEC[idx]}"
-    _BASHUNIT_COVERAGE_SPLIT_HIT_OUT="${_BASHUNIT_COVERAGE_STATS_HIT[idx]}"
-    _BASHUNIT_COVERAGE_SPLIT_PCT_OUT="${_BASHUNIT_COVERAGE_STATS_PCT[idx]}"
-    _BASHUNIT_COVERAGE_SPLIT_CLASS_OUT="${_BASHUNIT_COVERAGE_STATS_CLASS[idx]}"
-    return 0
+  if ! bashunit::coverage::lookup_get "_BASHUNIT_COVLOOKUP_STATS_" "$file"; then
+    bashunit::coverage::_compute_file_stats "$file"
+    return
   fi
-
-  bashunit::coverage::_compute_file_stats "$file"
-  _BASHUNIT_COVERAGE_SPLIT_EXEC_OUT="$_BASHUNIT_COVERAGE_FILE_STATS_EXEC_OUT"
-  _BASHUNIT_COVERAGE_SPLIT_HIT_OUT="$_BASHUNIT_COVERAGE_FILE_STATS_HIT_OUT"
-  _BASHUNIT_COVERAGE_SPLIT_PCT_OUT="$_BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT"
-  _BASHUNIT_COVERAGE_SPLIT_CLASS_OUT="$_BASHUNIT_COVERAGE_FILE_STATS_CLASS_OUT"
-}
-
-function bashunit::coverage::get_cached_stats() {
-  local file="$1"
-
-  if bashunit::coverage::lookup_get "_BASHUNIT_COVLOOKUP_STATS_" "$file"; then
-    local idx="$_BASHUNIT_COVERAGE_LOOKUP_OUT"
-    echo "${_BASHUNIT_COVERAGE_STATS_EXEC[idx]}:${_BASHUNIT_COVERAGE_STATS_HIT[idx]}\
-:${_BASHUNIT_COVERAGE_STATS_PCT[idx]}:${_BASHUNIT_COVERAGE_STATS_CLASS[idx]}"
-    return 0
-  fi
-
-  bashunit::coverage::get_file_stats "$file"
-}
-
-# Return slots for bashunit::coverage::split_stats.
-_BASHUNIT_COVERAGE_SPLIT_EXEC_OUT=""
-_BASHUNIT_COVERAGE_SPLIT_HIT_OUT=""
-_BASHUNIT_COVERAGE_SPLIT_PCT_OUT=""
-_BASHUNIT_COVERAGE_SPLIT_CLASS_OUT=""
-
-# Splits a "executable:hit:pct:class" string (as returned by get_cached_stats/
-# get_file_stats) into the four slots above. No fork. The report writers that
-# consume this format (report_text, report_html, generate_file_html) share
-# this parser so they cannot drift from each other on field order or count.
-function bashunit::coverage::split_stats() {
-  local stats="$1" rest
-  _BASHUNIT_COVERAGE_SPLIT_EXEC_OUT="${stats%%:*}"
-  rest="${stats#*:}"
-  _BASHUNIT_COVERAGE_SPLIT_HIT_OUT="${rest%%:*}"
-  rest="${rest#*:}"
-  _BASHUNIT_COVERAGE_SPLIT_PCT_OUT="${rest%%:*}"
-  _BASHUNIT_COVERAGE_SPLIT_CLASS_OUT="${rest#*:}"
+  local idx="$_BASHUNIT_COVERAGE_LOOKUP_OUT"
+  _BASHUNIT_COVERAGE_FILE_STATS_EXEC_OUT="${_BASHUNIT_COVERAGE_STATS_EXEC[idx]}"
+  _BASHUNIT_COVERAGE_FILE_STATS_HIT_OUT="${_BASHUNIT_COVERAGE_STATS_HIT[idx]}"
+  _BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT="${_BASHUNIT_COVERAGE_STATS_PCT[idx]}"
+  _BASHUNIT_COVERAGE_FILE_STATS_CLASS_OUT="${_BASHUNIT_COVERAGE_STATS_CLASS[idx]}"
 }
 
 # Set percentage totals in the caller's shell. get_percentage echoes through
