@@ -123,11 +123,16 @@ function provide_bench_reports() {
 # @data_provider provide_reports
 function test_a_report_on_a_full_disk_fails_the_run() {
   bashunit::skip_unless "[ -c /dev/full ]" "this system has no /dev/full"
-  printf 'function test_full_disk() { assert_same 1 2; }\n' >"$DIR/a_test.sh"
+  # The log for GitHub has a line for an incomplete test, and the run still passes.
+  printf 'function test_full_disk() { assert_same 1 1; }\nfunction test_later() { bashunit::todo; }\n' \
+    >"$DIR/a_test.sh"
 
-  local output
-  output=$(run_bashunit "$1" /dev/full "$DIR/a_test.sh" 2>&1) || true
+  local ec=0 output
+  run_bashunit "$1" /dev/null "$DIR/a_test.sh" >/dev/null 2>&1 || ec=$?
+  assert_same 0 "$ec"
 
+  output=$(run_bashunit "$1" /dev/full "$DIR/a_test.sh" 2>&1) || ec=$?
+  assert_same 1 "$ec"
   assert_contains "Error: $2 could not be written: '/dev/full'." "$output"
 }
 
