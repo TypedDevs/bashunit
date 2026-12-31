@@ -5,7 +5,6 @@ function test_bashunit_should_display_version() {
   local fixture
   fixture=$(printf "\e[1m\e[32mbashunit\e[0m - %s" "$BASHUNIT_VERSION")
 
-  bashunit::todo "Add snapshots with regex to assert this test (part of the output changes every version)"
   local output exit_code=0
   output="$(./bashunit --version)" || exit_code=$?
   assert_contains "$fixture" "$output"
