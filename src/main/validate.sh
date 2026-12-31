@@ -68,7 +68,8 @@ _BASHUNIT_MAIN_MAX_SEED=9223372036854775807
 ##
 # Exits non-zero unless the value is a non-negative integer up to the maximum.
 # Leaves it in _BASHUNIT_MATH_COUNT_OUT.
-# Arguments: $1 - value, $2 - the setting name to quote in the error, $3 - maximum (optional)
+# Arguments: $1 - value, $2 - the setting name to quote in the error, $3 - maximum (optional),
+#            $4 - a word that the setting takes as well (optional)
 ##
 function bashunit::main::require_non_negative_int_or_exit() {
   local max=${3:-$_BASHUNIT_MATH_MAX_COUNT} limit=""
@@ -79,6 +80,7 @@ function bashunit::main::require_non_negative_int_or_exit() {
   '' | *[!0-9]*) ;;
   *) limit=" up to $max" ;;
   esac
+  limit="$limit${4:+ or $4}"
   bashunit::main::abort_argument_error "%sError: %s must be a non-negative integer%s, got '%s'.%s\n" \
     "${_BASHUNIT_COLOR_FAILED}" "$2" "$limit" "$1" "${_BASHUNIT_COLOR_DEFAULT}"
 }
@@ -388,8 +390,19 @@ function bashunit::main::validate_boolean_settings_or_exit() {
   esac
 }
 
+# "auto" is the number of cores. A sequential run does not need it, so it starts no program.
+function bashunit::main::normalize_jobs_setting_or_exit() {
+  if [ "${BASHUNIT_PARALLEL_JOBS:-}" = auto ]; then
+    bashunit::env::is_parallel_run_enabled || return 0
+    BASHUNIT_PARALLEL_JOBS=$(bashunit::check_os::nproc)
+  fi
+  bashunit::main::require_non_negative_int_or_exit "${BASHUNIT_PARALLEL_JOBS:-0}" \
+    "BASHUNIT_PARALLEL_JOBS (--jobs)" "" auto
+  BASHUNIT_PARALLEL_JOBS=$_BASHUNIT_MATH_COUNT_OUT
+}
+
 function bashunit::main::validate_number_settings_or_exit() {
-  bashunit::main::normalize_number_setting_or_exit BASHUNIT_PARALLEL_JOBS --jobs
+  bashunit::main::normalize_jobs_setting_or_exit
   bashunit::main::normalize_number_setting_or_exit BASHUNIT_RETRY --retry
   bashunit::main::normalize_number_setting_or_exit BASHUNIT_TEST_TIMEOUT --test-timeout
   bashunit::main::normalize_number_setting_or_exit BASHUNIT_REPEAT --repeat 1

@@ -109,7 +109,7 @@ function test_bashunit_fails_when_a_number_is_too_large() {
 }
 
 function provide_number_options() {
-  bashunit::data_set --jobs 999999999
+  bashunit::data_set --jobs "999999999 or auto"
   bashunit::data_set --retry 999999999
   bashunit::data_set --repeat 999999999
   bashunit::data_set --test-timeout 999999999
@@ -173,6 +173,40 @@ function test_bashunit_still_accepts_jobs_auto() {
 
   assert_successful_code "" "" "$ec"
   assert_contains "All tests passed" "$output"
+}
+
+# Arguments: $1 - the file for the setting, $@ - options
+function _jobs_of_a_run_with_auto() {
+  local file=$1 dir bin="$PWD/bashunit"
+  shift
+  dir="$(bashunit::temp_dir)"
+  # The outer run can export it, and the environment wins over .bashunitrc.
+  unset BASHUNIT_PARALLEL_JOBS BASHUNIT_PARALLEL_RUN
+  printf 'BASHUNIT_PARALLEL_JOBS=auto\n' >"$dir/$file"
+  printf 'function test_jobs() { echo "$BASHUNIT_PARALLEL_JOBS" >jobs; assert_true true; }\n' >"$dir/a_test.sh"
+  (cd "$dir" && "$bin" "$@" a_test.sh 2>&1) || true
+  cat "$dir/jobs"
+}
+
+# @data_provider provide_setting_files
+function test_bashunit_accepts_auto_for_the_jobs_setting() {
+  local output
+  output=$(_jobs_of_a_run_with_auto "$1" --parallel)
+
+  assert_contains "1 passed" "$output"
+  assert_same "$(bashunit::check_os::nproc)" "${output##*$'\n'}"
+
+  assert_contains "1 passed" "$(_jobs_of_a_run_with_auto "$1" --no-parallel)"
+}
+
+function provide_setting_files() {
+  bashunit::data_set .env
+  bashunit::data_set .bashunitrc
+}
+
+function test_bashunit_names_auto_when_the_jobs_setting_is_wrong() {
+  assert_contains "Error: BASHUNIT_PARALLEL_JOBS (--jobs) must be a non-negative integer or auto, got 'many'." \
+    "$(BASHUNIT_PARALLEL_JOBS=many run_bashunit "$TEST_FILE" 2>&1 || true)"
 }
 
 function test_bashunit_still_accepts_tap_output() {

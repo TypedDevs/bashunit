@@ -262,9 +262,10 @@ Similar as using `-p|--parallel` option on the [command line](/command-line#para
 
 ## Parallel Jobs
 
-> `BASHUNIT_PARALLEL_JOBS=<N>`
+> `BASHUNIT_PARALLEL_JOBS=<N>|auto`
 
-Limits the number of concurrent jobs when running in parallel mode. Set to `0` (default) for unlimited concurrency.
+Limits the number of concurrent jobs when running in parallel mode. Set to `0` (default) for unlimited concurrency, or
+to `auto` for the number of CPU cores.
 
 Similar as using `-j|--jobs` option on the [command line](/command-line#jobs).
 

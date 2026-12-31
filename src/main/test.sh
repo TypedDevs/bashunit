@@ -333,15 +333,8 @@ function bashunit::main::parse_test_execution_option() {
   -j | --jobs)
     BASHUNIT_PARALLEL_RUN=true
     export -n BASHUNIT_PARALLEL_RUN
-    # "auto" caps at the detected core count; wait_for_job_slot needs an
-    # integer, so resolve it here rather than leaking the string downstream.
-    if [ "$2" = "auto" ]; then
-      BASHUNIT_PARALLEL_JOBS="$(bashunit::check_os::nproc)"
-      export -n BASHUNIT_PARALLEL_JOBS
-    else
-      BASHUNIT_PARALLEL_JOBS="$2"
-      export -n BASHUNIT_PARALLEL_JOBS
-    fi
+    BASHUNIT_PARALLEL_JOBS="$2"
+    export -n BASHUNIT_PARALLEL_JOBS
     _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
     ;;
   --no-parallel)
