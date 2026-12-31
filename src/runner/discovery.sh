@@ -424,7 +424,7 @@ function bashunit::runner::run_test_file() {
       # A hook failure recorded in here dies with the subshell, so
       # publish it the way a test publishes its result. Reads $? directly, so
       # nothing may come between it and the call above.
-      bashunit::runner::end_file_worker "$?" "$test_file"
+      bashunit::runner::end_file_worker "$?"
     } 2>"${worker_stderr_paths[worker_stderr_count - 1]}" &
     bashunit::runner::note_starting_file_worker
   else

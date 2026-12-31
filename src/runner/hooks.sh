@@ -12,7 +12,7 @@ _BASHUNIT_RUNNER_END_STATUS_OUT=0
 function bashunit::runner::end_test() {
   if [ "$BASH_SUBSHELL" = "$_BASHUNIT_STATE_TEST_DEPTH" ]; then
     _BASHUNIT_RUNNER_CLEANING_UP=true
-    bashunit::runner::cleanup_on_exit "$_BASHUNIT_RUNNER_EXIT_FILE" "$1"
+    bashunit::runner::cleanup_on_exit "$1"
   fi
   # A test can mock `exit` as well.
   builtin exit "$1"
@@ -49,8 +49,7 @@ function bashunit::runner::cleanup_on_exit() {
     interrupted=true
   fi
 
-  local test_file="$1"
-  bashunit::runner::end_status_to_slot "$2"
+  bashunit::runner::end_status_to_slot "$1"
   local exit_code=$_BASHUNIT_RUNNER_END_STATUS_OUT
 
   # Disable coverage trap before cleanup to avoid interference
@@ -105,7 +104,7 @@ function bashunit::runner::cleanup_on_exit() {
     # All that is left of the failure when tear_down ends the shell as well.
     [ "$exit_code" -eq 0 ] || bashunit::state::leave_failure_marker
     # Don't use || here - it disables ERR trap in the entire call chain
-    bashunit::runner::run_tear_down "$test_file"
+    bashunit::runner::run_tear_down
     teardown_status=$?
   fi
   # Otherwise the runner removes them after this shell has ended.
@@ -541,9 +540,9 @@ _BASHUNIT_FILE_WORKER_END_MARKER=""
 
 # The last step of a file worker. Without the marker, the main process reports the
 # worker as killed.
-# Arguments: $1 - the status of the file teardown, $2 - the test file
+# Arguments: $1 - the status of the file teardown
 function bashunit::runner::end_file_worker() {
-  bashunit::runner::publish_file_hook_failure "$1" "$2"
+  bashunit::runner::publish_file_hook_failure "$1"
   : >"$_BASHUNIT_FILE_WORKER_END_MARKER"
 }
 
@@ -558,7 +557,7 @@ function bashunit::runner::fail_ended_file_hook() {
 
   bashunit::runner::record_file_hook_failure 'tear_down_after_script' "$test_file" "$output" 1 false \
     "The hook, or a script it sources, called 'exit'."
-  bashunit::runner::end_file_worker 1 "$test_file"
+  bashunit::runner::end_file_worker 1
 }
 
 # Arguments: $1 - the file that exists when this worker has reported everything

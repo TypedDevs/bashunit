@@ -419,5 +419,3 @@ function bashunit::env::print_verbose() {
     printf "%s:%*s%s\n" "$key" $((max_length - ${#key} + 1)) "" "${!key}"
   done
 }
-
-EXIT_CODE_STOP_ON_FAILURE=4

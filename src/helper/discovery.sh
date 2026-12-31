@@ -369,12 +369,7 @@ function bashunit::helper::_count_tests_by_sourcing() {
 
 
 function bashunit::helper::load_test_files() {
-  local filter="${1:-}"
-  shift || true
-  # Bash 3.0 compatible: use $# after shift to check for files
-  local has_files=$#
-
-  if [ "$has_files" -eq 0 ]; then
+  if [ "$#" -eq 0 ]; then
     if [ -n "${BASHUNIT_DEFAULT_PATH:-}" ]; then
       bashunit::helper::find_files_recursive "$BASHUNIT_DEFAULT_PATH"
     fi
@@ -385,12 +380,7 @@ function bashunit::helper::load_test_files() {
 
 
 function bashunit::helper::load_bench_files() {
-  local filter="${1:-}"
-  shift || true
-  # Bash 3.0 compatible: use $# after shift to check for files
-  local has_files=$#
-
-  if [ "$has_files" -eq 0 ]; then
+  if [ "$#" -eq 0 ]; then
     if [ -n "${BASHUNIT_DEFAULT_PATH:-}" ]; then
       bashunit::helper::find_files_recursive "$BASHUNIT_DEFAULT_PATH" '*[bB]ench.sh'
     fi

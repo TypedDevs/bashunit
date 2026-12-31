@@ -406,13 +406,11 @@ _BASHUNIT_RUNNER_TIMEOUT_SECS=0
 # the `$(...)` capture or a backgrounded job), so its `set`/`trap`/`exit` calls
 # stay isolated. Emits the test stdout (with stderr merged) followed by the
 # encoded context from cleanup_on_exit.
-# Arguments: $1 test file, $2 function name, $@ test args
+# Arguments: $1 function name, $@ test args
 ##
 function bashunit::runner::execute_test_body() {
   _BASHUNIT_TEST_FAILURE_LINE="" _BASHUNIT_TEST_SKIP_REASON="" _BASHUNIT_TEST_TODO_REASON=""
   _BASHUNIT_ASSERT_USAGE_MARKED=false
-  local test_file=$1
-  shift
   local fn_name=$1
   shift
 
@@ -422,9 +420,6 @@ function bashunit::runner::execute_test_body() {
   # causing export_subshell_context output to be lost.
   exec 5>&1
   _BASHUNIT_STATE_OUTPUT="test"
-  # Keep the path in a variable and the trap body single-quoted. Trap evaluation
-  # must expand filename data without evaluating embedded command substitutions.
-  _BASHUNIT_RUNNER_EXIT_FILE=$test_file
   # Mark cleanup entry with the exit status before a delayed TERM can run. On Bash 3.0 and
   # 3.1, only the first words of the trap still see the last command of the test.
   _BASHUNIT_RUNNER_CLEANING_UP=false
@@ -436,7 +431,7 @@ function bashunit::runner::execute_test_body() {
   bashunit::env::own_exit_trap
   # shellcheck disable=SC2154 # assigned inside the trap body, read by cleanup_on_exit (runner/hooks.sh)
   trap 'for exit_code in "$? $BASH_COMMAND"; do _BASHUNIT_RUNNER_CLEANING_UP=true; break; done
-    bashunit::env::on_own_exit bashunit::runner::cleanup_on_exit "$_BASHUNIT_RUNNER_EXIT_FILE" "$exit_code"' EXIT
+    bashunit::env::on_own_exit bashunit::runner::cleanup_on_exit "$exit_code"' EXIT
   # TERM must end the test like any other end, so timed-out tests run teardown.
   # Use 143 for SIGTERM. The watchdog's subsequent group SIGKILL still bounds
   # teardown time, since a stuck hook cannot outlive the timeout grace.
@@ -484,7 +479,7 @@ function bashunit::runner::execute_test_body() {
   _BASHUNIT_SETUP_COMPLETED=false
 
   local setup_exit_code=0
-  bashunit::runner::run_set_up "$test_file"
+  bashunit::runner::run_set_up
   setup_exit_code=$?
   _BASHUNIT_SETUP_COMPLETED=true
   if [ $setup_exit_code -ne 0 ] || [ "$_BASHUNIT_ASSERTIONS_SKIPPED" -gt 0 ]; then
@@ -778,11 +773,9 @@ function bashunit::runner::signal() {
 # blocks in a child process, which signalling the subshell alone cannot reach.
 # Writes the captured result to _BASHUNIT_RUNNER_EXEC_OUT and "true"/"false" to
 # _BASHUNIT_RUNNER_TIMED_OUT. Bash 3.0+ compatible (validated on Bash 3.2).
-# Arguments: $1 test file, $2 function name, $@ test args
+# Arguments: $1 function name, $@ test args
 ##
 function bashunit::runner::run_with_timeout() {
-  local test_file=$1
-  shift
   local fn_name=$1
   shift
   # Resolved per test by run_test: the annotation may raise, lower or disable
@@ -804,7 +797,7 @@ function bashunit::runner::run_with_timeout() {
   # encoded assertion context.
   set -m
   _BASHUNIT_RUNNER_ACTIVE_TEST_KIND=group
-  (bashunit::runner::execute_test_body "$test_file" "$fn_name" "$@") >"$out_file" 2>&1 &
+  (bashunit::runner::execute_test_body "$fn_name" "$@") >"$out_file" 2>&1 &
   local test_pid=$!
   _BASHUNIT_RUNNER_ACTIVE_TEST_PID=$test_pid
   (
@@ -1178,14 +1171,14 @@ function bashunit::runner::run_test_attempts() {
       fi
       bashunit::runner::name_failure_marker
       if [ "$_BASHUNIT_RUNNER_TIMEOUT_SECS" -gt 0 ]; then
-        bashunit::runner::run_with_timeout "$test_file" "$fn_name" "$@"
+        bashunit::runner::run_with_timeout "$fn_name" "$@"
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
         timed_out="$_BASHUNIT_RUNNER_TIMED_OUT"
       elif bashunit::parallel::is_enabled && [ "${in_workers:-true}" = true ]; then
-        bashunit::runner::run_in_worker "$test_file" "$fn_name" "$@"
+        bashunit::runner::run_in_worker "$fn_name" "$@"
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
       else
-        bashunit::runner::run_without_timeout "$test_file" "$fn_name" "$@"
+        bashunit::runner::run_without_timeout "$fn_name" "$@"
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
       fi
       # Not in the shell of the test: an EXIT trap that it set can still use them,
