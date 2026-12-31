@@ -2,16 +2,14 @@
 
 # Coverage run configuration: data-file locations, tracked-file roots and engine selection.
 
-# Coverage data storage
-# Use :- to preserve inherited values from parent bashunit processes
+# With :-, to keep the values of a parent bashunit process.
 _BASHUNIT_COVERAGE_DATA_FILE="${_BASHUNIT_COVERAGE_DATA_FILE:-}"
 _BASHUNIT_COVERAGE_TRACKED_FILES="${_BASHUNIT_COVERAGE_TRACKED_FILES:-}"
 
-# Simple file-based cache for tracked files (Bash 3.0 compatible)
-# The tracked cache file stores files that have already been processed
+# Whether to track each file, as "<file>:0" or "<file>:1", so it is decided once.
 _BASHUNIT_COVERAGE_TRACKED_CACHE_FILE="${_BASHUNIT_COVERAGE_TRACKED_CACHE_FILE:-}"
 
-# File to store which tests hit each line (for detailed coverage tooltips)
+# Which tests hit each line, for the tooltips of the HTML report.
 _BASHUNIT_COVERAGE_TEST_HITS_FILE="${_BASHUNIT_COVERAGE_TEST_HITS_FILE:-}"
 
 # Engine picked once in init and inherited by every worker, so the per-test
@@ -20,9 +18,8 @@ _BASHUNIT_COVERAGE_ENGINE_RESOLVED="${_BASHUNIT_COVERAGE_ENGINE_RESOLVED:-}"
 
 _BASHUNIT_COVERAGE_IS_PARALLEL=""
 
-# Auto-discover coverage paths from test file names
-# When no explicit coverage paths are set, find source files matching test file base names
-# Example: tests/unit/assert/basic_test.sh -> finds src/assert/*.sh
+# Without coverage paths, finds the source files whose names start like a test file:
+# tests/unit/assert_test.sh -> assert*.sh
 function bashunit::coverage::auto_discover_paths() {
   local project_root
   project_root="$(pwd)"
@@ -31,19 +28,15 @@ function bashunit::coverage::auto_discover_paths() {
   local test_file
 
   for test_file in "$@"; do
-    # Extract base name: tests/unit/assert_test.sh -> assert_test.sh
     local file_basename
     file_basename=$(basename "$test_file")
 
-    # Remove test suffixes to get source name: assert_test.sh -> assert
     local source_name="${file_basename%_test.sh}"
     [ "$source_name" = "$file_basename" ] && source_name="${file_basename%Test.sh}"
     [ "$source_name" = "$file_basename" ] && continue # Not a test file pattern
 
-    # Find matching source files recursively
     local found_file
     while IFS= read -r -d '' found_file; do
-      # Skip test files and vendor directories
       case "$found_file" in
       *test* | *Test* | *vendor* | *node_modules*) continue ;;
       esac
@@ -63,16 +56,14 @@ function bashunit::coverage::init() {
     return 0
   fi
 
-  # Skip coverage init if we're a subprocess of another coverage-enabled bashunit
-  # This prevents nested bashunit calls (e.g., in acceptance tests) from
-  # interfering with the parent's coverage tracking
+  # In a bashunit that a test starts, coverage stays off: its data would go to the
+  # files of the parent.
   if [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ]; then
     export BASHUNIT_COVERAGE=false
     return 0
   fi
 
-  # Create coverage data directory with unique name via mktemp -d
-  # (avoids $$-$RANDOM collisions and symlink races in shared temp dirs)
+  # mktemp, because a name from $$ and $RANDOM can collide in a shared folder.
   local coverage_dir
   coverage_dir=$("$MKTEMP" -d "$BASHUNIT_TEMP_DIR/bashunit-coverage.XXXXXXXX")
 
@@ -81,21 +72,18 @@ function bashunit::coverage::init() {
   _BASHUNIT_COVERAGE_TRACKED_CACHE_FILE="${coverage_dir}/cache.dat"
   _BASHUNIT_COVERAGE_TEST_HITS_FILE="${coverage_dir}/test_hits.dat"
 
-  # Initialize empty files
   : >"$_BASHUNIT_COVERAGE_DATA_FILE"
   : >"$_BASHUNIT_COVERAGE_TRACKED_FILES"
   _BASHUNIT_COVERAGE_SEEDED=false
   : >"$_BASHUNIT_COVERAGE_TRACKED_CACHE_FILE"
   : >"$_BASHUNIT_COVERAGE_TEST_HITS_FILE"
 
-  # Reset in-memory caches
   _BASHUNIT_COVERAGE_DISKCACHE_FILE=""
   _BASHUNIT_COVERAGE_DISKCACHE_KEYS=()
   _BASHUNIT_COVERAGE_DISKCACHE_VALUES=()
   _BASHUNIT_COVERAGE_DISKCACHE_COUNT=0
-  # The lookups live in the variable table now, so clearing them means dropping
-  # their namespaces: a second run in the same shell must not inherit a
-  # tracking decision or a normalized path from the first.
+  # A second run in the same shell must not see the tracking decisions and normalized
+  # paths of the first one.
   bashunit::coverage::build_trap_glob
   export _BASHUNIT_COVERAGE_TRAP_GLOB
   bashunit::coverage::invalidate_hits_aggregation
