@@ -202,8 +202,9 @@ function bashunit::snapshot::start_used_list() {
 
 # Arguments: $1 - snapshot path
 function bashunit::snapshot::note_used() {
-  # In a group, because the shell reports a failed redirect itself.
-  { printf '%s\n' "$1" >>"$SNAPSHOT_USED_OUTPUT_PATH"; } 2>/dev/null ||
+  # In a group, because the shell reports a failed redirect itself. With echo, because the
+  # printf of Bash 3.0 returns 0 when it could not write.
+  { builtin echo "$1" >>"$SNAPSHOT_USED_OUTPUT_PATH"; } 2>/dev/null ||
     bashunit::dependencies::run rm -f "$SNAPSHOT_USED_OUTPUT_PATH"
 }
 
