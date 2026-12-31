@@ -120,16 +120,8 @@ case "${1:-}" in
     bashunit::console_header::print_help
     exit 0
     ;;
-  -*)
-    # Flag without subcommand → assume "test"
-    _SUBCOMMAND="test"
-    ;;
-  "")
-    # No arguments → assume "test" (uses BASHUNIT_DEFAULT_PATH)
-    _SUBCOMMAND="test"
-    ;;
   *)
-    # Path argument → assume "test"
+    # A flag, a path or nothing → assume "test"
     _SUBCOMMAND="test"
     ;;
 esac

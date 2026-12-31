@@ -152,7 +152,7 @@ function bashunit::main::parse_test_options() {
       # (e.g., process substitution used in load_test_files)
       bashunit::main::run_bootstrap "$boot_file" allexport "$@"
       # The options are validated next, and the bootstrap may have set pipefail.
-      bashunit::runner::_supports_reliable_pipefail || set +o pipefail
+      [ "$_BASHUNIT_BASH_GE_31" = 1 ] || set +o pipefail
       _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
       ;;
     -*)
@@ -225,7 +225,7 @@ function bashunit::main::parse_test_selection_option() {
     # flags this parser supports, including --env and --no-parallel.
     # Quote the invocation the user typed, including the inferred test subcommand.
     deprecated_assert_form="bashunit $1"
-    if [ "${_SUBCOMMAND_IS_EXPLICIT:-false}" = "true" ]; then
+    if [ "$_SUBCOMMAND_IS_EXPLICIT" = true ]; then
       deprecated_assert_form="bashunit test $1"
     fi
     bashunit::env::warn_deprecated \
@@ -877,7 +877,7 @@ function bashunit::main::dispatch_test_run() {
     ! bashunit::env::is_shard_enabled && ! bashunit::env::is_changed_enabled &&
     ! bashunit::rerun::is_enabled && [ -d "$_rerun_scope" ]; then
     if [ "$_rerun_scope" -ef "${BASHUNIT_DEFAULT_PATH:-}" ] ||
-      [ "$_rerun_scope" -ef "${BASHUNIT_WORKING_DIR:-$PWD}" ]; then
+      [ "$_rerun_scope" -ef "$BASHUNIT_WORKING_DIR" ]; then
       _BASHUNIT_RERUN_FULL_RUN=true
     fi
   fi

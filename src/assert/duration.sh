@@ -14,10 +14,7 @@ function bashunit::duration::measure_ms() {
   local end_ns
   end_ns=$(bashunit::clock::now)
 
-  local elapsed_ms
-  elapsed_ms=$(bashunit::math::calculate "($end_ns - $start_ns) / 1000000" | "$AWK" '{printf "%.0f", $1}')
-
-  echo "$elapsed_ms"
+  echo $(((end_ns - start_ns) / 1000000))
   case "$status" in
   0) ;;
   126 | 127) return "$status" ;;

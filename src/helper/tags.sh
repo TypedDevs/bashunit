@@ -25,7 +25,7 @@ _BASHUNIT_TAGS_OUT=""
 function bashunit::helper::build_tags_map() {
   local script=$1
   # Handle directory changes in set_up_before_script
-  if [ ! -f "$script" ] && [ -n "${BASHUNIT_WORKING_DIR:-}" ]; then
+  if [ ! -f "$script" ]; then
     script="$BASHUNIT_WORKING_DIR/$script"
   fi
 

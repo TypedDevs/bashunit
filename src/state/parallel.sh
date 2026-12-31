@@ -26,9 +26,7 @@ function bashunit::state::aggregate_parallel_results() {
   local total_snapshot=0
 
   local script_dir=""
-  # Include hidden keys without matching . or .., regardless of dotglob state.
-  for script_dir in "$temp_dir_parallel_test_suite"/[!.]* \
-    "$temp_dir_parallel_test_suite"/.[!.]* "$temp_dir_parallel_test_suite"/..?*; do
+  for script_dir in "$temp_dir_parallel_test_suite"/*; do
     # Skip unmatched patterns so an empty run keeps machine-readable output valid.
     [ -d "$script_dir" ] || continue
     shopt -s nullglob

@@ -57,7 +57,7 @@ _BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT=""
 _BASHUNIT_COVERAGE_FILE_STATS_CLASS_OUT=""
 
 # Computes one file's executable/hit/pct/class into the four slots above.
-# Shared by get_file_stats and precompute_file_stats so the two cannot drift
+# Shared by get_file_stats and cached_stats_to_slots so the two cannot drift
 # on how compute_file_coverage's "executable:hit" string is parsed or how
 # pct/class are derived from it.
 function bashunit::coverage::_compute_file_stats() {
@@ -67,7 +67,7 @@ function bashunit::coverage::_compute_file_stats() {
   bashunit::coverage::_derive_file_stats "${stats%%:*}" "${stats##*:}"
 }
 
-# Batch and per-file paths derive percentage and class in the same shell.
+# The cache and the files not in it derive percentage and class in the same shell.
 function bashunit::coverage::_derive_file_stats() {
   local executable="$1" hit="$2"
   _BASHUNIT_COVERAGE_FILE_STATS_EXEC_OUT="$executable"
@@ -112,18 +112,15 @@ function bashunit::coverage::precompute_file_stats() {
   _BASHUNIT_COVERAGE_STATS_COUNT=0
   bashunit::coverage::reset_lookup_namespace "_BASHUNIT_COVLOOKUP_STATS_"
 
-  if bashunit::coverage::_precompute_batch; then
-    return 0
-  fi
+  # The readers of the cache compute a file themselves that is not in it.
+  bashunit::coverage::write_batch_manifest "stats-manifest" || return 0
+  [ -n "$_BASHUNIT_COVERAGE_MANIFEST_OUT" ] || return 0
 
-  local file
-  while IFS= read -r file; do
-    { [ -z "$file" ] || [ ! -f "$file" ]; } && continue
-
-    bashunit::coverage::_compute_file_stats "$file"
-    bashunit::coverage::_record_file_stats "$file" \
-      "$_BASHUNIT_COVERAGE_FILE_STATS_EXEC_OUT" "$_BASHUNIT_COVERAGE_FILE_STATS_HIT_OUT"
-  done < <(bashunit::coverage::get_tracked_files)
+  local executable hit file
+  while IFS="$(printf '\t')" read -r executable hit file; do
+    [ -n "$file" ] || continue
+    bashunit::coverage::_record_file_stats "$file" "$executable" "$hit"
+  done < <(bashunit::coverage::awk_file_stats "$_BASHUNIT_COVERAGE_MANIFEST_OUT" 2>/dev/null)
 }
 
 # Appends one file to the stats cache.
@@ -138,29 +135,6 @@ function bashunit::coverage::_record_file_stats() {
   _BASHUNIT_COVERAGE_STATS_CLASS[idx]="$_BASHUNIT_COVERAGE_FILE_STATS_CLASS_OUT"
   _BASHUNIT_COVERAGE_STATS_COUNT=$((idx + 1))
   bashunit::coverage::lookup_put "_BASHUNIT_COVLOOKUP_STATS_" "$file" "$idx"
-}
-
-# Fills the whole cache with one awk invocation, and reports whether it could.
-#
-# Returns 1 without touching the cache when there is nowhere to write the
-# manifest or the pass produced nothing for a non-empty tracked list, so the
-# caller falls back to the per-file path and a report is never silently empty.
-function bashunit::coverage::_precompute_batch() {
-  bashunit::coverage::write_batch_manifest "stats-manifest" || return 1
-  local manifest="$_BASHUNIT_COVERAGE_MANIFEST_OUT"
-
-  if [ -z "$manifest" ]; then
-    # Nothing tracked is a valid, empty report -- not a reason to fall back.
-    return 0
-  fi
-
-  local executable hit file
-  while IFS="$(printf '\t')" read -r executable hit file; do
-    [ -n "$file" ] || continue
-    bashunit::coverage::_record_file_stats "$file" "$executable" "$hit"
-  done < <(bashunit::coverage::awk_file_stats "$manifest" 2>/dev/null)
-
-  [ "$_BASHUNIT_COVERAGE_STATS_COUNT" -gt 0 ]
 }
 
 # Look up cached stats for a file, returns "executable:hit:pct:class"

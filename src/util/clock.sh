@@ -184,10 +184,6 @@ EOF
     microseconds="${microseconds:-0}"
     _BASHUNIT_CLOCK_NOW_OUT="$(((seconds * 1000000000) + (microseconds * 1000)))"
     ;;
-  *)
-    bashunit::clock::_choose_impl || return 1
-    bashunit::clock::now_to_slot
-    ;;
   esac
 }
 

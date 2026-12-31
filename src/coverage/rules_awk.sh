@@ -469,45 +469,6 @@ function bu_propagate(sl, hits, total,   ln, start, max, fill, h, open, d, was, 
 }
 '
 
-# The DA/LF/LH block of one file's LCOV record, in one pass.
-#
-# Reads the file's aggregated hit block first, then the source, and
-# applies the same continuation propagation the Bash reader does: the DEBUG
-# trap attributes a multi-line statement to its starting line, so the count
-# carries forward across the backslash chain.
-# shellcheck disable=SC2016
-_BASHUNIT_COVERAGE_AWK_LCOV='
-# The guard is FILENAME, not the usual `FNR == NR`: a run with no recorded hits
-# passes an EMPTY first file, and `FNR == NR` is then true for the first record
-# of the SECOND file, which would swallow the source line 1.
-FILENAME == hitsfile {
-  # The hits block: "<lineno> <count>".
-  hits[$1] = $2
-  next
-}
-
-{
-  total++
-  src[total] = $0
-}
-
-END {
-  bu_propagate(src, hits, total)
-
-  executable = 0
-  hit = 0
-  for (ln = 1; ln <= total; ln++) {
-    if (!bu_is_executable(src[ln])) { continue }
-    executable++
-    h = (ln in hits) ? hits[ln] + 0 : 0
-    if (h > 0) { hit++ }
-    printf "DA:%s,%s\n", ln, h
-  }
-  printf "LF:%s\n", executable
-  printf "LH:%s\n", hit
-}
-'
-
 # Count executable and hit lines for all files in one awk invocation.
 # Input is <hits block>	<source>. Output is <executable>	<hit>	<source>.
 # Put the source path last so embedded tabs remain part of the path.
@@ -554,7 +515,7 @@ _BASHUNIT_COVERAGE_AWK_STATS='
 # Reuse source lines and propagated hits for declarations and branches.
 # Classifier, declaration and branch scanners are included ahead of this pass.
 # shellcheck disable=SC2016
-_BASHUNIT_COVERAGE_AWK_LCOV_ALL='
+_BASHUNIT_COVERAGE_AWK_LCOV='
 # An arm ran as often as its FIRST executable line did.
 function bu_arm_taken(s, e,   ln) {
   for (ln = s; ln <= e; ln++) {
@@ -656,26 +617,6 @@ function bashunit::coverage::awk_rules() {
 }
 
 ##
-# Emits the DA/LF/LH records of $1 in one awk pass.
-# Arguments: $1 - source file
-##
-function bashunit::coverage::awk_lcov_lines() {
-  local file="$1"
-
-  bashunit::coverage::ensure_hits_aggregated
-  bashunit::coverage::hits_file_for "$file"
-  local hits_file="$_BASHUNIT_COVERAGE_HITS_FILE_OUT"
-  if [ -z "$hits_file" ] || [ ! -f "$hits_file" ]; then
-    # /dev/null keeps the two-input shape: no hits is a valid run.
-    hits_file="/dev/null"
-  fi
-
-  env LC_ALL=C "$AWK" -v hitsfile="$hits_file" \
-    "${_BASHUNIT_COVERAGE_AWK_RULES}${_BASHUNIT_COVERAGE_AWK_LCOV}" \
-    "$hits_file" "$file"
-}
-
-##
 # Emits "<executable>\t<hit>\t<source>" for every pair in the manifest, in one
 # awk invocation.
 # Arguments: $1 - manifest of "<hits block>\t<source>" lines
@@ -694,6 +635,6 @@ function bashunit::coverage::awk_file_stats() {
 function bashunit::coverage::awk_lcov_report() {
   env LC_ALL=C "$AWK" \
     "${_BASHUNIT_COVERAGE_AWK_RULES}${_BASHUNIT_COVERAGE_AWK_FUNCTIONS}\
-${_BASHUNIT_COVERAGE_AWK_BRANCHES}${_BASHUNIT_COVERAGE_AWK_LCOV_ALL}" \
+${_BASHUNIT_COVERAGE_AWK_BRANCHES}${_BASHUNIT_COVERAGE_AWK_LCOV}" \
     "$1"
 }

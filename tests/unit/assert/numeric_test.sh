@@ -391,8 +391,7 @@ function test_line_count_does_not_wrap_a_large_expected_value() {
   assert_assertion_fails assert_line_count 18446744073709551618 $'a\nb'
 }
 
-function test_comparisons_keep_large_integer_precision_without_bc() {
-  bashunit::mock bashunit::dependencies::has_bc false
+function test_comparisons_keep_large_integer_precision() {
   assert_empty "$(assert_greater_than 9007199254740992000 9007199254740992001 2>&1)"
   assert_empty "$(assert_less_than 9007199254740992001 9007199254740992000 2>&1)"
   assert_assertion_fails assert_less_or_equal_than 9007199254740992000 9007199254740992001
@@ -403,8 +402,6 @@ function test_comparisons_keep_large_integer_precision_without_bc() {
 
 # @data_provider provide_long_numbers_with_a_delta
 function test_assert_within_delta_knows_all_digits_of_a_long_number() {
-  bashunit::mock bashunit::dependencies::has_bc false
-
   assert_assertion_passes assert_within_delta "$1" "$2" "$3"
   assert_assertion_passes assert_within_delta "$2" "$1" "$3"
   assert_assertion_fails assert_within_delta "$1" "$2" "$4"

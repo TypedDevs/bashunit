@@ -131,7 +131,7 @@ function bashunit::coverage::_branch_emit_loop() {
 # diffed line by line over every shell file in the repo by
 # tests/unit/coverage/branches_differential_test.sh. This one exists so the
 # whole LCOV report can be emitted in one awk invocation; the Bash one
-# still serves the per-file API and the fallback path.
+# serves the Cobertura report.
 #
 # Records land in br_dec/br_kind/br_arms rather than being printed, so the
 # caller decides what to do with them.
@@ -339,7 +339,7 @@ function bashunit::coverage::_arm_taken() {
 function bashunit::coverage::compute_branch_hits() {
   local file="$1"
 
-  # A no-op when the caller (report_lcov) already loaded this file: the loader
+  # A no-op when the caller (report_cobertura) already loaded this file: the loader
   # remembers which file its array holds.
   bashunit::coverage::load_hits_by_line "$file"
 

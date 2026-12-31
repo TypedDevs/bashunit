@@ -57,7 +57,7 @@ function bashunit::parallel::resolve_enabled() {
     _BASHUNIT_PARALLEL_ENABLED=false
   fi
   bashunit::internal_log "bashunit::parallel::resolve_enabled" \
-    "requested:$BASHUNIT_PARALLEL_RUN" "os:${_BASHUNIT_OS:-Unknown}" \
+    "requested:$BASHUNIT_PARALLEL_RUN" "os:$_BASHUNIT_OS" \
     "enabled:$_BASHUNIT_PARALLEL_ENABLED"
 }
 

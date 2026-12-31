@@ -632,7 +632,7 @@ _BASHUNIT_COVERAGE_MANIFEST_OUT=""
 # Write <hits block>	<source> pairs for batch coverage passes under the data
 # directory. Put source last so tabs in its path remain intact.
 # Set _BASHUNIT_COVERAGE_MANIFEST_OUT to the path, or empty for no files.
-# Return 1 when unwritable so callers can use the per-file fallback.
+# Return 1 when unwritable.
 # Argument is the manifest filename.
 function bashunit::coverage::write_batch_manifest() {
   _BASHUNIT_COVERAGE_MANIFEST_OUT=""

@@ -39,18 +39,12 @@ function bashunit::main::cmd_assert() {
   # Disable strict mode for assert execution
   set +euo pipefail
 
-  # Route to appropriate handler based on first argument
-  if bashunit::main::is_assertion_function "$first_arg"; then
-    # Old single-assertion syntax: bashunit assert <fn> <args...>
-    local assert_fn="$first_arg"
-    shift
-    bashunit::main::exec_assert "$assert_fn" "$@"
-  elif [ $# -ge 2 ] && bashunit::main::is_assertion_function "$2"; then
-    # New multi-assertion syntax: bashunit assert "<cmd>" <assertion1> <arg1> ...
-    # Detected by: first arg is not assertion, but second arg is an assertion name
+  if [ $# -ge 2 ] && ! bashunit::main::is_assertion_function "$first_arg" &&
+    bashunit::main::is_assertion_function "$2"; then
+    # bashunit assert "<command>" <assertion1> <arg1> [<assertion2> <arg2>...]
     bashunit::main::exec_multi_assert "$@"
   else
-    # Fallback: try as single assertion (may fail with function not found)
+    # bashunit assert <assertion> <args...>
     bashunit::main::exec_assert "$@"
   fi
   exit $?
