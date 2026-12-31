@@ -168,34 +168,17 @@ function bashunit::helper::build_provider_map() {
       fn = defined_name($0)
       is_fn = (fn != "")
 
-      # A definition at column 0 is one this scan can be sure the file defines
-      # unconditionally, which is what lets the header count without sourcing.
-      # Anything that could define a function this scan cannot see -- eval,
-      # a nested source, an indented (so conditional or nested) definition --
-      # marks the file dynamic and sends the count back to sourcing.
+      # Only a definition at column 0 is sure to be there. With eval, a nested source or
+      # an indented definition, the file has to be loaded to count its tests.
       if (is_fn && $0 !~ /^[[:space:]]/) {
-        # Accumulated, not emitted per definition: the read loop below runs
-        # once per row, and a row per function cost about as much as counting
-        # statically saved.
+        # One list for all, because each row of the output costs time.
         top_level_fns = top_level_fns " " fn
       } else if (is_fn) {
         dynamic = 1
       }
-      # A heredoc marks the file dynamic too, for the opposite reason: an
-      # acceptance test writes its fixtures with one, and a `function test_x()`
-      # in that body is text, not a definition -- counted statically it would
-      # inflate the header. So does a line whose quotes do not balance, which
-      # is how the rest of them write a fixture: a multi-line string whose
-      # continuation lines start at column 0 and look exactly like definitions.
-      # Escapes and balanced spans come out first, so an apostrophe inside a
-      # double-quoted string is not mistaken for one -- that alone was flagging
-      # a fifth of the suite.
-      #
-      # Both are flagged rather than parsed. This pass also builds the provider
-      # map, so a line-skipping bug here would mis-wire real tests; and a rule
-      # that guesses wrong about where a string ends can hide a real function,
-      # which is the one error a count must never make. Over-flagging only
-      # costs the file its fast path.
+      # The text of a heredoc, or of a string over several lines, can look like a
+      # function. Such a file is counted by loading it too. A line is only checked for an
+      # open quote, because a wrong guess about the end of a text could hide a real test.
       if (index($0, "<<") > 0) {
         dynamic = 1
       }

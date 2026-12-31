@@ -30,13 +30,11 @@ function test_run_function_collects_results() {
   [[ -n "${_BASHUNIT_BENCH_AVERAGES[0]}" ]]
 }
 
-# Parse annotations edge cases
-
 function test_parse_annotations_returns_defaults_when_no_annotations() {
   assert_same "1 1" "$(bashunit::benchmark::parse_annotations bench_no_annotations "$SCRIPT")"
 }
 
-# The marker line holds the byte too: BSD sed rejects it as BSD awk does.
+# BSD sed stops at a byte that is invalid in the current locale.
 function test_parse_annotations_with_bytes_outside_the_locale() {
   local file
   file="$(bashunit::temp_file)"
@@ -59,8 +57,6 @@ function test_parse_annotations_with_only_its() {
 function test_parse_annotations_with_only_max_ms() {
   assert_same "1 1 100" "$(bashunit::benchmark::parse_annotations bench_only_max_ms "$SCRIPT")"
 }
-
-# Add result tests
 
 function test_add_result_appends_to_arrays() {
   _BASHUNIT_BENCH_NAMES=()
@@ -90,8 +86,6 @@ function test_add_result_handles_empty_max_ms() {
   assert_same "test_fn" "${_BASHUNIT_BENCH_NAMES[0]}"
   assert_same "" "${_BASHUNIT_BENCH_MAX_MILLIS[0]}"
 }
-
-# Print results tests
 
 function test_print_results_returns_early_when_bench_mode_disabled() {
   function bashunit::env::is_bench_mode_enabled() { return 1; }
@@ -211,11 +205,7 @@ function test_print_results_outputs_failing_threshold_status() {
   assert_contains "> 100" "$output"
 }
 
-# `@max_ms` accepts decimals (the parse_annotations regex is `[0-9.][0-9.]*`,
-# and add_result's own test above stores an avg of "42.5"), but plain `[ -le ]`
-# errors on a fractional operand instead of comparing it: the well-under-budget
-# row below used to print a stray "integer expression expected" line and always
-# fall through to the ">" (failing) branch regardless of the real average (#879).
+# `[ -le ]` cannot compare decimals.
 function test_print_results_outputs_passing_threshold_status_with_decimal_max_ms() {
   function bashunit::env::is_bench_mode_enabled() { return 0; }
   function bashunit::env::is_simple_output_enabled() { return 1; }
@@ -250,11 +240,8 @@ function test_print_results_adds_newline_in_simple_mode() {
   local output
   output=$(bashunit::benchmark::print_results)
 
-  # Simple mode adds an extra newline at the start
   assert_contains "Benchmark Results" "$output"
 }
-
-# Run function additional tests
 
 function test_run_function_stores_max_ms() {
   # shellcheck disable=SC1090
@@ -288,9 +275,7 @@ function test_run_function_with_multiple_iterations() {
   [[ -n "${_BASHUNIT_BENCH_AVERAGES[0]}" ]]
 }
 
-# A marker that is present but yielded no number is a typo, not an absent
-# annotation. Falling back to the default silently ran a different benchmark
-# than the one asked for: `@revs=abc` quietly became one revolution (#884).
+# A typo must not run the benchmark with the default.
 function test_parse_annotations_rejects_a_malformed_revs() {
   local fixture ec=0
   fixture="$(bashunit::temp_dir)/malformed_bench.sh"
@@ -313,6 +298,59 @@ function test_parse_annotations_rejects_a_malformed_max_ms() {
 
   assert_general_error "" "" "$ec"
   assert_contains "@max_ms" "$output"
+}
+
+# @data_provider provide_unusable_markers
+function test_parse_annotations_rejects_a_number_that_it_cannot_use() {
+  local fixture ec=0 output
+  fixture="$(bashunit::temp_dir)/unusable_bench.sh"
+  printf '# %s\nfunction bench_x() { :; }\n' "$1" >"$fixture"
+
+  output=$(bashunit::benchmark::parse_annotations bench_x "$fixture" 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "$1" "$output"
+}
+
+function provide_unusable_markers() {
+  bashunit::data_set "@revs=0"
+  bashunit::data_set "@its=0"
+  bashunit::data_set "@iterations=00"
+  bashunit::data_set "@revs=1.5"
+  bashunit::data_set "@revolutions=1e3"
+  bashunit::data_set "@its=99999999999999999999"
+  bashunit::data_set "@max_ms=9.9.9"
+  bashunit::data_set "@max_ms=1e3"
+  bashunit::data_set "@revs=1_000"
+  bashunit::data_set "@revs=1,000"
+  bashunit::data_set "@revs=10k"
+  bashunit::data_set "@its=2-3"
+  bashunit::data_set "@max_ms=1,5"
+}
+
+# @data_provider provide_markers_in_a_sentence
+function test_parse_annotations_ignores_punctuation_behind_a_number() {
+  local fixture
+  fixture="$(bashunit::temp_dir)/sentence_bench.sh"
+  printf '# %b\nfunction bench_x() { :; }\n' "$1" >"$fixture"
+
+  assert_same "10 2 50" "$(bashunit::benchmark::parse_annotations bench_x "$fixture")"
+}
+
+function provide_markers_in_a_sentence() {
+  bashunit::data_set "@revs=10, @its=2, @max_ms=50."
+  bashunit::data_set "@revs=10,@its=2,@max_ms=50ms"
+  bashunit::data_set "(@max_ms=50; @its=2; @revs=10)"
+  bashunit::data_set "@revs=10/@its=2/@max_ms=50"
+  bashunit::data_set "@revs=10 @its=2 @max_ms=50\\r"
+}
+
+function test_parse_annotations_reads_leading_zeros_as_decimal() {
+  local fixture
+  fixture="$(bashunit::temp_dir)/zeros_bench.sh"
+  printf '# @revs=010 @its=08\nfunction bench_x() { :; }\n' >"$fixture"
+
+  assert_same "10 8" "$(bashunit::benchmark::parse_annotations bench_x "$fixture")"
 }
 
 function test_parse_annotations_accepts_a_function_with_no_annotation_at_all() {
@@ -376,8 +414,6 @@ function test_baseline_delta_allows_a_regression_inside_the_tolerance() {
   assert_same "no" "$verdict"
 }
 
-# Dividing by a baseline of zero would report every run as an infinite
-# regression; there is nothing to compare against, so the run is not gated.
 function test_baseline_delta_reports_an_unusable_baseline_as_not_available() {
   local delta verdict
   IFS=$'\t' read -r delta verdict < <(bashunit::benchmark::baseline_delta 0 50 10)

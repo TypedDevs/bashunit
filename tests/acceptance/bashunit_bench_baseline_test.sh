@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 
-# @max_ms is an absolute ceiling: loose enough to survive the slowest runner,
-# so it only catches catastrophes and says nothing about the 30% slowdown that
-# stays under it. The baseline compares a run against the previous one.
+# The baseline finds a benchmark that got slower, but is still below its @max_ms.
 
 function set_up() {
   WORKDIR="$(bashunit::temp_dir)"
@@ -34,7 +32,7 @@ JSON
 }
 
 function test_a_run_within_the_tolerance_passes_and_shows_a_delta() {
-  # A generous baseline: the run cannot be 10% slower than 10 seconds.
+  # 10 seconds, so the run cannot be 10% slower.
   write_baseline 10000
 
   local ec=0
@@ -47,7 +45,7 @@ function test_a_run_within_the_tolerance_passes_and_shows_a_delta() {
 }
 
 function test_a_regression_beyond_the_tolerance_fails_and_names_the_benchmark() {
-  # A baseline of 1ms against a benchmark that sleeps 10ms.
+  # 1 ms for a benchmark that sleeps for 10 ms.
   write_baseline 1
 
   local ec=0
@@ -64,18 +62,47 @@ function test_the_tolerance_is_overridable() {
 
   local ec=0
   local output
-  # The benchmark sleeps 10ms against a 1ms baseline, so the override has to
-  # cover the overshoot with room to spare: 100000% allowed only 1 second, and
-  # a loaded macOS runner exceeded it (#1141). 10000000% is 100 seconds, which
-  # timing cannot plausibly reach, and the default still fails the same run --
-  # which is what this asserts.
+  # 10000000% of 1 ms are 100 seconds. With less, a busy machine can be too slow. With the
+  # default, the same run fails.
   output=$(NO_COLOR=1 ./bashunit bench --baseline "$BASELINE" \
     --baseline-tolerance 10000000 "$FIXTURE" 2>&1) || ec=$?
 
-  # Keeping the output means the next failure says why, instead of only
-  # "expected 0, got 1".
+  # First, because the output says why the status is wrong.
   assert_not_contains "regression" "$output"
   assert_successful_code "" "" "$ec"
+}
+
+# @data_provider provide_unusable_tolerances
+function test_an_unusable_tolerance_fails_the_run() {
+  write_baseline 10000
+  local expected="(--baseline-tolerance) must be a percentage such as 10 or 2.5, got '$1'."
+
+  local ec=0 output
+  output=$(./bashunit bench --baseline "$BASELINE" --baseline-tolerance "$1" "$FIXTURE" 2>&1) || ec=$?
+  assert_general_error "" "" "$ec"
+  assert_contains "$expected" "$output"
+
+  ec=0
+  output=$(BASHUNIT_BENCH_BASELINE_TOLERANCE=$1 ./bashunit bench --baseline "$BASELINE" "$FIXTURE" 2>&1) || ec=$?
+  assert_general_error "" "" "$ec"
+  assert_contains "$expected" "$output"
+}
+
+function provide_unusable_tolerances() {
+  bashunit::data_set abc
+  bashunit::data_set 1.2.3
+  bashunit::data_set -5
+}
+
+function test_a_benchmark_that_fails_is_not_removed_from_the_baseline_table() {
+  write_baseline 10000
+  printf 'function bench_one() { return 3; }\n' >"$FIXTURE"
+
+  local ec=0 output
+  output=$(NO_COLOR=1 ./bashunit bench --baseline "$BASELINE" "$FIXTURE" 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_matches "bench_one +10000[.0-9]* +- +failed" "$output"
 }
 
 function test_a_benchmark_missing_from_the_baseline_is_new_not_a_failure() {
@@ -138,8 +165,6 @@ function test_a_malformed_baseline_exits_non_zero_instead_of_passing() {
   assert_contains "baseline" "$output"
 }
 
-# The round trip is the whole workflow: record a baseline today, compare
-# against it tomorrow.
 function test_baseline_update_writes_a_file_a_later_baseline_accepts() {
   local recorded="$WORKDIR/recorded.json"
 

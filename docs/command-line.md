@@ -1010,7 +1010,7 @@ The report only considers snapshots belonging to the test files the run
 discovered, so running a single file or directory reports only that scope
 instead of everything else in the same `snapshots/` directory. A run that
 executes a *subset of the tests* in those files would still be misleading, so
-the flag is refused alongside `--filter`, `--tag`, `--exclude-tag`, `--shard`,
+the flag is refused alongside `--filter`, `--exclude-filter`, `--tag`, `--exclude-tag`, `--shard`,
 `--rerun-failed` and `--changed`.
 
 When no test files are selected, the run skips the unused snapshot report.
@@ -1020,9 +1020,9 @@ When no test files are selected, the run skips the unused snapshot report.
 > `bashunit test --snapshot-prune`
 
 Deletes exactly what the report above lists, printing every path it removes.
-It refuses the same partial runs, and additionally deletes nothing when the run
-has failures: a test that stopped at an earlier assertion never resolved its
-snapshot either, so "unused" there can mean "not run".
+It refuses the same partial runs, and additionally deletes nothing when a test
+failed, was skipped or is incomplete: a test that stopped before the assertion never
+resolved its snapshot either, so "unused" there can mean "not run".
 
 When no test files are selected, pruning skips all snapshots and prints why.
 
@@ -1841,7 +1841,9 @@ Without this, `--parralel` ran the suite **sequentially** and still exited `0`, 
 ### Invalid values
 
 `--jobs`, `--retry`, `--test-timeout`, `--coverage-min` and `--seed` require a
-non-negative integer; `--repeat` requires an integer of at least `1`; `--output` accepts
+non-negative integer; `--repeat` requires an integer of at least `1`. The largest number
+is `999999999`, and `9223372036854775807` for `--seed`. Leading zeros do not matter, so
+`08` is `8`. `--jobs` also accepts `auto`. `--output` accepts
 only `text`, `tap`, `json` and `junit`; `--shard` requires `<index>/<total>`;
 and `--gha-annotations`, `--order-by` and
 `--list-format` accept only their listed modes:
@@ -1850,11 +1852,15 @@ and `--gha-annotations`, `--order-by` and
 bashunit --jobs abc tests/
 ```
 ```[Output]
-Error: BASHUNIT_PARALLEL_JOBS (--jobs) must be a non-negative integer, got 'abc'.
+Error: BASHUNIT_PARALLEL_JOBS (--jobs) must be a non-negative integer or auto, got 'abc'.
 ```
 
+The settings that are on or off accept only `true` and `false`, see
+[configuration](/configuration#true-or-false).
+
 The same check applies to the equivalent `BASHUNIT_*` environment variables, including
-the env-only `BASHUNIT_COVERAGE_THRESHOLD_LOW` / `BASHUNIT_COVERAGE_THRESHOLD_HIGH`.
+the env-only `BASHUNIT_COVERAGE_THRESHOLD_LOW`, `BASHUNIT_COVERAGE_THRESHOLD_HIGH` and
+`BASHUNIT_PROFILE_COUNT`.
 
 ### Unusable paths
 
@@ -1867,9 +1873,13 @@ bashunit --env missing.sh tests/
 bashunit --report-json /nope/dir/out.json tests/
 ```
 ```[Output]
-Error: cannot read the bootstrap file: 'missing.sh'.
+Error: the bootstrap file does not exist: 'missing.sh'.
 Error: BASHUNIT_REPORT_JSON cannot be written: '/nope/dir/out.json'.
 ```
+
+When a report cannot be written at the end, for example because a test deleted its folder,
+the run says so and exits with `1`. The same goes for a report of a parallel run that does not
+have all tests, because a test deleted the temporary files of the run.
 
 ::: tip
 A `0` exit code means nothing *failed* — a run that was entirely skipped, incomplete or

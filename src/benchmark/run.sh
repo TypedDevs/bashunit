@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 # Running one bench function for its configured revolutions and iterations.
+# Returns the status of the first run that fails, and measures nothing then.
 
 function bashunit::benchmark::run_function() {
   local fn_name=$1
@@ -18,8 +19,14 @@ function bashunit::benchmark::run_function() {
     (
       for ((r = 1; r <= revs; r++)); do
         "$fn_name" >/dev/null 2>&1
+        # Not `|| exit`: a `set -e` in the benchmark would have no effect.
+        case $? in 0) ;; *) exit $? ;; esac
       done
     )
+    local status=$?
+    if [ "$status" -ne 0 ]; then
+      return "$status"
+    fi
     local end_time=$(bashunit::clock::now)
     local dur_ms=$(((end_time - start_time) / 1000000))
     durations[durations_count]="$dur_ms"

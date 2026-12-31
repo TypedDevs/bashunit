@@ -128,9 +128,7 @@ function bashunit::console_results::print_empty_hints() {
 
 function bashunit::console_results::render_result() {
   if [ "$(bashunit::state::is_duplicated_test_functions_found)" = true ]; then
-    # To stderr: this aborts the run instead of reporting one, so under
-    # `--output json|junit` it was landing on the stream that is supposed to
-    # carry the document -- in every mode, sequential and parallel alike.
+    # To stderr, because stdout holds the document under `--output json|junit`.
     local _dup_detail
     _dup_detail="$(bashunit::state::get_duplicated_function_details)"
     if [ -z "$_dup_detail" ]; then
@@ -149,9 +147,7 @@ function bashunit::console_results::render_result() {
     printf "1..%d\n" "${#_BASHUNIT_REPORTS_TEST_NAMES[@]}"
   fi
 
-  # The totals live in the document that the run prints, so this only resolves
-  # the exit code -- walking the same ladder as the console renderer below,
-  # since the exit code may not depend on the output format.
+  # The document has the totals. Only the exit code is missing, by the same rules as below.
   if bashunit::env::is_machine_output_enabled; then
     if [ "$_BASHUNIT_TESTS_FAILED" -gt 0 ]; then
       return 1
@@ -175,7 +171,6 @@ function bashunit::console_results::render_result() {
     printf "\n\n"
   fi
 
-  # Cache state values to avoid repeated subshell invocations
   local tests_passed=$_BASHUNIT_TESTS_PASSED
   local tests_skipped=$_BASHUNIT_TESTS_SKIPPED
   local tests_incomplete=$_BASHUNIT_TESTS_INCOMPLETE
@@ -223,8 +218,7 @@ function bashunit::console_results::render_result() {
   if [ "$tests_risky" -gt 0 ]; then
     printf " %s%s risky%s," "$_BASHUNIT_COLOR_RISKY" "$tests_risky" "$_BASHUNIT_COLOR_DEFAULT"
   fi
-  # Deliberately absent from total_tests: these tests are already inside the
-  # passed count, so adding them would make the total exceed the tests run.
+  # These tests are in the passed ones already.
   if [ "$tests_flaky" -gt 0 ]; then
     printf " %s%s flaky%s," "$_BASHUNIT_COLOR_INCOMPLETE" "$tests_flaky" "$_BASHUNIT_COLOR_DEFAULT"
   fi
@@ -254,8 +248,7 @@ function bashunit::console_results::render_result() {
     return 1
   fi
 
-  # Ranked above risky so a run that is both reports the outcome that turns it
-  # red. Without the flag flaky is a pass, so the ladder falls straight through.
+  # Before risky, because with --fail-on-flaky it makes the run fail.
   if [ "$tests_flaky" -gt 0 ] && bashunit::env::is_fail_on_flaky_enabled; then
     printf "\n%s%s%s\n" "$_BASHUNIT_COLOR_RETURN_ERROR" " Some tests flaky " "$_BASHUNIT_COLOR_DEFAULT"
     bashunit::console_results::print_execution_time
@@ -291,9 +284,7 @@ function bashunit::console_results::render_result() {
   fi
 
   if [ "$total_tests" -eq 0 ]; then
-    # --pass-with-no-tests changes the verdict, not the report: the run still
-    # says it found nothing, because a shard that is empty by design and one
-    # that is empty by accident look identical and the reader needs to see it.
+    # The option only changes the exit code. An empty shard can still be a mistake.
     local empty_colour="$_BASHUNIT_COLOR_RETURN_ERROR"
     if bashunit::env::is_pass_with_no_tests_enabled; then
       empty_colour="$_BASHUNIT_COLOR_RETURN_SKIPPED"
@@ -320,7 +311,6 @@ function bashunit::console_results::print_execution_time() {
 
   local time
   time=$(bashunit::clock::total_runtime_in_milliseconds)
-  # Strip decimal portion (integer truncation, Bash 3.0 compatible)
   time="${time%%.*}"
 
   # Missing or failed timing is unavailable, rather than a measured zero.
@@ -328,8 +318,6 @@ function bashunit::console_results::print_execution_time() {
   case "$time" in
   '' | *[!0-9-]*) ;;
   *)
-    # Reuse the shared ms formatter (Xm Ys / X.XXs / Xms) instead of re-deriving
-    # it; this runs once per run, so the command-substitution fork is negligible.
     formatted=$(bashunit::console_results::format_duration "$time")
     ;;
   esac

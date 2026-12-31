@@ -2,8 +2,7 @@
 
 # The run lifecycle: dispatch to the runner, aggregate, report, clean up.
 
-# Shared by the run phases below, so none of them passes the file list through
-# a $() capture, which would fork and split paths that contain spaces.
+# The files of the run, for all functions below.
 _BASHUNIT_MAIN_TEST_FILES=()
 _BASHUNIT_MAIN_TEST_FILES_COUNT=0
 _BASHUNIT_MAIN_EXIT_CODE=0
@@ -22,9 +21,7 @@ function bashunit::main::exec_tests() {
 
   bashunit::runner::load_test_files "$filter" "$tag_filter" "$exclude_tag_filter" "${_BASHUNIT_MAIN_TEST_FILES[@]}"
 
-  # Nothing ran, so there are no results to render, no reports to write and no
-  # rerun cache to update. An empty selection is a valid answer to a query, so
-  # this exits 0 where a real run would exit 1 with "No tests found".
+  # Nothing ran, so there is nothing to report. An empty list is a valid answer, and no error.
   if bashunit::env::is_list_enabled; then
     bashunit::console_results::print_lookalikes "$_BASHUNIT_RUNNER_LOOKALIKES" >&2
     bashunit::runner::list_render_summary
@@ -46,8 +43,8 @@ function bashunit::main::collect_test_files() {
 
   _BASHUNIT_MAIN_TEST_FILES=()
   _BASHUNIT_MAIN_TEST_FILES_COUNT=0
-  # Fall back to BASHUNIT_DEFAULT_PATH only when no path was given. An explicit
-  # path selecting nothing must stay empty and render No tests found.
+  # The default folder is only for a run without a path. An empty folder that the user names
+  # stays empty.
   local _line
   if [ "$#" -gt 0 ] || [ "$_BASHUNIT_MAIN_PATHS_GIVEN" != true ]; then
     while IFS= read -r _line; do
@@ -61,8 +58,7 @@ function bashunit::main::collect_test_files() {
 }
 
 function bashunit::main::require_test_files_or_exit() {
-  # Show help only with no path. An explicit empty directory or shard is an
-  # empty selection, without discovery falling back to the default suite.
+  # The help is only for a run without a path.
   if [ "$_BASHUNIT_MAIN_TEST_FILES_COUNT" -eq 0 ] && [ "$_BASHUNIT_MAIN_PATHS_GIVEN" != true ]; then
     local message="Error: At least one file path is required."
     if bashunit::env::is_machine_output_enabled && ! bashunit::env::is_list_enabled; then
@@ -75,10 +71,8 @@ function bashunit::main::require_test_files_or_exit() {
 }
 
 function bashunit::main::narrow_test_files() {
-  # Keep only the test files git reports as touched since the ref. This narrows
-  # after the "at least one path" guard on purpose: reaching zero files here is
-  # a real answer, so it renders "No tests found" and exits 1, the same shape an
-  # empty shard has, instead of the guard's "path is required" help dump.
+  # Behind the check for a path, because no changed file is a valid result and not a reason to
+  # show the help.
   if bashunit::env::is_changed_enabled; then
     local _changed_ref
     _changed_ref=$(bashunit::helper::git_changed_ref)
@@ -93,9 +87,8 @@ function bashunit::main::narrow_test_files() {
     bashunit::internal_log "changed" "ref:$_changed_ref" "files:$_BASHUNIT_MAIN_TEST_FILES_COUNT"
   fi
 
-  # Split the suite across runners: keep the files whose position matches this
-  # shard (round-robin), so all shards together cover the whole suite with no
-  # overlap. An empty shard (more shards than files) is valid and runs nothing.
+  # Each shard takes every n-th file, so all of them together have each file once. One can be
+  # empty.
   if bashunit::env::is_shard_enabled; then
     local _shard_index _shard_total
     _shard_index=$(bashunit::env::shard_index)
@@ -128,8 +121,7 @@ function bashunit::main::prepare_run() {
   bashunit::main::trap_signals
   bashunit::runner::load_translated_errors
 
-  # Resolve parallel mode once now that --parallel/--no-parallel are parsed, so
-  # the per-test is_enabled reads a global instead of re-checking env + OS.
+  # Once, behind the options, because each test asks for it.
   bashunit::parallel::resolve_enabled
 
   if bashunit::env::is_parallel_run_enabled && ! bashunit::parallel::is_enabled; then
@@ -142,25 +134,24 @@ function bashunit::main::prepare_run() {
     bashunit::parallel::init
   fi
 
-  # Builds the allowed-command directory once, in this shell: every test
-  # subshell (and every --parallel worker) inherits its path.
+  bashunit::snapshot::start_used_list
+
+  # Once in this shell, for all tests and workers.
   bashunit::sandbox::prepare
 
-  # --list is a query: stdout must be nothing but test ids, so the banner and
-  # the seed line are suppressed and the run header never prints.
+  # stdout only has the names of the tests.
   if bashunit::env::is_list_enabled; then
     :
   elif bashunit::env::is_tap_stream_enabled; then
     printf "TAP version 13\n"
   elif bashunit::env::is_machine_output_enabled; then
-    # They print one document at the end; a banner would precede it.
+    # These print one document at the end.
     :
   else
     bashunit::console_header::print_version_with_env "$filter" "${_BASHUNIT_MAIN_TEST_FILES[@]}"
   fi
 
-  # Resolve the shuffle seed once (generating one if absent) so it can be printed
-  # for replay and inherited by parallel test-file subshells.
+  # Before the workers start, so that all of them have the seed that is printed.
   if bashunit::env::is_random_order_enabled; then
     if [ -z "${BASHUNIT_SEED:-}" ]; then
       BASHUNIT_SEED=$RANDOM
@@ -201,12 +192,7 @@ function bashunit::main::print_run_results() {
     wait
   fi
 
-  # Human output, so it must not reach a machine --output stream: under
-  # `--parallel --stop-on-failure --output json` this line preceded the
-  # document and the result did not parse, and under `--output junit` it
-  # displaced the XML declaration. Snapshots strip carriage returns, which is
-  # why the leading `\r` never showed up in one -- it is dropped here because
-  # the spinner is already erased by the aggregation, where it was drawn.
+  # For people, so it must not stand in front of a document.
   if ! bashunit::env::is_machine_output_enabled &&
     { [ "$_BASHUNIT_STOP_REQUESTED" = true ] ||
       { bashunit::parallel::is_enabled && bashunit::parallel::must_stop_on_failure; }; }; then
@@ -229,19 +215,31 @@ function bashunit::main::print_run_results() {
   _BASHUNIT_MAIN_EXIT_CODE=$?
 }
 
-function bashunit::main::write_reports() {
-  # Rows first, and the Markdown summary before print_profile_and_reset below
-  # removes the profile records that summary reads.
-  bashunit::reports::load_spooled
+# Writes one report. A run whose report is missing must not end with 0.
+# The writers use echo for the status, because the printf of Bash 3.0 returns 0 when it could
+# not write.
+# Arguments: $1 - name for the error, $2 - file, $3 - function that writes it,
+#            $@ - its arguments behind the file
+function bashunit::main::write_report() {
+  local name=$1 file=$2 writer=$3
+  shift 3
+  if ! "$writer" "$file" "$@"; then
+    printf "Error: %s could not be written: '%s'.\n" "$name" "$file" >&2
+    _BASHUNIT_MAIN_EXIT_CODE=1
+    return 1
+  fi
+}
 
-  # Coverage data is turned into numbers here rather than with the reports
-  # below, because the Markdown summary quotes the same percentage and would
-  # otherwise read it before the hit records exist — 0% for a covered run.
+function bashunit::main::write_reports() {
+  # The rows first. The Markdown summary before print_profile_and_reset, which deletes the
+  # records that it reads.
+  bashunit::reports::load_spooled
+  bashunit::reports::check_complete || _BASHUNIT_MAIN_EXIT_CODE=1
+
+  # Before the Markdown summary, which has the percentage too.
   if bashunit::env::is_coverage_enabled; then
-    # Turn captured xtrace output into hit records (no-op for the trap engine)
     bashunit::coverage::finalize
 
-    # Aggregate per-process coverage data from parallel runs
     if bashunit::parallel::is_enabled; then
       bashunit::coverage::aggregate_parallel
     fi
@@ -250,13 +248,12 @@ function bashunit::main::write_reports() {
   fi
 
   if [ -n "$BASHUNIT_REPORT_MD" ]; then
-    bashunit::reports::generate_report_md "$BASHUNIT_REPORT_MD"
+    bashunit::main::write_report "Markdown report" "$BASHUNIT_REPORT_MD" bashunit::reports::generate_report_md
   elif bashunit::env::should_append_step_summary; then
     bashunit::reports::append_step_summary
   fi
 
-  # The slowest-tests table is console rendering: it would sit in the middle of
-  # a machine format's stdout.
+  # For people, so it must not stand in a document.
   if bashunit::env::is_profile_enabled && ! bashunit::env::is_machine_output_enabled; then
     bashunit::console_results::print_profile_and_reset
   fi
@@ -274,38 +271,36 @@ function bashunit::main::write_reports() {
       >&"$snapshot_output_fd"
   fi
 
-  # To stdout, not to a file: GitHub reads workflow commands from the job log.
-  # After load_spooled so a --parallel run annotates the rows its workers
-  # spooled, which the parent would otherwise never have seen.
+  # To stdout, because GitHub reads the job log. Behind load_spooled, for the rows of the
+  # workers.
   if bashunit::env::should_print_gha_annotations; then
     bashunit::reports::print_gha_annotations all
   fi
 
   if [ -n "$BASHUNIT_LOG_JUNIT" ]; then
-    bashunit::reports::generate_junit_xml "$BASHUNIT_LOG_JUNIT"
+    bashunit::main::write_report "JUnit report" "$BASHUNIT_LOG_JUNIT" bashunit::reports::generate_junit_xml
   fi
 
   if [ -n "$BASHUNIT_LOG_GHA" ]; then
-    bashunit::reports::generate_gha_log "$BASHUNIT_LOG_GHA"
+    bashunit::main::write_report "GitHub Actions log" "$BASHUNIT_LOG_GHA" bashunit::reports::generate_gha_log
   fi
 
   if [ -n "$BASHUNIT_REPORT_HTML" ]; then
-    bashunit::reports::generate_report_html "$BASHUNIT_REPORT_HTML"
+    bashunit::main::write_report "HTML report" "$BASHUNIT_REPORT_HTML" bashunit::reports::generate_report_html
   fi
 
   if [ -n "$BASHUNIT_REPORT_TAP" ]; then
-    bashunit::reports::generate_report_tap "$BASHUNIT_REPORT_TAP"
+    bashunit::main::write_report "TAP report" "$BASHUNIT_REPORT_TAP" bashunit::reports::generate_report_tap
   fi
 
   bashunit::main::write_coverage_reports
 
   if [ -n "$BASHUNIT_REPORT_JSON" ]; then
-    bashunit::reports::generate_report_json "$BASHUNIT_REPORT_JSON" "$_BASHUNIT_MAIN_EXIT_CODE"
+    bashunit::main::write_report "JSON report" "$BASHUNIT_REPORT_JSON" \
+      bashunit::reports::generate_report_json "$_BASHUNIT_MAIN_EXIT_CODE"
   fi
 
-  # The same writers, aimed at stdout instead of a file, so a pipeline needs no
-  # temp file. Independent of the --report-* flags: both can be asked for in
-  # one run. Only one format can be active, hence the elif.
+  # The same writers for stdout. Only one format can be active.
   if bashunit::env::is_json_output_enabled; then
     bashunit::reports::print_report_json "$_BASHUNIT_MAIN_EXIT_CODE"
   elif bashunit::env::is_junit_output_enabled; then
@@ -320,9 +315,7 @@ function bashunit::main::write_coverage_reports() {
   if bashunit::env::is_coverage_enabled; then
     if bashunit::coverage::is_diff_enabled; then
       if bashunit::env::is_machine_output_enabled; then
-        # The pass still runs because it resolves the percentage
-        # --coverage-min gates on; only its table is dropped, since stdout
-        # belongs to the machine format.
+        # Without its table, because stdout is for the document. --coverage-min needs the percentage.
         bashunit::coverage::report_diff >/dev/null
       else
         bashunit::coverage::report_diff
@@ -332,29 +325,25 @@ function bashunit::main::write_coverage_reports() {
     fi
 
     if [ -n "$BASHUNIT_COVERAGE_REPORT" ]; then
-      if bashunit::coverage::report_lcov "$BASHUNIT_COVERAGE_REPORT"; then
+      if bashunit::main::write_report "Coverage report" "$BASHUNIT_COVERAGE_REPORT" \
+        bashunit::coverage::report_lcov; then
         if ! bashunit::env::is_machine_output_enabled && ! bashunit::coverage::is_diff_enabled; then
           echo ""
           echo "Coverage report written to: $BASHUNIT_COVERAGE_REPORT"
         fi
-      else
-        printf "Error: Coverage report could not be written: '%s'.\n" "$BASHUNIT_COVERAGE_REPORT" >&2
-        _BASHUNIT_MAIN_EXIT_CODE=1
       fi
     fi
 
     if [ -n "$BASHUNIT_COVERAGE_REPORT_COBERTURA" ]; then
-      bashunit::coverage::report_cobertura "$BASHUNIT_COVERAGE_REPORT_COBERTURA"
+      bashunit::main::write_report "Coverage Cobertura report" "$BASHUNIT_COVERAGE_REPORT_COBERTURA" \
+        bashunit::coverage::report_cobertura
     fi
 
     if [ -n "$BASHUNIT_COVERAGE_REPORT_HTML" ]; then
-      if ! bashunit::coverage::report_html "$BASHUNIT_COVERAGE_REPORT_HTML"; then
-        printf "Error: Coverage HTML report could not be written: '%s'.\n" "$BASHUNIT_COVERAGE_REPORT_HTML" >&2
-        _BASHUNIT_MAIN_EXIT_CODE=1
-      fi
+      bashunit::main::write_report "Coverage HTML report" "$BASHUNIT_COVERAGE_REPORT_HTML" \
+        bashunit::coverage::report_html
     fi
 
-    # Check minimum threshold
     if ! bashunit::coverage::check_threshold; then
       _BASHUNIT_MAIN_EXIT_CODE=1
     fi
@@ -368,10 +357,8 @@ function bashunit::main::finish_run() {
     bashunit::parallel::cleanup
   fi
 
-  # Persist this run's failing tests so a later --rerun-failed can replay them.
   bashunit::rerun::persist "$_BASHUNIT_MAIN_EXIT_CODE"
 
-  # The rerun cache is read from the run dir above, so clean up only after it.
   bashunit::env::cleanup_run_output_dir
   trap - EXIT
 
@@ -387,7 +374,6 @@ function bashunit::main::exec_benchmarks() {
   local filter=$1
   shift
 
-  # Bash 3.0 compatible: collect files into array
   local bench_files
   local bench_files_count=0
   local _line
@@ -411,29 +397,29 @@ function bashunit::main::exec_benchmarks() {
   bashunit::runner::load_translated_errors
   bashunit::runner::load_bench_files "$filter" "${bench_files[@]}"
 
-  # Missing paths and files without bench_ functions must fail as empty runs,
-  # matching test, instead of reporting success without measurements.
-  if [ "${#_BASHUNIT_BENCH_NAMES[@]}" -eq 0 ] && [ "$_BASHUNIT_TESTS_SKIPPED" -eq 0 ]; then
+  # As for `test`, an empty run fails.
+  if [ "${#_BASHUNIT_BENCH_NAMES[@]}${#_BASHUNIT_BENCH_FAILED_NAMES[@]}" = 00 ] &&
+    [ "$_BASHUNIT_TESTS_SKIPPED" -eq 0 ]; then
     printf "\n%s%s%s\n" "$_BASHUNIT_COLOR_RETURN_ERROR" " No benchmarks found " \
       "$_BASHUNIT_COLOR_DEFAULT"
     exit 1
   fi
 
   bashunit::benchmark::print_results
+  bashunit::benchmark::print_failures
+  bashunit::benchmark::check_thresholds || _BASHUNIT_MAIN_EXIT_CODE=1
 
-  # After the table, so a writer failure cannot swallow the results a human
-  # was going to read anyway.
+  # Behind the table, which is there also when a report cannot be written.
   if [ -n "${BASHUNIT_BENCH_REPORT_JSON:-}" ]; then
-    bashunit::benchmark::report_json "$BASHUNIT_BENCH_REPORT_JSON"
+    bashunit::main::write_report "JSON report" "$BASHUNIT_BENCH_REPORT_JSON" bashunit::benchmark::report_json
   fi
   if [ -n "${BASHUNIT_BENCH_REPORT_JUNIT:-}" ]; then
-    bashunit::benchmark::report_junit "$BASHUNIT_BENCH_REPORT_JUNIT"
+    bashunit::main::write_report "JUnit report" "$BASHUNIT_BENCH_REPORT_JUNIT" bashunit::benchmark::report_junit
   fi
 
-  # Recording the new baseline before comparing against the old one: a run
-  # meant to refresh the reference should write it whatever the verdict.
+  # Before the comparison, because the new baseline does not depend on its result.
   if [ -n "${BASHUNIT_BENCH_BASELINE_UPDATE:-}" ]; then
-    bashunit::benchmark::report_json "$BASHUNIT_BENCH_BASELINE_UPDATE"
+    bashunit::main::write_report "Baseline" "$BASHUNIT_BENCH_BASELINE_UPDATE" bashunit::benchmark::report_json
   fi
 
   if [ -n "${BASHUNIT_BENCH_BASELINE:-}" ]; then
@@ -443,12 +429,8 @@ function bashunit::main::exec_benchmarks() {
     fi
   fi
 
-  # A file that failed to source, or whose set_up_before_script failed, is
-  # recorded as a failure and printed -- but the exit code consulted only "no
-  # benchmarks found" and the baseline gate, so a failure alongside a file that
-  # did run left the run green. The error reached the human reading the log and
-  # never reached CI, which is the worst of the two.
-  if [ "$(bashunit::state::get_tests_failed)" -gt 0 ]; then
+  # A file that did not load, or whose hook failed, fails the run too.
+  if [ "$(bashunit::state::get_tests_failed)" -gt 0 ] || [ "$_BASHUNIT_MAIN_EXIT_CODE" -ne 0 ]; then
     exit 1
   fi
 
@@ -463,6 +445,7 @@ function bashunit::main::cleanup() {
   if bashunit::runner::defer_until_file_teardown_ends "bashunit::main::cleanup $signal"; then
     return 0
   fi
+  _BASHUNIT_RUN_INTERRUPTED=true
   # In a file hook, this runs with its redirects and with an ERR trap that would
   # return from here before the exit below.
   bashunit::env::recover_from_file_code || true

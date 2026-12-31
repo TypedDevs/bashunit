@@ -34,6 +34,9 @@ Control benchmark behavior with comment annotations placed before the function:
 | `@its=N` | Number of iterations (separate processes) | 1 |
 | `@max_ms=N` | Maximum allowed average time in milliseconds (decimals allowed, e.g. `1.5`) | - |
 
+`@revs` and `@its` need a whole number of at least `1`. Any other value, such as `@its=0` or
+`@revs=1e3`, ends the run with an error.
+
 ::: code-group
 ```bash [Basic benchmark]
 # @revs=1000 @its=5
@@ -86,6 +89,11 @@ No benchmarks found
 A path that is not on disk is a wrong invocation and is named. A file or
 directory that exists but holds no `bench_` function is an empty selection, and
 keeps reporting `No benchmarks found`.
+
+A benchmark that fails has no useful time. When the function returns another status than `0`,
+which is the status of its last command, bashunit reports it with this exit code, leaves it out
+of the table and **exits non-zero**. Add `|| true` to the last command when its status does not
+matter.
 
 ## Output Formats
 
@@ -176,7 +184,8 @@ later run:
       "threshold_ms": 50,
       "within_threshold": true
     }
-  ]
+  ],
+  "failed": []
 }
 ```
 :::
@@ -185,8 +194,11 @@ later run:
 [`@max_ms`](#setting-thresholds) — an absent threshold is not a threshold of
 zero, and a chart has to be able to tell those apart.
 
+`failed` lists the benchmarks that failed, with `file`, `function`, `name` and `exit_code`.
+
 The JUnit file reports one `<testcase>` per benchmark, with a `<failure
-type="PerformanceRegression">` for each one over its `@max_ms`, so a CI test
+type="PerformanceRegression">` for each one over its `@max_ms` and a
+`<failure type="BenchmarkFailure">` for each one that failed, so a CI test
 reporter shows benchmarks next to tests.
 
 ### Failing on a regression
@@ -242,11 +254,11 @@ The status column indicates threshold results:
 |--------|---------|
 | (empty) | No threshold set |
 | `≤ N` | Average time is at or below `@max_ms` threshold (pass) |
-| `> N` | Average time exceeds `@max_ms` threshold (fail) |
+| `> N` | Average time exceeds `@max_ms` threshold, so the run exits with `1` |
 
 ## Setting Thresholds
 
-Use `@max_ms` to fail benchmarks that exceed a time limit:
+Use `@max_ms` to fail benchmarks that exceed a time limit. The run then **exits non-zero**:
 
 ::: code-group
 ```bash [Example]

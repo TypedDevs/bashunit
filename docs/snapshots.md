@@ -145,10 +145,8 @@ first if you really want the literal value.
 
 ### Requirements
 
-Matching a placeholder needs `perl` or `awk`; one of them is present on essentially any
-system that runs bash. If neither is, the assertion **fails** with a message saying so
-rather than reporting a pass it could not verify. Snapshots without a placeholder are a
-plain string comparison and need neither.
+Matching a placeholder uses `perl` when it is installed and `awk` otherwise, with the same
+result. bashunit does not start without `awk`.
 
 ## Finding unused snapshots
 
@@ -168,8 +166,8 @@ Nothing was deleted. Run with --snapshot-prune to remove them.
 
 It never deletes anything — a snapshot removed by mistake is re-recorded on the next run
 and never fails again, so an automatic cleanup could quietly turn a real assertion into a
-rubber stamp. The flag is refused with `--filter`, `--tag`, `--exclude-tag`, `--shard` and
-`--rerun-failed`, whose partial runs would report live files as unused.
+rubber stamp. The flag is refused with `--filter`, `--exclude-filter`, `--tag`, `--exclude-tag`, `--shard`,
+`--rerun-failed` and `--changed`, whose partial runs would report live files as unused.
 
 Two kinds of snapshot are reported:
 
@@ -197,16 +195,19 @@ Deleted 1 unused snapshot(s):
   tests/snapshots/header_test_sh.test_old_name.snapshot
 ```
 
-Two guards, both about the same risk — deleting a snapshot that was merely not
+Three guards, all about the same risk — deleting a snapshot that was merely not
 reached:
 
-- **Full runs only.** `--filter`, `--tag`, `--exclude-tag`, `--shard`,
+- **Full runs only.** `--filter`, `--exclude-filter`, `--tag`, `--exclude-tag`, `--shard`,
   `--rerun-failed` and `--changed` run a subset, so the snapshots of the tests
   they skipped would look unused. Combining them exits non-zero **before**
   running anything.
-- **Not on a failing run.** A test that stopped at an earlier assertion never
-  resolved its snapshot either, so "unused" there can mean "not run". Pruning
-  says so and deletes nothing.
+- **Not with a failed, skipped or incomplete test.** A test that stopped before the
+  assertion never resolved its snapshot either, so "unused" there can mean "not run".
+  Pruning says so and deletes nothing.
+- **Not without the whole list.** bashunit records the used snapshots in its temporary
+  folder. When a test deletes that folder, or the disk is full, pruning says so and
+  deletes nothing.
 
 `--snapshot-update` and `--snapshot-prune` compose: update rewrites what the
 tests resolved, prune removes what nothing resolved, and the two sets are

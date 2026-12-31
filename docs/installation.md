@@ -8,7 +8,8 @@ description: "Install bashunit via install.sh, npm, Brew, MacPorts or bashdep: a
 
 ## Requirements
 
-bashunit requires **Bash 3.0** or newer.
+bashunit requires **Bash 3.0** or newer. It uses the common programs of a Unix system, such as
+`awk`, `cat`, `grep`, `mktemp` and `base64` (or `openssl`), and names one that is missing.
 
 On Windows, install [WSL](https://learn.microsoft.com/windows/wsl/install) (`wsl --install`
 from an elevated PowerShell, then reboot) and run every command below inside the WSL shell.

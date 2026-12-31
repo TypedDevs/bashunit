@@ -191,3 +191,25 @@ function test_stopping_processes_after_the_end_of_a_run_does_not_miss_the_scratc
   assert_not_contains "disappeared" "$output"
   assert_directory_not_exists "$_BASHUNIT_RUN_OUTPUT_DIR"
 }
+
+# On Bash 3.0, a child that is stopped right after its start runs the EXIT trap of this shell.
+function test_the_watchdog_cannot_run_the_exit_trap_of_the_run() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  local dir depth_before=$_BASHUNIT_ENV_EXIT_DEPTH
+  dir="$(bashunit::temp_dir)"
+  _WATCHDOG_REAL_SLEEP=$_BASHUNIT_SLEEP _WATCHDOG_DEPTH_FILE="$dir/depth"
+  function sleep_of_the_watchdog() {
+    if [ "$1" = 2 ]; then echo "$_BASHUNIT_ENV_EXIT_DEPTH" >"$_WATCHDOG_DEPTH_FILE"; fi
+    "$_WATCHDOG_REAL_SLEEP" "$1"
+  }
+  local _BASHUNIT_SLEEP=sleep_of_the_watchdog _BASHUNIT_RUN_OUTPUT_DIR="$dir/run"
+  # It ends when the watchdog has written the file.
+  sh -c "trap '' TERM; while [ ! -s '$dir/depth' ]; do '$_WATCHDOG_REAL_SLEEP' 0.05; done" &
+
+  bashunit::runner::stop_test_processes tree "$!"
+
+  assert_same none "$(cat "$dir/depth")"
+  assert_same "$depth_before" "$_BASHUNIT_ENV_EXIT_DEPTH"
+}

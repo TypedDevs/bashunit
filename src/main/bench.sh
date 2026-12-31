@@ -13,7 +13,6 @@ function bashunit::main::cmd_bench() {
   BASHUNIT_BENCH_MODE=true
   export -n BASHUNIT_BENCH_MODE
 
-  # Parse bench-specific options
   while [ $# -gt 0 ]; do
     case "$1" in
     -f | --filter)
@@ -28,13 +27,7 @@ function bashunit::main::cmd_bench() {
     --baseline-tolerance)
       BASHUNIT_BENCH_BASELINE_TOLERANCE="$2"
       export -n BASHUNIT_BENCH_BASELINE_TOLERANCE
-      case "$BASHUNIT_BENCH_BASELINE_TOLERANCE" in
-      '' | *[!0-9.]*)
-        printf "%sError: --baseline-tolerance expects a percentage, got '%s'.%s\n" \
-          "${_BASHUNIT_COLOR_FAILED}" "$2" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-        exit 1
-        ;;
-      esac
+      bashunit::main::require_baseline_tolerance_or_exit "$2"
       shift
       ;;
     --baseline-update)
@@ -61,19 +54,16 @@ function bashunit::main::cmd_bench() {
       export -n BASHUNIT_SIMPLE_OUTPUT
       ;;
     -e | --env | --boot)
-      # Support: --env "bootstrap.sh arg1 arg2"
       local boot_file="${2%% *}"
       local boot_args="${2#* }"
       if [ "$boot_args" != "$2" ]; then
         BASHUNIT_BOOTSTRAP_ARGS="$boot_args"
         export -n BASHUNIT_BOOTSTRAP_ARGS
       fi
-      # Validate the bootstrap before sourcing so missing files fail clearly.
       if [ ! -f "$boot_file" ] || [ ! -r "$boot_file" ]; then
         bashunit::main::report_unreadable_bootstrap "$boot_file" "$2"
       fi
-      # Export all variables from the env file so they're available in subshells
-      # (e.g., process substitution used in load_test_files)
+      # Exported for the subshells that load the files.
       bashunit::main::run_bootstrap "$boot_file" allexport
       shift
       ;;
@@ -108,24 +98,13 @@ function bashunit::main::cmd_bench() {
     shift
   done
 
-  # Checked after parsing so the matching environment variables are covered.
-  # require_writable_path_or_exit, not the creatable variant: these writers do
-  # not mkdir their directory, and the creatable check rejects a target that
-  # already exists (its ancestor walk stops on the file itself).
-  local report_setting
-  for report_setting in BASHUNIT_BENCH_BASELINE_UPDATE BASHUNIT_BENCH_REPORT_JSON BASHUNIT_BENCH_REPORT_JUNIT; do
-    if [ -n "${!report_setting:-}" ]; then
-      bashunit::main::require_writable_path_or_exit "${!report_setting}" "$report_setting"
-    fi
-  done
+  bashunit::main::validate_bench_config_or_exit
 
-  # Expand positional arguments
   if [ "$raw_args_count" -gt 0 ]; then
     local arg file files
     for arg in "${raw_args[@]+"${raw_args[@]}"}"; do
-      # Match test's distinction between a missing path and an empty selection.
       bashunit::main::require_existing_path_or_exit "$arg"
-      # A here-string, not `< <(...)`, for the reason in cmd_test.
+      # No `< <(...)`, for the reason in expand_test_paths.
       files=$(bashunit::helper::find_files_recursive "$arg" '*[bB]ench.sh') || true
       while IFS= read -r file; do
         [ -n "$file" ] || continue
@@ -136,17 +115,14 @@ function bashunit::main::cmd_bench() {
   fi
 
   bashunit::main::load_bootstrap
+  bashunit::main::validate_boolean_settings_or_exit
 
   set +euo pipefail
 
-  # Bash 3.0 compatible: only pass args if we have files
+  # Bash 3.0 calls an empty "${args[@]}" unbound.
   if [ "$args_count" -gt 0 ]; then
     bashunit::main::exec_benchmarks "$filter" "${args[@]}"
   else
     bashunit::main::exec_benchmarks "$filter"
   fi
 }
-
-#############################
-# Subcommand: doc
-#############################

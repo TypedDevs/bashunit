@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 
-# Markdown run summary, for the one surface aimed at a human rather than a
-# machine: the pull request page. GitHub Actions renders anything appended to
-# $GITHUB_STEP_SUMMARY as Markdown on the job page; GitLab and Azure have
-# equivalents that consume the same file.
+# Markdown summary of a run, for the page of a pull request. GitHub shows what is in
+# $GITHUB_STEP_SUMMARY, and GitLab and Azure can show the file.
 
 ##
 # Escapes the Markdown metacharacters that would otherwise change the rendering
@@ -21,11 +19,7 @@ function bashunit::reports::__md_escape() {
   printf '%s' "$text"
 }
 
-##
-# Emits one `| Label | N |` row, but only when the count is non-zero. Passed and
-# failed are always printed by the caller: a run with neither is the interesting
-# case, not a row worth hiding.
-##
+# Prints a `| Label | N |` row when the count is not zero.
 function bashunit::reports::__md_count_row() {
   local label=$1
   local count=$2
@@ -39,7 +33,7 @@ function bashunit::reports::__md_count_row() {
 # --report-md path, `>>` for the step summary, which belongs to the whole job.
 ##
 function bashunit::reports::print_report_md() {
-  local passed failed skipped incomplete snapshot risky flaky duration_ms
+  local passed failed skipped incomplete snapshot risky flaky duration_ms write_status=0
   passed=$(bashunit::state::get_tests_passed)
   failed=$(bashunit::state::get_tests_failed)
   skipped=$(bashunit::state::get_tests_skipped)
@@ -70,19 +64,17 @@ function bashunit::reports::print_report_md() {
   bashunit::reports::__md_count_row "Snapshot" "$snapshot"
   bashunit::reports::__md_count_row "Risky" "$risky"
   bashunit::reports::__md_count_row "Flaky" "$flaky"
-  echo ""
+  echo "" || write_status=1
 
-  bashunit::reports::__md_failures
-  bashunit::reports::__md_coverage
-  bashunit::reports::__md_profile
+  bashunit::reports::__md_failures || write_status=1
+  bashunit::reports::__md_coverage || write_status=1
+  bashunit::reports::__md_profile || write_status=1
+  return "$write_status"
 }
 
-##
-# The section that saves a click into the raw log: name, location and the
-# failure message verbatim inside a fence.
-##
+# The failed tests: name, place and message.
 function bashunit::reports::__md_failures() {
-  local i any=false
+  local i any=false write_status=0
   for i in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
     case "${_BASHUNIT_REPORTS_TEST_STATUSES[$i]}" in
     failed) ;;
@@ -107,18 +99,8 @@ function bashunit::reports::__md_failures() {
     else
       printf '`%s`\n\n' "$file"
     fi
-    # Not escaped: a fence renders its contents literally, which is the point.
-    #
-    # That holds only while the fence is longer than any run of backticks in the
-    # message. A hook printing a bare ``` closed the block early, so the text
-    # after it rendered as prose and the trailing fence opened a new,
-    # unterminated one -- swallowing every later section of a report that is
-    # appended to $GITHUB_STEP_SUMMARY. CommonMark closes a fence only with one
-    # at least as long, so grow it past the longest run present.
-    #
-    # The loop is fork-free and terminates: the message is finite, so some
-    # length is not a substring of it. A message holding ```` contains ``` too,
-    # which is why testing for containment (not equality) gets the longest run.
+    # Not escaped, because the text stands in a fence. The fence has to be longer than each run of
+    # backticks in the message, or the block ends there.
     local fence='```'
     while :; do
       case "$message" in
@@ -129,8 +111,9 @@ function bashunit::reports::__md_failures() {
     printf '%s\n' "$fence"
     printf '%s\n' "$message"
     printf '%s\n' "$fence"
-    echo ""
+    echo "" || write_status=1
   done
+  return "$write_status"
 }
 
 function bashunit::reports::__md_coverage() {

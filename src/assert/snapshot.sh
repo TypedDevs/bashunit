@@ -3,9 +3,7 @@
 
 _BASHUNIT_SNAPSHOT_ACTUAL_OUT=""
 
-# Strips all carriage returns, then any trailing newlines, entirely in bash.
-# Reproduces the previous `$(echo -n "$in" | tr -d '\r')` (command substitution
-# drops trailing newlines) without the two forks.
+# Removes all carriage returns and the newlines at the end, without a process.
 function bashunit::snapshot::normalize_actual_to_slot() {
   bashunit::str::trim_newlines_to_slot "${1//$'\r'/}"
   _BASHUNIT_SNAPSHOT_ACTUAL_OUT=$_BASHUNIT_STR_TRIMMED_OUT
@@ -13,10 +11,8 @@ function bashunit::snapshot::normalize_actual_to_slot() {
 
 _BASHUNIT_SNAPSHOT_PLAIN_OUT=""
 
-# Only fork sed when the input actually carries an escape sequence; plain,
-# colorless output takes a pure-bash fast path. The sed pattern is kept
-# identical to the historic one (strip `\x1B[...[mK]` only) so on-disk
-# snapshots stay byte-compatible.
+# Only starts sed for a text with an escape sequence. It removes `\x1B[...[mK]` and nothing
+# else, or the snapshots that people have would not match any more.
 function bashunit::snapshot::strip_colors_to_slot() {
   _BASHUNIT_SNAPSHOT_PLAIN_OUT=$1
   case "$1" in
@@ -82,10 +78,8 @@ _BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT=0
 # Collects the snapshot files under $@ that no test resolved this run into
 # _BASHUNIT_SNAPSHOT_UNUSED_OUT (one path per line) and their count into
 # _BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT. Returns 1 when no search scope exists.
-#
-# Shared by --snapshot-report-unused and --snapshot-prune so the list one prints
-# is exactly the list the other deletes; two implementations of "unused" is how
-# a cleanup ends up removing a live snapshot.
+# --snapshot-report-unused and --snapshot-prune both use it, so the one lists what the
+# other deletes.
 function bashunit::snapshot::collect_unused() {
   local -a search_paths=()
   local path
@@ -131,9 +125,7 @@ function bashunit::snapshot::collect_unused() {
   local dir file normalized parent disk_owners candidate
   while IFS= read -r dir; do
     [ -z "$dir" ] && continue
-    # resolve_file writes "<dir of test file>/snapshots/...", so an owner that
-    # still exists is a regular file one level up. Collected once per directory,
-    # with no fork: glob, parameter expansion and `case`.
+    # The test file of a snapshot is one folder above. Looked up once per folder.
     case "$dir" in
     */snapshots) parent="${dir%/snapshots}" ;;
     snapshots) parent="." ;;
@@ -157,8 +149,7 @@ function bashunit::snapshot::collect_unused() {
       case "$owners" in
       *"$owner"$'\n'*) ;;
       *)
-        # Not selected by this run. Keep it only while its owner is still on
-        # disk; with no such file there is no run that could ever claim it.
+        # Its test file did not run. Without the file, no run can ever need the snapshot.
         case "$disk_owners" in
         *"$owner"$'\n'*) continue ;;
         esac
@@ -175,12 +166,38 @@ function bashunit::snapshot::collect_unused() {
   _BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT="$total"
 }
 
-# Lists the snapshot files that no test resolved this run, and says so.
-# Reports only: a snapshot deleted by mistake is re-recorded on the next run and
-# never fails again, so an unasked-for cleanup could quietly turn a real
-# assertion into one that asserts nothing. --snapshot-prune is that cleanup,
-# asked for.
+_BASHUNIT_SNAPSHOT_USED_HEADER="used snapshots:"
+
+# Starts the list of used snapshots. A list without this first line got lost and began again.
+function bashunit::snapshot::start_used_list() {
+  if bashunit::env::is_snapshot_report_unused_enabled || bashunit::env::is_snapshot_prune_enabled; then
+    printf '%s\n' "$_BASHUNIT_SNAPSHOT_USED_HEADER" >"$SNAPSHOT_USED_OUTPUT_PATH"
+  fi
+}
+
+# Arguments: $1 - snapshot path
+function bashunit::snapshot::note_used() {
+  # In a group, because the shell reports a failed redirect itself. With echo, because the
+  # printf of Bash 3.0 returns 0 when it could not write.
+  { builtin echo "$1" >>"$SNAPSHOT_USED_OUTPUT_PATH"; } 2>/dev/null ||
+    bashunit::dependencies::run rm -f "$SNAPSHOT_USED_OUTPUT_PATH"
+}
+
+function bashunit::snapshot::is_used_list_complete() {
+  local header=""
+  { IFS= read -r header <"$SNAPSHOT_USED_OUTPUT_PATH"; } 2>/dev/null || return 1
+  [ "$header" = "$_BASHUNIT_SNAPSHOT_USED_HEADER" ]
+}
+
+# Lists the snapshot files that no test resolved. It deletes none without --snapshot-prune: the
+# next run would record a deleted one again and never fail.
 function bashunit::snapshot::report_unused() {
+  if ! bashunit::snapshot::is_used_list_complete; then
+    printf "\n%sUnused snapshots are not known: the list of the used ones got lost during the run.%s\n" \
+      "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
+    return
+  fi
+
   bashunit::snapshot::collect_unused "$@" || return 0
 
   if [ "$_BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT" -eq 0 ]; then
@@ -196,24 +213,30 @@ function bashunit::snapshot::report_unused() {
     "${_BASHUNIT_COLOR_FAINT}" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
-##
 # Deletes the snapshot files no test resolved, printing each path as it goes.
 #
-# Refuses on a failing run: a test that never reached its assertion did not
-# resolve its snapshot either, so "unused" there means "not run". The full-run
-# rule is enforced earlier, in the parser, so this is never reached for a
-# --filter/--shard/--changed run.
-#
-# Only paths the collector produced are removed, one file at a time, each one
-# printed first and each checked to be a regular *.snapshot file: no glob of
-# this function's own making ever reaches rm.
+# Refuses on a run with failed, skipped or incomplete tests, because these may not have come to
+# their snapshot. The parser refuses the options that leave tests out.
 # Arguments: $@ - the test files of this run
-##
 function bashunit::snapshot::prune_unused() {
   if [ "$_BASHUNIT_TESTS_FAILED" -gt 0 ]; then
     printf "\n%sSnapshots were not pruned: the run has failing tests, so a%s\n" \
       "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
     printf "%ssnapshot may be unresolved rather than unused.%s\n" \
+      "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
+    return
+  fi
+
+  if [ "$_BASHUNIT_TESTS_SKIPPED" -gt 0 ] || [ "$_BASHUNIT_TESTS_INCOMPLETE" -gt 0 ]; then
+    printf "\n%sSnapshots were not pruned: the run has skipped or incomplete tests, so a%s\n" \
+      "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
+    printf "%ssnapshot may be unresolved rather than unused.%s\n" \
+      "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
+    return
+  fi
+
+  if ! bashunit::snapshot::is_used_list_complete; then
+    printf "\n%sSnapshots were not pruned: the list of the used ones got lost during the run.%s\n" \
       "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
     return
   fi
@@ -261,13 +284,10 @@ function bashunit::snapshot::assert() {
   local snapshot_file="$2"
   local test_fn="$3"
 
-  # Recording the resolved snapshot is what both --snapshot-report-unused and
-  # --snapshot-prune subtract from the files on disk. Pruning without it would
-  # find every snapshot "unused" and delete the lot -- so the two flags must
-  # gate this identically.
+  # With both options, or --snapshot-prune would find no used snapshot and delete all of them.
   if bashunit::env::is_snapshot_report_unused_enabled ||
     bashunit::env::is_snapshot_prune_enabled; then
-    printf '%s\n' "$snapshot_file" >>"$SNAPSHOT_USED_OUTPUT_PATH" 2>/dev/null || true
+    bashunit::snapshot::note_used "$snapshot_file"
   fi
 
   bashunit::assert::should_skip && return 0
@@ -309,22 +329,18 @@ function bashunit::snapshot::match_with_placeholder() {
     ' && return 0 || return 1
   fi
 
-  # awk, not grep. grep applies the pattern per line, and a pattern that itself
-  # contains newlines is read as several alternative patterns -- so a multi-line
-  # snapshot whose placeholder sits on its own line contributed a bare `.*`,
-  # which matches any line of any input. That made an unrelated value pass while
-  # comparing nothing. Setting RS to a byte the input cannot contain gives awk
-  # the whole value as one record, so the anchors and the placeholder behave as
-  # they do under perl.
+  # awk, not grep: for grep, a pattern with several lines is several patterns, and one of them
+  # could be `.*`. With RS set to a byte that is rare in a text, the value is one record, so the
+  # anchors and the placeholder behave as they do under perl.
+  # Compared in END, because an empty value is no record at all.
   printf '%s' "$actual" | REGEX="$regex" bashunit::dependencies::run env LC_ALL=C "$AWK" '
     BEGIN { RS = "\001"; re = ENVIRON["REGEX"] }
-    { exit !($0 ~ re) }
+    { text = text (NR > 1 ? RS : "") $0 }
+    END { exit !(text ~ re) }
   '
 }
 
-# Writes the resolved snapshot path into _BASHUNIT_SNAPSHOT_FILE_OUT (no fork).
-# Derives the path from BASH_SOURCE[2] using parameter expansion instead of
-# dirname/basename, keeping the exact string the previous version produced.
+# Writes the resolved snapshot path into _BASHUNIT_SNAPSHOT_FILE_OUT.
 _BASHUNIT_SNAPSHOT_FILE_OUT=""
 function bashunit::snapshot::resolve_file() {
   local file_hint="$1"
@@ -336,12 +352,9 @@ function bashunit::snapshot::resolve_file() {
     return
   fi
 
-  # dirname via parameter expansion. `dirname "foo.sh"` (no slash) is ".", which
-  # `${src%/*}` cannot yield, so special-case the slashless path.
+  # The folder of a path without a slash is ".".
   #
-  # $4 exists for the tests: BASH_SOURCE[2] is the test file only when this is
-  # reached through assert_match_snapshot, so a test calling it directly would
-  # otherwise resolve against the runner's own source.
+  # $4 is for the tests. BASH_SOURCE[2] is the test file only behind an assertion.
   local src="${4:-${BASH_SOURCE[2]}}"
   local dir_part
   case "$src" in
@@ -359,10 +372,8 @@ function bashunit::snapshot::resolve_file() {
     name="$name.$_BASHUNIT_HELPER_VARNAME_OUT"
   fi
 
-  # An absolute directory must stay absolute. Prefixing "./" turned
-  # "/abs/dir" into a path relative to the caller's cwd, so the real snapshot
-  # was never read and a stray one was recorded elsewhere -- every snapshot
-  # assertion in that run passed while comparing nothing.
+  # An absolute folder must stay absolute, or the assertion would look for the snapshot below
+  # the current folder, find none and record a new one.
   case "$dir_part" in
   /*) _BASHUNIT_SNAPSHOT_FILE_OUT="${dir_part}/snapshots/${test_file}.${name}.snapshot" ;;
   *) _BASHUNIT_SNAPSHOT_FILE_OUT="./${dir_part}/snapshots/${test_file}.${name}.snapshot" ;;
@@ -378,13 +389,8 @@ function bashunit::snapshot::initialize() {
 }
 
 # Under --snapshot-update, rewrites $1 with the actual value $2 and counts it as
-# a recorded snapshot. Returns 1 when the caller must fall back to a normal
-# comparison: either the mode is off, or the snapshot carries a placeholder.
-#
-# A placeholder is deliberate: it marks a part of the output the author decided
-# not to pin. Overwriting would silently replace it with whatever this run
-# produced, turning a tolerant snapshot into a brittle one with no way back, so
-# such a file is left alone and the run says so on stderr.
+# a recorded snapshot. Returns 1 when the caller has to compare them: without the option, or
+# for a snapshot with a placeholder. The author put that there on purpose, and it would be lost.
 function bashunit::snapshot::update() {
   local path="$1"
   local actual="$2"
@@ -412,16 +418,12 @@ function bashunit::snapshot::compare() {
   local snapshot_path="$2"
   local func_name="$3"
 
-  # `$(<file)` reads without forking cat/tr; command substitution drops trailing
-  # newlines exactly like the previous `$(tr -d '\r' <file)`. Strip the carriage
-  # returns in bash afterwards.
+  # `$(<file)` needs no process, and drops the newlines at the end.
   local snapshot
   snapshot=$(<"$snapshot_path")
   snapshot="${snapshot//$'\r'/}"
 
-  # Literal snapshots need only a builtin string comparison. The placeholder
-  # matcher shells out to sed and perl/grep, so reserve it for snapshots that
-  # actually contain the configured marker.
+  # Without a placeholder, the comparison needs no process.
   if [ "$actual" = "$snapshot" ]; then
     bashunit::state::add_assertions_passed
     return

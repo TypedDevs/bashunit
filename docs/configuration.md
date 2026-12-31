@@ -16,7 +16,8 @@ stop `.env` and `.bashunitrc` from being read at all.
 ## Config file (.bashunitrc)
 
 As an alternative to a `.env` file, you can place a `.bashunitrc` file in the
-project root with `KEY=value` lines (blank lines and `#` comments are ignored):
+project root with `KEY=value` lines. Blank lines and `#` comments are ignored, also a comment
+or spaces behind the value of a `BASHUNIT_` setting:
 
 ```bash
 # .bashunitrc
@@ -61,6 +62,18 @@ empty entry is unconditional (hence the preservation rule above), while `.bashun
 parsed as literal `KEY=value` lines and only fills names that are not already set. The
 `--env` file is sourced the same way as `.env` but without that preservation pass, which
 is why blanking an entry there assigns an empty value instead of being ignored.
+
+### True or false
+
+A setting that is on or off takes `true` or `false`. Any other value, such as `1` or `yes`, is
+an error, so that a typo cannot switch off a check without a word:
+
+```
+Error: BASHUNIT_COVERAGE must be true or false, got 'yes'.
+```
+
+An empty value is fine. The unprefixed names, such as `VERBOSE`, are not checked,
+because other tools use them as well: everything but `true` counts as `false`.
 
 ## Benchmark reports
 
@@ -143,6 +156,8 @@ Inside a section:
 - `= true` means the bare flag, `= false` leaves it out, anything else is the
   option's value. A value may contain spaces (`report-md = a report.md`) but
   not newlines.
+- A comment behind a value is ignored: `parallel = true  # faster`. Write a value that has
+  a space and a `#` in quotes, as in `filter = "bug # 12"`.
 
 Precedence is the same chain as everywhere else, with suites sitting between
 the command line and the global config: **CLI flags → suite settings → global
@@ -249,9 +264,10 @@ Similar as using `-p|--parallel` option on the [command line](/command-line#para
 
 ## Parallel Jobs
 
-> `BASHUNIT_PARALLEL_JOBS=<N>`
+> `BASHUNIT_PARALLEL_JOBS=<N>|auto`
 
-Limits the number of concurrent jobs when running in parallel mode. Set to `0` (default) for unlimited concurrency.
+Limits the number of concurrent jobs when running in parallel mode. Set to `0` (default) for unlimited concurrency, or
+to `auto` for the number of CPU cores.
 
 Similar as using `-j|--jobs` option on the [command line](/command-line#jobs).
 
@@ -412,7 +428,7 @@ Similar as using `--changed` option on the [command line](/command-line#changed)
 > `BASHUNIT_SHARD_INDEX=<i>` and `BASHUNIT_SHARD_TOTAL=<n>`
 
 Run shard `i` of `n` to split the suite across runners. Both are empty (disabled) by
-default, and sharding needs both.
+default, and one without the other is an error.
 
 Similar as using `--shard` option on the [command line](/command-line#shard).
 
@@ -491,7 +507,7 @@ Similar as using `--snapshot-report-unused` option on the [command line](/comman
 > `BASHUNIT_SNAPSHOT_PRUNE=true|false`
 
 Delete the snapshot files no test resolved. `false` by default. Full runs only,
-and never on a run with failures.
+and never on a run with failed, skipped or incomplete tests.
 
 Similar as using `--snapshot-prune` option on the [command line](/command-line#snapshot-prune).
 
@@ -814,6 +830,9 @@ BASHUNIT_BOOTSTRAP="tests/bootstrap.sh"
 ```
 :::
 
+A file that does not exist ends the run with an error. Only the default one can be missing.
+To run without the default file, set `BASHUNIT_BOOTSTRAP=/dev/null`.
+
 When an assertion in a bootstrap file fails, the run ends with exit code 1 before the first test.
 
 ### Bootstrap arguments
@@ -879,7 +898,7 @@ default.
 
 ## Verbose
 
-> `BASHUNIT_VERBOSE=bool`
+> `BASHUNIT_VERBOSE=true|false`
 
 Display internal details for each test.
 
@@ -928,7 +947,8 @@ BASHUNIT_FAIL_ON_RISKY=true
 Report the slowest tests after a run. `false` by default; `BASHUNIT_PROFILE_COUNT` defaults to `10`.
 
 When enabled, each test's duration is recorded and the slowest ones are printed at the end,
-sorted from slowest to fastest. `BASHUNIT_PROFILE_COUNT` limits how many are shown.
+sorted from slowest to fastest. `BASHUNIT_PROFILE_COUNT` limits how many are shown, and has
+to be at least `1`.
 
 Similar as using `--profile` option on the [command line](/command-line#profile).
 

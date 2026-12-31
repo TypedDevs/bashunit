@@ -100,10 +100,12 @@ function bashunit::coverage::disable_trap() {
 # A sentinel line names the test, and bashunit::coverage::finalize reads all traces once
 # after the run.
 #
-# The ordinal of the test keeps the traces of the workers for one file apart.
+# All workers have the same $$, so the numbers of the file and of the test keep their
+# traces apart: the sentinel counts for every line behind it.
 function bashunit::coverage::_enable_xtrace() {
   local coverage_dir="${_BASHUNIT_COVERAGE_DATA_FILE%/*}"
-  _BASHUNIT_COVERAGE_XTRACE_FILE="${coverage_dir}/xtrace.$$.$_BASHUNIT_RUNNER_RESULT_ORDINAL.trace"
+  _BASHUNIT_COVERAGE_XTRACE_FILE="$coverage_dir/xtrace.$$.${_BASHUNIT_RUNNER_FILE_SLOT}_\
+$_BASHUNIT_RUNNER_RESULT_ORDINAL.trace"
 
   exec {_BASHUNIT_COVERAGE_XTRACE_FD}>>"$_BASHUNIT_COVERAGE_XTRACE_FILE"
 

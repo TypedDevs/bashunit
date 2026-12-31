@@ -98,7 +98,7 @@ function test_reads_from_the_database() {
 The association follows the `# @tag` rule: other comment lines keep the block
 open, a **blank line breaks it**, and both `function test_x` and `test_x()`
 definition styles are recognised. A value that is not a non-negative integer
-(`# @timeout abc`, `# @retry -1`) aborts the run with an error rather than
+up to 999999999 (`# @timeout abc`, `# @retry -1`) aborts the run with an error rather than
 silently falling back to the default — the run would otherwise not be the one
 the annotation asked for.
 

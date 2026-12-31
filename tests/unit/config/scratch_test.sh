@@ -2,8 +2,6 @@
 
 # shellcheck disable=SC2155
 
-# --- cleanup_run_output_dir ---------------------------------------------------
-
 function test_cleanup_run_output_dir_removes_the_run_dir() {
   local base
   base="$(bashunit::temp_dir)/bashunit/run/OSX/testrun1"
@@ -20,11 +18,8 @@ function test_cleanup_run_output_dir_removes_the_run_dir() {
   assert_same "removed" "$out"
 }
 
-# The run directory is "<tmp>/bashunit/run/<os>/<random token>", and the guard
-# only required "/bashunit/run/" to appear somewhere in the path -- so the
-# per-OS parent passed it. A run whose token came out empty would therefore
-# point at that parent and delete every *concurrent* run's scratch directory on
-# the machine, not just its own (#1165).
+# The folder of a run is "<tmp>/bashunit/run/<os>/<token>". Without the token, it is the one that
+# all runs share.
 function test_cleanup_run_output_dir_refuses_the_shared_per_os_parent() {
   local base sibling
   base="$(bashunit::temp_dir)/bashunit/run/OSX"
@@ -42,8 +37,7 @@ function test_cleanup_run_output_dir_refuses_the_shared_per_os_parent() {
   assert_file_exists "$sibling/failures"
 }
 
-# Same path with a trailing slash, which is what an empty token actually
-# produces: "<tmp>/bashunit/run/OSX/" .
+# What is left when the token is empty.
 function test_cleanup_run_output_dir_refuses_an_empty_token() {
   local base sibling
   base="$(bashunit::temp_dir)/bashunit/run/OSX"
@@ -78,8 +72,6 @@ function test_cleanup_run_output_dir_refuses_paths_outside_the_run_tree() {
   assert_file_exists "$dir/keep"
 }
 
-# --- create_scratch_dirs ------------------------------------------------------
-
 function test_create_scratch_dirs_creates_both_directories() {
   local base
   base="$(bashunit::temp_dir)"
@@ -104,8 +96,7 @@ function test_create_scratch_dirs_is_idempotent() {
 function test_create_scratch_dirs_fails_loudly_when_a_directory_cannot_be_created() {
   local base
   base="$(bashunit::temp_dir)"
-  # A regular file in the middle of the path makes `mkdir -p` fail on every
-  # platform, without relying on permission bits (faked on Git Bash).
+  # A file in the path, because Git Bash and root do not care about permissions.
   printf 'not a directory\n' >"$base/blocker"
 
   local status=0
@@ -116,8 +107,6 @@ function test_create_scratch_dirs_fails_loudly_when_a_directory_cannot_be_create
   assert_contains "cannot create the scratch directory" "$output"
   assert_contains "$base/blocker/run" "$output"
 }
-
-# --- secure_temp_root ---------------------------------------------------------
 
 function test_secure_temp_root_creates_a_private_directory() {
   local root
@@ -205,7 +194,7 @@ function test_default_temp_root_is_per_user_in_tmpdir() {
   assert_same "/some/where/bashunit-$EUID" "$_BASHUNIT_ENV_TEMP_ROOT_OUT"
 }
 
-# Versions before 0.54.0 create "bashunit" in TMPDIR with the umask of the user.
+# Such a version creates "bashunit" in TMPDIR with the umask of the user.
 function test_a_scratch_directory_of_an_older_version_does_not_stop_the_run() {
   local base mode status
   base="$(bashunit::temp_dir)"
@@ -321,4 +310,37 @@ function test_a_closed_descriptor_is_not_found() {
   bashunit::env::test_fd -e /dev/fd/59 || status=$?
 
   assert_same 1 "$status"
+}
+
+# Arguments: $@ - the programs in PATH
+function _require_programs_with() {
+  local dir name
+  dir="$(bashunit::temp_dir)"
+  for name in "$@"; do
+    printf '#!/bin/sh\n' >"$dir/$name"
+  done
+  chmod +x "$dir"/*
+  (PATH=$dir && bashunit::env::require_programs)
+}
+
+function test_require_programs_names_all_that_are_missing() {
+  local status=0 output
+  output=$(_require_programs_with cat grep 2>&1) || status=$?
+
+  assert_same 1 "$status"
+  assert_same "bashunit: cannot find these programs in PATH: mktemp awk base64" "$output"
+}
+
+# @data_provider provide_base64_programs
+function test_require_programs_says_nothing_when_all_are_there() {
+  local status=0 output
+  output=$(_require_programs_with cat grep mktemp awk "$1" 2>&1) || status=$?
+
+  assert_same 0 "$status"
+  assert_empty "$output"
+}
+
+function provide_base64_programs() {
+  bashunit::data_set base64
+  bashunit::data_set openssl
 }

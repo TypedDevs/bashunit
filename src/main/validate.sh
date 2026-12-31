@@ -7,6 +7,8 @@ function bashunit::main::abort_argument_error() {
   # Each caller supplies a literal format and passes user input as separate arguments.
   # shellcheck disable=SC2059
   diagnostic=$(printf "$@")
+  # From a file with Windows line ends. The terminal would write over the message.
+  diagnostic=${diagnostic//$'\r'/\\r}
   printf '%s\n' "$diagnostic" >&2
   if [ "${_BASHUNIT_TEST_ARGUMENT_ERRORS:-false}" = true ] &&
     bashunit::main::wants_argument_json "${_BASHUNIT_MAIN_SUITE_ARGV[@]+"${_BASHUNIT_MAIN_SUITE_ARGV[@]}"}"; then
@@ -60,21 +62,53 @@ function bashunit::main::abort_unknown_option() {
     "${_BASHUNIT_COLOR_FAILED}" "$1" "$end" "$2" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
+# The largest number that Bash can calculate with. A seed can be a time in nanoseconds.
+_BASHUNIT_MAIN_MAX_SEED=9223372036854775807
+
 ##
-# Exits non-zero unless the value is a non-negative integer.
-# Arguments: $1 - value, $2 - the setting name to quote in the error
+# Exits non-zero unless the value is a non-negative integer up to the maximum.
+# Leaves it in _BASHUNIT_MATH_COUNT_OUT.
+# Arguments: $1 - value, $2 - the setting name to quote in the error, $3 - maximum (optional),
+#            $4 - a word that the setting takes as well (optional)
 ##
 function bashunit::main::require_non_negative_int_or_exit() {
+  local max=${3:-$_BASHUNIT_MATH_MAX_COUNT} limit=""
+  if bashunit::math::count_to_slot "$1" "$max"; then
+    return 0
+  fi
   case "$1" in
-  '' | *[!0-9]*)
-    bashunit::main::abort_argument_error "%sError: %s must be a non-negative integer, got '%s'.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "$2" "$1" "${_BASHUNIT_COLOR_DEFAULT}"
-    ;;
+  '' | *[!0-9]*) ;;
+  *) limit=" up to $max" ;;
   esac
+  limit="$limit${4:+ or $4}"
+  bashunit::main::abort_argument_error "%sError: %s must be a non-negative integer%s, got '%s'.%s\n" \
+    "${_BASHUNIT_COLOR_FAILED}" "$2" "$limit" "$1" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
-# Report missing filenames separately from unwritable destinations, since a
-# directory suggests an omitted filename rather than a permissions problem.
+# Validates a number setting and removes its leading zeros. An empty one keeps its default.
+# Arguments: $1 - variable, $2 - its option (optional), $3 - minimum (default: 0),
+#            $4 - maximum (optional)
+function bashunit::main::normalize_number_setting_or_exit() {
+  local value=${!1:-} name="$1${2:+ ($2)}" min=${3:-0}
+  [ -n "$value" ] || return 0
+  bashunit::main::require_non_negative_int_or_exit "$value" "$name" "${4:-}"
+  if [ "$_BASHUNIT_MATH_COUNT_OUT" -lt "$min" ]; then
+    bashunit::main::abort_argument_error "%sError: %s must be at least %s, got '%s'.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$name" "$min" "$value" "${_BASHUNIT_COLOR_DEFAULT}"
+  fi
+  eval "$1=\$_BASHUNIT_MATH_COUNT_OUT"
+}
+
+# Arguments: $1 - value
+function bashunit::main::require_baseline_tolerance_or_exit() {
+  if ! bashunit::math::is_unsigned_decimal "$1"; then
+    bashunit::main::abort_argument_error \
+      "%sError: BASHUNIT_BENCH_BASELINE_TOLERANCE (--baseline-tolerance) must be a percentage such as 10 or 2.5, \
+got '%s'.%s\n" "${_BASHUNIT_COLOR_FAILED}" "$1" "${_BASHUNIT_COLOR_DEFAULT}"
+  fi
+}
+
+# A folder as the path of a report mostly means that the file name is missing.
 # Arguments are the path and setting name.
 function bashunit::main::report_path_is_a_directory() {
   bashunit::main::abort_argument_error "%sError: %s is a directory, not a file: '%s'.%s\n" \
@@ -84,13 +118,13 @@ function bashunit::main::report_path_is_a_directory() {
 
 # Env flags split file arguments at the first space. When the complete value
 # names a readable file, explain the split and point to BASHUNIT_BOOTSTRAP,
-# which preserves spaces. Arguments are the split file and complete value.
+# which preserves spaces. Arguments are the split file, the complete value and the
+# setting that names the file, if it was not an option.
 function bashunit::main::report_unreadable_bootstrap() {
   local boot_file=$1
   local raw=$2
 
-  # Distinguish missing paths, directories and unreadable files so the error
-  # identifies the required correction.
+  # Each reason has its own message.
   local diagnostic
   diagnostic=$(
     if [ ! -e "$boot_file" ]; then
@@ -100,8 +134,7 @@ function bashunit::main::report_unreadable_bootstrap() {
       printf "%sError: the bootstrap path is a directory, not a file: '%s'.%s\n" \
         "$_BASHUNIT_COLOR_FAILED" "$boot_file" "$_BASHUNIT_COLOR_DEFAULT"
     elif [ ! -f "$boot_file" ]; then
-      # Readable, but not a regular file -- /dev/null and friends. The caller
-      # rejects on -f, so say that rather than blame permissions.
+      # Such as a pipe or a terminal.
       printf "%sError: the bootstrap path is not a regular file: '%s'.%s\n" \
         "$_BASHUNIT_COLOR_FAILED" "$boot_file" "$_BASHUNIT_COLOR_DEFAULT"
     else
@@ -115,27 +148,50 @@ function bashunit::main::report_unreadable_bootstrap() {
       printf "%sso a path containing one cannot be used. Set BASHUNIT_BOOTSTRAP='%s' instead.%s\n" \
         "$_BASHUNIT_COLOR_FAINT" "$raw" "$_BASHUNIT_COLOR_DEFAULT"
     fi
+    if [ -n "${3:-}" ]; then
+      printf "%sThe path comes from %s.%s\n" "$_BASHUNIT_COLOR_FAINT" "$3" "$_BASHUNIT_COLOR_DEFAULT"
+    fi
   )
   bashunit::main::abort_argument_error '%s\n' "$diagnostic"
 }
 
+# Only the default bootstrap file may be missing, and one from the name BOOTSTRAP, which other
+# tools use as well.
+function bashunit::main::require_bootstrap_setting_or_exit() {
+  local file=${BASHUNIT_BOOTSTRAP:-}
+  case "$_BASHUNIT_UNPREFIXED_IN_USE" in
+  *" BOOTSTRAP "*) [ "$file" != "${BOOTSTRAP:-}" ] || return 0 ;;
+  esac
+  # /dev/null is the way to run without the default file.
+  if [ -z "$file" ] || [ "$file" = /dev/null ]; then
+    return 0
+  fi
+  if [ -f "$file" ] && [ -r "$file" ]; then
+    # A nested run in another folder inherits a relative path from .env or .bashunitrc.
+    export _BASHUNIT_BOOTSTRAP_OF_OUTER_RUN=$file
+    return 0
+  fi
+  if [ ! -e "$file" ] && { [ "$file" = "$_BASHUNIT_DEFAULT_BOOTSTRAP" ] ||
+    [ "$file" = "${_BASHUNIT_BOOTSTRAP_OF_OUTER_RUN:-}" ]; }; then
+    return 0
+  fi
+  bashunit::main::report_unreadable_bootstrap "$file" "$file" BASHUNIT_BOOTSTRAP
+}
 
-# Shared by test and bench to reject missing positional paths. Existing paths
-# with no matching tests remain valid empty selections.
-# Run after argv expansion because validate_config_or_exit runs before these
-# positional arguments exist. Argument is the path as typed.
+
+# Refuses a path that does not exist. One without tests is a valid empty run. Not in
+# validate_config_or_exit, which runs before the paths are known.
+# Argument is the path as typed.
 function bashunit::main::require_existing_path_or_exit() {
   local path=$1
 
-  # A `*` is exempt: nullglob is off, so a pattern the shell could not expand
-  # arrives literally, and matching nothing is an empty selection.
-  # find_files_recursive decides glob-ness on `*` alone; use the same test here
-  # or the two disagree about what a path even is.
+  # With a `*`, it is a pattern without a match, which gives an empty run. The same test as in
+  # find_files_recursive.
   case "$path" in
   *"*"*) return 0 ;;
   esac
 
-  # -e, not -f: a directory is a valid argument, and a broken symlink is not.
+  # -e, because a folder is fine too.
   [ -e "$path" ] && return 0
 
   local closest end="." subcommands=""
@@ -153,21 +209,11 @@ function bashunit::main::require_existing_path_or_exit() {
 }
 
 
-##
-# Whether a `test` option consumes the argument after it as its value.
-#
-# `watch` is the caller: it has to tell an option's value apart from the path it
-# polls, and knowing only `-f/--filter` meant every other value landed in the
-# positional branch -- `watch --tag slow tests/` polled a directory named
-# `slow`, and silently polled the wrong one whenever the value named a real
-# directory.
-#
-# Kept in step with cmd_test's parser by tests/unit/main/option_values_test.sh,
-# which derives the list from that parser rather than repeating it.
+# Whether an option of `test` takes the next argument as its value. `watch` has to tell it from
+# a path. tests/unit/main/option_values_test.sh compares the list with the parser.
 #
 # Arguments: $1 - the option as typed
 # Returns: 0 when it takes a value, 1 otherwise
-##
 function bashunit::main::option_takes_value() {
   case "$1" in
   -a | --assert | -e | --env | --boot | -f | --filter | --id | --exclude-filter | \
@@ -231,8 +277,8 @@ function bashunit::main::split_option_values() {
   done
 }
 
-# Reject report paths naming shell scripts, since an omitted destination can
-# consume the next test path and overwrite it. Arguments are path and setting.
+# Refuses a shell script as the path of a report. Without a value, the option takes the next
+# argument, and the report would overwrite a test. Arguments are path and setting.
 function bashunit::main::refuse_shell_script_or_exit() {
   # Drop an inline filter (`a_test.sh::test_name`, `a_test.sh:12`) first.
   local script=${1%%::*}
@@ -261,7 +307,7 @@ function bashunit::main::require_writable_path_or_exit() {
   [ "$parent" = "$1" ] && parent="."
   [ -z "$parent" ] && parent="/"
 
-  # A directory passes -e and -w but cannot be a report file.
+  # A folder is there and writable as well.
   if [ -d "$path" ]; then
     bashunit::main::report_path_is_a_directory "$path" "$2"
   fi
@@ -305,58 +351,83 @@ function bashunit::main::require_creatable_path_or_exit() {
     "${_BASHUNIT_COLOR_FAILED}" "$2" "$path" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
-# Validate after flag parsing to cover both CLI values and environment-only
-# settings. Reject invalid numbers before comparisons or worker polling.
-function bashunit::main::validate_config_or_exit() {
-  if [ "${BASHUNIT_PARALLEL_JOBS:-0}" != "0" ]; then
-    bashunit::main::require_non_negative_int_or_exit \
-      "${BASHUNIT_PARALLEL_JOBS}" "BASHUNIT_PARALLEL_JOBS (--jobs)"
-  fi
-  bashunit::main::require_non_negative_int_or_exit \
-    "${BASHUNIT_RETRY:-0}" "BASHUNIT_RETRY (--retry)"
-  bashunit::main::require_non_negative_int_or_exit \
-    "${BASHUNIT_TEST_TIMEOUT:-0}" "BASHUNIT_TEST_TIMEOUT (--test-timeout)"
-  bashunit::main::require_non_negative_int_or_exit \
-    "${BASHUNIT_REPEAT:-1}" "BASHUNIT_REPEAT (--repeat)"
-  # 0 passes the non-negative check but means "run nothing", which would be a
-  # silent no-op rather than the usage error it is.
-  if [ "${BASHUNIT_REPEAT:-1}" -lt 1 ]; then
-    bashunit::main::abort_argument_error "%sError: BASHUNIT_REPEAT (--repeat) must be at least 1, got '%s'.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_REPEAT}" "${_BASHUNIT_COLOR_DEFAULT}"
-  fi
-  # Empty is the documented "no minimum" default, so only a set value is checked.
-  if [ -n "${BASHUNIT_COVERAGE_MIN:-}" ]; then
-    bashunit::main::require_non_negative_int_or_exit \
-      "${BASHUNIT_COVERAGE_MIN}" "BASHUNIT_COVERAGE_MIN (--coverage-min)"
-  fi
-  # Validate this env-only number before class_to_slot compares it with -ge.
-  bashunit::main::require_non_negative_int_or_exit \
-    "${BASHUNIT_COVERAGE_THRESHOLD_LOW:-$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_LOW}" \
-    "BASHUNIT_COVERAGE_THRESHOLD_LOW"
-  bashunit::main::require_non_negative_int_or_exit \
-    "${BASHUNIT_COVERAGE_THRESHOLD_HIGH:-$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_HIGH}" \
-    "BASHUNIT_COVERAGE_THRESHOLD_HIGH"
+# Any other value would count as false.
+function bashunit::main::validate_boolean_settings_or_exit() {
+  local IFS=$' \t\n' name setting
+  for name in $_BASHUNIT_BOOLEAN_SETTINGS; do
+    setting=BASHUNIT_$name
+    case "${!setting:-}" in
+    '' | true | false) ;;
+    *)
+      bashunit::main::abort_argument_error "%sError: %s must be true or false, got '%s'.%s\n" \
+        "${_BASHUNIT_COLOR_FAILED}" "$setting" "${!setting}" "${_BASHUNIT_COLOR_DEFAULT}"
+      ;;
+    esac
+  done
+  case "${BASHUNIT_SHOW_EXECUTION_TIME:-}" in
+  '' | true | false | auto) ;;
+  *)
+    bashunit::main::abort_argument_error \
+      "%sError: BASHUNIT_SHOW_EXECUTION_TIME must be true, false or auto, got '%s'.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$BASHUNIT_SHOW_EXECUTION_TIME" "${_BASHUNIT_COLOR_DEFAULT}"
+    ;;
+  esac
+}
 
-  if [ -n "${BASHUNIT_SEED:-}" ]; then
-    bashunit::main::require_non_negative_int_or_exit "${BASHUNIT_SEED}" "BASHUNIT_SEED (--seed)"
+# "auto" is the number of cores. A sequential run does not need it, so it starts no program.
+function bashunit::main::normalize_jobs_setting_or_exit() {
+  if [ "${BASHUNIT_PARALLEL_JOBS:-}" = auto ]; then
+    bashunit::env::is_parallel_run_enabled || return 0
+    BASHUNIT_PARALLEL_JOBS=$(bashunit::check_os::nproc)
   fi
+  bashunit::main::require_non_negative_int_or_exit "${BASHUNIT_PARALLEL_JOBS:-0}" \
+    "BASHUNIT_PARALLEL_JOBS (--jobs)" "" auto
+  BASHUNIT_PARALLEL_JOBS=$_BASHUNIT_MATH_COUNT_OUT
+}
 
-  # Direct shard settings bypass --shard parsing. Validate numeric bounds here
-  # before arithmetic can divide by zero or silently produce an empty shard.
-  if bashunit::env::is_shard_enabled; then
-    bashunit::main::require_non_negative_int_or_exit \
-      "${BASHUNIT_SHARD_INDEX}" "BASHUNIT_SHARD_INDEX"
-    bashunit::main::require_non_negative_int_or_exit \
-      "${BASHUNIT_SHARD_TOTAL}" "BASHUNIT_SHARD_TOTAL"
-    if [ "$BASHUNIT_SHARD_TOTAL" -lt 1 ] || [ "$BASHUNIT_SHARD_INDEX" -lt 1 ] ||
-      [ "$BASHUNIT_SHARD_INDEX" -gt "$BASHUNIT_SHARD_TOTAL" ]; then
+function bashunit::main::validate_number_settings_or_exit() {
+  bashunit::main::normalize_jobs_setting_or_exit
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_RETRY --retry
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_TEST_TIMEOUT --test-timeout
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_REPEAT --repeat 1
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_COVERAGE_MIN --coverage-min
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_COVERAGE_THRESHOLD_LOW
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_COVERAGE_THRESHOLD_HIGH
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_PROFILE_COUNT "" 1
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_SEED --seed 0 "$_BASHUNIT_MAIN_MAX_SEED"
+
+  # These can also come without --shard.
+  if ! bashunit::env::is_shard_enabled; then
+    if [ -n "${BASHUNIT_SHARD_INDEX:-}${BASHUNIT_SHARD_TOTAL:-}" ]; then
       bashunit::main::abort_argument_error \
-        "%sError: BASHUNIT_SHARD_INDEX/BASHUNIT_SHARD_TOTAL must satisfy 1 <= index <= total.%s\n" \
-        "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}"
+        "%sError: BASHUNIT_SHARD_INDEX and BASHUNIT_SHARD_TOTAL need each other, got '%s' and '%s'.%s\n" \
+        "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_SHARD_INDEX:-}" "${BASHUNIT_SHARD_TOTAL:-}" \
+        "${_BASHUNIT_COLOR_DEFAULT}"
     fi
+    return 0
   fi
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_SHARD_INDEX
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_SHARD_TOTAL
+  if [ "$BASHUNIT_SHARD_INDEX" -lt 1 ] || [ "$BASHUNIT_SHARD_INDEX" -gt "$BASHUNIT_SHARD_TOTAL" ]; then
+    bashunit::main::abort_argument_error \
+      "%sError: BASHUNIT_SHARD_INDEX/BASHUNIT_SHARD_TOTAL must satisfy 1 <= index <= total, got '%s/%s'.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$BASHUNIT_SHARD_INDEX" "$BASHUNIT_SHARD_TOTAL" "${_BASHUNIT_COLOR_DEFAULT}"
+  fi
+}
 
-  # Reject invalid git context or refs before an error becomes an empty selection.
+# Without a common commit, git cannot say what changed since the ref, and nothing would count
+# as changed.
+# Arguments: $1 - the option, $2 - the ref
+function bashunit::main::require_common_commit_or_exit() {
+  if ! bashunit::helper::git_has_common_commit "$2"; then
+    bashunit::main::abort_argument_error "%sError: %s needs a common commit of '%s' and HEAD, and there is none. \
+On a shallow clone, fetch more of the history (git fetch --unshallow).%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$1" "$2" "${_BASHUNIT_COLOR_DEFAULT}"
+  fi
+}
+
+function bashunit::main::validate_git_refs_or_exit() {
+  # Without this check, nothing would count as changed.
   if bashunit::env::is_changed_enabled; then
     if ! bashunit::helper::git_is_repo; then
       bashunit::main::abort_argument_error "%sError: --changed needs a git work tree; '%s' is not inside one.%s\n" \
@@ -368,82 +439,11 @@ function bashunit::main::validate_config_or_exit() {
       bashunit::main::abort_argument_error "%sError: --changed cannot resolve the git ref '%s'.%s\n" \
         "${_BASHUNIT_COLOR_FAILED}" "$_changed_ref" "${_BASHUNIT_COLOR_DEFAULT}"
     fi
+    bashunit::main::require_common_commit_or_exit --changed "$_changed_ref"
   fi
 
-  local _report_var _report_path
-  for _report_var in BASHUNIT_LOG_JUNIT BASHUNIT_LOG_GHA BASHUNIT_REPORT_HTML \
-    BASHUNIT_REPORT_TAP BASHUNIT_REPORT_JSON BASHUNIT_REPORT_MD; do
-    _report_path=${!_report_var:-}
-    if [ -n "$_report_path" ]; then
-      bashunit::main::require_writable_path_or_exit "$_report_path" "$_report_var"
-    fi
-  done
-
-  # Writers create missing directories, but fail before tests if the first
-  # existing ancestor cannot be written.
-  if [ -n "${BASHUNIT_COVERAGE_REPORT_COBERTURA:-}" ]; then
-    bashunit::main::require_creatable_path_or_exit \
-      "$BASHUNIT_COVERAGE_REPORT_COBERTURA" "BASHUNIT_COVERAGE_REPORT_COBERTURA"
-  fi
-
-  if bashunit::env::is_coverage_enabled || [ "${_bashunit_coverage_opt_set:-false}" = true ]; then
-    if [ -n "${BASHUNIT_COVERAGE_REPORT:-}" ]; then
-      bashunit::main::require_creatable_path_or_exit \
-        "$BASHUNIT_COVERAGE_REPORT" "BASHUNIT_COVERAGE_REPORT (--coverage-report)"
-    fi
-    if [ -n "${BASHUNIT_COVERAGE_REPORT_HTML:-}" ]; then
-      bashunit::main::require_creatable_path_or_exit \
-        "$BASHUNIT_COVERAGE_REPORT_HTML" "BASHUNIT_COVERAGE_REPORT_HTML (--coverage-report-html)" directory
-    fi
-  fi
-
-  # Reject unknown renderer names so typos cannot select a default silently.
-  case "${BASHUNIT_OUTPUT_FORMAT:-}" in
-  '' | text | tap | json | junit) ;;
-  *)
-    bashunit::main::abort_argument_error \
-      "%sError: unsupported output format '%s' for --output. Supported: text, tap, json, junit.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_OUTPUT_FORMAT}" "${_BASHUNIT_COLOR_DEFAULT}"
-    ;;
-  esac
-
-  # A typo'd allowlist silently narrows the sandbox instead of widening it, so
-  # the shape is checked here rather than discovered as a blocked command.
-  case "${BASHUNIT_SANDBOX_ALLOW:-}" in
-  '') ;;
-  *[!A-Za-z0-9_.+,-]*)
-    bashunit::main::abort_argument_error \
-      "%sError: invalid --sandbox-allow value '%s'. Expected a comma-separated list of commands.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_SANDBOX_ALLOW}" "${_BASHUNIT_COLOR_DEFAULT}"
-    ;;
-  esac
-
-  # Same shape as --output above: an unrecognised mode would otherwise fall back
-  # to auto and look like it was honoured.
-  case "${BASHUNIT_GHA_ANNOTATIONS:-auto}" in
-  auto | always | never) ;;
-  *)
-    bashunit::main::abort_argument_error \
-      "%sError: unsupported mode '%s' for --gha-annotations. Supported: auto, always, never.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_GHA_ANNOTATIONS}" "${_BASHUNIT_COLOR_DEFAULT}"
-    ;;
-  esac
-
-  # Same shape as --output above: an unrecognised mode would otherwise leave the
-  # suite in definition order and look like it was honoured.
-  case "${BASHUNIT_ORDER_BY:-defined}" in
-  defined | defects | random) ;;
-  *)
-    bashunit::main::abort_argument_error \
-      "%sError: unsupported order '%s' for --order-by. Supported: defined, defects, random.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_ORDER_BY}" "${_BASHUNIT_COLOR_DEFAULT}"
-    ;;
-  esac
-
-  # --coverage-diff needs a repository and a resolvable ref. Left unchecked, a
-  # shallow CI clone (where the base ref is simply absent) would report every
-  # file as "no changed lines" and pass a diff threshold while measuring
-  # nothing — a silent false pass, not a missing feature.
+  # A shallow clone in CI does not have the ref. Then no line would count as changed, and the
+  # coverage be 100%.
   if [ -n "${BASHUNIT_COVERAGE_DIFF:-}" ]; then
     if ! bashunit::dependencies::has_git; then
       bashunit::main::abort_argument_error "%sError: --coverage-diff needs git, which was not found.%s\n" \
@@ -460,10 +460,81 @@ On a shallow clone, fetch it first (git fetch --depth=... origin %s).%s\n" \
         "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_COVERAGE_DIFF}" \
         "${BASHUNIT_COVERAGE_DIFF}" "${_BASHUNIT_COLOR_DEFAULT}"
     fi
+    bashunit::main::require_common_commit_or_exit --coverage-diff "$BASHUNIT_COVERAGE_DIFF"
+  fi
+}
+
+# Behind the options, so that settings from the environment are checked too.
+function bashunit::main::validate_config_or_exit() {
+  bashunit::main::validate_boolean_settings_or_exit
+  bashunit::main::validate_number_settings_or_exit
+  bashunit::main::require_bootstrap_setting_or_exit
+  bashunit::main::validate_git_refs_or_exit
+
+  local _report_var _report_path
+  for _report_var in BASHUNIT_LOG_JUNIT BASHUNIT_LOG_GHA BASHUNIT_REPORT_HTML \
+    BASHUNIT_REPORT_TAP BASHUNIT_REPORT_JSON BASHUNIT_REPORT_MD; do
+    _report_path=${!_report_var:-}
+    if [ -n "$_report_path" ]; then
+      bashunit::main::require_writable_path_or_exit "$_report_path" "$_report_var"
+    fi
+  done
+
+  # The writer creates the folder, so only the first one that exists has to be writable.
+  if [ -n "${BASHUNIT_COVERAGE_REPORT_COBERTURA:-}" ]; then
+    bashunit::main::require_creatable_path_or_exit \
+      "$BASHUNIT_COVERAGE_REPORT_COBERTURA" "BASHUNIT_COVERAGE_REPORT_COBERTURA"
   fi
 
-  # Same shape as --output above: an unrecognised name would otherwise fall
-  # through to the default renderer and look like it worked.
+  if bashunit::env::is_coverage_enabled || [ "${_bashunit_coverage_opt_set:-false}" = true ]; then
+    if [ -n "${BASHUNIT_COVERAGE_REPORT:-}" ]; then
+      bashunit::main::require_creatable_path_or_exit \
+        "$BASHUNIT_COVERAGE_REPORT" "BASHUNIT_COVERAGE_REPORT (--coverage-report)"
+    fi
+    if [ -n "${BASHUNIT_COVERAGE_REPORT_HTML:-}" ]; then
+      bashunit::main::require_creatable_path_or_exit \
+        "$BASHUNIT_COVERAGE_REPORT_HTML" "BASHUNIT_COVERAGE_REPORT_HTML (--coverage-report-html)" directory
+    fi
+  fi
+
+  # Below, each name has to be a known one. With a typo, the default would be used in silence.
+  case "${BASHUNIT_OUTPUT_FORMAT:-}" in
+  '' | text | tap | json | junit) ;;
+  *)
+    bashunit::main::abort_argument_error \
+      "%sError: unsupported output format '%s' for --output. Supported: text, tap, json, junit.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_OUTPUT_FORMAT}" "${_BASHUNIT_COLOR_DEFAULT}"
+    ;;
+  esac
+
+  # With a typo, the tests could not find a command and nobody would know why.
+  case "${BASHUNIT_SANDBOX_ALLOW:-}" in
+  '') ;;
+  *[!A-Za-z0-9_.+,-]*)
+    bashunit::main::abort_argument_error \
+      "%sError: invalid --sandbox-allow value '%s'. Expected a comma-separated list of commands.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_SANDBOX_ALLOW}" "${_BASHUNIT_COLOR_DEFAULT}"
+    ;;
+  esac
+
+  case "${BASHUNIT_GHA_ANNOTATIONS:-auto}" in
+  auto | always | never) ;;
+  *)
+    bashunit::main::abort_argument_error \
+      "%sError: unsupported mode '%s' for --gha-annotations. Supported: auto, always, never.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_GHA_ANNOTATIONS}" "${_BASHUNIT_COLOR_DEFAULT}"
+    ;;
+  esac
+
+  case "${BASHUNIT_ORDER_BY:-defined}" in
+  defined | defects | random) ;;
+  *)
+    bashunit::main::abort_argument_error \
+      "%sError: unsupported order '%s' for --order-by. Supported: defined, defects, random.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_ORDER_BY}" "${_BASHUNIT_COLOR_DEFAULT}"
+    ;;
+  esac
+
   case "${BASHUNIT_LIST_FORMAT:-}" in
   text | json) ;;
   *)
@@ -472,6 +543,21 @@ On a shallow clone, fetch it first (git fetch --depth=... origin %s).%s\n" \
       "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_LIST_FORMAT}" "${_BASHUNIT_COLOR_DEFAULT}"
     ;;
   esac
+}
+
+# The settings of bench. After parsing, so that the environment variables are covered, too.
+function bashunit::main::validate_bench_config_or_exit() {
+  bashunit::main::validate_boolean_settings_or_exit
+  bashunit::main::require_bootstrap_setting_or_exit
+  bashunit::main::require_baseline_tolerance_or_exit "${BASHUNIT_BENCH_BASELINE_TOLERANCE:-10}"
+
+  # The writable variant, not the creatable one: these writers do not create their directory.
+  local setting
+  for setting in BASHUNIT_BENCH_BASELINE_UPDATE BASHUNIT_BENCH_REPORT_JSON BASHUNIT_BENCH_REPORT_JUNIT; do
+    if [ -n "${!setting:-}" ]; then
+      bashunit::main::require_writable_path_or_exit "${!setting}" "$setting"
+    fi
+  done
 }
 
 # Validate comma-separated tag expressions with && terms and optional !.
@@ -484,9 +570,7 @@ function bashunit::main::require_valid_tag_expression_or_exit() {
   for expression in $value; do
     local rest="$expression"
     local term more=true
-    # Mirrors bashunit::helper::tag_expression_matches: one term per iteration,
-    # stopping after the last, so `a&&` produces an empty final term instead of
-    # ending the loop early and looking valid.
+    # As in bashunit::helper::tag_expression_matches: `a&&` ends with an empty term.
     while [ "$more" = true ]; do
       case "$rest" in
       *"&&"*)
@@ -533,14 +617,13 @@ function bashunit::main::set_shard_or_exit() {
     total=""
     ;;
   esac
-  case "$index" in '' | *[!0-9]*) index="" ;; esac
-  case "$total" in '' | *[!0-9]*) total="" ;; esac
+  if bashunit::math::count_to_slot "$index"; then index=$_BASHUNIT_MATH_COUNT_OUT; else index=0; fi
+  if bashunit::math::count_to_slot "$total"; then total=$_BASHUNIT_MATH_COUNT_OUT; else total=0; fi
 
-  if [ -z "$index" ] || [ -z "$total" ] ||
-    [ "$total" -lt 1 ] || [ "$index" -lt 1 ] || [ "$index" -gt "$total" ]; then
+  if [ "$index" -lt 1 ] || [ "$index" -gt "$total" ]; then
     bashunit::main::abort_argument_error \
-      "%sError: --shard must be <index>/<total> with 1 <= index <= total (e.g. 1/4).%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}"
+      "%sError: --shard must be <index>/<total> with 1 <= index <= total (e.g. 1/4), got '%s'.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$spec" "${_BASHUNIT_COLOR_DEFAULT}"
   fi
 
   BASHUNIT_SHARD_INDEX="$index"
@@ -548,7 +631,3 @@ function bashunit::main::set_shard_or_exit() {
   BASHUNIT_SHARD_TOTAL="$total"
   export -n BASHUNIT_SHARD_TOTAL
 }
-
-#############################
-# Subcommand: test
-#############################

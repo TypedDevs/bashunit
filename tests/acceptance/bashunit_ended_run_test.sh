@@ -357,6 +357,24 @@ function test_an_interrupted_run_stops_a_server_when_the_teardown_exits() {
   assert_empty "$(_servers_left)"
 }
 
+# The run must not forget the signal together with its scratch folder.
+function test_an_interrupted_run_stops_a_server_when_a_test_deleted_the_scratch_folder() {
+  if bashunit::check_os::is_windows; then
+    bashunit::skip "Unix process signals" && return
+  fi
+  {
+    printf 'function %s() { sleep 30 & echo "$!" >"%s/pids"; }\n' set_up_before_script "$DIR"
+    printf 'function %s() { exit 1; }\n' tear_down_after_script
+    printf 'function %s() { rm -rf "${_BASHUNIT_RUN_OUTPUT_DIR:?}"; : >"%s/started"; sleep 30; }\n' \
+      test_deletes_the_scratch_folder "$DIR"
+  } >"$DIR/a_test.sh"
+
+  _interrupt --no-parallel --skip-env-file --no-color "$DIR/a_test.sh"
+
+  assert_same 1 "$STATUS"
+  assert_empty "$(_servers_left)"
+}
+
 # @data_provider provide_modes
 function test_an_interrupted_run_stops_what_ignores_its_signal_when_the_teardown_exits() {
   if bashunit::check_os::is_windows; then

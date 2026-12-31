@@ -70,7 +70,7 @@ function test_assert_match_snapshot_strips_carriage_returns_from_actual() {
   snapshot_path="$(bashunit::temp_dir)/assert_snapshot_test_sh.test_strips_cr_actual.snapshot"
   printf 'Line1\nLine2\n' >"$snapshot_path"
 
-  # ANSI-C quoting (Bash 3.0 safe; printf -v is 3.1+) keeps the raw \r bytes
+  # With $'...' for the \r, because `printf -v` needs Bash 3.1.
   local actual=$'Line1\r\nLine2\r\n'
   assert_empty "$(assert_match_snapshot "$actual" "$snapshot_path")"
 }
@@ -134,14 +134,11 @@ function test_assert_snapshot_with_custom_placeholder() {
   assert_empty "$(assert_match_snapshot "Value 42" "$snapshot_path")"
 }
 
-# --- internals ---------------------------------------------------------------
-
 function test_snapshot_compare_bypasses_placeholder_matcher_for_literal_match() {
   local snapshot_path
   snapshot_path="$(bashunit::temp_dir)/literal-match.snapshot"
   printf 'plain snapshot\n' >"$snapshot_path"
 
-  # Invoked indirectly by snapshot::compare.
   # shellcheck disable=SC2329
   function bashunit::snapshot::match_with_placeholder() { return 1; }
 
@@ -153,7 +150,6 @@ function test_snapshot_compare_bypasses_placeholder_matcher_for_literal_mismatch
   snapshot_path="$(bashunit::temp_dir)/literal-mismatch.snapshot"
   printf 'expected\n' >"$snapshot_path"
 
-  # Must not be invoked by snapshot::compare.
   # shellcheck disable=SC2329
   function bashunit::snapshot::match_with_placeholder() { return 0; }
 
@@ -170,7 +166,6 @@ function test_snapshot_compare_uses_placeholder_matcher_when_marker_is_present()
   snapshot_path="$(bashunit::temp_dir)/placeholder-match.snapshot"
   printf 'expected ::ignore::\n' >"$snapshot_path"
 
-  # Invoked indirectly by snapshot::compare.
   # shellcheck disable=SC2329
   function bashunit::snapshot::match_with_placeholder() { return 0; }
 
@@ -210,12 +205,6 @@ function test_snapshot_placeholder_matches_variable_middle() {
 }
 
 function test_snapshot_placeholder_spans_multiple_lines() {
-  # Only the perl matcher can span lines; the grep fallback (e.g. Alpine
-  # without perl) matches line-by-line and documents that limitation.
-  if ! command -v perl >/dev/null 2>&1; then
-    bashunit::skip "multi-line placeholders need perl" && return
-  fi
-
   local snapshot=$'start\n::ignore::\nend'
   local actual=$'start\nanything\nat all\nend'
 
@@ -261,10 +250,8 @@ function test_snapshot_resolve_file_uses_explicit_hint_verbatim() {
   assert_same "/tmp/custom.snapshot" "$_BASHUNIT_SNAPSHOT_FILE_OUT"
 }
 
-# resolve_file used to prefix "./" unconditionally, so an absolute test path
-# became "./" + "/abs/dir" -- a path relative to the *current* directory. The
-# real snapshot was never read and a stray one was recorded under the caller's
-# cwd, so every snapshot assertion in that run passed while comparing nothing.
+# With "./" in front, it would be a path below the current folder. The assertion would find no
+# snapshot, record one there and pass.
 function test_resolve_file_keeps_an_absolute_directory_absolute() {
   bashunit::snapshot::resolve_file "" "test_example" "" "/abs/dir/my_test.sh"
 
@@ -279,9 +266,7 @@ function test_resolve_file_keeps_a_relative_directory_relative() {
     "$_BASHUNIT_SNAPSHOT_FILE_OUT"
 }
 
-# A path with no slash yields dir_part "." and therefore a doubled "./". That is
-# the shape this function has always produced and the comment above it says so
-# deliberately; it resolves identically, so it is pinned rather than tidied.
+# The folder is ".", which makes "././". It is the same path.
 function test_resolve_file_handles_a_slashless_path() {
   bashunit::snapshot::resolve_file "" "test_example" "" "my_test.sh"
 
@@ -296,9 +281,6 @@ function test_resolve_file_includes_the_snapshot_name_when_given() {
     "$_BASHUNIT_SNAPSHOT_FILE_OUT"
 }
 
-# The placeholder marks a region of the snapshot the author chose not to pin.
-# These cover the whole surface, and deliberately include the negative cases:
-# a placeholder must not turn the assertion into one that always passes.
 function snapshot_with() { # $1 snapshot content -> prints the path
   local path="$(bashunit::temp_dir)/placeholder.snapshot"
   printf '%s' "$1" >"$path"
@@ -334,10 +316,7 @@ function test_placeholder_spans_multiple_lines() {
   assert_empty "$(assert_match_snapshot "$actual" "$snapshot")"
 }
 
-# The important half. Without these a placeholder could silently become
-# "match anything" and the assertion would report success while comparing
-# nothing -- which is exactly what the pre-awk fallback did for the multi-line
-# case.
+# A placeholder must not match everything.
 function test_placeholder_still_requires_the_surrounding_text() {
   assert_not_empty "$(assert_match_snapshot "XXX" "$(snapshot_with 'a::ignore::b')")"
 }
@@ -384,4 +363,28 @@ function test_snapshot_update_writes_option_values() {
   BASHUNIT_SNAPSHOT_UPDATE=true bashunit::snapshot::update "$path" "$1"
   assert_same "$1" "$(<"$path")"
   assert_empty "$(assert_match_snapshot "$1" "$path")"
+}
+
+# With perl and without, which leaves the work to awk.
+# @data_provider provide_placeholder_matches
+function test_a_placeholder_gives_the_same_result_without_perl() {
+  local status=0
+  bashunit::snapshot::match_with_placeholder "$1" "$2" || status=$?
+  assert_same "$3" "$status"
+
+  bashunit::mock bashunit::dependencies::has_perl false
+  status=0
+  bashunit::snapshot::match_with_placeholder "$1" "$2" || status=$?
+  assert_same "$3" "$status"
+}
+
+function provide_placeholder_matches() {
+  bashunit::data_set "" "a::ignore::b" 1
+  bashunit::data_set "" "::ignore::" 0
+  bashunit::data_set "ab" "a::ignore::b" 0
+  bashunit::data_set $'a\n\nb' "a::ignore::b" 0
+  bashunit::data_set $'\nb' "a::ignore::b" 1
+  bashunit::data_set $'a\n' "a::ignore::b" 1
+  bashunit::data_set $'a\001x\001b' "a::ignore::b" 0
+  bashunit::data_set $'ab\001c' "a::ignore::b" 1
 }

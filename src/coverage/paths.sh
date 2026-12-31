@@ -2,23 +2,16 @@
 
 # Which files coverage tracks, and the hot-path caches behind that decision.
 
-# Use Bash's variable table for indexed hot-path lookups, as spy state does.
-# Leading-* scans over a growing string cache are quadratic on Bash 3.2.
-# Path keys collapse non-alphanumeric characters to _. Store and compare the
-# original path beside each value so collisions produce misses.
+# The decision for each path is a variable with the path in its name, because searching in one
+# long text is slow on Bash 3.2. Two paths can have the same name, so the value has the path
+# as well.
 _BASHUNIT_COVERAGE_LOOKUP_OUT=""
 
 _BASHUNIT_COVERAGE_LOOKUP_KEY_OUT=""
 
-##
-# The variable-name-safe key for a path, into
-# _BASHUNIT_COVERAGE_LOOKUP_KEY_OUT.
-#
-# A return slot, not a `$(...)`: lookup_get runs once per traced line on the
-# capture path, and a command substitution there would be a fork per line --
-# exactly what the fork budget forbids.
+# The name of the variable for a path, into _BASHUNIT_COVERAGE_LOOKUP_KEY_OUT. A slot, because
+# this runs for each line.
 # Arguments: $1 - namespace prefix, $2 - path
-##
 function bashunit::coverage::lookup_key_to_slot() {
   _BASHUNIT_COVERAGE_LOOKUP_KEY_OUT="$1${2//[^a-zA-Z0-9]/_}"
 }
@@ -65,20 +58,16 @@ function bashunit::coverage::reset_lookup_namespace() {
   done
 }
 
-# Normalize file path to absolute
 function bashunit::coverage::normalize_path() {
   local file="$1"
 
   [ -f "$file" ] || {
-    # `builtin printf` throughout: a test spying or mocking printf must not be
-    # able to shadow a path the coverage engine depends on.
+    # `builtin printf`, because a test can have a double of printf.
     builtin printf '%s' "$file"
     return 0
   }
 
-  # Resolve symlinks with one cd/pwd capture on each DEBUG-trap cache miss.
-  # String-only normalization would leave /tmp paths unmatched against macOS
-  # tracking roots resolved under /private/tmp.
+  # With the links resolved: on macOS, /tmp is /private/tmp.
   local dir="${file%/*}" base="${file##*/}"
   if [ "$dir" = "$file" ]; then
     dir="."
@@ -89,7 +78,6 @@ function bashunit::coverage::normalize_path() {
   builtin printf '%s/%s' "$(cd "$dir" 2>/dev/null && pwd)" "$base"
 }
 
-# Get deduplicated list of tracked files
 function bashunit::coverage::get_tracked_files() {
   if [ ! -f "$_BASHUNIT_COVERAGE_TRACKED_FILES" ]; then
     return
@@ -97,25 +85,17 @@ function bashunit::coverage::get_tracked_files() {
   sort -u "$_BASHUNIT_COVERAGE_TRACKED_FILES"
 }
 
-# Build the DEBUG trap's pre-filter once, avoiding recorder calls for paths
-# coverage cannot admit. It must remain a superset of should_track, which owns
-# exclusions and the final decision.
-# Each root includes resolved, given and directory-suffix forms because
-# BASH_SOURCE preserves the spelling used by source and hooks can change cwd.
-# An empty _BASHUNIT_COVERAGE_TRAP_GLOB disables filtering for unset paths.
+# The pattern in the DEBUG trap for paths that coverage can track, so that others need no
+# function call. It may let too much through, because should_track decides. BASH_SOURCE has the
+# path as `source` got it, so each folder is there in three forms. Empty means no pattern.
 _BASHUNIT_COVERAGE_TRAP_GLOB=""
 
-##
-# Wraps $1 in single quotes for embedding in generated shell syntax, escaping
-# any single quote it already contains as '\'' -- otherwise a directory named
-# `it's` would close the quote and break the trap the same way a space did.
+# Wraps $1 in single quotes for the code of the trap.
 # Arguments: $1 - the literal string
-##
 function bashunit::coverage::_single_quote() {
   local value=$1
-  # Built from variables rather than written inline: the replacement in
-  # ${var//pat/repl} processes backslashes, so the literal spelling of `'\''`
-  # comes back mangled. q is a quote, esc is quote-backslash-quote-quote.
+  # From variables, because Bash changes the backslashes in the text of a replacement. q is a
+  # quote, esc is quote-backslash-quote-quote.
   local q="'"
   local esc="$q\\$q$q"
   printf "%s%s%s" "$q" "${value//$q/$esc}" "$q"
@@ -139,16 +119,14 @@ function bashunit::coverage::build_trap_glob() {
     *) resolved="$cwd/$path" ;;
     esac
 
-    # An absolute coverage path still has to admit the relative spellings: the
-    # trap sees ${BASH_SOURCE[0]} as the source wrote it, and a file sourced as
-    # "src/util/str.sh" never matches "/repo/src/util*".
+    # A file can be sourced by a relative path, such as "src/util/str.sh".
     relative="$path"
     case "$relative" in
     "$cwd"/*) relative="${relative#"$cwd"/}" ;;
     esac
 
-    # Quote literal path segments so spaces, [ and ? cannot alter trap syntax or
-    # become patterns. Keep the generated * and | as case syntax.
+    # Quoted, or a space ends the pattern and a "[" or "?" has a meaning. Only `*` and `|` stay
+    # syntax.
     local q_resolved q_relative
     q_resolved=$(bashunit::coverage::_single_quote "$resolved")
     q_relative=$(bashunit::coverage::_single_quote "$relative")
@@ -163,16 +141,11 @@ function bashunit::coverage::build_trap_glob() {
   _BASHUNIT_COVERAGE_TRAP_GLOB="$glob"
 }
 
-# Seed all source files under coverage roots before tests, so untouched code
-# contributes to the denominator. One find bounds work by the project size.
-# Capture can still add files created later when they execute. Tracked-file
-# enumeration sorts and deduplicates both sources.
+# Adds all source files of the coverage paths, so that a file that no test runs counts too.
 _BASHUNIT_COVERAGE_SEEDED=false
 
 function bashunit::coverage::seed_tracked_files() {
-  # Once per run, and at report time rather than at init: the denominator is a
-  # reporting concern, and seeding in init made every capture-only run -- and
-  # every unit test that calls init -- walk the whole project for nothing.
+  # Once per run, for the report. A run that only records does not search the project.
   if [ "$_BASHUNIT_COVERAGE_SEEDED" = true ]; then
     return 0
   fi
@@ -193,17 +166,9 @@ function bashunit::coverage::seed_tracked_files() {
   IFS="$old_ifs"
 }
 
-##
-# Seeds one configured path.
-#
-# The exclusion test is inlined rather than delegated to should_track: that
-# normalizes every path it is given, which is a subshell per file, and seeding
-# walks the whole project. `find` is given an absolute root, so what it prints
-# is already normalized, and the patterns are applied with a `case` -- the same
-# `*pattern*` match should_track uses, so the seeded set and the captured set
-# agree.
+# Adds the files of one coverage path. Not with should_track, which needs a subshell for each
+# path. `find` gets an absolute folder, and the patterns to exclude are matched the same way.
 # Arguments: $1 - configured path
-##
 function bashunit::coverage::_seed_one_path() {
   local path="$1"
   local root
@@ -225,7 +190,7 @@ function bashunit::coverage::_seed_one_path() {
   while IFS= read -r file; do
     [ -n "$file" ] || continue
     bashunit::coverage::_seed_emit "$file"
-  done < <(find "$root" -type f -name '*.sh' 2>/dev/null)
+  done < <(find "$root" -type f -name '*.sh')
 }
 
 ##
@@ -250,9 +215,8 @@ function bashunit::coverage::_seed_emit() {
   printf '%s\n' "$file" >>"$_BASHUNIT_COVERAGE_TRACKED_FILES"
 }
 
-# Read the disk decision cache once per process to avoid forks on cache misses.
-# Append this process's entries to memory and disk. Entries another worker
-# appends later can safely be recomputed here.
+# The decisions of all processes, read once from the disk. What another worker adds later is
+# decided again here.
 _BASHUNIT_COVERAGE_DISKCACHE_FILE=""
 _BASHUNIT_COVERAGE_DISKCACHE_KEYS=()
 _BASHUNIT_COVERAGE_DISKCACHE_VALUES=()
@@ -308,20 +272,14 @@ function bashunit::coverage::_diskcache_put() {
 function bashunit::coverage::should_track() {
   local file="$1"
 
-  # Skip empty paths
   [ -z "$file" ] && return 1
 
-  # Skip if tracked files list doesn't exist (trap inherited by child process)
   [ -z "$_BASHUNIT_COVERAGE_TRACKED_FILES" ] && return 1
 
-  # Check file-based cache for previous decision (Bash 3.0 compatible)
-  # Cache format: "file:0" for excluded, "file:1" for tracked
-  # In parallel mode, use per-process cache to avoid race conditions
+  # "<file>:0" is excluded and "<file>:1" tracked. A parallel run has a file for each process.
   local cache_file="$_BASHUNIT_COVERAGE_TRACKED_CACHE_FILE"
   if bashunit::parallel::is_enabled && [ -n "$cache_file" ]; then
     cache_file="${cache_file}.$$"
-    # Initialize per-process cache if needed. `${cache_file%/*}` rather than
-    # dirname: this runs per call, and a fork here is a fork per file.
     if [ ! -f "$cache_file" ] && [ -d "${cache_file%/*}" ]; then
       : >"$cache_file"
     fi
@@ -333,12 +291,9 @@ function bashunit::coverage::should_track() {
     fi
   fi
 
-  # Normalize path
   local normalized_file
   normalized_file=$(bashunit::coverage::normalize_path "$file")
 
-  # Check exclusion patterns
-  # Save and restore IFS to avoid corrupting caller's environment
   local old_ifs="$IFS"
   IFS=','
   local pattern
@@ -346,18 +301,15 @@ function bashunit::coverage::should_track() {
     case "$normalized_file" in
     *$pattern*)
       IFS="$old_ifs"
-      # Cache exclusion decision (use per-process cache in parallel mode)
       bashunit::coverage::_diskcache_put "$cache_file" "$file" "0"
       return 1
       ;;
     esac
   done
 
-  # Check inclusion paths
   local matched=false
   local path
   for path in $BASHUNIT_COVERAGE_PATHS; do
-    # Resolve relative paths
     local resolved_path
     case "$path" in
     /*)
@@ -367,11 +319,8 @@ function bashunit::coverage::should_track() {
       resolved_path="$(pwd)/$path"
       ;;
     esac
-    # Collapse doubled slashes the way normalize_path's cd/pwd does, or a
-    # configured path that arrived with one ("$TMPDIR/src" where TMPDIR ends in
-    # a slash) never prefixes the normalized file and the whole tree reads as
-    # untracked. Parameter expansion, not a cd/pwd subshell: should_track runs
-    # once per file on a cache miss, and a fork here is a fork per file.
+    # Without double slashes, as in "$TMPDIR/src" when TMPDIR ends in one, or the path is not the
+    # start of the file. No subshell, because this runs for each file.
     while [ "$resolved_path" != "${resolved_path//\/\//\/}" ]; do
       resolved_path="${resolved_path//\/\//\/}"
     done
@@ -386,24 +335,19 @@ function bashunit::coverage::should_track() {
   IFS="$old_ifs"
 
   if [ "$matched" = "false" ]; then
-    # Cache exclusion decision (use per-process cache in parallel mode)
     bashunit::coverage::_diskcache_put "$cache_file" "$file" "0"
     return 1
   fi
 
-  # Cache tracking decision (use per-process cache in parallel mode)
   bashunit::coverage::_diskcache_put "$cache_file" "$file" "1"
 
-  # Track this file for later reporting
-  # In parallel mode, use a per-process file to avoid race conditions
+  # A parallel run has a file for each process.
   local tracked_file="$_BASHUNIT_COVERAGE_TRACKED_FILES"
   if bashunit::parallel::is_enabled; then
     tracked_file="${_BASHUNIT_COVERAGE_TRACKED_FILES}.$$"
   fi
 
-  # Only write if parent directory exists
   if [ -d "$(dirname "$tracked_file")" ]; then
-    # Check if not already written to avoid duplicates
     if ! grep -q "^${normalized_file}$" "$tracked_file" 2>/dev/null; then
       echo "$normalized_file" >>"$tracked_file"
     fi
@@ -412,21 +356,13 @@ function bashunit::coverage::should_track() {
   return 0
 }
 
-# Convert file path to safe filename for HTML
-# Return slot for path_to_filename_to_slot.
 _BASHUNIT_COVERAGE_SAFE_NAME_OUT=""
 
-##
 # Sets _BASHUNIT_COVERAGE_SAFE_NAME_OUT to the page name for a source path.
-#
-# `$PWD` rather than `$(pwd)`: the HTML report calls this once per page and the
-# subshell cost more than the string work it wrapped.
 # Arguments: $1 - source file
-##
 function bashunit::coverage::path_to_filename_to_slot() {
   local file="$1"
   local display_file="${file#"$PWD"/}"
-  # Replace / with _ and . with _
   local safe_name="${display_file//\//_}"
   _BASHUNIT_COVERAGE_SAFE_NAME_OUT="${safe_name//./_}"
 }

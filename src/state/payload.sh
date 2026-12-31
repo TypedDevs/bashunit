@@ -2,9 +2,7 @@
 
 # Encoding the per-test result payload a capture subshell hands back, plus the base64 capability probe.
 
-# Cache base64 -w flag support (Alpine needs -w 0, macOS does not support -w).
-# Scrape `base64 --help` once and match with a shell `case` instead of piping
-# into a `grep` fork — same detection, one fewer fork per cold start.
+# Whether base64 knows -w: the one of Alpine needs -w 0, and that of macOS does not have it.
 # Its path is the first line, because a test can change PATH.
 _bashunit_base64_help="$(if builtin type -P base64; then base64 --help 2>&1; fi || true)"
 _BASHUNIT_BASE64=${_bashunit_base64_help%%$'\n'*}
@@ -14,16 +12,12 @@ case "${_bashunit_base64_help#"$_BASHUNIT_BASE64"}" in
 esac
 unset _bashunit_base64_help
 
-# Wire sentinel for an empty base64 payload. base64 of "" is "", which gets lost
-# in line parsing, so encode_base64 emits this token and both decode sites map it
-# back to "". Single source of truth keeps the encode (helpers.sh) and decode
-# (helpers.sh, runner/payload.sh) sides byte-identical.
+# Stands for an empty value in base64, whose text would be empty and get lost when a line is
+# read. encode_base64 writes it, and both places that decode turn it back.
 _BASHUNIT_BASE64_EMPTY_SENTINEL="_BASHUNIT_EMPTY_"
 
-# base64-encodes a field, writing the result into _BASHUNIT_STATE_ENCODED_OUT.
-# Empty values (the common case for title/hook message, and output on a passing
-# test) encode to an empty field with no base64 fork. base64 of "" is ""
-# anyway, so this stays wire-compatible.
+# base64-encodes a field, writing the result into _BASHUNIT_STATE_ENCODED_OUT. An empty value,
+# which most of them are, needs no process.
 _BASHUNIT_STATE_ENCODED_OUT=""
 
 function bashunit::state::encode_field() {
@@ -33,10 +27,11 @@ function bashunit::state::encode_field() {
     return
   fi
   if [ "$_BASHUNIT_BASE64_WRAP_FLAG" = true ]; then
-    # Alpine requires the -w 0 option to avoid wrapping
-    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | "${_BASHUNIT_BASE64:-base64}" -w 0)
+    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | "$_BASHUNIT_BASE64" -w 0)
+  elif [ -n "$_BASHUNIT_BASE64" ]; then
+    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | "$_BASHUNIT_BASE64")
   else
-    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | "${_BASHUNIT_BASE64:-base64}")
+    _BASHUNIT_STATE_ENCODED_OUT=$(bashunit::helper::encode_base64 "$value")
   fi
 }
 
@@ -69,10 +64,7 @@ function bashunit::state::export_subshell_context() {
   bashunit::state::encode_text "$_BASHUNIT_TEST_HOOK_MESSAGE" hook
   encoded_test_hook_message=$_BASHUNIT_STATE_ENCODED_OUT
 
-  # Emit the encoded result payload with `printf` (a builtin) instead of a
-  # `cat <<EOF` heredoc: this runs once per test, so avoiding the fork removes
-  # one process per test. The `\`-continued string keeps the per-field layout
-  # and produces the exact same single line the heredoc did.
+  # With printf, because `cat` would be a process for each test.
   local payload="\
 ##ASSERTIONS_FAILED=$_BASHUNIT_ASSERTIONS_FAILED\
 ##ASSERTIONS_PASSED=$_BASHUNIT_ASSERTIONS_PASSED\

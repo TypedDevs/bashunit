@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
 
-# --test-timeout and --retry are run-wide, but the need is per test: one
-# integration test needs 30s while the other 400 stay strict.
-
 function set_up_before_script() {
   FIXTURE="tests/acceptance/fixtures/test_bashunit_annotations.sh"
   BAD_TIMEOUT="tests/acceptance/fixtures/test_bashunit_annotations_bad_timeout.sh"
@@ -131,8 +128,35 @@ function test_a_malformed_retry_fails_the_run() {
   assert_contains "@retry" "$output"
 }
 
-# The annotation scan rides on the provider-map pass, so it must not add an awk
-# fork per file (#773 budget, guarded by bashunit_run_forks_test.sh).
+function test_an_annotation_with_a_number_that_is_too_large_fails_the_run() {
+  local dir ec=0 output
+  dir="$(bashunit::temp_dir)"
+  printf '# @timeout 99999999999999999999\nfunction test_large_timeout() { assert_true true; }\n' >"$dir/a_test.sh"
+  printf '# @retry 1000000000\nfunction test_large_retry() { assert_true true; }\n' >"$dir/b_test.sh"
+
+  output=$(run_bashunit "$dir/a_test.sh" 2>&1) || ec=$?
+  assert_general_error "" "" "$ec"
+  assert_contains "@timeout '99999999999999999999'" "$output"
+  assert_contains "is not a non-negative integer up to 999999999." "$output"
+
+  ec=0
+  output=$(run_bashunit "$dir/b_test.sh" 2>&1) || ec=$?
+  assert_general_error "" "" "$ec"
+  assert_contains "@retry '1000000000'" "$output"
+}
+
+function test_an_annotation_reads_leading_zeros_as_decimal() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  printf '# @timeout 09\n# @retry 08\nfunction test_zeros() { echo run >>"%s"; assert_true false; }\n' \
+    "$dir/runs" >"$dir/a_test.sh"
+
+  run_bashunit "$dir/a_test.sh" >/dev/null 2>&1 || true
+
+  assert_same 9 "$(grep -c run "$dir/runs")"
+}
+
+# The annotations are read in the same pass as the providers, which needs one awk per file.
 function test_annotations_combine_with_tags() {
   local output
   output=$(run_fixture "--tag slow" "test_annotated_timeout_kills_a_slow_test")
@@ -163,8 +187,7 @@ function run_bad_annotation_fixture() { # $1 = annotation line, $2 = parallel fl
     run_bashunit "$2" "$fixture" 2>&1) || BAD_ANNOTATION_EC=$?
 }
 
-# A malformed annotation aborts from inside call_test_functions, which used to
-# take the file's tear_down_after_script down with it (#1329).
+# The abort comes in the middle of the file, and its teardown still has to run.
 function test_a_malformed_timeout_runs_the_file_teardown() {
   run_bad_annotation_fixture '# @timeout abc' --no-parallel
 
@@ -210,11 +233,8 @@ function run_bad_annotation_alongside_a_passing_file() { # $1 = annotation line
   printf 'function test_good_beside_a_bad_annotation() { assert_same "ok" "ok"; }\n' \
     >"$dir/good_test.sh"
 
-  # JUnit alongside the console run: the count has to match in both, and the
-  # report channel is the half a console-only assertion cannot see. The report
-  # goes outside $dir, which is the directory being scanned, and --log-junit has
-  # to follow --env: the env file blanks BASHUNIT_LOG_JUNIT as it is parsed, so a
-  # flag ahead of it is read and then overwritten.
+  # With a report, because it gets its numbers in another way than the console. It is not in $dir,
+  # which is searched for tests, and the option stands behind --env, whose file sets it to empty.
   BAD_ANNOTATION_JUNIT="$(bashunit::temp_file)"
   BAD_ANNOTATION_EC=0
   BAD_ANNOTATION_OUTPUT=$(CLEANUP_MARKER="$BAD_ANNOTATION_MARKER" NO_COLOR=1 \
@@ -222,9 +242,7 @@ function run_bad_annotation_alongside_a_passing_file() { # $1 = annotation line
     --log-junit "$BAD_ANNOTATION_JUNIT" "$dir" 2>&1) || BAD_ANNOTATION_EC=$?
 }
 
-# Sequentially the abort exits the run. Under --parallel the parent is several
-# files ahead, so the worker's abort has to travel to it: without that the run
-# reported "All tests passed" and exited 0 over a file that never ran (#1335).
+# A parallel run is at another file by then, and still has to fail.
 function test_a_malformed_timeout_fails_a_parallel_run_beside_a_passing_file() {
   run_bad_annotation_alongside_a_passing_file '# @timeout abc'
 
@@ -242,9 +260,7 @@ function test_a_malformed_retry_fails_a_parallel_run_beside_a_passing_file() {
   assert_not_contains "All tests passed" "$BAD_ANNOTATION_OUTPUT"
 }
 
-# #1301 fixed a file-level failure being counted twice: two failed tests in the
-# reports against one in the console summary. The abort travels the same channel,
-# so it has to stay counted once.
+# The console and the reports count it in different ways.
 function test_a_malformed_annotation_is_counted_once_under_parallel() {
   run_bad_annotation_alongside_a_passing_file '# @timeout abc'
 
@@ -252,9 +268,6 @@ function test_a_malformed_annotation_is_counted_once_under_parallel() {
   assert_contains "1 failed" "$BAD_ANNOTATION_OUTPUT"
   assert_contains "2 total" "$BAD_ANNOTATION_OUTPUT"
 
-  # The console summary and the reports read different channels, so agreeing here
-  # is the whole point: recording the abort in the parent instead of the worker
-  # would leave this at one failure and the console at two.
   local junit
   junit=$(cat "$BAD_ANNOTATION_JUNIT")
 

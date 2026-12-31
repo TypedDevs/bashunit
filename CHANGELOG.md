@@ -8,6 +8,20 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 bashunit reports more failures that it used to hide, so a suite that passed with 0.54.0 can fail now.
 
+- Settings that are on or off, such as `BASHUNIT_COVERAGE` or `BASHUNIT_SANDBOX`, accept only `true` and `false`. With `1`, `yes` or `TRUE`, they were off without a word. The names without `BASHUNIT_` are not checked
+- Numbers that bashunit cannot use are an error. `--jobs` and `--retry` with a very large number never ended, and `--coverage-min`, `--shard` and `# @timeout` were ignored with one. The largest is 999999999, and 9223372036854775807 for `--seed`
+- `BASHUNIT_SHARD_INDEX` without `BASHUNIT_SHARD_TOTAL`, or the other way round, is an error. Each runner ran all the tests
+- `BASHUNIT_BOOTSTRAP` with a file that does not exist is an error, as with `--boot`. The tests ran without it. Only the default `tests/bootstrap.sh` can be missing
+- A run ends with exit code 1 when it cannot write a report, for example because a test deleted the folder or the disk is full. Only the LCOV and the HTML report of the coverage did
+- A parallel run ends with exit code 1 and an error when its report does not have all tests, because a test deleted the temporary files of the run. A report without tests looked fine
+- `BASHUNIT_PROFILE_COUNT` has to be at least 1, and `BASHUNIT_BENCH_BASELINE_TOLERANCE` a percentage. A typo gave an empty table or a tolerance of 0
+- `--snapshot-prune` deletes nothing when a test was skipped or is incomplete, or when a test deleted the temporary files of the run. It deleted snapshots that are in use. With `--exclude-filter`, it is an error, as with `--filter`, and so is `--snapshot-report-unused`
+- A benchmark that returns another status than 0, for example because a command does not exist, fails the run and is not measured. The reports have it as well: `failed` in JSON, `<failure>` in JUnit XML
+- The assertions about a spy fail when the test deleted the file with its calls. `assert_not_called` passed
+- On a system without `perl`, an empty value no longer matches every snapshot with a placeholder. `assert_match_snapshot ""` passed for `a::ignore::b`
+- A benchmark whose average is above its `@max_ms` ends the run with exit code 1, as the docs say. It was only red in the table
+- For benchmarks, `@revs=0`, `@its=0`, `@revs=1e3` and `@max_ms=9.9.9` are an error. They measured nothing, or something else
+- `--coverage-diff` and `--changed` with a ref that has no common commit with `HEAD`, as in a shallow clone, are an error. Nothing counted as changed, so the coverage was 100% and hardly any test ran
 - A double from `set_up_before_script`, or from the top level of a test file, ends with the file, as the docs say. It stayed active in the files behind it. For doubles in all files, use a [bootstrap file](https://bashunit.com/configuration#bootstrap) (#1595)
 - Assertions no longer use the doubles of a test, or programs that it puts first in `PATH`. With a double of `diff`, `ls` or `jq`, some passed for the wrong reason (#1596)
 - A failed assertion in a bootstrap file ends the run with exit code 1. At the top level of a test file, one in a `( )` or behind a pipe fails the run (#1604)
@@ -57,18 +71,28 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 - With `--output`, the error of a test file that ends the run goes to stderr. It was on stdout, in place of the document (#1604)
 - The JUnit report of benchmarks is valid when their path has an `&` (#1594)
 - On macOS, the lists of failed and skipped tests no longer end at a byte that is not valid UTF-8, and on Bash 3.2 the `Rerun:` line keeps letters such as `ß` (#1598)
-- When coverage cannot count the lines that ran, it says why. The report only showed 0%
+- In a parallel run with Bash 4.1 or newer, the HTML coverage report names the right tests for each line. When two files ran at the same time, it could name a test of the other file
+- The HTML coverage report no longer names a test for the lines that only `set_up_before_script` or `tear_down_after_script` ran. In a sequential run, it was the last test before them
+- When coverage cannot count the lines that ran, or read a folder of `--coverage-paths`, it says why. The report only showed 0%, or left out the files
 
 #### Signals and cleanup
 
 - When a signal such as Ctrl-C stops a parallel run, `tear_down_after_script` runs once and to its end (#1606)
+- After Ctrl-C, no server stays behind on Bash 3.0, or when a test deleted the temporary files of the run, and `tear_down_after_script` calls `exit`
 - After Ctrl-C, a server that ignores the signal is stopped also when `tear_down_after_script` calls `exit` (#1597)
 - A run deletes all its temporary files, also after Ctrl-C, and a late signal no longer prints that the scratch directory disappeared (#1597, #1606)
 
 #### Command line
 
+- In `.bashunitrc`, a comment, spaces or a Windows line end behind the value of a `BASHUNIT_` setting no longer switch it off
+- In a `[suite:...]` section of `.bashunitrc`, a comment behind a value is ignored. It became part of the value
+- `BASHUNIT_PARALLEL_JOBS=auto` works like `--jobs auto`, also in `.env` and `.bashunitrc`. It was an error, although `.env.example` names it
+- Numbers with leading zeros are decimal, so `--shard 08/09` works, and `--shard 1/012` is `1/12` and no longer `1/10`
 - `bashunit watch` goes on when the bootstrap file cannot be loaded, and runs the tests once it is repaired (#1604)
 - With `--boot <file>`, the file no longer gets the options of bashunit as its arguments, so `${1:-production}` is `production` and not `--boot` (#1604)
+- On a system without `base64`, a failed test shows its message. bashunit uses `openssl` there, and names `base64` as missing when there is none
+- Without `awk`, `cat`, `grep` or `mktemp`, bashunit names the missing program. It ended with exit code 1 and no message
+- Two runs in the same folder no longer print `.bashunit/last-failed: No such file or directory` now and then
 - `--rerun-failed` says when it cannot read the list of failed tests. It ended with exit code 1 and no message
 - `install.sh` says why a download failed
 

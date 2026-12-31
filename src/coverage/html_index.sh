@@ -3,7 +3,6 @@
 # HTML coverage report: the index page.
 
 function bashunit::coverage::generate_index_html() {
-  # Set normal IFS for array operations throughout the function (Bash 3.0/4.3 compatible)
   local IFS=$' \t\n'
   local output_file="$1"
   local total_hit="$2"
@@ -13,7 +12,6 @@ function bashunit::coverage::generate_index_html() {
   local tests_passed="$6"
   local tests_failed="$7"
   shift 7
-  # Handle array passed as arguments - Bash 3.0 compatible
   local -a file_data=()
   local file_count=0
   if [ $# -gt 0 ]; then
@@ -21,13 +19,11 @@ function bashunit::coverage::generate_index_html() {
     file_count=$#
   fi
 
-  # Calculate uncovered lines and file count
   local total_uncovered=$((total_executable - total_hit))
 
-  # Calculate gauge stroke offset (440 is full circle circumference)
+  # 440 is the length of the whole circle.
   local gauge_offset=$((440 - (440 * total_pct / 100)))
 
-  # Determine coverage level and colors for gauge
   local total_class gauge_color_start gauge_color_end gauge_text_gradient
   bashunit::coverage::class_to_slot "$total_pct"
   total_class="$_BASHUNIT_COVERAGE_CLASS_OUT"
@@ -320,10 +316,7 @@ EOF
     for data in ${file_data[@]+"${file_data[@]}"}; do
       IFS="$_us" read -r display_file hit executable pct safe_filename <<<"$data"
 
-      # Filenames reach the markup as text, so they need escaping the same way
-      # the source lines rendered by html_file.sh do: `a<b>c.sh` was parsed as
-      # a tag and leaked into the document, and `read&write.sh` was invalid
-      # entity syntax.
+      # A file name can have characters of HTML.
       local esc_name esc_path
       esc_name=$(bashunit::str::html_escape "${display_file##*/}")
       esc_path=$(bashunit::str::html_escape "$display_file")

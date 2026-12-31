@@ -5,9 +5,7 @@ function set_up_before_script() {
   TEST_FILE="tests/acceptance/fixtures/tests_path/a_test.sh"
 }
 
-# The numeric options used to accept any string. `[ n -lt abc ]` errors rather
-# than returning false, so the value was either ignored or -- on the Bash 3.x
-# job-slot poll -- looped forever (#873).
+# `[ n -lt abc ]` is an error and not false, so on Bash 3 the wait for a worker would never end.
 function test_bashunit_fails_when_jobs_is_not_a_number() {
   local ec=0
   local output
@@ -61,7 +59,7 @@ function test_bashunit_fails_when_output_format_is_unsupported() {
   assert_contains "--output" "$output"
 }
 
-# The environment path bypasses flag parsing entirely, so it needs the same gate.
+# Settings from the environment do not pass the parser of the options.
 function test_bashunit_fails_when_parallel_jobs_env_var_is_not_a_number() {
   local ec=0
   local output
@@ -71,18 +69,11 @@ function test_bashunit_fails_when_parallel_jobs_env_var_is_not_a_number() {
   assert_contains "BASHUNIT_PARALLEL_JOBS" "$output"
 }
 
-# BASHUNIT_COVERAGE_THRESHOLD_LOW/HIGH are env-only (no CLI flag) and are
-# compared with `[ -ge ]` in bashunit::coverage::class_to_slot. A
-# non-integer value used to leak a raw "integer expression expected" shell
-# error into the coverage report and silently mis-bucket every file's
-# high/medium/low class instead of failing fast (#879).
+# These have no option.
 function test_bashunit_fails_when_coverage_threshold_high_env_var_is_not_a_number() {
   local ec=0
   local output
-  # .env / .env.example both list this name with an empty value. That used to
-  # override the exported value and this test needed --skip-env-file to work;
-  # since #865 an empty entry no longer clobbers the caller, so the real path is
-  # exercised here.
+  # An empty value in .env does not replace it.
   output=$(BASHUNIT_COVERAGE_THRESHOLD_HIGH=abc ./bashunit --coverage "$TEST_FILE" 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
@@ -92,11 +83,94 @@ function test_bashunit_fails_when_coverage_threshold_high_env_var_is_not_a_numbe
 function test_bashunit_fails_when_coverage_threshold_low_env_var_is_not_a_number() {
   local ec=0
   local output
-  # See the note above.
   output=$(BASHUNIT_COVERAGE_THRESHOLD_LOW=abc ./bashunit --coverage "$TEST_FILE" 2>&1) || ec=$?
 
   assert_general_error "" "" "$ec"
   assert_contains "BASHUNIT_COVERAGE_THRESHOLD_LOW" "$output"
+}
+
+# @data_provider provide_number_options
+function test_bashunit_fails_when_a_number_is_too_large() {
+  local ec=0 output
+  output=$(run_bashunit "$1" 99999999999999999999 "$TEST_FILE" 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "($1) must be a non-negative integer up to $2, got '99999999999999999999'." "$output"
+}
+
+function provide_number_options() {
+  bashunit::data_set --jobs "999999999 or auto"
+  bashunit::data_set --retry 999999999
+  bashunit::data_set --repeat 999999999
+  bashunit::data_set --test-timeout 999999999
+  bashunit::data_set --coverage-min 999999999
+  bashunit::data_set --seed 9223372036854775807
+}
+
+function test_bashunit_reads_leading_zeros_as_decimal() {
+  local ec=0 output
+  output=$(run_bashunit --jobs 08 --retry 08 --repeat 01 --test-timeout 09 --seed 08 "$TEST_FILE" 2>&1) || ec=$?
+
+  assert_successful_code "" "" "$ec"
+  assert_contains "8" "$(printf '%s\n' "$output" | grep "Randomized with seed")"
+  assert_contains "All tests passed" "$output"
+}
+
+function test_bashunit_accepts_a_time_in_nanoseconds_as_the_seed() {
+  assert_contains "1798709812123456789" "$(run_bashunit --seed 1798709812123456789 "$TEST_FILE" 2>&1)"
+}
+
+# @data_provider provide_unusable_profile_counts
+function test_bashunit_fails_when_the_profile_count_is_unusable() {
+  local ec=0 output
+  output=$(BASHUNIT_PROFILE_COUNT=$1 run_bashunit --profile "$TEST_FILE" 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "Error: BASHUNIT_PROFILE_COUNT must be $2, got '$1'." "$output"
+}
+
+# Another tool can use the name for something else.
+# @data_provider provide_profile_counts_of_other_tools
+function test_bashunit_takes_the_default_for_an_unusable_profile_count_without_the_prefix() {
+  local ec=0 output
+  unset BASHUNIT_PROFILE_COUNT
+  output=$(PROFILE_COUNT=$1 ./bashunit --skip-env-file --verbose --profile "$TEST_FILE" 2>&1) || ec=$?
+
+  assert_same 0 "$ec"
+  assert_contains "Slowest tests" "$output"
+  assert_not_contains "illegal line count" "$output"
+}
+
+function provide_profile_counts_of_other_tools() {
+  bashunit::data_set all
+  bashunit::data_set 0
+  bashunit::data_set 99999999999999999999
+}
+
+function test_bashunit_uses_a_profile_count_without_the_prefix() {
+  local output
+  unset BASHUNIT_PROFILE_COUNT
+  output=$(PROFILE_COUNT=01 ./bashunit --skip-env-file --profile tests/acceptance/fixtures/tests_path 2>&1) || true
+
+  assert_same 1 "$(printf '%s\n' "$output" | sed -n '/Slowest tests/,$p' | grep -c "(tests/acceptance/")"
+}
+
+function provide_unusable_profile_counts() {
+  bashunit::data_set abc "a non-negative integer"
+  bashunit::data_set 0 "at least 1"
+}
+
+function test_bashunit_checks_the_numbers_from_the_default_bootstrap_file() {
+  local dir ec=0 output bin="$PWD/bashunit"
+  dir="$(bashunit::temp_dir)"
+  mkdir "$dir/tests"
+  printf 'BASHUNIT_RETRY=abc\n' >"$dir/tests/bootstrap.sh"
+  printf 'function test_with_bootstrap() { assert_same 1 1; }\n' >"$dir/tests/a_test.sh"
+
+  output=$(cd "$dir" && "$bin" tests 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "BASHUNIT_RETRY (--retry) must be a non-negative integer, got 'abc'." "$output"
 }
 
 function test_bashunit_still_accepts_valid_option_values() {
@@ -117,6 +191,40 @@ function test_bashunit_still_accepts_jobs_auto() {
   assert_contains "All tests passed" "$output"
 }
 
+# Arguments: $1 - the file for the setting, $@ - options
+function _jobs_of_a_run_with_auto() {
+  local file=$1 dir bin="$PWD/bashunit"
+  shift
+  dir="$(bashunit::temp_dir)"
+  # The outer run can export it, and the environment wins over .bashunitrc.
+  unset BASHUNIT_PARALLEL_JOBS BASHUNIT_PARALLEL_RUN
+  printf 'BASHUNIT_PARALLEL_JOBS=auto\n' >"$dir/$file"
+  printf 'function test_jobs() { echo "$BASHUNIT_PARALLEL_JOBS" >jobs; assert_true true; }\n' >"$dir/a_test.sh"
+  (cd "$dir" && "$bin" "$@" a_test.sh 2>&1) || true
+  cat "$dir/jobs"
+}
+
+# @data_provider provide_setting_files
+function test_bashunit_accepts_auto_for_the_jobs_setting() {
+  local output
+  output=$(_jobs_of_a_run_with_auto "$1" --parallel)
+
+  assert_contains "1 passed" "$output"
+  assert_same "$(bashunit::check_os::nproc)" "${output##*$'\n'}"
+
+  assert_contains "1 passed" "$(_jobs_of_a_run_with_auto "$1" --no-parallel)"
+}
+
+function provide_setting_files() {
+  bashunit::data_set .env
+  bashunit::data_set .bashunitrc
+}
+
+function test_bashunit_names_auto_when_the_jobs_setting_is_wrong() {
+  assert_contains "Error: BASHUNIT_PARALLEL_JOBS (--jobs) must be a non-negative integer or auto, got 'many'." \
+    "$(BASHUNIT_PARALLEL_JOBS=many run_bashunit "$TEST_FILE" 2>&1 || true)"
+}
+
 function test_bashunit_still_accepts_tap_output() {
   local ec=0
   local output
@@ -126,16 +234,12 @@ function test_bashunit_still_accepts_tap_output() {
   assert_contains "TAP version 13" "$output"
 }
 
-# `--coverage-report` is documented with the page's optional notation
-# (`[file]`), and --coverage-report-html already defaults its value. Omitting the
-# value used to abort the run with `$2: unbound variable` before any test ran,
-# and a following flag was consumed as the filename.
+# The value is optional.
 function test_coverage_report_without_a_value_uses_the_default_path() {
   local dir output
   dir="$(bashunit::temp_dir)"
 
-  # The path goes first: an optional value cannot be told apart from a test path,
-  # which is why --coverage-diff requires its ref (src/main/test.sh).
+  # The path first, because it would be the value.
   output=$(cd "$dir" && "$OLDPWD/bashunit" --env "$OLDPWD/$TEST_ENV_FILE" \
     "$OLDPWD/$TEST_FILE" --coverage --coverage-report 2>&1) || true
 

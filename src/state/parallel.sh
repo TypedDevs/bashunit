@@ -2,17 +2,9 @@
 
 # Aggregating per-test result files after a --parallel run.
 
-##
-# Folds every parallel worker's `.result` payload back into this shell's
-# counters and assertion totals.
-#
-# Lives here rather than in parallel.sh because it decodes the very payload
-# `bashunit::state::export_subshell_context` writes: keeping the encoder and the
-# decoder in one module removes the parallel.sh <-> state.sh call cycle and stops
-# the format from being described in two places.
-#
+# Adds the results of all workers to the counters of this shell. In this module, because the
+# format of a result is described next to it, in payload.sh.
 # Arguments: $1 - the run's parallel temp directory
-##
 function bashunit::state::aggregate_parallel_results() {
   local temp_dir_parallel_test_suite=$1
   local IFS=$' \t\n'
@@ -36,10 +28,7 @@ function bashunit::state::aggregate_parallel_results() {
     shopt -u nullglob
 
     if [ ${#result_files[@]} -eq 0 ]; then
-      # Newline-terminated: without it this ran into the totals line the
-      # summary prints next, so `--parallel` rendered an empty run as
-      # "No tests found  Tests:      0 total" where sequential rendered
-      # "Tests:      0 total".
+      # With a newline, because the summary prints the next line.
       printf "%sNo tests found%s\n" "$_BASHUNIT_COLOR_SKIPPED" "$_BASHUNIT_COLOR_DEFAULT"
       continue
     fi
@@ -68,7 +57,6 @@ function bashunit::state::aggregate_parallel_results() {
         ;;
       esac
 
-      # Add to the total counts
       total_failed=$((total_failed + failed))
       total_passed=$((total_passed + passed))
       total_skipped=$((total_skipped + skipped))
@@ -98,7 +86,6 @@ function bashunit::state::aggregate_parallel_results() {
         continue
       fi
 
-      # Check for risky test (zero assertions, no error)
       local total_for_test=$((failed + passed + skipped + incomplete + snapshot))
       if [ "$total_for_test" -eq 0 ]; then
         if bashunit::env::is_fail_on_risky_enabled; then

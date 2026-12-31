@@ -40,6 +40,15 @@ function bashunit::helper::git_ref_exists() {
 }
 
 ##
+# Returns 0 when the ref and HEAD have a common commit. In a shallow clone, both can exist
+# without one.
+# Arguments: $1 - the ref
+##
+function bashunit::helper::git_has_common_commit() {
+  bashunit::dependencies::run git merge-base "$1" HEAD >/dev/null 2>&1
+}
+
+##
 # Echoes the ref --changed diffs against: BASHUNIT_CHANGED_REF when set, then
 # origin/HEAD, then HEAD. HEAD is the last resort rather than an error because a
 # shallow CI checkout has no remote-tracking branch, and diffing HEAD still

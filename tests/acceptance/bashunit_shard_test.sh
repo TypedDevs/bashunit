@@ -32,6 +32,39 @@ function test_shards_are_disjoint_and_cover_the_whole_suite() {
   assert_same "a b c d" "$union"
 }
 
+function test_shard_reads_leading_zeros_as_decimal() {
+  assert_same "b d" "$(shard_run --shard 02/002)"
+  assert_same "a" "$(shard_run --shard 1/012)"
+  assert_same "b d" "$(BASHUNIT_SHARD_INDEX=02 BASHUNIT_SHARD_TOTAL=02 shard_run)"
+}
+
+function test_shard_accepts_eight_and_nine_with_leading_zeros() {
+  assert_same "" "$(shard_run --shard 08/09)"
+  # shellcheck disable=SC2086
+  assert_contains "0 tests" "$(run_bashunit --list --shard 08/09 $FILES 2>&1)"
+}
+
+function test_shard_names_the_value_that_it_rejects() {
+  # shellcheck disable=SC2086
+  assert_contains "1 <= index <= total (e.g. 1/4), got '1/99999999999999999999'." \
+    "$(run_bashunit --shard 1/99999999999999999999 $FILES 2>&1)"
+}
+
+# @data_provider provide_half_shards
+function test_shard_env_rejects_one_half_alone() {
+  local ec=0 output
+  # shellcheck disable=SC2086
+  output=$(BASHUNIT_SHARD_INDEX=$1 BASHUNIT_SHARD_TOTAL=$2 run_bashunit --list $FILES 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "BASHUNIT_SHARD_INDEX and BASHUNIT_SHARD_TOTAL need each other, got '$1' and '$2'." "$output"
+}
+
+function provide_half_shards() {
+  bashunit::data_set 2 ""
+  bashunit::data_set "" 4
+}
+
 function test_shard_rejects_index_greater_than_total() {
   # shellcheck disable=SC2086
   assert_general_error \
@@ -44,19 +77,10 @@ function test_shard_rejects_non_numeric_input() {
     "$(run_bashunit --no-parallel --shard x/2 $FILES 2>&1)"
 }
 
-## BASHUNIT_SHARD_INDEX/BASHUNIT_SHARD_TOTAL set directly (bypassing the --shard
-## flag's own parser) used to reach unguarded arithmetic in main/run.sh: a zero
-## or non-numeric total crashed with a raw "division by 0" shell error, and an
-## out-of-range index silently printed "No tests found" -- neither produced the
-## "Error:"-prefixed message every other invalid setting gives.
-## validate_config_or_exit now checks both directly, same as every other
-## BASHUNIT_* numeric setting.
+# These settings do not pass the parser of --shard, and a calculation with them would fail.
 function test_shard_env_rejects_zero_total() {
-  # Inlined rather than `output="$(...)"` on its own line: under --strict
-  # (set -euo pipefail) a bare assignment from a failing command substitution
-  # aborts the test before the assertion below ever runs, same as the two
-  # --shard-flag tests above. This one fails via a bashunit that now exits 1
-  # on purpose, so it must survive strict mode exactly like they do.
+  # Inside of the assertion, because the run fails, and an assignment would end the test in
+  # strict mode.
   # shellcheck disable=SC2086
   assert_contains "Error:" \
     "$(BASHUNIT_SHARD_INDEX=1 BASHUNIT_SHARD_TOTAL=0 \

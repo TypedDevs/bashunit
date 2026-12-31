@@ -314,7 +314,7 @@ Every `assert_have_been_called*` / `assert_not_called` assertion fails when the 
     to be a spy; create it first with 'bashunit::spy tuoch'
 ```
 
-Without that check a typo would report zero calls, so `assert_not_called tuoch` would pass while asserting nothing. Spies are cleared between tests, so spy inside the test that asserts on them.
+Without that check a typo would report zero calls, so `assert_not_called tuoch` would pass while asserting nothing. Spies are cleared between tests, so spy inside the test that asserts on them. They also fail when the test deleted the temporary file with the calls.
 :::
 
 ## assert_have_been_called

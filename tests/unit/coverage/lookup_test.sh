@@ -52,17 +52,21 @@ function test_resetting_a_namespace_drops_its_entries() {
 }
 
 # `compgen -v` finds names by their start, so the lookups need a prefix that no setting has.
+# The names come from the code, or this would go on to check old ones.
 function test_resetting_a_namespace_leaves_the_coverage_config_alone() {
   local original="${_BASHUNIT_COVERAGE_TRACKED_FILES:-}"
   _BASHUNIT_COVERAGE_TRACKED_FILES="/tmp/files.dat"
 
-  bashunit::coverage::reset_lookup_namespace "_BASHUNIT_COVLOOKUP_TRACK_"
-  bashunit::coverage::reset_lookup_namespace "_BASHUNIT_COVLOOKUP_PATH_"
-  bashunit::coverage::reset_lookup_namespace "_BASHUNIT_COVLOOKUP_STATS_"
+  local namespaces namespace
+  namespaces=$(cat src/coverage/*.sh | sed -n 's/.*::reset_lookup_namespace "\(.*\)"$/\1/p' | sort -u)
+  for namespace in $namespaces; do
+    bashunit::coverage::reset_lookup_namespace "$namespace"
+  done
 
   local kept="$_BASHUNIT_COVERAGE_TRACKED_FILES"
   _BASHUNIT_COVERAGE_TRACKED_FILES="$original"
 
+  assert_contains "_BASHUNIT_COVLOOKUP_FILE_" "$namespaces"
   assert_same "/tmp/files.dat" "$kept"
 }
 

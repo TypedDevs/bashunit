@@ -52,24 +52,18 @@ function bashunit::runner::cleanup_on_exit() {
   bashunit::runner::end_status_to_slot "$1"
   local exit_code=$_BASHUNIT_RUNNER_END_STATUS_OUT
 
-  # Disable coverage trap before cleanup to avoid interference
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then
     bashunit::coverage::disable_trap
   fi
 
   set +Ee
 
-  # Settle a bashunit::assert_once marker the test body left open, before
-  # tear_down runs its own assertions and before the counters are exported.
+  # Before tear_down, which can have assertions of its own.
   bashunit::assert::once_flush
 
-  # Detect unexpected subshell exit during set_up.
-  # When 'source' of a non-existent file fails under set -eE, the ERR trap
-  # does not fire. On macOS Bash 3.2, $? is 0 in the EXIT trap; on Linux
-  # Bash 5.x, $? is 1. In both cases the hook failure is not recorded.
-  # Additionally, the stdout redirect from execute_test_hook leaks into the
-  # EXIT trap. Restore stdout from saved FD 5 so export_subshell_context
-  # output reaches test_execution_result.
+  # The shell ended in set_up. When `source` does not find a file under set -eE, the ERR trap does
+  # not run, and the status here is 0 on Bash 3.2 and 1 on Bash 5, so nobody has recorded the
+  # failure. The redirect of the hook still holds, so the output goes back to descriptor 5.
   if [ "${_BASHUNIT_SETUP_COMPLETED:-true}" = false ]; then
     exec 1>&5
     bashunit::runner::print_unfinished_hook_output
@@ -103,7 +97,7 @@ function bashunit::runner::cleanup_on_exit() {
     _BASHUNIT_RUNNER_TEST_STATUS=$exit_code
     # All that is left of the failure when tear_down ends the shell as well.
     [ "$exit_code" -eq 0 ] || bashunit::state::leave_failure_marker
-    # Don't use || here - it disables ERR trap in the entire call chain
+    # Not with `||`, which turns the ERR trap off in everything that the hook calls.
     bashunit::runner::run_tear_down
     teardown_status=$?
   fi
@@ -118,9 +112,8 @@ function bashunit::runner::cleanup_on_exit() {
     bashunit::state::set_test_exit_code "$exit_code"
   fi
 
-  # A command the sandbox blocked fails the test even when the body swallowed
-  # its status. The code travels in the payload, which is the only channel a
-  # --parallel worker has to the parent.
+  # A blocked command fails the test, also when the test ignores its status. The result carries
+  # the code, because a worker has no other way to the main shell.
   if bashunit::sandbox::peek_violation; then
     bashunit::state::set_test_exit_code 127
   fi
@@ -349,11 +342,9 @@ function bashunit::runner::run_set_up_before_script() {
   bashunit::internal_log "run_set_up_before_script"
   _BASHUNIT_FILE_SKIPPED=false
 
-  # From here this shell owes the file's teardown: the hook can acquire something
-  # and then fail or be interrupted.
+  # From here on, the teardown has to run, also when the setup fails or is interrupted.
   bashunit::runner::mark_file_teardown_pending "$test_file"
 
-  # Check if hook exists first
   if ! declare -F "set_up_before_script" >/dev/null 2>&1; then
     return 0
   fi
@@ -362,19 +353,18 @@ function bashunit::runner::run_set_up_before_script() {
   bashunit::clock::now_to_slot
   start_time=$_BASHUNIT_CLOCK_NOW_OUT
 
-  # Enable coverage trap to attribute lines executed during set_up_before_script
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then
+    # In a sequential run, it still is the last test.
+    _BASHUNIT_COVERAGE_CURRENT_TEST_FN=""
     bashunit::coverage::enable_trap
   fi
 
-  # Execute the hook (render_header=false since header is already rendered)
   bashunit::runner::execute_file_hook 'set_up_before_script' "$test_file" false
   local status=$?
   _BASHUNIT_FILE_SKIPPED=$_BASHUNIT_HOOK_SKIPPED
   # The hook can also define the teardown.
   bashunit::runner::mark_file_teardown_pending "$test_file"
 
-  # Disable coverage trap after hook execution
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then
     bashunit::coverage::disable_trap
   fi
@@ -385,7 +375,6 @@ function bashunit::runner::run_set_up_before_script() {
   local duration_ns=$((end_time - start_time))
   local duration_ms=$((duration_ns / 1000000))
 
-  # Print completion message only if hook succeeded
   if [ $status -eq 0 ]; then
     bashunit::console_results::print_hook_completed "set_up_before_script" "$duration_ms"
   fi
@@ -399,7 +388,10 @@ function bashunit::runner::run_set_up_before_script() {
 function bashunit::runner::fail_unrun_functions() {
   local IFS=$' \t\n' fn counted=false
   for fn in $1; do
-    [ "$counted" = false ] || bashunit::state::add_tests_failed
+    if [ "$counted" = true ]; then
+      bashunit::state::add_tests_failed
+      _BASHUNIT_REPORTS_TESTS_WITHOUT_ROW=$((_BASHUNIT_REPORTS_TESTS_WITHOUT_ROW + 1))
+    fi
     counted=true
   done
 }
@@ -475,28 +467,17 @@ function bashunit::runner::record_test_hook_failure() {
 _BASHUNIT_FILE_TEARDOWN_PENDING=""
 _BASHUNIT_STOP_REQUESTED=false
 
-##
-# Records that $1's file teardown is still owed by this shell.
-#
-# Gated on the file declaring the hook, not on setup having run: with no hook
-# declared run_tear_down_after_script prints a blank line, which is console
-# decoration belonging to the normal path. Emitting it from the halt path would
-# change the output of every halted run that defines no teardown.
+# Notes that this shell still has to run the file teardown. Only for a file with the hook,
+# because run_tear_down_after_script prints a blank line without one.
 # Arguments: $1 - the test file
-##
 function bashunit::runner::mark_file_teardown_pending() {
   if declare -F tear_down_after_script >/dev/null 2>&1; then
     _BASHUNIT_FILE_TEARDOWN_PENDING="$1"
   fi
 }
 
-##
-# Runs the file teardown this shell still owes, if any, and clears the debt.
-#
-# For the paths that leave the test loop without reaching its own teardown call.
-# The debt is cleared before the hook runs, so a hook that re-enters this path
-# cannot run twice.
-##
+# Runs the file teardown that is still due, for a run that ends early. Clears the note first,
+# because the hook can come here again.
 function bashunit::runner::run_pending_file_teardown() {
   local test_file="$_BASHUNIT_FILE_TEARDOWN_PENDING"
   [ -n "$test_file" ] || return 0
@@ -510,8 +491,10 @@ function bashunit::runner::run_pending_file_teardown() {
 # and a second Ctrl-C ends this shell at once.
 function bashunit::runner::run_interrupted_file_teardown() {
   [ -n "$_BASHUNIT_FILE_TEARDOWN_PENDING" ] || return 0
-  local started guard_pid
+  local started guard_pid exit_depth=$_BASHUNIT_ENV_EXIT_DEPTH
   started=$(jobs -pr)
+  # As in stop_test_processes.
+  _BASHUNIT_ENV_EXIT_DEPTH=none
   # Its own process group keeps Ctrl-C away from the guard.
   set -m
   (
@@ -521,6 +504,7 @@ function bashunit::runner::run_interrupted_file_teardown() {
   ) </dev/null >/dev/null 2>&1 &
   guard_pid=$!
   set +m
+  _BASHUNIT_ENV_EXIT_DEPTH=$exit_depth
   # A `wait` in the hook is not for the guard.
   disown "$guard_pid" 2>/dev/null || true
   # Not `|| true`: the hook would go on after a command that fails.
@@ -540,9 +524,7 @@ function bashunit::runner::defer_until_file_teardown_ends() {
   _BASHUNIT_AFTER_FILE_TEARDOWN=$1
 }
 
-# The process groups of the tests this worker still has in flight, empty when it
-# has none. Written by call_test_functions as it dispatches, read by the handler
-# below, which is the only frame that can reach them.
+# The process groups of the tests of this worker, for the signal handler below.
 _BASHUNIT_WORKER_TEST_PIDS=""
 # The test functions that got a worker, by the ordinal of their result.
 _BASHUNIT_WORKER_TEST_FNS=()
@@ -646,7 +628,6 @@ function bashunit::runner::run_tear_down_after_script() {
   local test_file="$1"
   bashunit::internal_log "run_tear_down_after_script"
 
-  # Check if hook exists first
   if ! declare -F "tear_down_after_script" >/dev/null 2>&1; then
     bashunit::runner::print_blank_line_after_file
     return 0
@@ -656,8 +637,9 @@ function bashunit::runner::run_tear_down_after_script() {
   bashunit::clock::now_to_slot
   start_time=$_BASHUNIT_CLOCK_NOW_OUT
 
-  # Enable coverage trap to attribute lines executed during tear_down_after_script
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then
+    # In a sequential run, it still is the last test.
+    _BASHUNIT_COVERAGE_CURRENT_TEST_FN=""
     bashunit::coverage::enable_trap
   fi
 
@@ -665,7 +647,6 @@ function bashunit::runner::run_tear_down_after_script() {
   # that the hook stops.
   set +m
 
-  # Execute the hook
   _BASHUNIT_FILE_TEARDOWN_RUNNING=true
   bashunit::runner::execute_file_hook 'tear_down_after_script' "$test_file"
   local status=$?
@@ -676,7 +657,6 @@ function bashunit::runner::run_tear_down_after_script() {
     eval "$_BASHUNIT_AFTER_FILE_TEARDOWN"
   fi
 
-  # Disable coverage trap after hook execution
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then
     bashunit::coverage::disable_trap
   fi
@@ -687,7 +667,6 @@ function bashunit::runner::run_tear_down_after_script() {
   local duration_ns=$((end_time - start_time))
   local duration_ms=$((duration_ns / 1000000))
 
-  # Print completion message only if hook succeeded
   if [ $status -eq 0 ]; then
     bashunit::console_results::print_hook_completed "tear_down_after_script" "$duration_ms"
   fi
@@ -697,9 +676,9 @@ function bashunit::runner::run_tear_down_after_script() {
   return $status
 }
 
-# Unset processed test functions so subsequent test captures do not fork an
-# ever-growing shell. Parallel workers already hold their own copies, making
-# this safe after dispatch. Argument is the selected function-name list.
+# Removes the tests of a file that is done. Each test starts as a copy of this shell, which
+# would get larger with each file. Workers have their own copy already.
+# Argument is the selected function-name list.
 function bashunit::runner::clean_script_test_functions() {
   local IFS=$' \t\n'
   local fn

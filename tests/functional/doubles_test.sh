@@ -11,7 +11,7 @@ function provide_multiline_spy_arguments() {
   bashunit::data_set $'\nfirst\nsecond\n'
 }
 
-# Bash 3.0 doubled this byte when it split a text.
+# Bash 3.0 can double this byte when it splits a text.
 function test_spy_keeps_a_control_byte_next_to_an_escape() {
   local text=$'5%\001b\n\001c'
   bashunit::spy control_byte_spy
@@ -64,7 +64,7 @@ function test_mock_ps_when_executing_a_sourced_function() {
 }
 
 function test_spy_commands_called_when_executing_a_script() {
-  # Skip on Bash 3.0 - shell function exports don't work for external scripts
+  # In Bash 3.0, a script does not get exported functions.
   if [[ "${BASH_VERSINFO[0]}" -eq 3 ]]; then
     bashunit::skip "Spies do not reach external scripts on Bash 3.x"
     return
@@ -95,7 +95,7 @@ function test_spy_records_every_line_of_an_argument_of_a_script() {
   assert_have_been_called_with_args ps "$text" b
 }
 
-# On Bash 3, recording such a call took minutes.
+# On Bash 3, this could take minutes.
 function test_spy_with_a_long_argument_is_fast() {
   local text i
   text="$(for ((i = 1; i <= 2000; i++)); do echo "$i: 100% of a text"; done)"
@@ -125,13 +125,12 @@ function test_spy_commands_called_when_executing_a_sourced_function() {
 }
 
 function test_spy_commands_called_once_when_executing_a_script() {
-  # Skip on Bash 3.0 - shell function exports don't work for external scripts
+  # In Bash 3.0, a script does not get exported functions.
   if [[ "${BASH_VERSINFO[0]}" -eq 3 ]]; then
     bashunit::skip "Spies do not reach external scripts on Bash 3.x"
     return
   fi
-  # Skip when coverage is enabled because coverage uses head internally,
-  # which interferes with spying on head
+  # Coverage calls head as well.
   if bashunit::env::is_coverage_enabled; then
     bashunit::skip "Cannot spy on head when coverage is enabled"
     return
@@ -149,8 +148,7 @@ function test_spy_commands_called_once_when_executing_a_script() {
 }
 
 function test_spy_commands_called_once_when_executing_a_sourced_function() {
-  # Skip when coverage is enabled because coverage uses head internally,
-  # which interferes with spying on head
+  # Coverage calls head as well.
   if bashunit::env::is_coverage_enabled; then
     bashunit::skip "Cannot spy on head when coverage is enabled"
     return
@@ -245,6 +243,43 @@ function test_call_assertions_fail_after_the_spy_was_unmocked() {
       "spy_to_be_unmocked" "to be a spy; create it first with" \
       "bashunit::spy spy_to_be_unmocked")" \
     "$(assert_not_called spy_to_be_unmocked)"
+}
+
+# @data_provider provide_spy_assertions
+function test_a_spy_assertion_fails_when_the_test_deleted_the_recorded_calls() {
+  bashunit::spy spy_that_lost_its_calls
+  spy_that_lost_its_calls production
+  local variable
+  for variable in _BASHUNIT_SPY_spy_that_lost_its_calls_TIMES_FILE _BASHUNIT_SPY_spy_that_lost_its_calls_PARAMS_FILE; do
+    rm -f "${!variable}"
+  done
+
+  assert_contains "to have its recorded calls, but the test deleted their file" "$("$@")"
+
+  # A later call must not start a new count.
+  spy_that_lost_its_calls staging
+  assert_contains "to have its recorded calls, but the test deleted their file" "$("$@")"
+}
+
+function test_a_spy_that_lost_only_the_arguments_of_its_calls_is_not_uncalled() {
+  bashunit::spy spy_that_lost_its_arguments
+  local file=_BASHUNIT_SPY_spy_that_lost_its_arguments_PARAMS_FILE
+  rm -f "${!file}"
+  spy_that_lost_its_arguments production
+
+  assert_contains "to have its recorded calls, but the test deleted their file" \
+    "$(assert_not_called spy_that_lost_its_arguments)"
+}
+
+function provide_spy_assertions() {
+  bashunit::data_set assert_have_been_called spy_that_lost_its_calls
+  bashunit::data_set assert_not_called spy_that_lost_its_calls
+  bashunit::data_set assert_have_never_been_called spy_that_lost_its_calls
+  bashunit::data_set assert_have_been_called_times 1 spy_that_lost_its_calls
+  bashunit::data_set assert_have_been_called_with spy_that_lost_its_calls staging
+  bashunit::data_set assert_have_been_called_with_any spy_that_lost_its_calls staging
+  bashunit::data_set assert_have_been_called_with_args spy_that_lost_its_calls staging
+  bashunit::data_set assert_have_been_called_nth_with 1 spy_that_lost_its_calls staging
 }
 
 function test_assert_not_called_still_passes_on_a_registered_spy() {
@@ -523,8 +558,6 @@ function test_spy_on_printf_does_not_hang() {
   assert_have_been_called printf
 }
 
-# Retry logic is the code that most needs a double and could not be doubled:
-# "fail twice, then succeed" used to mean a hand-rolled counter file per test.
 function retry_until_success() { # $1 = attempts
   local attempts=$1
   local i=0
@@ -562,10 +595,7 @@ function test_a_destructive_command_is_never_reached() {
   assert_have_never_been_called a_destructive_command
 }
 
-# All three doubles build the double with `eval "function $command() { … }"`, so
-# a name carrying whitespace or shell syntax used to surface as a raw bash
-# syntax error pointing at bashunit's internals (#1136). Passing the arguments
-# along with the command is the easy way to hit it.
+# The name of the command becomes a part of the code of the double.
 function test_mock_refuses_a_name_with_arguments() {
   assert_same \
     "$(bashunit::console_results::print_failed_test "Mock refuses a name with arguments" \
@@ -582,29 +612,20 @@ function test_spy_refuses_a_name_with_shell_syntax() {
     "$(bashunit::spy "foo;bar")"
 }
 
-# The advice named a bare `mock`, which is `command not found` -- the exact rule
-# this API's docs stress hardest (#1229). The two tests above pin the wording
-# (both sides go through the same renderer, so they hold in every output mode);
-# these run the form that wording recommends, which is what string-matching
-# alone could never do.
-#
-# Do not capture the rendered failure here to inspect it: under `--simple`
-# `print_line` emits a one-character marker, so the message would be "F".
+# Runs what the message says. Do not look at its text here, because --simple prints only "F".
 function test_the_recommended_form_names_the_command_alone() {
   bashunit::mock ls echo hi
 
   assert_same "hi" "$(ls)"
 }
 
-# mock forwards the call's own arguments to the replacement, which is why the
-# name never needs to carry them -- the premise of the advice above.
+# That is why the name does not need them.
 function test_a_mocked_command_still_receives_its_arguments() {
   bashunit::mock ls echo hi
 
   assert_same "hi -l" "$(ls -l)"
 }
 
-# spy takes a single name, so the recommended form is its whole interface.
 function test_a_spy_named_alone_records_a_call_with_arguments() {
   bashunit::spy ls
 
@@ -613,8 +634,6 @@ function test_a_spy_named_alone_records_a_call_with_arguments() {
   assert_have_been_called ls
 }
 
-# Narrow on purpose: these are legal function names in bash and legitimate
-# commands to mock, so the guard must not reject them.
 function test_mock_accepts_names_bash_allows() {
   bashunit::mock foo-bar echo one
   bashunit::mock a.b echo two

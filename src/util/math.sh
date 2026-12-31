@@ -275,3 +275,23 @@ function bashunit::math::shuffle() {
     k=$((k + 1))
   done
 }
+
+_BASHUNIT_MATH_MAX_COUNT=999999999
+_BASHUNIT_MATH_COUNT_OUT=""
+
+# Writes a whole number into the slot, without the leading zeros that make it octal in
+# arithmetic. Returns 1 for any other text and for a number above the maximum.
+# Arguments: $1 - text, $2 - maximum (default: _BASHUNIT_MATH_MAX_COUNT)
+function bashunit::math::count_to_slot() {
+  case "$1" in '' | *[!0-9]*) return 1 ;; esac
+  local digits=${1#"${1%%[!0]*}"} max=${2:-$_BASHUNIT_MATH_MAX_COUNT}
+  # As text, because the number may not fit into 64 bits.
+  if [ "${#digits}" -gt "${#max}" ] || { [ "${#digits}" -eq "${#max}" ] && [ "$digits" \> "$max" ]; }; then
+    return 1
+  fi
+  _BASHUNIT_MATH_COUNT_OUT=${digits:-0}
+}
+
+function bashunit::math::is_unsigned_decimal() {
+  case "$1" in '' | . | *[!0-9.]* | *.*.*) return 1 ;; esac
+}

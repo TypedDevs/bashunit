@@ -29,8 +29,7 @@ function assert_have_been_called_with() {
   shift
 
   local index=""
-  # A trailing all-digits arg selects the nth recorded call. Pure-bash glob
-  # avoids forking echo+grep on every assertion.
+  # Digits at the end select a recorded call.
   case "${!#}" in
   '' | *[!0-9]*) ;;
   *)
@@ -44,7 +43,7 @@ function assert_have_been_called_with() {
   bashunit::spy::params_file_to_slot "$command"
   local params_file=$_BASHUNIT_SPY_PARAMS_FILE_OUT
 
-  if [ -z "$params_file" ]; then
+  if [ ! -f "$params_file" ]; then
     bashunit::spy::fail_unregistered "$command"
     return
   fi
@@ -86,7 +85,7 @@ function assert_have_been_called_with_args() {
   bashunit::spy::params_file_to_slot "$command"
   local params_file=$_BASHUNIT_SPY_PARAMS_FILE_OUT
 
-  if [ -z "$params_file" ]; then
+  if [ ! -f "$params_file" ]; then
     bashunit::spy::fail_unregistered "$command"
     return
   fi
@@ -120,7 +119,7 @@ function assert_have_been_called_with_any() {
   bashunit::spy::params_file_to_slot "$command"
   local params_file=$_BASHUNIT_SPY_PARAMS_FILE_OUT
 
-  if [ -z "$params_file" ]; then
+  if [ ! -f "$params_file" ]; then
     bashunit::spy::fail_unregistered "$command"
     return
   fi
@@ -159,10 +158,8 @@ function assert_have_been_called_times() {
   local expected_count=$1
   local command=$2
 
-  # Guarded before the spy lookup so a swapped call is diagnosed as the ordering
-  # mistake it is, rather than as "the count you passed is not a registered
-  # spy". Without this the value reaches `[ "$times" -ne "$expected_count" ]`
-  # and bash prints "integer expression expected" from inside bashunit.
+  # Before the spy, so that a call with both in the wrong order gets this message. `[` prints an
+  # error of its own for a count that is no number.
   case "$expected_count" in
   '' | *[!0-9]*)
     bashunit::assert::usage_error_detail "${FUNCNAME[0]}" \
@@ -197,8 +194,7 @@ function assert_have_been_called_nth_with() {
   bashunit::assert::should_skip && return 0
   local nth=$1
 
-  # Same guard as assert_have_been_called_times: $nth reaches an integer
-  # comparison below.
+  # As in assert_have_been_called_times.
   case "$nth" in
   '' | *[!0-9]*)
     bashunit::assert::usage_error_detail "${FUNCNAME[0]}" \
@@ -252,11 +248,7 @@ function assert_have_been_called_nth_with() {
 }
 
 
-##
-# Asserts a spied command was never called. The counterpart of
-# assert_have_been_called: `assert_have_been_called_times 0 rm` reads backwards
-# for the case that matters most -- a destructive command that must not run.
-##
+# Asserts that a spied command was never called.
 function assert_have_never_been_called() {
   bashunit::assert::should_skip && return 0
   local command=$1

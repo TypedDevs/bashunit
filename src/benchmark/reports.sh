@@ -87,6 +87,45 @@ function bashunit::benchmark::_iterations_json() {
   printf '%s' "$out"
 }
 
+function bashunit::benchmark::_failed_json() {
+  local total=${#_BASHUNIT_BENCH_FAILED_NAMES[@]} i sep name
+  if [ "$total" -eq 0 ]; then
+    printf '  "failed": []\n'
+    return
+  fi
+  printf '  "failed": [\n'
+  for ((i = 0; i < total; i++)); do
+    name=${_BASHUNIT_BENCH_FAILED_NAMES[i]}
+    bashunit::helper::normalize_test_function_name_to_slot "$name"
+    sep=","
+    [ "$i" -lt "$((total - 1))" ] || sep=""
+    printf '    {\n'
+    printf '      "file": "%s",\n' "$(bashunit::reports::__json_escape "${_BASHUNIT_BENCH_FAILED_FILES[i]}")"
+    printf '      "function": "%s",\n' "$(bashunit::reports::__json_escape "$name")"
+    printf '      "name": "%s",\n' "$(bashunit::reports::__json_escape "$_BASHUNIT_HELPER_NORMALIZED_OUT")"
+    printf '      "exit_code": %s\n' "${_BASHUNIT_BENCH_FAILED_CODES[i]}"
+    printf '    }%s\n' "$sep"
+  done
+  printf '  ]\n'
+}
+
+function bashunit::benchmark::_failed_junit() {
+  local total=${#_BASHUNIT_BENCH_FAILED_NAMES[@]} i label file code
+  for ((i = 0; i < total; i++)); do
+    code=${_BASHUNIT_BENCH_FAILED_CODES[i]}
+    bashunit::helper::normalize_test_function_name_to_slot "${_BASHUNIT_BENCH_FAILED_NAMES[i]}"
+    bashunit::reports::__xml_escape_to_slot "$_BASHUNIT_HELPER_NORMALIZED_OUT"
+    label=$_BASHUNIT_REPORTS_XML_ESCAPE_OUT
+    bashunit::reports::__xml_escape_to_slot "${_BASHUNIT_BENCH_FAILED_FILES[i]}"
+    file=$_BASHUNIT_REPORTS_XML_ESCAPE_OUT
+    bashunit::reports::__junit_classname "$file"
+    printf '    <testcase classname="%s" name="%s" file="%s" time="0">\n' \
+      "$_BASHUNIT_REPORTS_CLASSNAME_OUT" "$label" "$file"
+    printf '      <failure message="failed with exit code %s" type="BenchmarkFailure"></failure>\n' "$code"
+    printf '    </testcase>\n'
+  done
+}
+
 function bashunit::benchmark::report_json() {
   local output_file=$1
 
@@ -138,8 +177,9 @@ function bashunit::benchmark::report_json() {
       printf '    }%s\n' "$sep"
     done
 
-    printf '  ]\n'
-    printf '}\n'
+    printf '  ],\n'
+    bashunit::benchmark::_failed_json
+    echo '}'
   } >"$output_file"
 }
 
@@ -157,6 +197,8 @@ function bashunit::benchmark::report_junit() {
       failures=$((failures + 1))
     fi
   done
+  total=$((total + ${#_BASHUNIT_BENCH_FAILED_NAMES[@]}))
+  failures=$((failures + ${#_BASHUNIT_BENCH_FAILED_NAMES[@]}))
 
   local run_seconds
   bashunit::reports::__ms_to_s "$(bashunit::benchmark::_run_duration_ms)"
@@ -192,8 +234,9 @@ function bashunit::benchmark::report_junit() {
       printf '    </testcase>\n'
     done
 
+    bashunit::benchmark::_failed_junit
     printf '  </testsuite>\n'
-    printf '</testsuites>\n'
+    echo '</testsuites>'
   } >"$output_file"
 }
 
