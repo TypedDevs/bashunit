@@ -139,7 +139,7 @@ function bashunit::benchmark::report_json() {
     printf '  "run": {\n'
     printf '    "timestamp": "%s",\n' "$timestamp"
     printf '    "duration_ms": %s,\n' "$(bashunit::benchmark::_run_duration_ms)"
-    printf '    "bashunit_version": "%s",\n' "$(bashunit::reports::__json_escape "${BASHUNIT_VERSION:-unknown}")"
+    printf '    "bashunit_version": "%s",\n' "$(bashunit::reports::__json_escape "$BASHUNIT_VERSION")"
     printf '    "bash_version": "%s",\n' "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}.${BASH_VERSINFO[2]}"
     printf '    "os": "%s"\n' "$(bashunit::reports::__json_escape "$os")"
     printf '  },\n'

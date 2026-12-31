@@ -278,8 +278,8 @@ function bashunit::reports::load_spooled() {
         IFS= read -r -d '' has_failure &&
         IFS= read -r -d '' has_output &&
         IFS= read -r -d '' test_function &&
-        { IFS= read -r -d '' failure_line || failure_line=""; } &&
-        { IFS= read -r -d '' compared || compared=""; }
+        IFS= read -r -d '' failure_line &&
+        IFS= read -r -d '' compared
     } <"$record"; then
       :
     else

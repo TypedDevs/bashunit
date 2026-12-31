@@ -170,8 +170,7 @@ function test_is_enabled_reads_resolved_global_without_recomputing() {
   _BASHUNIT_PARALLEL_ENABLED=true
   bashunit::mock bashunit::check_os::is_windows mock_false
   bashunit::mock bashunit::check_os::is_macos mock_false
-  bashunit::mock bashunit::check_os::is_ubuntu mock_false
-  bashunit::mock bashunit::check_os::is_alpine mock_false
+  bashunit::mock bashunit::check_os::is_linux mock_false
 
   assert_successful_code "$(bashunit::parallel::is_enabled)"
 }

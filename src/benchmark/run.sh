@@ -28,8 +28,7 @@ function bashunit::benchmark::run_function() {
       return "$status"
     fi
     local end_time=$(bashunit::clock::now)
-    local dur_ns=$(bashunit::math::calculate "($end_time - $start_time)")
-    local dur_ms=$(bashunit::math::calculate "$dur_ns / 1000000")
+    local dur_ms=$(((end_time - start_time) / 1000000))
     durations[durations_count]="$dur_ms"
     durations_count=$((durations_count + 1))
 
@@ -43,9 +42,9 @@ function bashunit::benchmark::run_function() {
   local sum=0
   local d
   for d in "${durations[@]+"${durations[@]}"}"; do
-    sum=$(bashunit::math::calculate "$sum + $d")
+    sum=$((sum + d))
   done
-  local avg=$(bashunit::math::calculate "$sum / ${#durations[@]}")
+  local avg=$((sum / ${#durations[@]}))
   local joined="${durations[*]+${durations[*]}}"
   bashunit::benchmark::add_result "$fn_name" "$revs" "$its" "$avg" "$max_ms" \
     "$bench_file" "$joined"

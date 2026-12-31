@@ -323,7 +323,7 @@ function bashunit::runner::_split_diagnostic() {
   while [ -n "$file" ]; do
     if bashunit::runner::is_own_source "$file"; then
       file=""
-    elif [ "$file" = "$2" ] || [ -f "$file" ] || [ -f "${BASHUNIT_WORKING_DIR:-.}/$file" ]; then
+    elif [ "$file" = "$2" ] || [ -f "$file" ] || [ -f "$BASHUNIT_WORKING_DIR/$file" ]; then
       break
     else
       file=${file#?}

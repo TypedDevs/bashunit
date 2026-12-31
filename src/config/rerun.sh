@@ -37,7 +37,7 @@ function bashunit::rerun::record_ran() {
 function bashunit::rerun::_compare_entries() {
   local program=$1
   shift
-  _BASHUNIT_RERUN_WORKING_DIR="${BASHUNIT_WORKING_DIR:-$PWD}" "$AWK" '
+  _BASHUNIT_RERUN_WORKING_DIR="$BASHUNIT_WORKING_DIR" "$AWK" '
     BEGIN {
       working_dir = ENVIRON["_BASHUNIT_RERUN_WORKING_DIR"]
       sub(/\/$/, "", working_dir)
