@@ -42,6 +42,52 @@ function provide_runs() {
   done
 }
 
+# A failed assertion reads the file while bashunit keeps the output of the hook, which goes into
+# the reports.
+# @data_provider provide_runs_with_a_failing_hook
+function test_the_warning_does_not_go_into_the_output_of_a_failed_hook() {
+  local where=$1
+  shift
+  {
+    if [ "$where" = hook ]; then printf 'function set_up_before_script() { assert_same 1 2; }\n'; fi
+    if [ "$where" = file ]; then printf 'assert_same 1 2\n'; fi
+    printf 'function provide_f() { echo one; }\n'
+    printf '# data_provider provide_f\nfunction test_f() { assert_same one "$1"; }\n'
+  } >"$DIR/f_test.sh"
+
+  local ec=0
+  run_bashunit --report-json "$DIR/json" --report-junit "$DIR/junit" "$@" "$DIR/f_test.sh" \
+    >"$DIR/out" 2>"$DIR/err" || ec=$?
+
+  assert_same 1 "$ec"
+  assert_same 1 "$(grep -c "Deprecated: \`# data_provider\` at $DIR/f_test.sh:3\." "$DIR/err")"
+  assert_file_not_contains "$DIR/out" "Deprecated"
+  assert_file_not_contains "$DIR/json" "Deprecated"
+  assert_file_not_contains "$DIR/junit" "Deprecated"
+}
+
+function provide_runs_with_a_failing_hook() {
+  local where mode
+  for where in hook file; do
+    for mode in --parallel --no-parallel; do
+      bashunit::data_set "$where" "$mode"
+      bashunit::data_set "$where" "$mode" --output json
+      bashunit::data_set "$where" "$mode" --output tap
+    done
+  done
+}
+
+function test_the_warning_comes_without_the_header_when_a_hook_failed() {
+  printf 'function set_up_before_script() { assert_same 1 2; }\n' >>"$DIR/b_test.sh"
+  # After --env, which can set it as well
+  printf 'BASHUNIT_SHOW_HEADER=false\n' >"$DIR/env"
+
+  ./bashunit --env "$DIR/env" --no-parallel "$DIR/b_test.sh" >"$DIR/out" 2>"$DIR/err" || true
+
+  assert_same 1 "$(grep -c Deprecated "$DIR/err")"
+  assert_file_not_contains "$DIR/out" "Deprecated"
+}
+
 function test_the_old_comment_gives_the_arguments() {
   assert_contains "9 passed, 9 total" "$(run_bashunit --no-parallel "$DIR" 2>/dev/null | strip_ansi)"
 }

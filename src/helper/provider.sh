@@ -50,12 +50,18 @@ _BASHUNIT_PROVIDER_MAP_TEST_FNS=""
 _BASHUNIT_PROVIDER_MAP_DYNAMIC=false
 
 _BASHUNIT_PROVIDER_OLD_FORM_NOTED=false
+_BASHUNIT_PROVIDER_OLD_FORM_PLACE=""
 
 # Warns once per run about "# data_provider". A worker leaves the place for the main process,
 # which takes the one of the first file.
 # Arguments: $1 - "<file>:<line>"
 function bashunit::helper::note_old_provider() {
   [ "$_BASHUNIT_PROVIDER_OLD_FORM_NOTED" = false ] || return 0
+  # In a file hook, stderr is the output of the hook. leave_file_code comes back to it.
+  if [ -n "$_BASHUNIT_ENV_FILE_CODE" ]; then
+    _BASHUNIT_PROVIDER_OLD_FORM_PLACE=$1
+    return 0
+  fi
   _BASHUNIT_PROVIDER_OLD_FORM_NOTED=true
   if [ -n "${_BASHUNIT_FILE_WORKER_END_MARKER:-}" ]; then
     local order="00000000$_BASHUNIT_REPORTS_FILE_ORDINAL"
