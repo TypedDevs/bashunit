@@ -147,7 +147,9 @@ function test_a_duplicate_test_function_agrees() {
 
 # @data_provider provide_output_options
 function test_a_captured_assertion_has_its_text_in_each_output_mode() {
-  local fixture code=0
+  # The rows run at the same time, so each one writes a file of its own.
+  local fixture code=0 PARITY_DIR
+  PARITY_DIR="$(bashunit::temp_dir)"
   fixture="$(parity_fixture captured 'function set_up() { TEXT="$(assert_same ready asleep)"; }
 function test_captures() {
   assert_contains "asleep" "$TEXT"
