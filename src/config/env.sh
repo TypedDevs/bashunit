@@ -139,9 +139,9 @@ if [ "${BASHUNIT_SKIP_ENV_FILE:-false}" != "true" ]; then
   fi
 fi
 
-# Unprefixed names remain for compatibility, but unrelated tools can export
-# generic names such as COVERAGE and configure bashunit accidentally.
-# tests/unit/env_deprecated_aliases_test.sh keeps this list aligned with defaults.
+# These names also work without the prefix. Newer settings have no such name, because one like
+# RETRY, SEED or CHANGED can come from another tool and change the run by mistake.
+# tests/unit/config/env_deprecated_aliases_test.sh compares the list with the lines below.
 _BASHUNIT_DEPRECATED_ALIASES="DEFAULT_PATH DEV_LOG BOOTSTRAP BOOTSTRAP_ARGS
 LOG_JUNIT LOG_GHA REPORT_HTML REPORT_TAP REPORT_JSON WATCH_INTERVAL COVERAGE
 COVERAGE_PATHS COVERAGE_EXCLUDE COVERAGE_REPORT COVERAGE_REPORT_HTML

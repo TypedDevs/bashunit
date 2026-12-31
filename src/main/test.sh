@@ -920,7 +920,3 @@ function bashunit::main::dispatch_test_run() {
     fi
   fi
 }
-
-#############################
-# Subcommand: bench
-#############################

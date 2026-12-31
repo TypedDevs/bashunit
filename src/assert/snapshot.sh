@@ -463,9 +463,7 @@ function bashunit::snapshot::compare() {
   snapshot=$(<"$snapshot_path")
   snapshot="${snapshot//$'\r'/}"
 
-  # Literal snapshots need only a builtin string comparison. The placeholder
-  # matcher shells out to sed and perl/grep, so reserve it for snapshots that
-  # actually contain the configured marker.
+  # Without a placeholder, the comparison needs no process.
   if [ "$actual" = "$snapshot" ]; then
     bashunit::state::add_assertions_passed
     return

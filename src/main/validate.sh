@@ -647,7 +647,3 @@ function bashunit::main::set_shard_or_exit() {
   BASHUNIT_SHARD_TOTAL="$total"
   export -n BASHUNIT_SHARD_TOTAL
 }
-
-#############################
-# Subcommand: test
-#############################

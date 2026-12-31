@@ -14,10 +14,8 @@ case "${_bashunit_base64_help#"$_BASHUNIT_BASE64"}" in
 esac
 unset _bashunit_base64_help
 
-# Wire sentinel for an empty base64 payload. base64 of "" is "", which gets lost
-# in line parsing, so encode_base64 emits this token and both decode sites map it
-# back to "". Single source of truth keeps the encode (helpers.sh) and decode
-# (helpers.sh, runner/payload.sh) sides byte-identical.
+# Stands for an empty value in base64, whose text would be empty and get lost when a line is
+# read. encode_base64 writes it, and both places that decode turn it back.
 _BASHUNIT_BASE64_EMPTY_SENTINEL="_BASHUNIT_EMPTY_"
 
 # base64-encodes a field, writing the result into _BASHUNIT_STATE_ENCODED_OUT.

@@ -190,14 +190,8 @@ function bashunit::env::cleanup_run_output_dir() {
   esac
 }
 
-# Cover early-exit paths (--version, --help, doc, init, ...). The test-run path
-# replaces this trap in main.sh and calls the cleanup explicitly instead; child
-# subshells never inherit EXIT traps, so a parallel worker cannot remove the
-# directory mid-run.
-# Set while a bootstrap file is being sourced, cleared immediately after. A
-# `source` that never returns -- a syntax error while `set -e` is active, or a
-# bare `exit` in the file -- leaves it set, which is the only trace such a
-# failure leaves.
+# Set while a bootstrap file loads. When `source` does not return, because of a syntax error
+# under `set -e` or an `exit` in the file, this is the only trace of it.
 _BASHUNIT_LOADING_BOOTSTRAP=""
 
 # Arguments: $1 - why it did not load, if known

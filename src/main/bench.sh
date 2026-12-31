@@ -110,7 +110,7 @@ function bashunit::main::cmd_bench() {
     for arg in "${raw_args[@]+"${raw_args[@]}"}"; do
       # Match test's distinction between a missing path and an empty selection.
       bashunit::main::require_existing_path_or_exit "$arg"
-      # A here-string, not `< <(...)`, for the reason in cmd_test.
+      # No `< <(...)`, for the reason in expand_test_paths.
       files=$(bashunit::helper::find_files_recursive "$arg" '*[bB]ench.sh') || true
       while IFS= read -r file; do
         [ -n "$file" ] || continue
@@ -132,7 +132,3 @@ function bashunit::main::cmd_bench() {
     bashunit::main::exec_benchmarks "$filter"
   fi
 }
-
-#############################
-# Subcommand: doc
-#############################

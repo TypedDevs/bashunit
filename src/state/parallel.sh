@@ -2,17 +2,9 @@
 
 # Aggregating per-test result files after a --parallel run.
 
-##
-# Folds every parallel worker's `.result` payload back into this shell's
-# counters and assertion totals.
-#
-# Lives here rather than in parallel.sh because it decodes the very payload
-# `bashunit::state::export_subshell_context` writes: keeping the encoder and the
-# decoder in one module removes the parallel.sh <-> state.sh call cycle and stops
-# the format from being described in two places.
-#
+# Adds the results of all workers to the counters of this shell. In this module, because the
+# format of a result is described next to it, in payload.sh.
 # Arguments: $1 - the run's parallel temp directory
-##
 function bashunit::state::aggregate_parallel_results() {
   local temp_dir_parallel_test_suite=$1
   local IFS=$' \t\n'
