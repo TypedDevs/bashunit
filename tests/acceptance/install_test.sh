@@ -231,7 +231,7 @@ if [ "$checksum" = true ]; then
   exit 0
 fi
 case "$INSTALL_TEST_DOWNLOAD_RESULT" in
-  failure) printf 'partial download\n' >"$target"; exit 22 ;;
+  failure) printf 'partial download\n' >"$target"; echo 'curl: (22) error 404' >&2; exit 22 ;;
   empty) : >"$target" ;;
   *) printf '#!/bin/sh\nexit 0\n' >"$target" ;;
 esac
@@ -261,6 +261,7 @@ SH
       assert_contains 'checksum mismatch' "$output"
     else
       assert_contains 'failed to download' "$output"
+      [ "$result" = empty ] || assert_contains '  curl: (22) error 404' "$output"
     fi
   fi
   local leftover
@@ -443,7 +444,7 @@ function test_install_downloads_the_non_stable_beta_version() {
 function test_install_beta_aborts_when_clone_fails() {
   local shim_dir
   shim_dir="$(bashunit::temp_dir)"
-  printf '#!/usr/bin/env bash\nexit 128\n' >"$shim_dir/git"
+  printf '#!/usr/bin/env bash\necho "fatal: no network" >&2\nexit 128\n' >"$shim_dir/git"
   chmod +x "$shim_dir/git"
 
   local output
@@ -451,6 +452,8 @@ function test_install_beta_aborts_when_clone_fails() {
   output="$(PATH="$shim_dir:$PATH" ./install.sh tmp_install beta 2>&1)" || exit_code=$?
 
   assert_not_equals 0 "$exit_code"
+  assert_contains "Error: failed to clone" "$output"
+  assert_contains "  fatal: no network" "$output"
   assert_not_contains "has been installed" "$output"
   assert_file_not_exists "./tmp_install/bashunit"
   assert_directory_not_exists "./tmp_install/bin"

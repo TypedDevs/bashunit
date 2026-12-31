@@ -70,6 +70,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 - `bashunit watch` goes on when the bootstrap file cannot be loaded, and runs the tests once it is repaired (#1604)
 - With `--boot <file>`, the file no longer gets the options of bashunit as its arguments, so `${1:-production}` is `production` and not `--boot` (#1604)
 - `--rerun-failed` says when it cannot read the list of failed tests. It ended with exit code 1 and no message
+- `install.sh` says why a download failed
 
 #### VS Code extension
 
