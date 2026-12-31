@@ -95,3 +95,14 @@ function test_no_coverage_paths_seeds_nothing() {
 
   assert_empty "$tracked"
 }
+
+function test_the_error_of_a_folder_that_find_cannot_read_is_shown() {
+  # shellcheck disable=SC2329 # The mock calls it.
+  function find_without_permission() {
+    echo "find: private: Permission denied" >&2
+    echo "$1/a.sh"
+  }
+  bashunit::mock find find_without_permission
+
+  assert_contains "find: private: Permission denied" "$(seed_with "$WORK/src" 2>&1)"
+}

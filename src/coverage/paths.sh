@@ -225,7 +225,7 @@ function bashunit::coverage::_seed_one_path() {
   while IFS= read -r file; do
     [ -n "$file" ] || continue
     bashunit::coverage::_seed_emit "$file"
-  done < <(find "$root" -type f -name '*.sh' 2>/dev/null)
+  done < <(find "$root" -type f -name '*.sh')
 }
 
 ##
