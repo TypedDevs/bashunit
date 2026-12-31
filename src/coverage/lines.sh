@@ -39,13 +39,12 @@ function bashunit::coverage::is_declaration() {
 # The rules match the awk classifier, including the documented edge cases.
 # Exclude comments, shebangs, brace-only lines, bare continuations, control-flow
 # keywords, redirected loop terminators, function declarations and case patterns.
+# The text does not tell a pattern `(a)` from a subshell, so load_case_patterns has to come
+# first. Without it, such a line counts.
 # Arguments are line content and line number. Return 0 when executable, 1 otherwise.
 function bashunit::coverage::is_executable_line() {
   local line="$1"
   local lineno="$2"
-
-  # The callers pass it, but no rule needs it.
-  : "$lineno"
 
   [ -z "${line// /}" ] && return 1
 
@@ -98,7 +97,35 @@ function bashunit::coverage::is_executable_line() {
     ;;
   esac
 
+  case "$_BASHUNIT_COVERAGE_CASE_PATTERNS" in *",$lineno,"*) return 1 ;; esac
+
   return 0
+}
+
+# The lines of the loaded file that only have a case pattern, although their text looks like a
+# command, as ",3,7,".
+_BASHUNIT_COVERAGE_CASE_PATTERNS=","
+
+# Loads them for is_executable_line. The statistics have them from their pass over all files.
+# Arguments: $1 - source file
+function bashunit::coverage::load_case_patterns() {
+  _BASHUNIT_COVERAGE_CASE_PATTERNS=","
+  if bashunit::coverage::lookup_get "_BASHUNIT_COVLOOKUP_STATS_" "$1"; then
+    _BASHUNIT_COVERAGE_CASE_PATTERNS=${_BASHUNIT_COVERAGE_STATS_PATTERNS[_BASHUNIT_COVERAGE_LOOKUP_OUT]}
+    return 0
+  fi
+  [ -f "$1" ] || return 0
+
+  local line lineno=0 found=","
+  bashunit::coverage::scan_reset
+  while IFS= read -r line || [ -n "$line" ]; do
+    ((++lineno))
+    if bashunit::coverage::scan_case_pattern "$line" &&
+      bashunit::coverage::is_executable_line "$line" "$lineno"; then
+      found="$found$lineno,"
+    fi
+  done <"$1"
+  _BASHUNIT_COVERAGE_CASE_PATTERNS=$found
 }
 
 function bashunit::coverage::get_executable_lines() {
@@ -107,6 +134,7 @@ function bashunit::coverage::get_executable_lines() {
   local lineno=0
   local line
 
+  bashunit::coverage::load_case_patterns "$file"
   while IFS= read -r line || [ -n "$line" ]; do
     ((++lineno))
     bashunit::coverage::is_executable_line "$line" "$lineno" && ((++count))
@@ -142,6 +170,7 @@ function bashunit::coverage::get_hit_lines() {
     ((++_idx))
   done <"$file"
 
+  bashunit::coverage::load_case_patterns "$file"
   local count=0
   local line_num
   for line_num in $hit_lines; do
@@ -489,9 +518,9 @@ function bashunit::coverage::scan_line() {
       esac
       ;;
     ')')
-      # A case arm delimiter starts its command body. Popping an empty stack is
-      # a no-op.
+      # Popping an empty stack is a no-op.
       if [ "$top" = 'K' ]; then
+        : "${_BASHUNIT_COVERAGE_SCAN_BEHIND_PATTERN=$rest}"
         stack="${stack%?}B"
         command_start=1
       else
@@ -546,6 +575,43 @@ function bashunit::coverage::scan_line() {
   _BASHUNIT_COVERAGE_SCAN_STACK="$stack"
 
   return 0
+}
+
+##
+# Advances the scanner over one source line.
+# Returns 0 when the line has a case pattern and no command. An empty line or a comment can be one.
+# Arguments: $1 - the source line
+##
+function bashunit::coverage::scan_case_pattern() {
+  local line=$1 heredoc=$_BASHUNIT_COVERAGE_SCAN_HEREDOC
+  # A pattern can begin in a text that a line before has left open.
+  local before=${_BASHUNIT_COVERAGE_SCAN_STACK%[SED]}
+
+  # The first pattern that ends on the line sets it to what follows.
+  unset _BASHUNIT_COVERAGE_SCAN_BEHIND_PATTERN
+  bashunit::coverage::scan_line "$line"
+
+  [ -z "$heredoc" ] || return 1
+  case "$before" in
+  *K) ;;
+  *B) case "${line#"${line%%[![:space:]]*}"}" in ';;'* | ';&'*) ;; *) return 1 ;; esac ;;
+  *) return 1 ;;
+  esac
+
+  local behind=""
+  if [ -n "${_BASHUNIT_COVERAGE_SCAN_BEHIND_PATTERN+set}" ]; then
+    behind=$_BASHUNIT_COVERAGE_SCAN_BEHIND_PATTERN
+    case "${behind#"${behind%%[![:space:]]*}"}" in '' | '#'*) ;; *) return 1 ;; esac
+  else
+    # Only a backslash or an open quote takes it to the next line.
+    case "$_BASHUNIT_COVERAGE_SCAN_CONTINUES:$_BASHUNIT_COVERAGE_SCAN_STACK" in
+    "1:${before%?}K" | "0:${before%?}K"[SED]) ;;
+    *) return 1 ;;
+    esac
+  fi
+
+  # A command inside of the pattern runs.
+  case "${line%"$behind"}" in *'$('* | *'<('* | *'>('* | *'`'*) return 1 ;; esac
 }
 
 ##
@@ -858,6 +924,8 @@ function bashunit::coverage::load_hits_by_line() {
   # Here and not in get_all_line_hits, which runs in a process substitution: the flag
   # would be lost there, and each file would aggregate the hits again.
   bashunit::coverage::ensure_hits_aggregated
+
+  bashunit::coverage::load_case_patterns "$file"
 
   _BASHUNIT_COVERAGE_HITS_BY_LINE=()
   _BASHUNIT_COVERAGE_HITS_BY_LINE_FILE="$file"

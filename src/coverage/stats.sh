@@ -85,6 +85,7 @@ _BASHUNIT_COVERAGE_STATS_EXEC=()
 _BASHUNIT_COVERAGE_STATS_HIT=()
 _BASHUNIT_COVERAGE_STATS_PCT=()
 _BASHUNIT_COVERAGE_STATS_CLASS=()
+_BASHUNIT_COVERAGE_STATS_PATTERNS=()
 _BASHUNIT_COVERAGE_STATS_COUNT=0
 
 
@@ -98,6 +99,7 @@ function bashunit::coverage::precompute_file_stats() {
   _BASHUNIT_COVERAGE_STATS_HIT=()
   _BASHUNIT_COVERAGE_STATS_PCT=()
   _BASHUNIT_COVERAGE_STATS_CLASS=()
+  _BASHUNIT_COVERAGE_STATS_PATTERNS=()
   _BASHUNIT_COVERAGE_STATS_COUNT=0
   bashunit::coverage::reset_lookup_namespace "_BASHUNIT_COVLOOKUP_STATS_"
 
@@ -105,10 +107,10 @@ function bashunit::coverage::precompute_file_stats() {
   bashunit::coverage::write_batch_manifest "stats-manifest" || return 0
   [ -n "$_BASHUNIT_COVERAGE_MANIFEST_OUT" ] || return 0
 
-  local executable hit file
-  while IFS="$(printf '\t')" read -r executable hit file; do
+  local executable hit patterns file
+  while IFS="$(printf '\t')" read -r executable hit patterns file; do
     [ -n "$file" ] || continue
-    bashunit::coverage::_record_file_stats "$file" "$executable" "$hit"
+    bashunit::coverage::_record_file_stats "$file" "$executable" "$hit" "$patterns"
   done < <(bashunit::coverage::awk_file_stats "$_BASHUNIT_COVERAGE_MANIFEST_OUT" 2>/dev/null)
 }
 
@@ -122,6 +124,7 @@ function bashunit::coverage::_record_file_stats() {
   _BASHUNIT_COVERAGE_STATS_HIT[idx]="$_BASHUNIT_COVERAGE_FILE_STATS_HIT_OUT"
   _BASHUNIT_COVERAGE_STATS_PCT[idx]="$_BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT"
   _BASHUNIT_COVERAGE_STATS_CLASS[idx]="$_BASHUNIT_COVERAGE_FILE_STATS_CLASS_OUT"
+  _BASHUNIT_COVERAGE_STATS_PATTERNS[idx]=$4
   _BASHUNIT_COVERAGE_STATS_COUNT=$((idx + 1))
   bashunit::coverage::lookup_put "_BASHUNIT_COVLOOKUP_STATS_" "$file" "$idx"
 }

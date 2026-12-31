@@ -21,8 +21,9 @@ function bu_declared(line,   name, has_keyword) {
 }
 
 # Whether a source line counts as executable. Mirrors
-# bashunit::coverage::is_executable_line, quirk for quirk.
-function bu_is_executable(line,   tmp, stripped, trimmed, first, rest, cp_before, cp_after) {
+# bashunit::coverage::is_executable_line, quirk for quirk. Without its number, a pattern `(a)`
+# counts, because only bu_propagate knows it from a subshell.
+function bu_is_executable(line, ln,   tmp, stripped, trimmed, first, rest, cp_before, cp_after) {
   # Empty means "nothing but SPACES": the reference strips spaces only, so a
   # line of tabs is not empty and goes on to the rules below.
   tmp = line
@@ -70,7 +71,7 @@ function bu_is_executable(line,   tmp, stripped, trimmed, first, rest, cp_before
     }
   }
 
-  return 1
+  return !(ln in _bu_case_pattern)
 }
 
 # Whether a source line ends with a line continuation: an odd number of
@@ -329,7 +330,11 @@ function bu_scan_line(line,   i, n, c, prev, top, body, rest, offset, lead, keyw
       continue
     }
     if (c == ")") {
-      if (top == "K") { _bu_st[_bu_sp] = "B"; _bu_command_start = 1 }
+      if (top == "K") {
+        _bu_st[_bu_sp] = "B"
+        _bu_command_start = 1
+        if (!_bu_pattern_ended) { _bu_pattern_ended = 1; _bu_behind_pattern = substr(line, i + 1) }
+      }
       else {
         bu_scan_close_context()
         if (_bu_sp > 0 && _bu_st[_bu_sp] == "Q") { _bu_st[_bu_sp] = "H" }
@@ -369,6 +374,28 @@ function bu_scan_line(line,   i, n, c, prev, top, body, rest, offset, lead, keyw
     prev = c
   }
   bu_scan_update_continuation()
+}
+
+# Scans a line. Mirrors bashunit::coverage::scan_case_pattern.
+function bu_scan_case_pattern(line,   k, state) {
+  # A pattern can begin in a text that a line before has left open.
+  k = _bu_sp
+  if (k > 0 && (_bu_st[k] == "S" || _bu_st[k] == "E" || _bu_st[k] == "D")) { k-- }
+  state = (k > 0 && _bu_hd == "") ? _bu_st[k] : ""
+  _bu_pattern_ended = 0
+  _bu_behind_pattern = ""
+  bu_scan_line(line)
+  if (state != "K" && (state != "B" || line !~ /^[ \t]*;[;&]/)) { return 0 }
+
+  if (_bu_pattern_ended) {
+    if (_bu_behind_pattern !~ /^[ \t]*(#|$)/) { return 0 }
+    line = substr(line, 1, length(line) - length(_bu_behind_pattern))
+  } else {
+    # Only a backslash or an open quote takes it to the next line.
+    if (_bu_sp < k || _bu_st[k] != "K") { return 0 }
+    if (_bu_cont ? _bu_sp != k : (_bu_sp != k + 1 || _bu_st[_bu_sp] !~ /[SED]/)) { return 0 }
+  }
+  return line !~ /[$<>]\(|`/
 }
 
 function bu_scan_open(   k) {
@@ -419,6 +446,7 @@ function bu_scan_span_state(after,   k, depth, c) {
 # directions. Mirrors the loop in get_all_line_hits.
 function bu_propagate(sl, hits, total,   ln, start, max, fill, h, open, d, was, now, member, n, parts, current) {
   bu_scan_reset()
+  split("", _bu_case_pattern)
   split("", span_lines)
   split("", span_max)
   start = 1
@@ -428,7 +456,7 @@ function bu_propagate(sl, hits, total,   ln, start, max, fill, h, open, d, was, 
     if (h > max) { max = h }
 
     bu_scan_span_state(0)
-    bu_scan_line(sl[ln])
+    if (bu_scan_case_pattern(sl[ln])) { _bu_case_pattern[ln] = 1 }
     bu_scan_span_state(1)
 
     open = bu_scan_open()
@@ -501,20 +529,25 @@ _BASHUNIT_COVERAGE_AWK_READ_SOURCE='
 '
 
 # Count executable and hit lines for all files in one awk invocation.
-# Output is <executable>	<hit>	<source>.
+# Output is <executable>	<hit>	<patterns>	<source>. The patterns are for is_executable_line, see
+# _BASHUNIT_COVERAGE_CASE_PATTERNS.
 # Put the source path last so embedded tabs remain part of the path.
 # shellcheck disable=SC2016
 _BASHUNIT_COVERAGE_AWK_STATS='
 {
   executable = 0
   hit = 0
+  patterns = ","
   for (ln = 1; ln <= total; ln++) {
-    if (!bu_is_executable(sl[ln])) { continue }
+    if (!bu_is_executable(sl[ln], ln)) {
+      if ((ln in _bu_case_pattern) && bu_is_executable(sl[ln])) { patterns = patterns ln "," }
+      continue
+    }
     executable++
     if ((ln in hits) && hits[ln] > 0) { hit++ }
   }
 
-  print executable "\t" hit "\t" src
+  print executable "\t" hit "\t" patterns "\t" src
 }
 '
 
@@ -526,7 +559,7 @@ _BASHUNIT_COVERAGE_AWK_LCOV='
 # An arm ran as often as its FIRST executable line did.
 function bu_arm_taken(s, e,   ln) {
   for (ln = s; ln <= e; ln++) {
-    if (!bu_is_executable(sl[ln])) { continue }
+    if (!bu_is_executable(sl[ln], ln)) { continue }
     return (ln in hits) ? hits[ln] : 0
   }
   return 0
@@ -580,7 +613,7 @@ BEGIN { print "TN:" }
   executable = 0
   hit = 0
   for (ln = 1; ln <= total; ln++) {
-    if (!bu_is_executable(sl[ln])) { continue }
+    if (!bu_is_executable(sl[ln], ln)) { continue }
     executable++
     h = (ln in hits) ? hits[ln] : 0
     if (h > 0) { hit++ }
@@ -600,7 +633,7 @@ function bashunit::coverage::awk_rules() {
 }
 
 ##
-# Emits "<executable>\t<hit>\t<source>" for every pair in the manifest, in one
+# Emits "<executable>\t<hit>\t<patterns>\t<source>" for every pair in the manifest, in one
 # awk invocation.
 # Arguments: $1 - manifest of "<hits block>\t<source>" lines
 ##

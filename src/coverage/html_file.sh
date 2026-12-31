@@ -44,7 +44,7 @@ END {
     row_class = ""
     hits_display = ""
 
-    if (bu_is_executable(sl[ln])) {
+    if (bu_is_executable(sl[ln], ln)) {
       h = (ln in hits) ? hits[ln] : 0
       if (h > 0) {
         row_class = "covered"
@@ -104,7 +104,7 @@ END {
     executable = 0
     hit = 0
     for (ln = fns[i]; ln <= fne[i]; ln++) {
-      if (!bu_is_executable(sl[ln])) { continue }
+      if (!bu_is_executable(sl[ln], ln)) { continue }
       executable++
       if ((ln in hits) && hits[ln] > 0) { hit++ }
     }

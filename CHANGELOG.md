@@ -73,6 +73,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 - On macOS, the lists of failed and skipped tests no longer end at a byte that is not valid UTF-8, and on Bash 3.2 the `Rerun:` line keeps letters such as `ß` (#1598)
 - In a parallel run with Bash 4.1 or newer, the HTML coverage report names the right tests for each line. When two files ran at the same time, it could name a test of the other file
 - The HTML coverage report no longer names a test for the lines that only `set_up_before_script` or `tear_down_after_script` ran. In a sequential run, it was the last test before them
+- Coverage does not count a `case` pattern with a parenthesis in it, such as `(a)` or `@(a|b))`, or one over several lines. Such a line never runs, so the percentage was too low (#1607)
 - When coverage cannot count the lines that ran, or read a folder of `--coverage-paths`, it says why. The report only showed 0%, or left out the files
 
 #### Signals and cleanup
