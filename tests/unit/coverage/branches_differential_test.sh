@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # The awk branch scanner and the Bash one must agree on every shell file in the
-# repo. Both are live: the Bash one serves the per-file API and the fallback,
+# repo. Both are live: the Bash one serves the Cobertura report,
 # the awk one runs inside the single-invocation LCOV report (#1090). A
 # disagreement moves BRDA/BRF/BRH silently, so this compares them file by file
 # rather than trusting either.
