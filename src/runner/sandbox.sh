@@ -131,7 +131,12 @@ function bashunit::sandbox::prepare() {
   _BASHUNIT_SANDBOX_BUILTINS=" $(compgen -b | tr '\n' ' ') "
 
   local dir="$_BASHUNIT_RUN_OUTPUT_DIR/sandbox"
-  mkdir -p "$dir" 2>/dev/null || return 0
+  # Without it, the tests would run with all commands.
+  if ! mkdir -p "$dir"; then
+    printf "%sError: cannot create the folder of the sandbox: '%s'.%s\n" \
+      "$_BASHUNIT_COLOR_FAILED" "$dir" "$_BASHUNIT_COLOR_DEFAULT" >&2
+    exit 1
+  fi
   _BASHUNIT_SANDBOX_DIR="$dir"
   export _BASHUNIT_SANDBOX_DIR
 

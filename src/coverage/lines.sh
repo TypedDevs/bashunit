@@ -682,8 +682,8 @@ function bashunit::coverage::ensure_hits_aggregated() {
   [ -f "$_BASHUNIT_COVERAGE_DATA_FILE" ] || return 0
 
   local dir="${_BASHUNIT_COVERAGE_DATA_FILE%/*}/hits"
-  rm -rf "$dir" 2>/dev/null || true
-  mkdir -p "$dir" 2>/dev/null || return 0
+  rm -rf "$dir"
+  mkdir -p "$dir" || return 0
 
   # The record is "<path>:<line>", and a path may itself contain a colon, so the
   # split is on the LAST one. Each block is written sorted by line number, which
@@ -715,7 +715,7 @@ function bashunit::coverage::ensure_hits_aggregated() {
         close(dir "/" name)
       }
     }
-  ' "$_BASHUNIT_COVERAGE_DATA_FILE" 2>/dev/null || true
+  ' "$_BASHUNIT_COVERAGE_DATA_FILE" || true
 }
 
 #

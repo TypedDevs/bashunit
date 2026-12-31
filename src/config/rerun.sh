@@ -105,6 +105,7 @@ EOF
 
 ##
 # Loads the cache into _BASHUNIT_RERUN_ENTRIES (empty when the cache is absent).
+# Returns: 1 when it cannot be read
 ##
 function bashunit::rerun::load() {
   local cache

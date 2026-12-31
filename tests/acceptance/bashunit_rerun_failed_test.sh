@@ -196,3 +196,16 @@ function test_parallel_run_records_failing_tests_to_cache() {
   assert_file_exists "$cache"
   assert_same "mixed.sh:test_rerun_beta_fails" "$(cat "$cache")"
 }
+
+function test_rerun_failed_names_a_cache_that_it_cannot_read() {
+  local cache="$WORKDIR/.bashunit/last-failed" output status=0
+  mkdir "$WORKDIR/.bashunit"
+  echo mixed.sh:test_rerun_beta_fails >"$cache"
+  chmod 000 "$cache"
+  bashunit::skip_if "[ -r '$cache' ]" "this user can read every file"
+
+  output=$(cd "$WORKDIR" && "$BASHUNIT_BIN" --no-parallel --skip-env-file --rerun-failed mixed.sh 2>&1) || status=$?
+
+  assert_same 1 "$status"
+  assert_contains "cannot read the failed tests of the last run: '.bashunit/last-failed'" "$output"
+}

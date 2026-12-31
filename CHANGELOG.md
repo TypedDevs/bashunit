@@ -46,6 +46,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 - Doubles of common programs, such as `awk`, `cat`, `date`, `rm` or `sleep`, no longer end the run, lose its tests with `--parallel`, fail a file with `--test-timeout`, or change an assertion or the text of a failure (#1594, #1596)
 - With `--sandbox`, the JSON assertions and those of folders work without `--sandbox-allow jq,ls` (#1596)
 - On Windows, `--sandbox` blocks programs such as `curl.exe` when a test calls them as `curl` (#1595)
+- A run with `--sandbox` ends with an error when the sandbox cannot be created, for example on a full disk. The tests ran without it
 
 #### Reports and output
 
@@ -56,6 +57,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 - With `--output`, the error of a test file that ends the run goes to stderr. It was on stdout, in place of the document (#1604)
 - The JUnit report of benchmarks is valid when their path has an `&` (#1594)
 - On macOS, the lists of failed and skipped tests no longer end at a byte that is not valid UTF-8, and on Bash 3.2 the `Rerun:` line keeps letters such as `ß` (#1598)
+- When coverage cannot count the lines that ran, it says why. The report only showed 0%
 
 #### Signals and cleanup
 
@@ -67,6 +69,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 
 - `bashunit watch` goes on when the bootstrap file cannot be loaded, and runs the tests once it is repaired (#1604)
 - With `--boot <file>`, the file no longer gets the options of bashunit as its arguments, so `${1:-production}` is `production` and not `--boot` (#1604)
+- `--rerun-failed` says when it cannot read the list of failed tests. It ended with exit code 1 and no message
 
 #### VS Code extension
 
