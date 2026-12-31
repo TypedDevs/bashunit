@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 
 # The awk rules and the Bash ones have to agree on each line of each shell file in the repo:
-# whether it is executable, and whether its statement goes on in the next line. The state at the
-# end of a file is compared too, and nothing may be open there.
+# whether it is executable, whether it only has a case pattern, and whether its statement goes on
+# in the next line. The state at the end of a file is compared too, and nothing may be open there.
 
 function set_up_before_script() {
   ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -10,7 +10,7 @@ function set_up_before_script() {
 "
 }
 
-# Reports every line of $1 with awk as "<lineno> <executable> <open>", then a
+# Reports every line of $1 with awk as "<lineno> <executable> <pattern> <open>", then a
 # final "end <stack> <heredoc>" holding the scanner state the file left behind.
 # $2 overrides the rule source, which is how the mutation below is injected.
 function awk_classification() { # $1 = file, $2 = optional rule source
@@ -18,7 +18,8 @@ function awk_classification() { # $1 = file, $2 = optional rule source
   local out status=0
   out=$(env LC_ALL=C "$AWK" "$rules"'
     BEGIN { bu_scan_reset() }
-    { bu_scan_line($0); printf "%s %s %s\n", FNR, bu_is_executable($0), bu_scan_open() }
+    { pattern = bu_scan_case_pattern($0)
+      printf "%s %s %s %s\n", FNR, bu_is_executable($0), pattern, bu_scan_open() }
     END { printf "end %s %s\n", bu_scan_stack(), _bu_hd }
   ' "$1") || status=$?
 
@@ -35,16 +36,17 @@ function awk_classification() { # $1 = file, $2 = optional rule source
 
 # Reports every line of $1 with the Bash reference, same format.
 function bash_classification() { # $1 = file
-  local lineno=0 line executable open
+  local lineno=0 line executable pattern open
   bashunit::coverage::scan_reset
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$((lineno + 1))
     executable=0
     bashunit::coverage::is_executable_line "$line" "$lineno" && executable=1
-    bashunit::coverage::scan_line "$line"
+    pattern=0
+    bashunit::coverage::scan_case_pattern "$line" && pattern=1
     open=0
     bashunit::coverage::scan_is_open && open=1
-    printf '%s %s %s\n' "$lineno" "$executable" "$open"
+    printf '%s %s %s %s\n' "$lineno" "$executable" "$pattern" "$open"
   done <"$1"
   printf 'end %s %s\n' \
     "$_BASHUNIT_COVERAGE_SCAN_STACK" "$_BASHUNIT_COVERAGE_SCAN_HEREDOC"
@@ -174,6 +176,11 @@ function test_the_rule_sets_agree_on_the_quirk_cases() {
     printf '%s\n' 'value=$((' '  case' '  + 1' '))' 'items=(' '  one' ')'
     printf '%s\n' 'case x in x) printf "%s" "esac" ;; esac'
     printf '%s\n' 'case x in x) :;;esac'
+    # shellcheck disable=SC1003  # a pattern that goes on in the next line
+    printf '%s\n' 'case x in' '  (a)' '    (ls)' '    ;; (b) # comment' '    echo K: "$x"' '    ;&' '  (c | \' \
+      '    "d' 'e")' '    ls ;;&' '  (@(f|g))' '  (`ls`)' '  ("$(ls)" | \' '    h)' '  (i) ls ;;' '' '  # comment' \
+      '  (esac)' '    cat <<EOF ;;' '(j)' ';; (k)' 'EOF' '  (l)' '    ;;' \
+      '  m) ;;' '  n);;#o' '  (p) ;& # q' '  r) ;;&' '  s) : ;;' '  t) ; ;' '  *) ;; esac' '(ls)'
     printf '%s\n' 'case x in x) : ;; esac # comment ('
     printf '%s\n' 'x=$((1 << 2))' 'x="$((1 << 2))"' '((x = (1 << 2)))'
     printf '%s\n' 'x=$((1 <<(2 << 1)))' 'echo done'
