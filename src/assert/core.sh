@@ -5,7 +5,7 @@ function bashunit::assert::mark_failed() {
   # While a bashunit::assert_once marker absorbs this assertion, neither the
   # counter nor the guard moves: the marker's flush reports the single verdict,
   # and leaving the guard clear lets the rest of the composed assertion run.
-  if [ "${_BASHUNIT_ASSERT_ONCE_ACTIVE:-0}" -eq 1 ]; then
+  if [ "$_BASHUNIT_ASSERT_ONCE_ACTIVE" -eq 1 ]; then
     if bashunit::assert::once_is_absorbing; then
       bashunit::assert::once_record_failure
       return 0
@@ -179,7 +179,7 @@ function bashunit::assert::_describe_exit_code() {
   case "$1" in
   127)
     _BASHUNIT_ASSERT_EXIT_DESC_OUT="unknown command: $2"
-    if [ "${3:-0}" -eq 1 ]; then
+    if [ "$3" -eq 1 ]; then
       case "$2" in
       eval\ *) ;;
       *[[:space:]]*)
@@ -315,7 +315,7 @@ function assert_same() {
   local label_override="${3:-}"
 
   if [ "$expected" != "$actual" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${expected}" "but got " "${actual}"
+    bashunit::assert::fail_with "$label_override" "${expected}" "but got " "${actual}"
     return
   fi
 
@@ -351,7 +351,7 @@ function assert_equals() {
     bashunit::str::strip_ansi_lines_to_slot "$expected"
     expected_cleaned=$_BASHUNIT_STR_STRIPPED_OUT
     bashunit::str::strip_ansi_lines_to_slot "$actual"
-    bashunit::assert::fail_with "${label_override:-}" "${expected_cleaned}" "but got " "$_BASHUNIT_STR_STRIPPED_OUT"
+    bashunit::assert::fail_with "$label_override" "${expected_cleaned}" "but got " "$_BASHUNIT_STR_STRIPPED_OUT"
     return
   fi
 
@@ -375,7 +375,7 @@ function assert_not_equals() {
   local expected_cleaned=$_BASHUNIT_STR_STRIPPED_OUT
 
   if bashunit::assert::_is_equal_text "$expected_cleaned" "$actual_cleaned"; then
-    bashunit::assert::fail_with "${label_override:-}" "${expected_cleaned}" "to not be" "${actual_cleaned}"
+    bashunit::assert::fail_with "$label_override" "${expected_cleaned}" "to not be" "${actual_cleaned}"
     return
   fi
 
@@ -389,7 +389,7 @@ function assert_empty() {
   local label_override="${2:-}"
 
   if [ "$expected" != "" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${expected}" "to be empty"
+    bashunit::assert::fail_with "$label_override" "${expected}" "to be empty"
     return
   fi
 
@@ -403,7 +403,7 @@ function assert_not_empty() {
   local label_override="${2:-}"
 
   if [ "$expected" = "" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${expected}" "to not be empty"
+    bashunit::assert::fail_with "$label_override" "${expected}" "to not be empty"
     return
   fi
 
@@ -422,7 +422,7 @@ function assert_not_same() {
   local label_override="${3:-}"
 
   if [ "$expected" = "$actual" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${expected}" "to not be" "${actual}"
+    bashunit::assert::fail_with "$label_override" "${expected}" "to not be" "${actual}"
     return
   fi
 
@@ -445,7 +445,7 @@ function assert_contains() {
   case "$actual" in
   *"$expected"*) ;;
   *)
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to contain" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to contain" "${expected}"
     return
     ;;
   esac
@@ -494,7 +494,7 @@ function assert_contains_ignore_case() {
     [ "$nocase_was_set" -eq 1 ] || shopt -u nocasematch
 
     if [ "$matched" -eq 0 ]; then
-      bashunit::assert::fail_with "${label_override:-}" "${actual}" "to contain" "${expected}"
+      bashunit::assert::fail_with "$label_override" "${actual}" "to contain" "${expected}"
       return
     fi
 
@@ -512,7 +512,7 @@ function assert_contains_ignore_case() {
   case "$actual_lower" in
   *"$expected_lower"*) ;;
   *)
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to contain" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to contain" "${expected}"
     return
     ;;
   esac
@@ -535,7 +535,7 @@ function assert_not_contains() {
 
   case "$actual" in
   *"$expected"*)
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to not contain" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to not contain" "${expected}"
     return
     ;;
   esac
@@ -663,7 +663,7 @@ function assert_not_matches() {
 
   if ! bashunit::assert::_grep_count_to_slot "$expected" "$actual" ||
     [ "$_BASHUNIT_ASSERT_GREP_COUNT_OUT" -gt 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to not match" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to not match" "${expected}"
     return
   fi
 
@@ -822,7 +822,7 @@ function assert_exec() {
   fi
 
   if [ "$failed" -eq 1 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "$expected_desc" "but got " "$actual_desc"
+    bashunit::assert::fail_with "$label_override" "$expected_desc" "but got " "$actual_desc"
     return
   fi
 
@@ -841,7 +841,7 @@ function assert_exit_code() {
   # and counted the assertion as passed. Negating makes unparseable input
   # fail closed, matching the `! [ -lt ]` form of the comparison assertions.
   if ! [ "$actual_exit_code" -eq "$expected_exit_code" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual_exit_code}" "to be" "${expected_exit_code}"
+    bashunit::assert::fail_with "$label_override" "${actual_exit_code}" "to be" "${expected_exit_code}"
     return
   fi
 
@@ -857,7 +857,7 @@ function assert_successful_code() {
 
   # Negated pass condition: see assert_exit_code.
   if ! [ "$actual_exit_code" -eq "$expected_exit_code" ]; then
-    bashunit::assert::fail_with "${label_override:-}" \
+    bashunit::assert::fail_with "$label_override" \
       "${actual_exit_code}" "to be exactly" "${expected_exit_code}"
     return
   fi
@@ -872,7 +872,7 @@ function assert_unsuccessful_code() {
 
   # Negated pass condition: see assert_exit_code.
   if ! [ "$actual_exit_code" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual_exit_code}" "to be non-zero"
+    bashunit::assert::fail_with "$label_override" "${actual_exit_code}" "to be non-zero"
     return
   fi
 
@@ -888,7 +888,7 @@ function assert_general_error() {
 
   # Negated pass condition: see assert_exit_code.
   if ! [ "$actual_exit_code" -eq "$expected_exit_code" ]; then
-    bashunit::assert::fail_with "${label_override:-}" \
+    bashunit::assert::fail_with "$label_override" \
       "${actual_exit_code}" "to be exactly" "${expected_exit_code}"
     return
   fi
@@ -914,7 +914,7 @@ function assert_command_available() {
   local label_override="${2:-}"
 
   if ! bashunit::is_command_available "$command"; then
-    bashunit::assert::fail_with "${label_override:-}" \
+    bashunit::assert::fail_with "$label_override" \
       "${command}" "to be available, but it was not found"
     return
   fi
@@ -931,7 +931,7 @@ function assert_command_not_found() {
 
   # Negated pass condition: see assert_exit_code.
   if ! [ "$actual_exit_code" -eq "$expected_exit_code" ]; then
-    bashunit::assert::fail_with "${label_override:-}" \
+    bashunit::assert::fail_with "$label_override" \
       "${actual_exit_code}" "to be exactly" "${expected_exit_code}"
     return
   fi
@@ -955,7 +955,7 @@ function assert_string_starts_with() {
   case "$actual" in
   "$expected"*) ;;
   *)
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to start with" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to start with" "${expected}"
     return
     ;;
   esac
@@ -978,7 +978,7 @@ function assert_string_not_starts_with() {
 
   case "$actual" in
   "$expected"*)
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to not start with" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to not start with" "${expected}"
     return
     ;;
   esac
@@ -1002,7 +1002,7 @@ function assert_string_ends_with() {
   case "$actual" in
   *"$expected") ;;
   *)
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to end with" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to end with" "${expected}"
     return
     ;;
   esac
@@ -1025,7 +1025,7 @@ function assert_string_not_ends_with() {
 
   case "$actual" in
   *"$expected")
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to not end with" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to not end with" "${expected}"
     return
     ;;
   esac
@@ -1118,7 +1118,7 @@ function assert_less_than() {
   esac
 
   if [ "$holds" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to be less than" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to be less than" "${expected}"
     return
   fi
 
@@ -1151,7 +1151,7 @@ function assert_less_or_equal_than() {
   esac
 
   if [ "$holds" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to be less than or equal to" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to be less than or equal to" "${expected}"
     return
   fi
 
@@ -1184,7 +1184,7 @@ function assert_greater_than() {
   esac
 
   if [ "$holds" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to be greater than" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to be greater than" "${expected}"
     return
   fi
 
@@ -1217,7 +1217,7 @@ function assert_greater_or_equal_than() {
   esac
 
   if [ "$holds" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to be greater than or equal to" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to be greater than or equal to" "${expected}"
     return
   fi
 
@@ -1429,7 +1429,7 @@ function assert_line_count() {
   fi
 
   if [ "$expected" != "$actual" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${input_str}" \
+    bashunit::assert::fail_with "$label_override" "${input_str}" \
       "to have a line count of ${expected}, but it has ${actual}"
     return
   fi
@@ -1508,7 +1508,7 @@ function assert_string_matches_format() {
   local label_override="${3:-}"
 
   if ! bashunit::assert::_matches_format "$format" "$actual"; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to match format" "${format}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to match format" "${format}"
     return
   fi
 
@@ -1527,7 +1527,7 @@ function assert_string_not_matches_format() {
   local label_override="${3:-}"
 
   if bashunit::assert::_matches_format "$format" "$actual"; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to not match format" "${format}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to not match format" "${format}"
     return
   fi
 

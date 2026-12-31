@@ -136,9 +136,9 @@ function bashunit::reports::add_test() {
 
   # Sidecars avoid Bash 3's bytewise read on large diagnostics.
   if bashunit::parallel::is_enabled; then
-    local file_order="00000000${_BASHUNIT_REPORTS_FILE_ORDINAL:-0}"
+    local file_order="00000000$_BASHUNIT_REPORTS_FILE_ORDINAL"
     file_order="${file_order: -8}"
-    local row_order="00000000${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}"
+    local row_order="00000000$_BASHUNIT_RUNNER_RESULT_ORDINAL"
     row_order="${row_order: -8}"
     local record_kind=0
     local record_order=00000000
@@ -153,7 +153,7 @@ function bashunit::reports::add_test() {
       record_order="${record_order: -8}"
     fi
     local record_token="$file_order$row_order$record_kind$record_order"
-    local record="${REPORTS_OUTPUT_PATH:-/dev/null}.$record_token.record"
+    local record="$REPORTS_OUTPUT_PATH.$record_token.record"
     local has_failure=0
     local has_output=0
     local write_failed=false
@@ -172,7 +172,7 @@ function bashunit::reports::add_test() {
     fi
     if [ "$write_failed" = false ]; then
       # A 26-byte builtin append publishes the complete row.
-      printf '%s\n' "$record_token" >>"${REPORTS_OUTPUT_PATH:-/dev/null}" 2>/dev/null || write_failed=true
+      printf '%s\n' "$record_token" >>"$REPORTS_OUTPUT_PATH" 2>/dev/null || write_failed=true
     fi
     if [ "$write_failed" = true ]; then
       printf 'bashunit: unable to write report record %s\n' "$record" >&2
@@ -222,7 +222,7 @@ function bashunit::reports::__spooled_field_to_slot() {
 function bashunit::reports::load_spooled() {
   bashunit::reports::is_enabled || return 0
   bashunit::parallel::is_enabled || return 0
-  [ -f "${REPORTS_OUTPUT_PATH:-}" ] || return 0
+  [ -f "$REPORTS_OUTPUT_PATH" ] || return 0
 
   # The spool is the complete record of a parallel run, so it replaces the
   # arrays rather than appending to them.

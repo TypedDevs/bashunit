@@ -52,7 +52,7 @@ function bashunit::coverage::enable_trap() {
     return 0
   fi
 
-  local engine="${_BASHUNIT_COVERAGE_ENGINE_RESOLVED:-}"
+  local engine="$_BASHUNIT_COVERAGE_ENGINE_RESOLVED"
   if [ -z "$engine" ]; then
     engine=$(bashunit::coverage::resolve_engine)
   fi
@@ -77,7 +77,7 @@ function bashunit::coverage::enable_trap() {
   # single-quoted string, and the glob has to be baked in as syntax.
   local record='bashunit::coverage::record_line "${BASH_SOURCE[0]:-}"'
   record="$record \"$_BASHUNIT_COVERAGE_LINE\" \"$_BASHUNIT_COVERAGE_COMMAND\" \"$_BASHUNIT_COVERAGE_FUNCTION\""
-  if [ -n "${_BASHUNIT_COVERAGE_TRAP_GLOB:-}" ]; then
+  if [ -n "$_BASHUNIT_COVERAGE_TRAP_GLOB" ]; then
     # The alternation has to reach the trap as syntax, not as an expanded
     # variable: `case $x in $pattern)` does not split a `|` that arrived
     # through a parameter.
@@ -114,7 +114,7 @@ function bashunit::coverage::disable_trap() {
 # BASHPID is Bash 4.0+ and banned by the compatibility gate.
 function bashunit::coverage::_enable_xtrace() {
   local coverage_dir="${_BASHUNIT_COVERAGE_DATA_FILE%/*}"
-  _BASHUNIT_COVERAGE_XTRACE_FILE="${coverage_dir}/xtrace.$$.${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}.trace"
+  _BASHUNIT_COVERAGE_XTRACE_FILE="${coverage_dir}/xtrace.$$.$_BASHUNIT_RUNNER_RESULT_ORDINAL.trace"
 
   exec {_BASHUNIT_COVERAGE_XTRACE_FD}>>"$_BASHUNIT_COVERAGE_XTRACE_FILE"
 

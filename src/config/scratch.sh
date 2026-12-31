@@ -8,7 +8,7 @@
 function bashunit::env::default_temp_root() {
   _BASHUNIT_ENV_TEMP_ROOT_OUT=${TMPDIR:-/tmp}
   # On macOS it ends with a slash.
-  _BASHUNIT_ENV_TEMP_ROOT_OUT="${_BASHUNIT_ENV_TEMP_ROOT_OUT%/}/bashunit-${EUID:-0}"
+  _BASHUNIT_ENV_TEMP_ROOT_OUT="${_BASHUNIT_ENV_TEMP_ROOT_OUT%/}/bashunit-$EUID"
   # A hook can change the folder, and a relative path would lead elsewhere then.
   case "$_BASHUNIT_ENV_TEMP_ROOT_OUT" in
   /* | [A-Za-z]:*) ;;
@@ -60,8 +60,8 @@ CAT="$(command -v cat)"
 GREP="$(command -v grep)"
 MKTEMP="$(command -v mktemp)"
 AWK="$(command -v awk)"
-_BASHUNIT_PS="$(type -P ps 2>/dev/null || true)"
-_BASHUNIT_SLEEP="$(type -P sleep 2>/dev/null || true)"
+_BASHUNIT_PS="$(type -P ps || true)"
+_BASHUNIT_SLEEP="$(type -P sleep || true)"
 # Derive scratch files from one run-unique directory to avoid mktemp per file.
 # Consumers append lazily or guard reads with -s. The fork-free random suffix
 # separates recursive and parallel invocations, like TEMP_DIR_PARALLEL_TEST_SUITE.
@@ -142,7 +142,7 @@ function bashunit::env::ensure_run_output_dir() {
     return 0
   fi
 
-  if [ "${_BASHUNIT_RUN_DIR_VANISHED:-false}" = false ]; then
+  if [ "$_BASHUNIT_RUN_DIR_VANISHED" = false ]; then
     _BASHUNIT_RUN_DIR_VANISHED=true
     printf 'bashunit: the run scratch directory disappeared mid-run: %s\n' \
       "$_BASHUNIT_RUN_OUTPUT_DIR" >&2
@@ -189,7 +189,7 @@ _BASHUNIT_LOADING_BOOTSTRAP=""
 
 # Arguments: $1 - why it did not load, if known
 function bashunit::env::report_unfinished_bootstrap() {
-  if [ -n "${_BASHUNIT_LOADING_BOOTSTRAP:-}" ]; then
+  if [ -n "$_BASHUNIT_LOADING_BOOTSTRAP" ]; then
     bashunit::env::failures_of_file_code_to_slot
     [ -z "$_BASHUNIT_STATE_FAILURES_OUT" ] || printf '%s\n' "$_BASHUNIT_STATE_FAILURES_OUT" >&2
     printf "%sError: the bootstrap file did not load: '%s'.%s\n" \
@@ -399,7 +399,7 @@ function bashunit::env::fail_ended_run() {
   bashunit::env::leave_file_code
 
   # A signal that waited for the teardown ends the run now.
-  if [ -n "${_BASHUNIT_AFTER_FILE_TEARDOWN:-}" ]; then
+  if [ -n "$_BASHUNIT_AFTER_FILE_TEARDOWN" ]; then
     eval "$_BASHUNIT_AFTER_FILE_TEARDOWN"
   fi
   # A teardown after a signal ends here, before the handler has stopped the rest.

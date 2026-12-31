@@ -77,16 +77,16 @@ function bashunit::assert::once_absorb_message() {
     return 0
   fi
 
-  _BASHUNIT_ASSERT_ONCE_IN_EXPECTED=${1-}
-  _BASHUNIT_ASSERT_ONCE_IN_CONDITION=${2-}
-  _BASHUNIT_ASSERT_ONCE_IN_ACTUAL=${3-}
+  _BASHUNIT_ASSERT_ONCE_IN_EXPECTED=$1
+  _BASHUNIT_ASSERT_ONCE_IN_CONDITION=$2
+  _BASHUNIT_ASSERT_ONCE_IN_ACTUAL=$3
 
   # A subshell ends without settling anything.
   bashunit::state::is_lost_in_subshell || return 0
   if [ "$_BASHUNIT_ASSERT_ONCE_DEPTH" = "$_BASHUNIT_STATE_SUBSHELL_DEPTH" ]; then
-    bashunit::state::leave_in_subshell line "${_BASHUNIT_TEST_FAILURE_LINE:-}"
+    bashunit::state::leave_in_subshell line "$_BASHUNIT_TEST_FAILURE_LINE"
     bashunit::state::leave_text_in_subshell once \
-      "$_BASHUNIT_ASSERT_ONCE_FOOTER"$'\x1e'"${1-}"$'\x1e'"${2-}"$'\x1e'"${3-}"
+      "$_BASHUNIT_ASSERT_ONCE_FOOTER"$'\x1e'"$1"$'\x1e'"$2"$'\x1e'"$3"
   else
     bashunit::assert::once_report
     # What fails after this belongs to the same assertion.

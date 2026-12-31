@@ -119,8 +119,8 @@ function bashunit::benchmark::baseline_compare() {
   total=${#_BASHUNIT_BENCH_NAMES[@]}
   i=0
   while [ "$i" -lt "$total" ]; do
-    name="${_BASHUNIT_BENCH_NAMES[$i]:-}"
-    bashunit::benchmark::stats_to_slots "${_BASHUNIT_BENCH_DURATIONS[$i]:-}"
+    name="${_BASHUNIT_BENCH_NAMES[$i]}"
+    bashunit::benchmark::stats_to_slots "${_BASHUNIT_BENCH_DURATIONS[$i]}"
     median=$_BASHUNIT_BENCH_STATS_MEDIAN_OUT
 
     if ! bashunit::benchmark::baseline_median_of "$name"; then
@@ -154,7 +154,7 @@ function bashunit::benchmark::baseline_compare() {
     found=false
     k=0
     while [ "$k" -lt "$total" ]; do
-      if [ "${_BASHUNIT_BENCH_NAMES[$k]:-}" = "$baseline_name" ]; then
+      if [ "${_BASHUNIT_BENCH_NAMES[$k]}" = "$baseline_name" ]; then
         found=true
         break
       fi

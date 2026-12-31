@@ -72,15 +72,15 @@ function bashunit::reports::__print_tap_text() {
 # Prints the result of one test: "ok" when it passed, "not ok" and why when it failed.
 # Arguments: $1 - its index in the arrays of the reports
 function bashunit::reports::print_tap_result() {
-  local name=${_BASHUNIT_REPORTS_TEST_NAMES[$1]:-} reason=${_BASHUNIT_REPORTS_TEST_FAILURES[$1]:-}
+  local name=${_BASHUNIT_REPORTS_TEST_NAMES[$1]} reason=${_BASHUNIT_REPORTS_TEST_FAILURES[$1]}
   local directive=""
   bashunit::reports::__tap_name_to_slot "$name"
 
-  case "${_BASHUNIT_REPORTS_TEST_STATUSES[$1]:-}" in
+  case "${_BASHUNIT_REPORTS_TEST_STATUSES[$1]}" in
   failed)
     printf 'not ok %d - %s\n  ---\n' "$(($1 + 1))" "$_BASHUNIT_REPORTS_TAP_NAME_OUT"
     bashunit::reports::__print_tap_text message "$reason" "$name"
-    bashunit::reports::__print_tap_text output "${_BASHUNIT_REPORTS_TEST_OUTPUTS[$1]:-}"
+    bashunit::reports::__print_tap_text output "${_BASHUNIT_REPORTS_TEST_OUTPUTS[$1]}"
     printf '  ...\n'
     return 0
     ;;
@@ -89,7 +89,7 @@ function bashunit::reports::print_tap_result() {
   incomplete) directive=" # TODO${reason:+ $reason}" ;;
   # `ok` because it passed; the TODO directive is how TAP consumers mark a
   # result that needs attention without failing the run.
-  flaky) directive=" # TODO flaky (retried ${_BASHUNIT_REPORTS_TEST_RETRIES[$1]:-0}/${BASHUNIT_RETRY:-0})" ;;
+  flaky) directive=" # TODO flaky (retried ${_BASHUNIT_REPORTS_TEST_RETRIES[$1]}/${BASHUNIT_RETRY:-0})" ;;
   esac
   printf 'ok %d - %s%s\n' "$(($1 + 1))" "$_BASHUNIT_REPORTS_TAP_NAME_OUT" "${directive//$'\n'/ }"
 }

@@ -36,11 +36,11 @@ function bashunit::reports::print_gha_annotations() {
 
   local i
   for i in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
-    local file="${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}"
-    local name="${_BASHUNIT_REPORTS_TEST_NAMES[$i]:-}"
-    local status="${_BASHUNIT_REPORTS_TEST_STATUSES[$i]:-}"
-    local failure_message="${_BASHUNIT_REPORTS_TEST_FAILURES[$i]:-}"
-    local line="${_BASHUNIT_REPORTS_TEST_LINES[$i]:-}"
+    local file="${_BASHUNIT_REPORTS_TEST_FILES[$i]}"
+    local name="${_BASHUNIT_REPORTS_TEST_NAMES[$i]}"
+    local status="${_BASHUNIT_REPORTS_TEST_STATUSES[$i]}"
+    local failure_message="${_BASHUNIT_REPORTS_TEST_FAILURES[$i]}"
+    local line="${_BASHUNIT_REPORTS_TEST_LINES[$i]}"
     local level="" message=""
 
     case "$status" in
@@ -54,7 +54,7 @@ function bashunit::reports::print_gha_annotations() {
         ;;
       flaky)
         level="warning"
-        message="Test passed only on retry ${_BASHUNIT_REPORTS_TEST_RETRIES[$i]:-0}: $failure_message"
+        message="Test passed only on retry ${_BASHUNIT_REPORTS_TEST_RETRIES[$i]}: $failure_message"
         ;;
       incomplete)
         level="notice"

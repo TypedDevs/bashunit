@@ -137,12 +137,12 @@ function bashunit::reports::__junit_skip_reason_to_slot() {
 # Prints the <testcase> of a test.
 # Arguments: $1 - its row, $2 - its file and $3 - the class name, both escaped
 function bashunit::reports::__print_junit_case() {
-  local status="${_BASHUNIT_REPORTS_TEST_STATUSES[$1]:-}"
-  local failure_message="${_BASHUNIT_REPORTS_TEST_FAILURES[$1]:-}"
-  local test_output="${_BASHUNIT_REPORTS_TEST_OUTPUTS[$1]:-}"
+  local status="${_BASHUNIT_REPORTS_TEST_STATUSES[$1]}"
+  local failure_message="${_BASHUNIT_REPORTS_TEST_FAILURES[$1]}"
+  local test_output="${_BASHUNIT_REPORTS_TEST_OUTPUTS[$1]}"
 
-  bashunit::reports::__ms_to_s "${_BASHUNIT_REPORTS_TEST_DURATIONS[$1]:-0}"
-  bashunit::reports::__xml_escape_to_slot "${_BASHUNIT_REPORTS_TEST_NAMES[$1]:-}"
+  bashunit::reports::__ms_to_s "${_BASHUNIT_REPORTS_TEST_DURATIONS[$1]}"
+  bashunit::reports::__xml_escape_to_slot "${_BASHUNIT_REPORTS_TEST_NAMES[$1]}"
   printf '    <testcase classname="%s" name="%s"\n        file="%s" time="%s">\n' \
     "$3" "$_BASHUNIT_REPORTS_XML_ESCAPE_OUT" "$2" "$_BASHUNIT_REPORTS_MS_TO_S_OUT"
 
@@ -159,7 +159,7 @@ function bashunit::reports::__print_junit_case() {
     # towards failures="" -- which is the point: the test passed.
     bashunit::reports::__xml_escape_to_slot "$failure_message"
     printf '      <flakyFailure message="Test passed on retry %s">%s</flakyFailure>\n' \
-      "${_BASHUNIT_REPORTS_TEST_RETRIES[$1]:-0}" "$_BASHUNIT_REPORTS_XML_ESCAPE_OUT"
+      "${_BASHUNIT_REPORTS_TEST_RETRIES[$1]}" "$_BASHUNIT_REPORTS_XML_ESCAPE_OUT"
     ;;
   *)
     if bashunit::reports::__junit_skip_reason_to_slot "$status" "$failure_message"; then
@@ -201,8 +201,8 @@ function bashunit::reports::print_junit_xml() {
 
   local i s
   for i in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
-    local file="${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}"
-    local duration_ms="${_BASHUNIT_REPORTS_TEST_DURATIONS[$i]:-0}"
+    local file="${_BASHUNIT_REPORTS_TEST_FILES[$i]}"
+    local duration_ms="${_BASHUNIT_REPORTS_TEST_DURATIONS[$i]}"
     case "$duration_ms" in '' | *[!0-9]*) duration_ms=0 ;; esac
 
     # From the last one, because the tests of a file are close together.
@@ -224,7 +224,7 @@ function bashunit::reports::print_junit_xml() {
     suite_tests[s]=$((suite_tests[s] + 1))
     suite_time[s]=$((suite_time[s] + duration_ms))
     total_time_ms=$((total_time_ms + duration_ms))
-    case "${_BASHUNIT_REPORTS_TEST_STATUSES[$i]:-}" in
+    case "${_BASHUNIT_REPORTS_TEST_STATUSES[$i]}" in
     failed)
       suite_failures[s]=$((suite_failures[s] + 1))
       total_failures=$((total_failures + 1))

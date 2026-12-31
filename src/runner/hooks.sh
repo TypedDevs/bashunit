@@ -42,7 +42,7 @@ function bashunit::runner::end_status_to_slot() {
 function bashunit::runner::cleanup_on_exit() {
   [ "$_BASHUNIT_RUNNER_RESULT_WRITTEN" != true ] || return 0
   local interrupted=false
-  if [ -f "${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-}" ] ||
+  if [ -f "$_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE" ] ||
     [ -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ]; then
     # A late group TERM must not abort cleanup; the watchdog still bounds it with KILL.
     trap '' TERM
@@ -75,7 +75,7 @@ function bashunit::runner::cleanup_on_exit() {
     bashunit::runner::print_unfinished_hook_output
     # A skip in set_up ends the test too.
     if [ "$exit_code" -ne 0 ] || [ "$_BASHUNIT_ASSERTIONS_SKIPPED" -eq 0 ]; then
-      if [ -z "${_BASHUNIT_TEST_HOOK_FAILURE:-}" ]; then
+      if [ -z "$_BASHUNIT_TEST_HOOK_FAILURE" ]; then
         bashunit::state::set_test_hook_failure "set_up"
         bashunit::state::set_test_hook_message \
           "${_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT:-Hook 'set_up' called exit with status $exit_code}"
@@ -197,7 +197,7 @@ function bashunit::runner::hook_output_path() {
     return 0
   fi
 
-  local slot="${_BASHUNIT_RUNNER_FILE_SLOT}_${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}_$1"
+  local slot="${_BASHUNIT_RUNNER_FILE_SLOT}_${_BASHUNIT_RUNNER_RESULT_ORDINAL}_$1"
   _BASHUNIT_RUNNER_HOOK_FILE="${_BASHUNIT_RUN_OUTPUT_DIR}/hook_${slot}"
 }
 

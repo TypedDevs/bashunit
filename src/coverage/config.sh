@@ -66,7 +66,7 @@ function bashunit::coverage::init() {
   # Skip coverage init if we're a subprocess of another coverage-enabled bashunit
   # This prevents nested bashunit calls (e.g., in acceptance tests) from
   # interfering with the parent's coverage tracking
-  if [ -n "${_BASHUNIT_COVERAGE_DATA_FILE:-}" ]; then
+  if [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ]; then
     export BASHUNIT_COVERAGE=false
     return 0
   fi
@@ -74,7 +74,7 @@ function bashunit::coverage::init() {
   # Create coverage data directory with unique name via mktemp -d
   # (avoids $$-$RANDOM collisions and symlink races in shared temp dirs)
   local coverage_dir
-  coverage_dir=$("${MKTEMP:-mktemp}" -d "${BASHUNIT_TEMP_DIR:-${TMPDIR:-/tmp}}/bashunit-coverage.XXXXXXXX")
+  coverage_dir=$("$MKTEMP" -d "$BASHUNIT_TEMP_DIR/bashunit-coverage.XXXXXXXX")
 
   _BASHUNIT_COVERAGE_DATA_FILE="${coverage_dir}/hits.dat"
   _BASHUNIT_COVERAGE_TRACKED_FILES="${coverage_dir}/files.dat"
@@ -157,7 +157,7 @@ function bashunit::coverage::resolve_engine() {
 # Returns: prints "xtrace" or "trap"
 ##
 function bashunit::coverage::engine_in_use() {
-  if [ -n "${_BASHUNIT_COVERAGE_ENGINE_RESOLVED:-}" ]; then
+  if [ -n "$_BASHUNIT_COVERAGE_ENGINE_RESOLVED" ]; then
     echo "$_BASHUNIT_COVERAGE_ENGINE_RESOLVED"
     return 0
   fi

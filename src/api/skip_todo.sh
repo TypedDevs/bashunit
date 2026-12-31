@@ -10,12 +10,12 @@ _BASHUNIT_HOOK_ENDED_BY_SKIP=false
 ##
 function bashunit::skip::__mark() {
   if [ -n "$_BASHUNIT_HOOK_DEPTH" ]; then
-    bashunit::state::add_assertions_skipped "${1-}"
+    bashunit::state::add_assertions_skipped "$1"
     return
   fi
 
   bashunit::helper::normalize_test_function_name_to_slot "${_BASHUNIT_TEST_LOCATION_FN:-}"
-  bashunit::skip::__mark_with_label "$_BASHUNIT_HELPER_NORMALIZED_OUT" "${1-}"
+  bashunit::skip::__mark_with_label "$_BASHUNIT_HELPER_NORMALIZED_OUT" "$1"
 }
 
 ##
@@ -25,9 +25,9 @@ function bashunit::skip::__mark() {
 # Arguments: $1 - label, $2 - reason (optional)
 ##
 function bashunit::skip::__mark_with_label() {
-  bashunit::console_results::print_skipped_test "${1}" "${2-}"
+  bashunit::console_results::print_skipped_test "${1}" "$2"
 
-  bashunit::state::add_assertions_skipped "${2-}"
+  bashunit::state::add_assertions_skipped "$2"
 }
 
 ##
@@ -43,7 +43,7 @@ function bashunit::skip::__mark_with_label() {
 # Arguments: $1 - reason (optional)
 ##
 function bashunit::skip::__mark_and_stop() {
-  bashunit::skip::__mark "${1-}"
+  bashunit::skip::__mark "$1"
   if [ "$BASH_SUBSHELL" = "$_BASHUNIT_HOOK_DEPTH" ]; then
     # A hook of the file runs in the shell of the run, so it must return. This status makes
     # each function up to the hook return in turn, and must not end the shell.

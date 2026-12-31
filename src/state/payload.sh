@@ -46,7 +46,7 @@ function bashunit::state::encode_field() {
 # minutes on Bash 3. "@" is no character of base64.
 # Arguments: $1 - the text, $2 - the extension of the file
 function bashunit::state::encode_text() {
-  local marker=${_BASHUNIT_STATE_FAILURE_MARKER:-}
+  local marker=$_BASHUNIT_STATE_FAILURE_MARKER
   # Not readable after a `umask` of the test.
   if [ "${#1}" -gt 4096 ] && [ -n "$marker" ] &&
     { builtin printf '%s' "$1" >"$marker.$2"; } 2>/dev/null && [ -r "$marker.$2" ]; then
@@ -84,7 +84,7 @@ function bashunit::state::export_subshell_context() {
 ##TEST_HOOK_MESSAGE=$encoded_test_hook_message\
 ##TEST_TITLE=$encoded_test_title\
 ##TEST_OUTPUT=$encoded_test_output##"
-  if [ -n "${_BASHUNIT_TEST_FAILURE_LINE:-}" ]; then
+  if [ -n "$_BASHUNIT_TEST_FAILURE_LINE" ]; then
     payload="$payload##TEST_FAILURE_LINE=$_BASHUNIT_TEST_FAILURE_LINE##"
   fi
   # The kind of reason that gives the test its status.

@@ -130,7 +130,7 @@ function bashunit::sandbox::prepare() {
   # compgen is a builtin, so the whole list costs no fork.
   _BASHUNIT_SANDBOX_BUILTINS=" $(compgen -b | tr '\n' ' ') "
 
-  local dir="${_BASHUNIT_RUN_OUTPUT_DIR:-${BASHUNIT_TEMP_DIR:-${TMPDIR:-/tmp}}}/sandbox"
+  local dir="$_BASHUNIT_RUN_OUTPUT_DIR/sandbox"
   mkdir -p "$dir" 2>/dev/null || return 0
   _BASHUNIT_SANDBOX_DIR="$dir"
   export _BASHUNIT_SANDBOX_DIR
@@ -217,7 +217,7 @@ function bashunit::sandbox::begin_test() {
 
   _BASHUNIT_SANDBOX_VIOLATION_SEQ=$((_BASHUNIT_SANDBOX_VIOLATION_SEQ + 1))
   _BASHUNIT_SANDBOX_VIOLATION_FILE="$_BASHUNIT_SANDBOX_DIR/violation-$$-${_BASHUNIT_RUNNER_FILE_SLOT}\
--${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}-$_BASHUNIT_SANDBOX_VIOLATION_SEQ"
+-$_BASHUNIT_RUNNER_RESULT_ORDINAL-$_BASHUNIT_SANDBOX_VIOLATION_SEQ"
   export _BASHUNIT_SANDBOX_VIOLATION_FILE
   bashunit::dependencies::run rm -f "$_BASHUNIT_SANDBOX_VIOLATION_FILE" 2>/dev/null || true
 }

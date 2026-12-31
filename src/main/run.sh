@@ -11,8 +11,8 @@ _BASHUNIT_MAIN_EXIT_CODE=0
 function bashunit::main::exec_tests() {
   _BASHUNIT_STOP_REQUESTED=false
   local filter=$1
-  local tag_filter="${2:-}"
-  local exclude_tag_filter="${3:-}"
+  local tag_filter=$2
+  local exclude_tag_filter=$3
   shift 3
 
   bashunit::main::collect_test_files "$filter" "$@"
@@ -49,7 +49,7 @@ function bashunit::main::collect_test_files() {
   # Fall back to BASHUNIT_DEFAULT_PATH only when no path was given. An explicit
   # path selecting nothing must stay empty and render No tests found.
   local _line
-  if [ "$#" -gt 0 ] || [ "${_BASHUNIT_MAIN_PATHS_GIVEN:-false}" != true ]; then
+  if [ "$#" -gt 0 ] || [ "$_BASHUNIT_MAIN_PATHS_GIVEN" != true ]; then
     while IFS= read -r _line; do
       [ -z "$_line" ] && continue
       _BASHUNIT_MAIN_TEST_FILES[_BASHUNIT_MAIN_TEST_FILES_COUNT]="$_line"
@@ -63,7 +63,7 @@ function bashunit::main::collect_test_files() {
 function bashunit::main::require_test_files_or_exit() {
   # Show help only with no path. An explicit empty directory or shard is an
   # empty selection, without discovery falling back to the default suite.
-  if [ "$_BASHUNIT_MAIN_TEST_FILES_COUNT" -eq 0 ] && [ "${_BASHUNIT_MAIN_PATHS_GIVEN:-false}" != true ]; then
+  if [ "$_BASHUNIT_MAIN_TEST_FILES_COUNT" -eq 0 ] && [ "$_BASHUNIT_MAIN_PATHS_GIVEN" != true ]; then
     local message="Error: At least one file path is required."
     if bashunit::env::is_machine_output_enabled && ! bashunit::env::is_list_enabled; then
       _BASHUNIT_TEST_ARGUMENT_ERRORS=true bashunit::main::abort_argument_error '%s\n' "$message"

@@ -3,7 +3,7 @@
 # Run totals, execution time and hook completion.
 
 function bashunit::console_results::print_hint() {
-  printf "%s%s%s\n" "${_BASHUNIT_COLOR_FAINT:-}" "$1" "${_BASHUNIT_COLOR_DEFAULT:-}"
+  printf "%s%s%s\n" "$_BASHUNIT_COLOR_FAINT" "$1" "$_BASHUNIT_COLOR_DEFAULT"
 }
 
 ##
@@ -13,10 +13,10 @@ function bashunit::console_results::print_hint() {
 function bashunit::console_results::print_tag_hint() {
   local tag_filter="${_BASHUNIT_ACTIVE_TAG_FILTER:-}"
   [ -n "$tag_filter" ] || return 1
-  case ",${_BASHUNIT_SEEN_TAGS:-}," in *",$tag_filter,"*) return 1 ;; esac
+  case ",$_BASHUNIT_SEEN_TAGS," in *",$tag_filter,"*) return 1 ;; esac
 
   local hint="No test in the selected files carries a '# @tag'."
-  if [ -n "${_BASHUNIT_SEEN_TAGS:-}" ]; then
+  if [ -n "$_BASHUNIT_SEEN_TAGS" ]; then
     hint="Tags in the selected files: $_BASHUNIT_SEEN_TAGS."
   fi
   bashunit::console_results::print_hint "No test matches tag '$tag_filter'. $hint"

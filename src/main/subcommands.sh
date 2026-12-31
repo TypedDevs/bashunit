@@ -33,7 +33,7 @@ function bashunit::main::cmd_doc() {
   # Snapshot before sourcing: whatever assert_* appears afterwards is the
   # project's own.
   local known
-  known="$(compgen -A function assert_ 2>/dev/null)"
+  known="$(compgen -A function assert_)"
 
   if [ -n "$boot_file" ]; then
     if [ ! -r "$boot_file" ]; then

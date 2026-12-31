@@ -29,7 +29,7 @@ function bashunit::reports::__md_escape() {
 function bashunit::reports::__md_count_row() {
   local label=$1
   local count=$2
-  if [ "${count:-0}" -gt 0 ]; then
+  if [ "$count" -gt 0 ]; then
     printf '| %s | %s |\n' "$label" "$count"
   fi
 }
@@ -54,7 +54,7 @@ function bashunit::reports::print_report_md() {
 
   echo "## bashunit"
   echo ""
-  if [ "${failed:-0}" -gt 0 ]; then
+  if [ "$failed" -gt 0 ]; then
     printf '❌ **%s failed**, %s passed in %s\n' "$failed" "$passed" "$duration"
   else
     printf '✅ **%s passed** in %s\n' "$passed" "$duration"
@@ -84,7 +84,7 @@ function bashunit::reports::print_report_md() {
 function bashunit::reports::__md_failures() {
   local i any=false
   for i in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
-    case "${_BASHUNIT_REPORTS_TEST_STATUSES[$i]:-}" in
+    case "${_BASHUNIT_REPORTS_TEST_STATUSES[$i]}" in
     failed) ;;
     *) continue ;;
     esac
@@ -96,10 +96,10 @@ function bashunit::reports::__md_failures() {
     fi
 
     local name file line message
-    name=$(bashunit::reports::__md_escape "${_BASHUNIT_REPORTS_TEST_NAMES[$i]:-}")
-    file="${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}"
-    line="${_BASHUNIT_REPORTS_TEST_LINES[$i]:-}"
-    message=$(bashunit::reports::__strip_ansi "${_BASHUNIT_REPORTS_TEST_FAILURES[$i]:-}")
+    name=$(bashunit::reports::__md_escape "${_BASHUNIT_REPORTS_TEST_NAMES[$i]}")
+    file="${_BASHUNIT_REPORTS_TEST_FILES[$i]}"
+    line="${_BASHUNIT_REPORTS_TEST_LINES[$i]}"
+    message=$(bashunit::reports::__strip_ansi "${_BASHUNIT_REPORTS_TEST_FAILURES[$i]}")
 
     printf '### %s\n\n' "$name"
     if [ -n "$line" ]; then
@@ -139,8 +139,7 @@ function bashunit::reports::__md_coverage() {
   fi
 
   local pct
-  pct=$(bashunit::coverage::get_percentage 2>/dev/null) || return 0
-  [ -n "$pct" ] || return 0
+  pct=$(bashunit::coverage::get_percentage)
 
   echo "## Coverage"
   echo ""
@@ -156,7 +155,7 @@ function bashunit::reports::__md_profile() {
   if ! bashunit::env::is_profile_enabled; then
     return 0
   fi
-  [ -s "${PROFILE_OUTPUT_PATH:-}" ] || return 0
+  [ -s "$PROFILE_OUTPUT_PATH" ] || return 0
 
   echo "## Slowest tests"
   echo ""

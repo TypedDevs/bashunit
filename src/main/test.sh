@@ -26,7 +26,7 @@ function bashunit::main::apply_suites() {
     --suite)
       if [ -z "${2:-}" ]; then
         bashunit::main::abort_argument_error "%sError: --suite requires a name.%s\n" \
-          "${_BASHUNIT_COLOR_FAILED:-}" "${_BASHUNIT_COLOR_DEFAULT:-}"
+          "$_BASHUNIT_COLOR_FAILED" "$_BASHUNIT_COLOR_DEFAULT"
       fi
       has_suite=true
       suite_names[${#suite_names[@]}]="$2"
