@@ -12,7 +12,7 @@ _BASHUNIT_SPY_REGISTERED_OUT=false
 
 
 # Reads the recorded call count for $1 into _BASHUNIT_SPY_TIMES_OUT (0 when
-# never called) and whether $1 is a live spy into _BASHUNIT_SPY_REGISTERED_OUT.
+# never called) and whether $1 is a spy that has its files into _BASHUNIT_SPY_REGISTERED_OUT.
 # Shared by the call-count assertions instead of each repeating the "resolve
 # times file, cat it, default to 0" sequence.
 function bashunit::spy::times_to_slot() {
@@ -20,13 +20,11 @@ function bashunit::spy::times_to_slot() {
   local variable
   bashunit::doubles::variable_to_slot "$command"
   variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
-  local file_var="_BASHUNIT_SPY_${variable}_TIMES_FILE"
+  local file_var="_BASHUNIT_SPY_${variable}_TIMES_FILE" params_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
   _BASHUNIT_SPY_TIMES_OUT=0
   _BASHUNIT_SPY_REGISTERED_OUT=false
-  if [ -n "${!file_var-}" ]; then
+  if [ -f "${!file_var-}" ] && [ -f "${!params_var-}" ]; then
     _BASHUNIT_SPY_REGISTERED_OUT=true
-  fi
-  if [ -f "${!file_var-}" ]; then
     # `read` is a builtin: the count is a single short line, so this avoids a
     # `cat` fork on a path a spy-heavy test hits once per assertion.
     local times_line=""
@@ -203,9 +201,17 @@ function bashunit::spy::fail_never_called_with() {
 
 # Fails the calling assertion because $1 is not a registered spy. Reporting
 # "never called" for a name that was never spied — a typo, or a spy that was
-# unmocked — makes the assertion vacuous while still printing green.
+# unmocked — makes the assertion vacuous while still printing green. The same goes for a
+# spy whose file is gone.
 # Arguments: $1 - command, $2 - label (optional)
 function bashunit::spy::fail_unregistered() {
+  bashunit::doubles::variable_to_slot "$1"
+  local file_var="_BASHUNIT_SPY_${_BASHUNIT_DOUBLES_VARIABLE_OUT}_TIMES_FILE"
+  if [ -n "${!file_var-}" ]; then
+    bashunit::assert::fail_with "${2:-}" "$1" \
+      "to have its recorded calls, but the test deleted their file" "$_BASHUNIT_CONSOLE_NO_ACTUAL"
+    return
+  fi
   bashunit::assert::fail_with "${2:-}" "$1" \
     "to be a spy; create it first with" "bashunit::spy $1"
 }
@@ -237,6 +243,8 @@ function bashunit::doubles::record_call() {
   local params_file=$1
   local times_file=$2
   shift 2
+  # The test deleted it. A new count would look complete.
+  [ -f "$times_file" ] && [ -f "$params_file" ] || return 0
 
   local raw="$*"
   local serialized=""

@@ -15,6 +15,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 - `BASHUNIT_PROFILE_COUNT` has to be at least 1, and `BASHUNIT_BENCH_BASELINE_TOLERANCE` a percentage. A typo gave an empty table or a tolerance of 0
 - `--snapshot-prune` deletes nothing when a test was skipped or is incomplete, or when a test deleted the temporary files of the run. It deleted snapshots that are in use. With `--exclude-filter`, it is an error, as with `--filter`
 - A benchmark that returns another status than 0, for example because a command does not exist, fails the run and is not measured. The reports have it as well: `failed` in JSON, `<failure>` in JUnit XML
+- The assertions about a spy fail when the test deleted the file with its calls. `assert_not_called` passed
 - For benchmarks, `@revs=0`, `@its=0`, `@revs=1e3` and `@max_ms=9.9.9` are an error. They measured nothing, or something else
 - `--coverage-diff` and `--changed` with a ref that has no common commit with `HEAD`, as in a shallow clone, are an error. Nothing counted as changed, so the coverage was 100% and hardly any test ran
 - A double from `set_up_before_script`, or from the top level of a test file, ends with the file, as the docs say. It stayed active in the files behind it. For doubles in all files, use a [bootstrap file](https://bashunit.com/configuration#bootstrap) (#1595)
@@ -66,7 +67,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 - With `--output`, the error of a test file that ends the run goes to stderr. It was on stdout, in place of the document (#1604)
 - The JUnit report of benchmarks is valid when their path has an `&` (#1594)
 - On macOS, the lists of failed and skipped tests no longer end at a byte that is not valid UTF-8, and on Bash 3.2 the `Rerun:` line keeps letters such as `ß` (#1598)
-- When coverage cannot count the lines that ran, it says why. The report only showed 0%
+- When coverage cannot count the lines that ran, or read a folder of `--coverage-paths`, it says why. The report only showed 0%, or left out the files
 
 #### Signals and cleanup
 

@@ -247,6 +247,43 @@ function test_call_assertions_fail_after_the_spy_was_unmocked() {
     "$(assert_not_called spy_to_be_unmocked)"
 }
 
+# @data_provider provide_spy_assertions
+function test_a_spy_assertion_fails_when_the_test_deleted_the_recorded_calls() {
+  bashunit::spy spy_that_lost_its_calls
+  spy_that_lost_its_calls production
+  local variable
+  for variable in _BASHUNIT_SPY_spy_that_lost_its_calls_TIMES_FILE _BASHUNIT_SPY_spy_that_lost_its_calls_PARAMS_FILE; do
+    rm -f "${!variable}"
+  done
+
+  assert_contains "to have its recorded calls, but the test deleted their file" "$("$@")"
+
+  # A later call must not start a new count.
+  spy_that_lost_its_calls staging
+  assert_contains "to have its recorded calls, but the test deleted their file" "$("$@")"
+}
+
+function test_a_spy_that_lost_only_the_arguments_of_its_calls_is_not_uncalled() {
+  bashunit::spy spy_that_lost_its_arguments
+  local file=_BASHUNIT_SPY_spy_that_lost_its_arguments_PARAMS_FILE
+  rm -f "${!file}"
+  spy_that_lost_its_arguments production
+
+  assert_contains "to have its recorded calls, but the test deleted their file" \
+    "$(assert_not_called spy_that_lost_its_arguments)"
+}
+
+function provide_spy_assertions() {
+  bashunit::data_set assert_have_been_called spy_that_lost_its_calls
+  bashunit::data_set assert_not_called spy_that_lost_its_calls
+  bashunit::data_set assert_have_never_been_called spy_that_lost_its_calls
+  bashunit::data_set assert_have_been_called_times 1 spy_that_lost_its_calls
+  bashunit::data_set assert_have_been_called_with spy_that_lost_its_calls staging
+  bashunit::data_set assert_have_been_called_with_any spy_that_lost_its_calls staging
+  bashunit::data_set assert_have_been_called_with_args spy_that_lost_its_calls staging
+  bashunit::data_set assert_have_been_called_nth_with 1 spy_that_lost_its_calls staging
+}
+
 function test_assert_not_called_still_passes_on_a_registered_spy() {
   bashunit::spy spy_never_invoked
 

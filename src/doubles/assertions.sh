@@ -46,7 +46,7 @@ function assert_have_been_called_with() {
   variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
   local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
 
-  if [ -z "${!file_var-}" ]; then
+  if [ ! -f "${!file_var-}" ]; then
     bashunit::spy::fail_unregistered "$command"
     return
   fi
@@ -90,7 +90,7 @@ function assert_have_been_called_with_args() {
   variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
   local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
 
-  if [ -z "${!file_var-}" ]; then
+  if [ ! -f "${!file_var-}" ]; then
     bashunit::spy::fail_unregistered "$command"
     return
   fi
@@ -126,7 +126,7 @@ function assert_have_been_called_with_any() {
   variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
   local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
 
-  if [ -z "${!file_var-}" ]; then
+  if [ ! -f "${!file_var-}" ]; then
     bashunit::spy::fail_unregistered "$command"
     return
   fi
