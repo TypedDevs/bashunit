@@ -2,8 +2,7 @@
 set -euo pipefail
 
 function test_redirect_error_with_log() {
-  # A per-test temp file, not a fixed name in CWD: under --parallel a shared
-  # filename races concurrent workers and intermittently reads empty/stale data.
+  # A file for each test, because they run at the same time in a parallel run.
   local error_log
   error_log=$(bashunit::temp_file redirect_error)
   exec 2>&3 2>"$error_log"
