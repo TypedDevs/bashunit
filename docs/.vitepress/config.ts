@@ -40,8 +40,7 @@ export default defineConfig({
   transformHead(context) {
     const canonical = context.page.replace(/(index)?\.md$/, '')
     const url = `https://bashunit.com/${canonical}`
-    const description = context.description || context.frontmatter?.description ||
-      'Test your bash scripts in the fastest and simplest way, discover the most modern bash testing library.'
+    const { description } = context
 
     const isHome = context.page === 'index.md'
     const jsonLd = isHome
@@ -221,7 +220,7 @@ export default defineConfig({
 
           return html.replace(
             /{{\s*\$frontmatter\.(\w+)\s*}}/g,
-            (_, key) => env.frontmatter[key]?.toString() || ''
+            (_, key: string) => env.frontmatter?.[key]?.toString() || ''
           )
         }
       }
