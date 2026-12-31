@@ -98,8 +98,8 @@ source "$BASHUNIT_ROOT_DIR/src/main/index.sh"
 bashunit::clock::init
 
 _SUBCOMMAND=""
-# Whether the subcommand was typed or inferred. A deprecation warning quotes the
-# invocation back to the user, so it has to know which one they actually ran.
+# Whether the subcommand was typed. If not, the first word can be a misspelled one, and
+# require_existing_path_or_exit suggests a subcommand for a path that does not exist.
 _SUBCOMMAND_IS_EXPLICIT=false
 
 case "${1:-}" in

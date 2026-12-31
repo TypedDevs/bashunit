@@ -191,6 +191,7 @@ function bashunit::runner::finish_file_workers() {
 
   bashunit::runner::report_killed_file_workers
   bashunit::runner::replay_worker_stderr
+  bashunit::helper::collect_old_provider
 
   local script_id
   for script_id in "${scripts_ids[@]+"${scripts_ids[@]}"}"; do

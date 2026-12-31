@@ -54,60 +54,103 @@ function test_bashunit_assert_subcommand_failure() {
   assert_general_error "" "" "$exit_code"
 }
 
-# The deprecated --assert option still works and warns. Only these tests use it.
-function test_bashunit_old_assert_option_still_works() {
-  local output
-  output=$(./bashunit -a equals "foo" "foo" 2>&1)
-  assert_successful_code "$output"
+# Up to 0.x, `test` had an option for this.
+# @data_provider provide_removed_assert_options
+function test_the_removed_assert_option_names_the_subcommand() {
+  local ec=0 output
+  output=$(./bashunit "$@" equals "foo" "foo" 2>&1) || ec=$?
+
+  assert_same 1 "$ec"
+  assert_contains "is no option of 'bashunit test' any more. Use 'bashunit assert <function> <args>'." "$output"
 }
 
-function test_bashunit_old_assert_option_long_form() {
-  local output
-  output=$(./bashunit --assert equals "foo" "foo" 2>&1)
-  assert_successful_code "$output"
+function provide_removed_assert_options() {
+  bashunit::data_set -a
+  bashunit::data_set --assert
+  bashunit::data_set test --assert
+  bashunit::data_set --no-parallel -a
+  bashunit::data_set --assert=equals
 }
 
-function test_bashunit_old_assert_option_warns_that_it_is_deprecated() {
-  local warnings
-  warnings=$(./bashunit -a equals "foo" "foo" 2>&1 >/dev/null)
-
-  assert_contains "Deprecated" "$warnings"
-  assert_contains "bashunit assert" "$warnings"
+function test_the_removed_assert_option_is_invalid_in_the_json_output() {
+  assert_contains '"outcome":"invalid_arguments"' \
+    "$(./bashunit --output json --assert equals 1 1 2>/dev/null || true)"
 }
 
-# The warning names the option that the user typed, not another spelling of it.
-function test_bashunit_old_assert_option_warns_with_the_short_form_typed() {
-  local warnings
-  warnings=$(./bashunit -a equals "foo" "foo" 2>&1 >/dev/null)
+# @data_provider provide_env_options
+function test_assert_loads_the_file_of_the_env_option() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  {
+    printf 'FROM_BOOT="${1:-none} ${2:-none}"\n'
+    printf 'function assert_is_from_boot() { assert_same "$FROM_BOOT" "$1"; }\n'
+  } >"$dir/boot.sh"
 
-  assert_contains "\`bashunit -a\`" "$warnings"
+  local ec=0 option=$1 value="$dir/boot.sh$2"
+  if [ "${option%=}" != "$option" ]; then
+    ./bashunit assert "$option$value" is_from_boot "$3" 2>&1 || ec=$?
+  else
+    ./bashunit assert "$option" "$value" is_from_boot "$3" 2>&1 || ec=$?
+  fi
+  assert_same 0 "$ec"
 }
 
-function test_bashunit_old_assert_option_warns_with_the_long_form_typed() {
-  local warnings
-  warnings=$(./bashunit --assert equals "foo" "foo" 2>&1 >/dev/null)
-
-  assert_contains "\`bashunit --assert\`" "$warnings"
+function provide_env_options() {
+  bashunit::data_set --env "" "none none"
+  bashunit::data_set --boot " a b" "a b"
+  bashunit::data_set -e " a" "a none"
+  bashunit::data_set --env= " a b" "a b"
+  bashunit::data_set --boot= "" "none none"
 }
 
-function test_bashunit_old_assert_option_warns_with_the_explicit_test_command() {
-  local warnings
-  warnings=$(./bashunit test --assert equals "foo" "foo" 2>&1 >/dev/null)
+function test_assert_exports_what_the_env_file_sets() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  printf 'GREETING=hello\n' >"$dir/env"
 
-  assert_contains "\`bashunit test --assert\`" "$warnings"
+  assert_same "hello" "$(./bashunit assert --env "$dir/env" 'printenv GREETING' exit_code 0 2>/dev/null)"
 }
 
-function test_bashunit_new_assert_subcommand_does_not_warn() {
-  local warnings
-  warnings=$(./bashunit assert equals "foo" "foo" 2>&1 >/dev/null)
+# @data_provider provide_unusable_env_options
+function test_assert_refuses_an_unusable_env_option() {
+  local ec=0 output message=$1
+  shift
+  output=$(./bashunit assert "$@" 2>&1) || ec=$?
 
-  assert_empty "$warnings"
+  assert_same 1 "$ec"
+  assert_contains "$message" "$output"
 }
 
-function test_bashunit_test_help_shows_deprecation() {
-  local output
-  output=$(./bashunit test --help 2>&1)
+function provide_unusable_env_options() {
+  bashunit::data_set "Error: the bootstrap file does not exist: 'typo.sh'." --env typo.sh same 1 1
+  bashunit::data_set "Error: --boot requires a value." --boot
+  bashunit::data_set "Error: Assert function name or command is required." --env "$TEST_ENV_FILE"
+}
 
-  assert_contains "deprecated" "$output"
-  assert_contains "bashunit assert" "$output"
+function test_assert_gives_a_hint_that_works_for_a_path_with_a_space() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  printf 'function assert_is_loaded() { assert_true true; }\n' >"$dir/a b.sh"
+
+  output=$(./bashunit assert --env "$dir/a b.sh" is_loaded 1 2>&1) || true
+
+  assert_contains "Use a path without a space, such as a link to '$dir/a b.sh'." "$output"
+  assert_not_contains "BASHUNIT_BOOTSTRAP" "$output"
+
+  ln -s "$dir/a b.sh" "$dir/link.sh"
+  local ec=0
+  ./bashunit assert --env "$dir/link.sh" is_loaded 1 >/dev/null 2>&1 || ec=$?
+  assert_same 0 "$ec"
+}
+
+# Behind the name of the function, everything belongs to the assertion.
+function test_assert_compares_a_text_that_looks_like_the_env_option() {
+  local ec=0
+  ./bashunit assert same --env --env >/dev/null 2>&1 || ec=$?
+
+  assert_same 0 "$ec"
+}
+
+function test_bashunit_test_help_does_not_show_the_removed_option() {
+  assert_not_contains "--assert" "$(./bashunit test --help 2>&1)"
 }

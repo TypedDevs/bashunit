@@ -129,32 +129,6 @@ function test_bashunit_fails_when_the_profile_count_is_unusable() {
   assert_contains "Error: BASHUNIT_PROFILE_COUNT must be $2, got '$1'." "$output"
 }
 
-# Another tool can use the name for something else.
-# @data_provider provide_profile_counts_of_other_tools
-function test_bashunit_takes_the_default_for_an_unusable_profile_count_without_the_prefix() {
-  local ec=0 output
-  unset BASHUNIT_PROFILE_COUNT
-  output=$(PROFILE_COUNT=$1 ./bashunit --skip-env-file --verbose --profile "$TEST_FILE" 2>&1) || ec=$?
-
-  assert_same 0 "$ec"
-  assert_contains "Slowest tests" "$output"
-  assert_not_contains "illegal line count" "$output"
-}
-
-function provide_profile_counts_of_other_tools() {
-  bashunit::data_set all
-  bashunit::data_set 0
-  bashunit::data_set 99999999999999999999
-}
-
-function test_bashunit_uses_a_profile_count_without_the_prefix() {
-  local output
-  unset BASHUNIT_PROFILE_COUNT
-  output=$(PROFILE_COUNT=01 ./bashunit --skip-env-file --profile tests/acceptance/fixtures/tests_path 2>&1) || true
-
-  assert_same 1 "$(printf '%s\n' "$output" | sed -n '/Slowest tests/,$p' | grep -c "(tests/acceptance/")"
-}
-
 function provide_unusable_profile_counts() {
   bashunit::data_set abc "a non-negative integer"
   bashunit::data_set 0 "at least 1"

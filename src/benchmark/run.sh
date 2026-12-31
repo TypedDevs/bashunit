@@ -32,11 +32,8 @@ function bashunit::benchmark::run_function() {
     durations[durations_count]="$dur_ms"
     durations_count=$((durations_count + 1))
 
-    if bashunit::env::is_bench_mode_enabled; then
-      local label="$(bashunit::helper::normalize_test_function_name "$fn_name")"
-      local line="$label [$i/$its] ${dur_ms} ms"
-      bashunit::console_results::print_line "successful" "$line"
-    fi
+    local label="$(bashunit::helper::normalize_test_function_name "$fn_name")"
+    bashunit::console_results::print_line "successful" "$label [$i/$its] ${dur_ms} ms"
   done
 
   local sum=0

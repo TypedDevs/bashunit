@@ -15,8 +15,11 @@ _BASHUNIT_COMPLETIONS_SUBCOMMANDS="test bench doc init upgrade assert watch"
 # Flags accepted by the doc subcommand.
 _BASHUNIT_COMPLETIONS_DOC_OPTS="--custom -e --env --boot -h --help"
 
+# Flags accepted by the assert subcommand, in front of the assertion.
+_BASHUNIT_COMPLETIONS_ASSERT_OPTS="-e --env --boot -h --help"
+
 # BEGIN GENERATED test flags (tools/generate-cli.sh)
-_BASHUNIT_COMPLETIONS_TEST_OPTS="--assert --boot --changed --coverage --coverage-diff \
+_BASHUNIT_COMPLETIONS_TEST_OPTS="--boot --changed --coverage --coverage-diff \
 --coverage-exclude --coverage-min --coverage-paths --coverage-report \
 --coverage-report-cobertura --coverage-report-html --debug --detailed --dry-run --env \
 --exclude-filter --exclude-tag --fail-on-flaky --fail-on-risky --failures-only --filter \
@@ -27,8 +30,8 @@ _BASHUNIT_COMPLETIONS_TEST_OPTS="--assert --boot --changed --coverage --coverage
 --report-json --report-junit --report-md --report-tap --rerun-failed --retry --run-all \
 --sandbox --sandbox-allow --seed --shard --show-incomplete --show-output --show-skipped \
 --simple --skip-env-file --snapshot-prune --snapshot-report-unused --snapshot-update \
---stop-on-failure --strict --suite --tag --test-timeout --verbose --watch -R -S -a -e -f -h \
--j -l -p -r -s -u -vvv -w"
+--stop-on-failure --strict --suite --tag --test-timeout --verbose --watch -R -S -e -f -h -j \
+-l -p -r -s -u -vvv -w"
 # END GENERATED test flags
 
 _BASHUNIT_COMPLETIONS_ASSERT_FNS="assert_array_contains assert_array_length \
@@ -101,7 +104,10 @@ _bashunit_completions() {
 
   # `bashunit assert <fn>` completes the public assertion names.
   if [ "$COMP_CWORD" -ge 2 ] && [ "${COMP_WORDS[1]}" = "assert" ]; then
-    COMPREPLY=($(compgen -W "$_BASHUNIT_COMPLETIONS_ASSERT_FNS" -- "$cur"))
+    case "$cur" in
+    -*) COMPREPLY=($(compgen -W "$_BASHUNIT_COMPLETIONS_ASSERT_OPTS" -- "$cur")) ;;
+    *) COMPREPLY=($(compgen -W "$_BASHUNIT_COMPLETIONS_ASSERT_FNS" -- "$cur")) ;;
+    esac
     return 0
   fi
 

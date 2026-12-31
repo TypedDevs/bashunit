@@ -12,8 +12,13 @@
 _bashunit() {
   local curcontext="$curcontext" ret=1
 
-  # `bashunit assert <fn>` completes the public assertion names.
-  if (( CURRENT == 3 )) && [ "${words[2]}" = "assert" ]; then
+  # `bashunit assert [--env <file>] <fn>` completes the public assertion names.
+  if (( CURRENT == 4 )) && [[ "${words[2]}" = assert && "${words[3]}" = (-e|--env|--boot) ]]; then
+    _files
+    return
+  fi
+  if [ "${words[2]}" = "assert" ] &&
+    { (( CURRENT == 3 )) || { (( CURRENT == 5 )) && [[ "${words[3]}" = (-e|--env|--boot) ]]; }; }; then
     local -a assert_fns
     assert_fns=(
       assert_array_contains assert_array_length assert_array_not_contains
@@ -45,7 +50,11 @@ _bashunit() {
       assert_string_starts_with assert_successful_code assert_symlink_to assert_true
       assert_unsuccessful_code assert_within_delta
     )
-    compadd -a assert_fns
+    if [[ "$PREFIX" = -* ]]; then
+      compadd -- -e --env --boot -h --help
+    else
+      compadd -- "${assert_fns[@]}"
+    fi
     return 0
   fi
 
@@ -135,7 +144,6 @@ _bashunit() {
     '--skip-env-file[Ignore the settings in .env and .bashunitrc]'
     '(-l --login)'{-l,--login}'[Run tests in a login shell]'
     '(-h --help)'{-h,--help}'[Show this help message]'
-    '(-a --assert)'{-a,--assert}'[Run a standalone assertion]:function:'
   )
   # END GENERATED test flags
 

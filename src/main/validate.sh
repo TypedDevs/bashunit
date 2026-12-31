@@ -27,9 +27,8 @@ function bashunit::main::wants_argument_json() {
       format="${2:-}"
       if [ $# -gt 1 ]; then shift; fi
       ;;
-    --list | --dry-run | --list-tags | --list-suites | -h | --help | -a | --assert)
+    --list | --dry-run | --list-tags | --list-suites | -h | --help)
       query=true
-      if bashunit::main::option_takes_value "$1" && [ $# -gt 1 ]; then shift; fi
       ;;
     *)
       if bashunit::main::option_takes_value "$1" && [ $# -gt 1 ]; then shift; fi
@@ -47,6 +46,14 @@ function bashunit::main::wants_argument_json() {
 ##
 function bashunit::main::abort_unknown_option() {
   local closest end="."
+  # An option up to 0.x
+  case "$2:$1" in
+  test:-a | test:--assert | test:--assert=*)
+    bashunit::main::abort_argument_error \
+      "%sError: '%s' is no option of 'bashunit test' any more. Use 'bashunit assert <function> <args>'.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "${1%%=*}" "${_BASHUNIT_COLOR_DEFAULT}"
+    ;;
+  esac
   case "$1" in
   # Only long options take their value like this.
   -[!-]=*) closest="${1%%=*} ${1#*=}" ;;
@@ -145,8 +152,13 @@ function bashunit::main::report_unreadable_bootstrap() {
     if [ "$raw" != "$boot_file" ] && [ -r "$raw" ]; then
       printf "%s--env splits its value on the first space to pass bootstrap arguments,%s\n" \
         "$_BASHUNIT_COLOR_FAINT" "$_BASHUNIT_COLOR_DEFAULT"
-      printf "%sso a path containing one cannot be used. Set BASHUNIT_BOOTSTRAP='%s' instead.%s\n" \
-        "$_BASHUNIT_COLOR_FAINT" "$raw" "$_BASHUNIT_COLOR_DEFAULT"
+      local advice="Set BASHUNIT_BOOTSTRAP='$raw' instead."
+      # It does not read that setting.
+      if [ "$_SUBCOMMAND" = assert ]; then
+        advice="Use a path without a space, such as a link to '$raw'."
+      fi
+      printf "%sso a path containing one cannot be used. %s%s\n" \
+        "$_BASHUNIT_COLOR_FAINT" "$advice" "$_BASHUNIT_COLOR_DEFAULT"
     fi
     if [ -n "${3:-}" ]; then
       printf "%sThe path comes from %s.%s\n" "$_BASHUNIT_COLOR_FAINT" "$3" "$_BASHUNIT_COLOR_DEFAULT"
@@ -155,13 +167,9 @@ function bashunit::main::report_unreadable_bootstrap() {
   bashunit::main::abort_argument_error '%s\n' "$diagnostic"
 }
 
-# Only the default bootstrap file may be missing, and one from the name BOOTSTRAP, which other
-# tools use as well.
+# Only the default bootstrap file may be missing.
 function bashunit::main::require_bootstrap_setting_or_exit() {
   local file=${BASHUNIT_BOOTSTRAP:-}
-  case "$_BASHUNIT_UNPREFIXED_IN_USE" in
-  *" BOOTSTRAP "*) [ "$file" != "${BOOTSTRAP:-}" ] || return 0 ;;
-  esac
   # /dev/null is the way to run without the default file.
   if [ -z "$file" ] || [ "$file" = /dev/null ]; then
     return 0
@@ -216,7 +224,7 @@ function bashunit::main::require_existing_path_or_exit() {
 # Returns: 0 when it takes a value, 1 otherwise
 function bashunit::main::option_takes_value() {
   case "$1" in
-  -a | --assert | -e | --env | --boot | -f | --filter | --id | --exclude-filter | \
+  -e | --env | --boot | -f | --filter | --id | --exclude-filter | \
     --tag | --exclude-tag | --sandbox-allow | --output | --list-format | \
     -j | --jobs | -r | --retry | --repeat | --test-timeout | --order-by | \
     --seed | --shard | --suite | --coverage-min | --coverage-paths | \
@@ -247,15 +255,12 @@ function bashunit::main::split_option_values() {
   while [ $# -gt 0 ]; do
     name=${1%%=*}
     case "$1" in
-    # What follows is for the assertion.
-    -a | --assert) break ;;
     --*=*)
       if bashunit::main::option_takes_value "$name" || bashunit::main::bench_option_takes_value "$name"; then
         _BASHUNIT_MAIN_ARGUMENTS_OUT[count]=$name
         _BASHUNIT_MAIN_ARGUMENTS_OUT[count + 1]=${1#*=}
         count=$((count + 2))
         shift
-        [ "$name" != --assert ] || break
         continue
       fi
       ;;
@@ -266,11 +271,6 @@ function bashunit::main::split_option_values() {
       count=$((count + 1))
       shift
     fi
-    _BASHUNIT_MAIN_ARGUMENTS_OUT[count]=$1
-    count=$((count + 1))
-    shift
-  done
-  while [ $# -gt 0 ]; do
     _BASHUNIT_MAIN_ARGUMENTS_OUT[count]=$1
     count=$((count + 1))
     shift

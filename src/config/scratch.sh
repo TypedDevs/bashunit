@@ -315,6 +315,10 @@ function bashunit::env::file_code_failed_an_assertion() {
 function bashunit::env::leave_file_code() {
   _BASHUNIT_ENV_FILE_CODE=""
   _BASHUNIT_STATE_OUTPUT="" _BASHUNIT_STATE_STDOUT=""
+  if [ -n "$_BASHUNIT_PROVIDER_OLD_FORM_PLACE" ]; then
+    bashunit::helper::note_old_provider "$_BASHUNIT_PROVIDER_OLD_FORM_PLACE"
+    _BASHUNIT_PROVIDER_OLD_FORM_PLACE=""
+  fi
 }
 
 ##

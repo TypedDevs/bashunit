@@ -27,8 +27,6 @@ function provide_arguments() {
   bashunit::data_set "[--parallel=2]" --parallel=2
   bashunit::data_set "[--unknown=2]" --unknown=2
   bashunit::data_set "[x=1_test.sh]" x=1_test.sh
-  bashunit::data_set "[--assert][equals][--filter=x][--filter=x]" --assert equals --filter=x --filter=x
-  bashunit::data_set "[--assert][equals][--filter=x]" --assert=equals --filter=x
   bashunit::data_set "[]"
 }
 
