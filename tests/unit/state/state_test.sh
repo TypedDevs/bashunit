@@ -403,3 +403,17 @@ function test_plain_output_keeps_a_text_that_looks_like_a_type() {
 
   assert_same $'got \x27[failed] job\x27\n[incomplete] job' "$_BASHUNIT_STATE_PLAIN_OUTPUT_OUT"
 }
+
+# On a system without base64, openssl does its work in both directions.
+function test_encode_field_works_with_openssl_only() {
+  bashunit::skip_unless_command openssl
+  local _BASHUNIT_BASE64="" _BASHUNIT_BASE64_WRAP_FLAG=false
+  # Longer than a line of base64, which openssl reads only when it is told to.
+  local value=$'first line\n'
+  while [ "${#value}" -lt 3000 ]; do value="$value 0123456789"; done
+
+  bashunit::state::encode_field "$value"
+
+  assert_not_contains $'\n' "$_BASHUNIT_STATE_ENCODED_OUT"
+  assert_same "$value" "$(bashunit::helper::decode_base64 "$_BASHUNIT_STATE_ENCODED_OUT")"
+}

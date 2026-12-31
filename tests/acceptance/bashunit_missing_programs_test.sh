@@ -29,6 +29,30 @@ function test_a_missing_program_is_named() {
   assert_same "bashunit: cannot find these programs in PATH: $1" "$output"
 }
 
+function test_a_failure_is_complete_without_base64() {
+  bashunit::skip_unless_command openssl
+  local file output
+  file="$(bashunit::temp_dir)/a_test.sh"
+  printf 'function test_without_base64() { assert_same expected actual; }\n' >"$file"
+
+  output=$(run_without base64 "$file" 2>&1) || true
+
+  assert_not_contains "command not found" "$output"
+  assert_contains "Without base64" "$output"
+  assert_contains "'expected'" "$output"
+  assert_contains "'actual'" "$output"
+}
+
+function test_openssl_is_only_needed_without_base64() {
+  local dir ec=0
+  dir="$(bashunit::temp_dir)"
+  printf 'function test_without_openssl() { assert_true true; }\n' >"$dir/a_test.sh"
+
+  run_without openssl "$dir/a_test.sh" >/dev/null 2>&1 || ec=$?
+
+  assert_same 0 "$ec"
+}
+
 function provide_required_programs() {
   bashunit::data_set awk
   bashunit::data_set cat

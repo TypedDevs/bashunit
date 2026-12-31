@@ -336,16 +336,22 @@ function _require_programs_with() {
 
 function test_require_programs_names_all_that_are_missing() {
   local status=0 output
-  output=$(_require_programs_with cat grep base64 2>&1) || status=$?
+  output=$(_require_programs_with cat grep 2>&1) || status=$?
 
   assert_same 1 "$status"
-  assert_same "bashunit: cannot find these programs in PATH: mktemp awk" "$output"
+  assert_same "bashunit: cannot find these programs in PATH: mktemp awk base64" "$output"
 }
 
+# @data_provider provide_base64_programs
 function test_require_programs_says_nothing_when_all_are_there() {
   local status=0 output
-  output=$(_require_programs_with cat grep mktemp awk base64 2>&1) || status=$?
+  output=$(_require_programs_with cat grep mktemp awk "$1" 2>&1) || status=$?
 
   assert_same 0 "$status"
   assert_empty "$output"
+}
+
+function provide_base64_programs() {
+  bashunit::data_set base64
+  bashunit::data_set openssl
 }

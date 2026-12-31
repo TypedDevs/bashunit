@@ -55,6 +55,7 @@ function bashunit::env::require_programs() {
   for name in cat grep mktemp awk; do
     builtin type -P "$name" >/dev/null || missing="$missing $name"
   done
+  builtin type -P base64 >/dev/null || builtin type -P openssl >/dev/null || missing="$missing base64"
   [ -n "$missing" ] || return 0
   printf 'bashunit: cannot find these programs in PATH:%s\n' "$missing" >&2
   return 1

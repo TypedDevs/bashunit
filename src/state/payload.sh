@@ -34,9 +34,11 @@ function bashunit::state::encode_field() {
   fi
   if [ "$_BASHUNIT_BASE64_WRAP_FLAG" = true ]; then
     # Alpine requires the -w 0 option to avoid wrapping
-    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | "${_BASHUNIT_BASE64:-base64}" -w 0)
+    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | "$_BASHUNIT_BASE64" -w 0)
+  elif [ -n "$_BASHUNIT_BASE64" ]; then
+    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | "$_BASHUNIT_BASE64")
   else
-    _BASHUNIT_STATE_ENCODED_OUT=$(builtin echo -n "$value" | "${_BASHUNIT_BASE64:-base64}")
+    _BASHUNIT_STATE_ENCODED_OUT=$(bashunit::helper::encode_base64 "$value")
   fi
 }
 
