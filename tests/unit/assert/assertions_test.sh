@@ -69,8 +69,7 @@ function test_assert_assertion_passes_restores_the_assertion_counters() {
 }
 
 function test_assert_assertion_fails_leaves_the_stop_on_failure_guard_untouched() {
-  # Without the restore, the inner failure would set the guard and every later
-  # assertion in this test would be silently skipped under
+  # Without setting it back, the assertions behind this one would be skipped with
   # BASHUNIT_STOP_ON_FAILURE.
   local before=$_BASHUNIT_ASSERTION_FAILED_IN_TEST
 
@@ -87,9 +86,7 @@ function test_assert_assertion_fails_does_not_print_the_inner_failure() {
 }
 
 function test_assert_assertion_fails_leaves_the_test_output_accumulator_untouched() {
-  # print_line also appends to _BASHUNIT_TEST_OUTPUT, which the runner renders
-  # as this test's "Output:" block. Redirecting stdout alone would still leak
-  # the inner failure there.
+  # print_line also writes into _BASHUNIT_TEST_OUTPUT, which the runner shows as "Output:".
   local before=$_BASHUNIT_TEST_OUTPUT
 
   assert_assertion_fails assert_same "a" "b"

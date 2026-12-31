@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 
-# --- get_failure_source_context ----------------------------------------------
-# The Source: block exists to point at the assertion that failed inside the
-# failing test. A one-line test closes on its own definition line, so the walk
-# must take the body from there instead of running into the next function.
+# A one-line test ends on its first line, so the next function does not belong to it.
 
 function test_failure_source_context_stays_inside_a_one_line_test() {
   local file

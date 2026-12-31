@@ -28,7 +28,7 @@ function test_sync_coverage_flag_sets_zero_when_unset() {
 }
 
 function test_set_reliable_pipefail_matches_bash_version() {
-  # Reliable on Bash >= 3.1; Bash 3.0 ships a broken pipefail.
+  # In Bash 3.0, pipefail hides a command that fails.
   local expected="set -o pipefail"
   if [ "${BASH_VERSINFO[0]}" -eq 3 ] && [ "${BASH_VERSINFO[1]}" -eq 0 ]; then
     expected="set +o pipefail"
@@ -36,8 +36,6 @@ function test_set_reliable_pipefail_matches_bash_version() {
 
   assert_contains "$expected" "$(bashunit::runner::set_reliable_pipefail && set +o)"
 }
-
-# --- restore_workdir ----------------------------------------------------------
 
 function test_restore_workdir_returns_to_the_given_directory() {
   local target
@@ -68,13 +66,7 @@ function test_restore_workdir_aborts_loudly_when_the_directory_is_gone() {
   assert_contains "$gone" "$output"
 }
 
-# --- test location ------------------------------------------------------------
-
-# Resolving "<file>:<line>" reads the definition line with
-# `$(shopt -s extdebug; declare -F …)`, a subshell that costs 1.08ms on macOS
-# arm64 — ~2.7s over this suite. Only a failure message and a report row ever
-# read it, so the identity carries the inputs and nothing resolves up front
-# (#1346).
+# Looking for the line of a test costs a subshell, and only a failure or a report needs it.
 function test_export_test_identity_leaves_the_location_unresolved() {
   local orig_id=${BASHUNIT_CURRENT_TEST_ID:-}
   local orig_location=${_BASHUNIT_TEST_LOCATION:-}
@@ -110,8 +102,6 @@ function test_ensure_test_location_resolves_on_demand() {
   export _BASHUNIT_TEST_LOCATION_FN="$orig_fn"
 }
 
-# Resolved once per test: the failure path renders the suffix up to three
-# times, and each would otherwise pay the subshell again.
 function test_ensure_test_location_keeps_an_already_resolved_location() {
   local orig_location=${_BASHUNIT_TEST_LOCATION:-}
   local orig_file=${_BASHUNIT_TEST_LOCATION_FILE:-}
@@ -129,8 +119,6 @@ function test_ensure_test_location_keeps_an_already_resolved_location() {
   export _BASHUNIT_TEST_LOCATION_FN="$orig_fn"
 }
 
-# Nothing to resolve from, so nothing is claimed: an empty location renders no
-# "at …" suffix at all.
 function test_ensure_test_location_stays_empty_without_a_function_name() {
   local orig_location=${_BASHUNIT_TEST_LOCATION:-}
   local orig_file=${_BASHUNIT_TEST_LOCATION_FILE:-}

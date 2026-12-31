@@ -15,7 +15,6 @@ function bashunit::coverage::report_html() {
 
   mkdir -p "$output_dir/files" || return 1
 
-  # Collect file data for index
   local IFS=$' \t\n'
   local total_executable=0
   local total_hit=0
@@ -44,21 +43,17 @@ function bashunit::coverage::report_html() {
     file_data[file_data_count]="${file_data[file_data_count]}$(printf '\037')$pct$(printf '\037')$safe_filename"
     file_data_count=$((file_data_count + 1))
 
-    # Generate individual file HTML
     bashunit::coverage::generate_file_html "$file" "$output_dir/files/${safe_filename}.html" || return 1
   done < <(bashunit::coverage::get_tracked_files)
 
-  # Calculate total percentage
   local total_pct
   total_pct=$(bashunit::coverage::calculate_percentage "$total_hit" "$total_executable")
 
-  # Get test results
   local tests_passed tests_failed tests_total
   tests_passed=$(bashunit::state::get_tests_passed)
   tests_failed=$(bashunit::state::get_tests_failed)
   tests_total=$((tests_passed + tests_failed))
 
-  # Generate index.html
   bashunit::coverage::generate_index_html \
     "$output_dir/index.html" "$total_hit" "$total_executable" "$total_pct" \
     "$tests_total" "$tests_passed" "$tests_failed" ${file_data[@]+"${file_data[@]}"} || return 1

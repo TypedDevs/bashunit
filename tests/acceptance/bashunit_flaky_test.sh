@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 
-# A test that only passed after a retry is a distinct outcome: it passed, so the
-# exit code stays 0, but the run has to say so or CI cannot triage flakiness.
-# Reuses the deterministic retry fixture (a counter file survives the attempts).
+# A test that passes after a retry leaves the exit code at 0, but the run has to name it.
 
 function set_up_before_script() {
   FIXTURE="tests/acceptance/fixtures/test_bashunit_retry.sh"

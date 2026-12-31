@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Test case for issue #586: data providers should work without the function keyword
-# All test functions and providers defined WITHOUT the function keyword
-
 # @data_provider provide_test_data_1
 test_should_work_without_function_keyword_1() {
   local input="$1"

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Each path on the command line selects from its own files. One selection used to
-# replace the others: tests that were asked for did not run, others ran instead.
+# Each path on the command line selects from its own files.
 
 function set_up_before_script() {
   BASHUNIT_BIN="$PWD/bashunit"

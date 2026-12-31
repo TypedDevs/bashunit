@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
 
-# Settings and CLI flags are checked against the docs; the assertions never
-# were. A new assertion ships in `src/` and nobody notices it is missing from
-# the reference page until a user goes looking for it — the same drift that
-# left 17 settings undocumented before `docs_parity_test.sh` existed.
-#
-# Both pages count: the spy and mock assertions live in `docs/test-doubles.md`,
-# the rest in `docs/assertions.md`. Checking only the latter reports the whole
-# `assert_have_been_called*` family as undocumented, which is how this started.
+# Each assertion has to be in the docs: those for doubles in docs/test-doubles.md, all others in
+# docs/assertions.md.
 
 function set_up_before_script() {
   ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -29,8 +23,7 @@ function _documented_assertions() {
     sed 's/^## //' | LC_ALL=C sort -u
 }
 
-# Guards the guard: both extractors returning nothing would make every
-# comparison below pass while checking nothing.
+# Two empty lists would be equal.
 function test_both_extractors_find_assertions() {
   assert_greater_than 40 "$(_src_assertions | wc -l)"
   assert_greater_than 40 "$(_documented_assertions | wc -l)"

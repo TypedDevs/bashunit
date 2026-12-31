@@ -41,11 +41,7 @@ function provide_words_that_are_no_diagnostic() {
   bashunit::data_set "./deploy.sh: Permission denied"
 }
 
-# The message is one line because it is *one line of the capture* -- the
-# diagnostic itself, with its source prefix stripped. It used to be the whole
-# capture with the newlines deleted, which glued unrelated output onto the end
-# ("...command not foundextra"). Anything else the test printed is display
-# output, and stays there.
+# What else the test printed is its output, and no part of the message.
 function test_detect_runtime_error_reports_the_diagnostic_line_not_the_whole_capture() {
   local input=$'bash: line 1: foo: command not found\nextra'
   bashunit::runner::detect_runtime_error "$input"
@@ -106,10 +102,7 @@ function test_classify_kill_signal_empty_for_normal_exit() {
   assert_empty "$(bashunit::runner::classify_kill_signal 1)"
 }
 
-# bash translates its diagnostics, so the English phrase list matches nothing
-# under a Spanish or Japanese locale and a genuine failure-to-run was reported
-# as a plain assertion failure. The exit code carries the same information and
-# is locale-independent: 127 is "could not find it", 126 "could not run it".
+# Bash translates its errors, but not the exit codes 127 and 126.
 function test_detect_runtime_error_uses_the_exit_code_when_the_text_is_translated() {
   bashunit::runner::detect_runtime_error \
     "/tmp/x.sh: línea 1: foo: orden no encontrada" 127
@@ -124,15 +117,12 @@ function test_detect_runtime_error_uses_the_exit_code_for_not_executable() {
   assert_not_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
 }
 
-# A failing assertion is not a runtime error, whatever the exit code says about
-# the test function itself.
 function test_detect_runtime_error_ignores_an_ordinary_failure_exit_code() {
   bashunit::runner::detect_runtime_error "Expected 'a' but got 'b'" 1
 
   assert_empty "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
 }
 
-# English text still wins, so the message stays as informative as before.
 function test_detect_runtime_error_prefers_the_matched_text_over_the_exit_code() {
   bashunit::runner::detect_runtime_error \
     "/tmp/x.sh: line 1: foo: command not found" 127
@@ -140,11 +130,7 @@ function test_detect_runtime_error_prefers_the_matched_text_over_the_exit_code()
   assert_contains "command not found" "$_BASHUNIT_RUNNER_RUNTIME_ERROR_OUT"
 }
 
-# A test can both fail an assertion and hit a runtime error. bashunit prints the
-# failure inside the capture subshell, so its own rendering sits in the capture
-# ahead of the shell's diagnostic. Extracting from the whole capture then strips
-# to the first ": " anywhere -- which lands inside "✗ Failed: <name>" -- and the
-# reported error becomes the failure text with the diagnostic glued on the end.
+# The failure stands in front of the error in the output, and has a ": " as well.
 function test_detect_runtime_error_reports_only_the_diagnostic_not_the_captured_failure() {
   local input="✗ Failed: Both
     Expected 'a'

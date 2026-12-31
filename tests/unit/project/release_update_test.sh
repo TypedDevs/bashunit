@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
-# release.sh requires Bash 3.1+ (uses += array syntax)
-# Skip this entire test file on Bash 3.0
+# release.sh needs Bash 3.1 (`+=` for arrays).
 if [[ "${BASH_VERSINFO[0]}" -eq 3 ]] && [[ "${BASH_VERSINFO[1]}" -lt 1 ]]; then
   # shellcheck disable=SC2317
   return 0 2>/dev/null || exit 0
@@ -14,14 +13,9 @@ function set_up_before_script() {
   RELEASE_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
   FIXTURES_DIR="$(dirname "${BASH_SOURCE[0]}")/../fixtures/release"
 
-  # Source release.sh to get access to functions
   # shellcheck source=/dev/null
   source "$RELEASE_SCRIPT_DIR/release.sh"
 }
-
-##########################
-# Update function tests
-##########################
 
 function test_update_file_pattern_modifies_file() {
   local temp_dir
@@ -56,7 +50,6 @@ function test_update_file_pattern_logs_dry_run() {
   )
   DRY_RUN=false
 
-  # File should NOT be modified
   local result
   result=$(cat "$temp_dir/test.txt")
   assert_contains 'VERSION="1.0.0"' "$result"
@@ -278,9 +271,7 @@ function test_update_changelog_adds_new_unreleased_section() {
 
   local result
   result=$(cat "$temp_dir/CHANGELOG.md")
-  # Should have a new Unreleased section at the top
   assert_contains "## Unreleased" "$result"
-  # Should have the new version header
   assert_contains "[0.31.0]" "$result"
 
   rm -rf "$temp_dir"
@@ -330,21 +321,15 @@ function test_update_checksum_updates_package_json() {
   rm -rf "$temp_dir"
 }
 
-##########################
-# Dry-run mode tests
-##########################
-
 function test_dry_run_does_not_modify_any_files() {
   local temp_dir
   temp_dir=$(mktemp -d)
 
-  # Copy all fixture files
   cp "$FIXTURES_DIR/mock_bashunit" "$temp_dir/bashunit"
   cp "$FIXTURES_DIR/mock_install.sh" "$temp_dir/install.sh"
   cp "$FIXTURES_DIR/mock_package.json" "$temp_dir/package.json"
   cp "$FIXTURES_DIR/CHANGELOG.md" "$temp_dir/CHANGELOG.md"
 
-  # Save originals
   local orig_bashunit orig_install orig_package orig_changelog
   orig_bashunit=$(cat "$temp_dir/bashunit")
   orig_install=$(cat "$temp_dir/install.sh")
@@ -363,7 +348,6 @@ function test_dry_run_does_not_modify_any_files() {
   )
   DRY_RUN=false
 
-  # All files should be unchanged
   assert_equals "$orig_bashunit" "$(cat "$temp_dir/bashunit")"
   assert_equals "$orig_install" "$(cat "$temp_dir/install.sh")"
   assert_equals "$orig_package" "$(cat "$temp_dir/package.json")"

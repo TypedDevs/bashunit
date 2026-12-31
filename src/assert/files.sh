@@ -371,12 +371,8 @@ function assert_file_permissions() {
 }
 
 ##
-# Whether $1 is a symbolic link, regardless of whether its target resolves.
-#
-# Every other filesystem assertion here follows the link: -f and -e report on
-# the target, so a link and the file it points at are indistinguishable, and a
-# dangling link reads as "does not exist" -- the same answer as a path that was
-# never created. This is the one that can tell them apart.
+# Whether $1 is a symbolic link, also when its target does not exist. The other
+# assertions follow the link, so they cannot tell it from the file behind it.
 #
 # Arguments: $1 - path, $2 - unused, $3 - optional label override
 ##
@@ -411,13 +407,8 @@ function assert_is_not_symlink() {
 }
 
 ##
-# Whether $2 is a symlink pointing at $1.
-#
-# Compares the target as written, via `readlink`, not the fully resolved path.
-# Two reasons: it is what the test author wrote in the first place, so a failure
-# names something they recognise; and `readlink -f` is GNU-only, so resolving
-# would need a second implementation for BSD/macOS. A relative link therefore
-# compares as the relative string it is.
+# Whether $2 is a symlink pointing at $1. Compares the target as it is written,
+# so a relative link compares as a relative path: `readlink -f` is GNU only.
 #
 # Arguments: $1 - expected target, $2 - path, $3 - optional label override
 ##

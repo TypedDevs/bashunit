@@ -5,8 +5,6 @@ function set_up_before_script() {
   TEST_FILE="tests/acceptance/fixtures/tests_path/a_test.sh"
 }
 
-# A missing bootstrap used to leak a raw `source` error, run no tests at all and
-# still exit 0 -- a green build that tested nothing (#875).
 function test_bashunit_fails_when_the_bootstrap_file_is_missing() {
   local ec=0
   local output
@@ -24,8 +22,6 @@ function test_bashunit_fails_when_the_bootstrap_file_is_missing_via_boot_alias()
   assert_general_error "" "" "$ec"
 }
 
-# The report was silently not written while the suite still reported success, so
-# a CI job uploaded an empty artifact from a green build.
 function test_bashunit_fails_when_a_report_path_is_not_writable() {
   local ec=0
   local output
@@ -52,11 +48,7 @@ function test_bashunit_fails_when_seed_is_not_a_number() {
   assert_contains "--seed" "$output"
 }
 
-# `bashunit tsets/` used to read as "your tests did not match", sending the
-# reader after test naming, filters and the discovery glob rather than the typo
-# in front of them. An empty result is a real answer; a path that is not there
-# is a wrong invocation, and only the second one is worth interrupting for
-# (#1263).
+# A path that does not exist is a typo, and not a selection without tests.
 function test_bashunit_names_a_test_path_that_does_not_exist() {
   local ec=0
   local output
@@ -76,8 +68,6 @@ function test_bashunit_names_a_missing_path_among_several() {
   assert_contains "definitely/not/here" "$output"
 }
 
-# Everything genuinely empty keeps the answer it had: the directory is there,
-# it simply holds no tests.
 function test_bashunit_still_reports_no_tests_found_for_an_empty_directory() {
   local empty_dir
   empty_dir="$(bashunit::temp_dir)"
@@ -90,9 +80,7 @@ function test_bashunit_still_reports_no_tests_found_for_an_empty_directory() {
   assert_contains "No tests found" "$output"
 }
 
-# A glob the shell could not expand arrives here literally, and matching nothing
-# is an empty selection rather than a typo -- so it must not be read as a
-# missing path.
+# Without a match, the shell passes the pattern as it is. That is no typo.
 function test_bashunit_still_reports_no_tests_found_for_a_glob_matching_nothing() {
   local ec=0
   local output

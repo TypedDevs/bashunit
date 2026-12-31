@@ -36,8 +36,7 @@ function test_junit_carries_classname_suites_and_captured_output() {
     "$content"
 }
 
-# Regression guard for #1004: the rows are spooled by the workers and replayed
-# in the parent, so the new columns must survive the fork boundary too.
+# The workers write the rows into files, and the main shell reads them.
 function test_junit_captured_output_survives_parallel() {
   local fixture=tests/acceptance/fixtures/test_bashunit_junit_shape.sh
   local report
@@ -63,11 +62,7 @@ function test_bashunit_report_junit_is_alias_of_log_junit() {
   rm "$report"
 }
 
-# __xml_escape is applied to the test name and the failure message, but the
-# path-derived attributes -- testsuite name=, testcase classname= and file= --
-# were interpolated raw. A path holding `"` closes the attribute early and the
-# document stops parsing; `&` and `<` do the same. Same shape as #1307 and
-# #1311: the escaper exists, it just was not reaching every site.
+# A path can have the special characters of XML, in each attribute that has one.
 function test_junit_escapes_a_quote_in_the_file_path() {
   local dir
   dir="$(bashunit::temp_dir junit_quote_path)"

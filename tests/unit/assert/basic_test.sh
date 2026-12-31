@@ -75,8 +75,7 @@ function test_run_command_or_eval_runs_function_not_treated_as_alias() {
 }
 
 function test_run_command_or_eval_name_value_is_not_defined_as_alias() {
-  # Regression: "name=value" must NOT be probed with `alias` (it would define
-  # the alias and wrongly succeed). It has to be run directly and fail.
+  # `alias` would define an alias for "name=value" and succeed.
   local exit_code=0
   bashunit::run_command_or_eval "bashunit_x=1" || exit_code=$?
 
@@ -90,7 +89,6 @@ function test_run_command_or_eval_name_value_is_not_defined_as_alias() {
 }
 
 function test_run_command_or_eval_multiword_command_is_not_treated_as_alias() {
-  # A multi-word string can never be an alias name: run it directly.
   local exit_code=0
   bashunit::run_command_or_eval "bashunit_missing_cmd --flag" || exit_code=$?
 
@@ -184,10 +182,8 @@ function test_assert_not_same_with_custom_label() {
     "$(assert_not_same "foo" "foo" "my custom label")"
 }
 
-# Exit code 127 is the shell's not-found code. Reporting the bare number
-# gives the reader nothing to act on -- and the most natural shell idiom,
-# a `[ ... ]` test expression, produces exactly this because assert_true runs
-# its argument as a command word rather than evaluating it.
+# 127 alone tells the reader nothing. It often comes from a `[ ... ]` in quotes, which is taken
+# for the name of a command.
 function test_assert_true_reports_a_missing_command_by_name() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
@@ -238,9 +234,7 @@ function test_assert_true_eval_prefix_runs_a_compound_command() {
   assert_empty "$(assert_true "eval [ -d /tmp ] && [ -n x ]")"
 }
 
-# assert_false only failed when the exit code was 0, so a command that does not
-# exist satisfied it: 127 is non-zero, therefore "false". A typo in the command
-# name made the assertion pass while testing nothing.
+# 127 is not zero, but it means that the command never ran, for example because of a typo.
 function test_assert_false_fails_when_the_command_does_not_exist() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
@@ -250,9 +244,6 @@ function test_assert_false_fails_when_the_command_does_not_exist() {
     "$(assert_false "definitely_not_a_command")"
 }
 
-# Arguments as real arguments. The single-argument forms are untouched: one
-# argument still means "run this as a command word", so every existing call
-# behaves exactly as before.
 function test_assert_true_accepts_a_command_with_arguments() {
   assert_empty "$(assert_true test -d /tmp)"
 }
@@ -273,8 +264,6 @@ function test_assert_false_accepts_a_command_with_arguments() {
 function test_assert_true_variadic_does_not_re_parse_its_arguments() {
   local dir
   dir=$(bashunit::temp_dir)
-  # A path containing a space survives, because it is passed as one argument
-  # rather than re-split out of a single string.
   mkdir -p "$dir/two words"
 
   assert_empty "$(assert_true test -d "$dir/two words")"
@@ -289,13 +278,10 @@ function test_assert_true_variadic_reports_a_missing_command() {
     "$(assert_true definitely_not_a_command --flag)"
 }
 
-# assert_equals normalizes ANSI and control characters, which it did by piping
-# through `echo -e` -- and that interprets backslash escapes, so a trailing
-# backslash and an escaped one compared equal, as did a literal `\t` and a real
-# tab. Normalizing must not rewrite the values it is comparing (#1108).
+# assert_equals leaves out colors and control characters, but it must not read `\\` or `\t` as
+# an escape.
 function test_assert_equals_distinguishes_a_backslash_from_an_escaped_one() {
-  # Built with printf so the backslashes are unambiguous to reader and linter
-  # alike: one trailing backslash against two.
+  # With printf, one backslash against two.
   local bs one two
   # shellcheck disable=SC1003  # a lone backslash is the value under test
   bs="$(printf '\\')"
@@ -309,18 +295,13 @@ function test_assert_equals_distinguishes_a_backslash_from_an_escaped_one() {
     "$(assert_equals "$one" "$two")"
 }
 
-# What assert_equals ignores is control characters, not whitespace. The
-# drop-in rules in docs/ai-agents.md called it "trims/normalizes", which reads
-# as whitespace tolerance and is the one part of the docs written to be pasted
-# verbatim into an agent's rules file (#1225). Pin both sides of the boundary.
+# assert_equals ignores control characters, and no spaces.
 function test_assert_equals_ignores_colour_but_not_spaces() {
   local coloured
   coloured="$(printf '\033[31mhello\033[0m')"
 
-  # Colour is stripped: this is the case assert_equals exists for.
   assert_equals "hello" "$coloured"
 
-  # A space is not a control character, so it is compared like any other byte.
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Assert equals ignores colour but not spaces" \
@@ -332,9 +313,7 @@ function test_assert_equals_distinguishes_an_escape_sequence_from_the_character(
   local with_real_tab
   with_real_tab="$(printf 'a\tb')"
 
-  # The reported values are the normalized ones, which is the point of the
-  # normalization: the real tab is a control byte and is stripped, so `ab` is
-  # what the comparison saw. The literal `a\tb` keeps its backslash.
+  # The failure shows the texts that were compared: the real tab is a control character and gone.
   assert_same \
     "$(bashunit::console_results::print_failed_test \
       "Assert equals distinguishes an escape sequence from the character" \

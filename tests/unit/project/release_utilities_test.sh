@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
-# release.sh requires Bash 3.1+ (uses += array syntax)
-# Skip this entire test file on Bash 3.0
+# release.sh needs Bash 3.1 (`+=` for arrays).
 if [[ "${BASH_VERSINFO[0]}" -eq 3 ]] && [[ "${BASH_VERSINFO[1]}" -lt 1 ]]; then
   # shellcheck disable=SC2317
   return 0 2>/dev/null || exit 0
@@ -14,14 +13,9 @@ function set_up_before_script() {
   RELEASE_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
   FIXTURES_DIR="$(dirname "${BASH_SOURCE[0]}")/../fixtures/release"
 
-  # Source release.sh to get access to functions
   # shellcheck source=/dev/null
   source "$RELEASE_SCRIPT_DIR/release.sh"
 }
-
-##########################
-# Logging function tests
-##########################
 
 function test_log_info_outputs_blue_prefix() {
   local result
@@ -79,10 +73,6 @@ function test_log_verbose_only_outputs_when_enabled() {
   # shellcheck disable=SC2034 # Used by release::log_verbose
   VERBOSE_MODE=false
 }
-
-##########################
-# Backup and rollback tests
-##########################
 
 function test_backup_init_creates_directory() {
   local temp_dir result
@@ -231,12 +221,7 @@ function test_rollback_auto_reports_failure_when_files_cannot_be_restored() {
   rm -rf "$temp_dir"
 }
 
-##########################
-# Pre-flight check tests
-##########################
-
 function test_preflight_check_required_files_passes_when_all_exist() {
-  # Run in the project root where all files exist
   local result
   result=$(cd "$RELEASE_SCRIPT_DIR" && release::preflight::check_required_files 2>&1)
   assert_successful_code
@@ -271,10 +256,6 @@ function test_preflight_check_changelog_unreleased_fails_when_missing() {
   rm -rf "$temp_dir"
 }
 
-##########################
-# Force mode tests
-##########################
-
 function test_confirm_action_auto_confirms_in_force_mode() {
   FORCE_MODE=true
   local result
@@ -283,10 +264,6 @@ function test_confirm_action_auto_confirms_in_force_mode() {
   FORCE_MODE=false
   assert_same 0 "$exit_code"
 }
-
-##########################
-# JSON output tests
-##########################
 
 function test_json_summary_generates_valid_json() {
   VERSION="0.31.0"
@@ -324,10 +301,6 @@ function test_json_summary_handles_empty_steps() {
   assert_contains '"completed_steps": []' "$result"
 }
 
-##########################
-# State tracking tests
-##########################
-
 function test_state_record_step_adds_to_completed_steps() {
   COMPLETED_STEPS=()
   # shellcheck disable=SC2034 # Used by release::state::record_step
@@ -338,10 +311,6 @@ function test_state_record_step_adds_to_completed_steps() {
   assert_same "test_step" "${COMPLETED_STEPS[0]}"
 }
 
-##########################
-# Error with suggestion tests
-##########################
-
 function test_error_with_suggestion_shows_both_messages() {
   local result
   result=$(release::error_with_suggestion "Test error" "Test suggestion" 2>&1)
@@ -350,10 +319,6 @@ function test_error_with_suggestion_shows_both_messages() {
   assert_contains "Suggestion:" "$result"
   assert_contains "Test suggestion" "$result"
 }
-
-##########################
-# Get current version test
-##########################
 
 function test_get_current_version_extracts_from_bashunit() {
   local temp_dir
@@ -368,10 +333,6 @@ function test_get_current_version_extracts_from_bashunit() {
 
   rm -rf "$temp_dir"
 }
-
-##########################
-# Build project test
-##########################
 
 function test_build_project_dry_run_does_not_execute() {
   DRY_RUN=true
@@ -414,10 +375,6 @@ function provider_release_build_exit_codes() {
   printf '%s\n' 0 1 7
 }
 
-##########################
-# Major tag test
-##########################
-
 function test_major_tag_returns_v_prefixed_major_for_zero() {
   assert_same "v0" "$(release::major_tag "0.38.0")"
 }
@@ -426,13 +383,8 @@ function test_major_tag_returns_v_prefixed_major_for_one() {
   assert_same "v1" "$(release::major_tag "1.2.3")"
 }
 
-##########################
-# create_tags tests
-##########################
-
-# Builds a throwaway git repo with one commit and returns its path.
-# tag.gpgsign is left false so the test needs no GPG key, while still
-# exercising the annotated/-m behavior that keeps tagging gpgsign-safe.
+# Creates a git repo with one commit and prints its path. Without signatures, because a machine
+# can have no GPG key.
 function _create_tags_setup_repo() {
   local repo
   repo="$(mktemp -d)"
@@ -494,10 +446,7 @@ function test_create_tags_returns_major_tag_name() {
   rm -rf "$repo"
 }
 
-# Regression: when the major tag already exists, `git tag -f` prints
-# "Updated tag 'v0' (was ...)" to stdout. That must not leak into the
-# returned major tag name (it previously did, producing an invalid push
-# refspec during a real release).
+# For a tag that exists, `git tag -f` prints "Updated tag 'v0' (was ...)" to stdout.
 function test_create_tags_returns_clean_name_when_major_tag_already_exists() {
   local repo origin result
   repo="$(_create_tags_setup_repo)"
@@ -511,10 +460,6 @@ function test_create_tags_returns_clean_name_when_major_tag_already_exists() {
   cd "$origin" || return 1
   rm -rf "$repo"
 }
-
-##########################
-# update_latest_branch tests
-##########################
 
 # A repository with the release 0.40.0 and two remotes in $1 that have a branch latest.
 # $1 is no bashunit::temp_dir: that has the name of the test, too long for git on Windows.

@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
 
-# `.env` is loaded with `set -o allexport; source .env`, so every line is an
-# unconditional assignment. Listing a name with an empty value therefore
-# OVERRODE a value the caller exported, which meant a project could not document
-# a setting in .env/.env.example without breaking it on the command line (#865).
-#
-# An empty entry now means "not configured here" and leaves the caller's value
-# alone, matching how .bashunitrc already applies values (`${key:-val}`).
-# A non-empty entry still wins, which is what a project config is for.
+# An empty value in `.env` means "not set here" and keeps the value of the caller, as in
+# .bashunitrc. Otherwise, a project could not list a setting there without a value.
 
 BASHUNIT_PATH="$PWD/bashunit"
 

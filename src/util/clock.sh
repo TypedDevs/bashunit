@@ -97,7 +97,6 @@ function bashunit::clock::_choose_impl() {
     return 0
   fi
 
-  # 8. All methods failed
   printf "bashunit::clock::now implementations tried: %s\n" "${attempts[*]}" >&2
   echo ""
   return 1
@@ -116,19 +115,14 @@ function bashunit::clock::is_expensive() {
 
 _BASHUNIT_CLOCK_NOW_OUT=""
 
-# Return-slot variant of bashunit::clock::now: writes the current time in
-# nanoseconds into _BASHUNIT_CLOCK_NOW_OUT. The `shell` branch reads
-# EPOCHREALTIME directly (folding in shell_time) so the per-test hot path pays
-# no command-substitution fork on Bash 5.0+; `date-seconds` forks once instead
-# of twice. Interpreter/`date` branches keep a single internal fork.
+# Writes the current time in nanoseconds into _BASHUNIT_CLOCK_NOW_OUT. Needs no process
+# when Bash knows the time itself (5.0+), and one for every other clock.
 # Returns: 0 on success, 1 when no clock implementation is available.
 function bashunit::clock::now_to_slot() {
   if [ -z "$_BASHUNIT_CLOCK_NOW_IMPL" ]; then
     _BASHUNIT_CLOCK_NOW_OUT=""
     bashunit::clock::_choose_impl || return 1
-    # _choose_impl may have already read the current time while selecting an
-    # interpreter impl (e.g. perl); reuse that value for this first read instead
-    # of forking a second interpreter.
+    # _choose_impl can have read the time already, to try the interpreter.
     if [ -n "$_BASHUNIT_CLOCK_NOW_OUT" ]; then
       return 0
     fi
@@ -224,10 +218,8 @@ function bashunit::clock::total_runtime_in_milliseconds() {
     ;;
   esac
   local elapsed=$(((end_time - start_time) / 1000000))
-  # A run cannot take less than no time. A clock read that failed and came back
-  # as 0 produced the whole epoch as a negative number -- seen as
-  # "Time taken: -1786882432081ms" when the fork the clock used could not be
-  # made. `unknown` is the honest answer for an impossible one.
+  # The clock reads 0 when its process cannot start, and the result would be a large
+  # negative number.
   if [ "$elapsed" -lt 0 ]; then
     echo ""
     return

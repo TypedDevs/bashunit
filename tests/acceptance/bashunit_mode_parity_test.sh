@@ -1,25 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Sequential and --parallel must reach the same verdict for the same file.
-#
-# State set inside call_test_functions dies with the background worker
-# --parallel spawns; only .result payloads cross that fork. Duplicate-test
-# detection was therefore entirely off under --parallel while the sequential
-# run rejected the same file (#1147), and the reporting added for an unusable
-# data provider counted in one mode and not the other until it wrote a .result
-# too (#1145). Neither is visible to a sequential test.
-#
-# So compare the two modes directly, over the outcome shapes a run can produce.
-# A new check that only works in one mode fails here instead of in the field.
-#
-# Verified against both regressions: restoring the pre-#1147 placement of the
-# duplicate check fails the duplicate case, and dropping the .result write from
-# report_unusable_provider fails the provider case. Note that the original
-# #1145 -- the test vanishing outright -- was NOT a parity bug: both modes
-# dropped it identically, and this file passes on that code. Parity catches the
-# half of a fix that forgets the fork; bashunit_provider_missing_test.sh is
-# what holds the behaviour itself.
+# A sequential and a parallel run must come to the same verdict. What a worker sets in its
+# shell is lost, and only its .result file reaches the main shell. So a check that forgets
+# this works in one mode only.
 
 function set_up_before_script() {
   PARITY_DIR="$(bashunit::temp_dir)"
@@ -27,10 +11,7 @@ function set_up_before_script() {
 
 # Writes a fixture and returns its path.
 #
-# Every function name below is unique across the whole file, including the ones
-# that only ever exist inside these quoted bodies: the duplicate check scans a
-# file textually, so a name reused in two fixtures reads as *this* file
-# defining it twice and fails the run before any test executes.
+# Each function name is unique in this file, because the check for duplicates reads it as text.
 function parity_fixture() { # $1 = name, $2 = body
   local fixture="$PARITY_DIR/$1.sh"
   printf '%s\n%s\n' '#!/usr/bin/env bash' "$2" >"$fixture"
@@ -149,7 +130,6 @@ function test_skipped_and_incomplete_agree() {
 function test_todo() { bashunit::todo "later"; }'
 }
 
-# The two that were actually broken.
 function test_an_unusable_data_provider_agrees() {
   assert_modes_agree provider_missing '# @data_provider provider_gone
 function test_needs_data() { assert_same "a" "$1"; }
@@ -165,7 +145,6 @@ function test_a_duplicate_test_function_agrees() {
   assert_same "$(verdict --no-parallel "$fixture")" "$(verdict --parallel "$fixture")"
 }
 
-# The text that a test captures was one letter with --simple, and empty with --output.
 # @data_provider provide_output_options
 function test_a_captured_assertion_has_its_text_in_each_output_mode() {
   local fixture code=0

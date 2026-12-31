@@ -10,8 +10,6 @@ function tear_down() {
   restore_report_state
 }
 
-# === GitHub Actions log generation tests ===
-
 function test_generate_gha_log_emits_error_for_failed_test() {
   BASHUNIT_LOG_GHA="gha.log"
 
@@ -105,10 +103,7 @@ function test_print_gha_annotations_failed_only_to_stdout() {
   assert_not_contains 'test_risky' "$output"
 }
 
-# The encoder writes %25 first so its own escapes stay literal, and on Bash 3.0
-# that substitution silently did nothing: `${text//%/%25}` reads the `%` after
-# `//` as the anchor-to-end form, so the replacement was appended and the text
-# left unencoded (#1121).
+# The `%` comes first, or those of the other escapes would be escaped again.
 function test_gha_annotation_percent_encodes_a_percent_sign() {
   BASHUNIT_LOG_GHA="gha.log"
 

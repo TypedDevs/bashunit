@@ -1,15 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# `docs/examples.md` sends readers to `example/` first, and `example/README.md`
-# tells them to run `./bashunit example` from the project root. That is a new
-# user's first contact with the framework, and nothing ran it: `make test`
-# collects from `tests/` only, no workflow mentions the folder, and no test
-# referenced it. It could rot -- a renamed assertion, a moved source file --
-# while CI stayed green (#1219).
-#
-# Assert on the outcome, not on a test count, so adding an example does not
-# fail this; what must never happen is the demo failing.
+# The docs send new users to `example/`, and no other test runs it. This one looks only at
+# the result, so that a new example does not break it.
 
 function set_up_before_script() {
   ROOT_DIR="$(pwd)"
@@ -28,8 +21,6 @@ function test_the_documented_example_command_succeeds() {
   assert_contains "All tests passed" "$output"
 }
 
-# The demo is also what a user copies into their own project, where the run is
-# as likely to be parallel.
 function test_the_example_folder_passes_in_parallel_too() {
   local output
   output="$(_run_example --parallel | strip_ansi)"
@@ -38,8 +29,7 @@ function test_the_example_folder_passes_in_parallel_too() {
   assert_contains "All tests passed" "$output"
 }
 
-# A guard that runs zero tests would pass forever. The folder holding no tests
-# at all is itself the failure this is here to catch.
+# Without tests in the folder, the others would pass and check nothing.
 function test_the_example_folder_actually_holds_tests() {
   local output
   output="$(_run_example --no-parallel --list)"

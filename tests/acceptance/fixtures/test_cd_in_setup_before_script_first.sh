@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Regression test for https://github.com/TypedDevs/bashunit/issues/532
-# First test file that changes directory in set_up_before_script
+# Fixture: the first file changes the directory, and the second one still runs.
 
 function set_up_before_script() {
   cd "$(bashunit::temp_dir)" || return 1

@@ -51,7 +51,7 @@ Module paths are under `src/` unless stated otherwise. Verify the current caller
 | `console/test_line.sh` | the per-test result lines (passed/failed/skipped/incomplete/snapshot/risky/error) |
 | `console/deferred.sh` | end-of-run blocks buffered during the run (scratch files under the run dir) |
 | `console/summary.sh` | run totals, execution time, hook completion |
-| `assert/index.sh` | aggregator only, sources the `src/assert/` module below, plus `skip_todo.sh` and `test_doubles.sh` |
+| `assert/index.sh` | aggregator only, sources the `src/assert/` module below and `src/doubles/index.sh` |
 | `assert/core.sh` | `assert::should_skip`, `assert::fail_with`, `assert::join_to_slot` and the comparison assertions the other files build on |
 | `assert/{arrays,assertions,dates,duration,files,folders,json,once,snapshot}.sh` | the per-topic assertions; the per-assertion path must stay fork-free |
 | `util/index.sh` | aggregator only, sources the `src/util/` module below |
@@ -62,7 +62,7 @@ Module paths are under `src/` unless stated otherwise. Verify the current caller
 | `api/skip_todo.sh` / `api/test_title.sh` | `skip`/`todo` markers; `set_test_title` |
 | `api/bashunit.sh` | the custom-assert facade (`assert_that`, `assertion_failed`/`passed`) |
 | `doubles/index.sh` | aggregator only, sources the `src/doubles/` module below |
-| `doubles/mock.sh` | `mock`/`unmock` and the `_BASHUNIT_MOCKED_FUNCTIONS` registry `runner/hooks.sh` unwinds per test |
+| `doubles/mock.sh` | `mock`/`unmock` and the `_BASHUNIT_MOCKED_FUNCTIONS` registry that `runner/hooks.sh` empties after each file |
 | `doubles/spy.sh` | `spy` and its `_BASHUNIT_SPY_*` state slots + files |
 | `doubles/assertions.sh` | the `assert_have_been_called*` family |
 | `coverage/index.sh` | aggregator only, sources the `src/coverage/` modules below |

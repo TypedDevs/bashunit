@@ -182,10 +182,6 @@ function test_now_to_slot_date_seconds_branch() {
 }
 
 function test_runtime_in_milliseconds_when_not_empty_time() {
-  # Nanoseconds, and an end after the start. It used to mock perl with
-  # 1720705883457 -- milliseconds -- against the real run's nanosecond start,
-  # so the subtraction was hugely negative and the assertion only held because
-  # `bc` will happily return a negative number for an elapsed time (#1271).
   _BASHUNIT_CLOCK_NOW_IMPL="perl"
   _BASHUNIT_CLOCK_PROGRAM="perl"
   _BASHUNIT_START_TIME=1720705883457000000
@@ -196,11 +192,7 @@ function test_runtime_in_milliseconds_when_not_empty_time() {
   assert_same "1000" "$(bashunit::clock::total_runtime_in_milliseconds)"
 }
 
-# The shape the old fixture accidentally produced: a clock read that comes back
-# smaller than the start. It cannot happen to a real run, and printing it as a
-# negative duration ("Time taken: -1786882432081ms", seen when the clock's fork
-# failed under a descriptor limit) says less than admitting the measurement is
-# no good.
+# A clock that fails can be behind the start.
 function test_runtime_in_milliseconds_is_empty_when_the_clock_goes_backwards() {
   _BASHUNIT_CLOCK_NOW_IMPL="perl"
   _BASHUNIT_CLOCK_PROGRAM="perl"
@@ -285,12 +277,7 @@ function test_clock_is_expensive_false_for_native_impls() {
   assert_same " shell:no date:no date-seconds:no" "$result"
 }
 
-# Resolving the clock implementation writes _BASHUNIT_CLOCK_NOW_IMPL, and the
-# whole point is that it survives into the caller. `init` used to resolve it
-# inside `$( )`, so the assignment died with that subshell and the main shell
-# was left empty. Under --parallel every worker then re-probed, and on a shell
-# without EPOCHREALTIME the probe forks `perl`: 502 execs for a 500-test file
-# against 2 (#1353).
+# Not in a subshell, or each worker of a parallel run would look for a clock again.
 function test_clock_init_resolves_the_impl_in_the_calling_shell() {
   local saved_impl=${_BASHUNIT_CLOCK_NOW_IMPL:-}
   local saved_start=${_BASHUNIT_START_TIME:-}
@@ -306,9 +293,7 @@ function test_clock_init_resolves_the_impl_in_the_calling_shell() {
   assert_not_empty "$resolved"
 }
 
-# is_expensive answers a property of the resolved impl, and is asked once per
-# test through BASHUNIT_SHOW_EXECUTION_TIME=auto. With the impl already
-# resolved it must be a variable read, not another probe.
+# Each test asks, so this must only read a variable.
 function test_is_expensive_does_not_reprobe_a_resolved_impl() {
   local saved_impl=${_BASHUNIT_CLOCK_NOW_IMPL:-}
   bashunit::clock::now_to_slot

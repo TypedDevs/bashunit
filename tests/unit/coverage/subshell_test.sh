@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2317
 
-# Subshell tracking edge cases.
-# bashunit relies on `set -T` plus the DEBUG trap so child shell contexts
-# inherit the recorder. These tests pin the documented behavior so future
-# regressions surface as failing tests instead of silent gaps.
+# With `set -T`, the DEBUG trap also runs in subshells.
 
 _ORIG_COVERAGE_DATA_FILE=""
 _ORIG_COVERAGE_TRACKED_FILES=""
@@ -15,12 +12,8 @@ _ORIG_COVERAGE_PATHS=""
 _ORIG_COVERAGE_EXCLUDE=""
 _ORIG_COVERAGE_ENGINE=""
 
-# Whole-suite skip: enabling the DEBUG trap inside a parallel test
-# worker process makes the worker fire the trap on every internal
-# coordination command, which combines with file-I/O contention on
-# /tmp to deadlock CI runners. The contracts tested here are
-# deterministic in single-process mode, so the parallel run is not
-# a useful execution context.
+# Not in a parallel run: there, the trap runs for each command of the worker as well, and CI jobs
+# got stuck.
 function _skip_when_unsupported_context() {
   if [ "${BASHUNIT_PARALLEL_RUN:-false}" = "true" ]; then
     bashunit::skip "subshell tracking tests require single-process execution"
@@ -102,8 +95,7 @@ function tear_down() {
   fi
 }
 
-# Helper: run a fixture under coverage tracking and return how many
-# distinct hit lines were recorded for it.
+# Prints how many lines of a file have a hit.
 function _run_fixture_under_coverage() {
   local fixture="$1"
   bashunit::coverage::init
@@ -134,9 +126,6 @@ EOF
   local hit_count
   hit_count=$(_run_fixture_under_coverage "$fixture")
 
-  # Documented limitation: the outer line containing $(...) is recorded,
-  # but the command inside the subshell does not propagate hits back to
-  # the parent's coverage data file. Both outer lines should be hit.
   assert_equals "2" "$hit_count"
 
   rm -f "$fixture"
@@ -156,9 +145,7 @@ EOF
   local hit_count
   hit_count=$(_run_fixture_under_coverage "$fixture")
 
-  # Both lines: the one inside ( ... ) and the trailing echo. Records used to
-  # go into an in-memory buffer that died with the subshell, so the inner line
-  # was lost and this asserted 1 (#1101).
+  # The line in ( ... ) and the one behind it.
   assert_equals "2" "$hit_count"
 
   rm -f "$fixture"
@@ -196,8 +183,7 @@ EOF
   local hit_count
   hit_count=$(_run_fixture_under_coverage "$fixture")
 
-  # The `while` line, the loop body, the trailing echo, and the `echo "a"`
-  # inside <(...) -- that last one used to die with its subshell (#1101).
+  # The `while` line, the loop body, the trailing echo, and the `echo "a"` inside <(...).
   assert_equals "4" "$hit_count"
 
   rm -f "$fixture"
@@ -218,9 +204,7 @@ EOF
   local hit_count
   hit_count=$(_run_fixture_under_coverage "$fixture")
 
-  # The declaration, the caller, the trailing echo, and the helper body that
-  # runs inside the $(...) subshell -- the body used to be lost with the
-  # subshell buffer, so this asserted 2 (#1101).
+  # The declaration, the call, the trailing echo, and the body of the function in the subshell.
   assert_equals "4" "$hit_count"
 
   rm -f "$fixture"

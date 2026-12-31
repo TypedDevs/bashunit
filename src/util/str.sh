@@ -2,9 +2,8 @@
 
 _BASHUNIT_STR_STRIPPED_OUT=""
 
-# Fork-free random alphanumeric string. Lives in this leaf module (not globals.sh)
-# because scratch.sh calls it at source time to build the run-unique scratch paths:
-# a helper used by the lowest layer must not sit above it.
+# Random alphanumeric string without a fork. Here and not in globals.sh, because
+# scratch.sh calls it at source time.
 function bashunit::random_str() {
   local length=${1:-6}
   local chars='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
@@ -35,15 +34,8 @@ _BASHUNIT_STR_LPAD_OUT=""
 ##
 # Right-aligns $2 in a field of $1 characters, into _BASHUNIT_STR_LPAD_OUT.
 #
-# The first version-gated helper in the tree, and the shape every later one
-# follows: a column-0 `if/else` on a flag from src/system/bash.sh, two bodies,
-# one picked at load time. See adrs/adr-013-bash-version-gated-fast-paths.md.
-#
-# `printf -v` is Bash 3.1, and writing into a variable is the whole difference:
-# the 3.0 body has to capture, which forks. Both bodies hand the same format
-# and the same value to the same `printf`, so the padded result is identical
-# by construction -- the only thing the gate changes is the fork. A gate that
-# changed what came out would be a bug, not an optimisation.
+# Two bodies, because `printf -v` needs Bash 3.1 and a capture forks, see
+# adrs/adr-013-bash-version-gated-fast-paths.md. Both have to give the same text.
 #
 # Arguments: $1 - the field width, $2 - the value to pad
 ##
@@ -57,13 +49,10 @@ else
   }
 fi
 
-# Strip ANSI escape codes and control characters, writing the result into the
-# global slot _BASHUNIT_STR_STRIPPED_OUT (no fork on the plain-text fast path).
-# Callers on hot paths (assert_equals/assert_not_equals) use this to avoid the
-# per-call command-substitution fork. See bash-style.md (return-slot pattern).
+# Strips ANSI escape codes and control characters, into _BASHUNIT_STR_STRIPPED_OUT.
 function bashunit::str::strip_ansi_to_slot() {
   local input="$1"
-  # Fast path: plain text without control bytes passes through unchanged, zero forks.
+  # Plain text needs no process.
   case "$input" in
   *[[:cntrl:]]*) ;;
   *)
@@ -71,11 +60,9 @@ function bashunit::str::strip_ansi_to_slot() {
     return
     ;;
   esac
-  # Pure-bash path for short strings: display lines (e.g. the per-test
-  # "✓ Passed … 3ms" alignment on systems whose clock is fork-free) land here, so
-  # a colored line does not cost a sed fork per test. Strip CSI sequences
-  # segment-wise, then sweep remaining control bytes; the size guard avoids
-  # bash's quadratic pattern-substitution on large captures.
+  # Without sed for a short text, because each result line comes here. Strips the CSI
+  # sequences first and then the other control bytes. Only up to a length, because Bash
+  # is slow at replacing in a long text.
   if [ "${#input}" -le 1024 ]; then
     local out="" rest="$input" params
     while :; do
@@ -214,14 +201,12 @@ function bashunit::str::cut_to_slot() {
   _BASHUNIT_STR_CUT_OUT="${start}…"
 }
 
-# A run of spaces, doubled on demand. Padding is a slice of it, because the
-# only fork-free `printf` into a variable is `printf -v`, which is Bash 3.1
-# and this project floors at 3.0.
+# A run of spaces, doubled on demand. Padding is a slice of it, because
+# `printf -v` needs Bash 3.1.
 _BASHUNIT_STR_SPACES="        "
 _BASHUNIT_STR_RPAD_OUT=""
 
-# Write padding to _BASHUNIT_STR_RPAD_OUT without a newline. Timed passing
-# tests use this slot to avoid a capture subshell per result line.
+# Write padding to _BASHUNIT_STR_RPAD_OUT without a newline.
 function bashunit::str::rpad_to_slot() {
   local left_text="$1"
   local right_word="$2"
@@ -232,7 +217,6 @@ function bashunit::str::rpad_to_slot() {
     padding=0
   fi
 
-  # Remove ANSI escape sequences (non-visible characters) for length calculation
   bashunit::str::strip_ansi_to_slot "$left_text"
   local clean_left_text=$_BASHUNIT_STR_STRIPPED_OUT
 
@@ -299,13 +283,10 @@ function bashunit::str::rpad_to_slot() {
 ##
 # Escapes $1 for HTML: &, <, > and ". Multi-line input keeps its lines.
 #
-# Lives here because both HTML writers need it: the test report (src/reports)
-# and the coverage pages (src/coverage). util/index.sh is sourced before both,
-# so one copy serves them and neither has to reach into the other's module.
+# For both HTML writers: the test report and the coverage pages.
 #
-# awk, not ${var//&/&amp;}: a bare `&` in a bash replacement means "the matched
-# text" from 5.2 on while staying literal on 3.2, and no spelling is right
-# across the supported range. The same rule applies to gsub, hence the
+# awk, not ${var//&/&amp;}: from Bash 5.2 on, a bare `&` in the replacement is the matched
+# text, and `\&` leaves a backslash on 3.2. The same rule applies to gsub, hence the
 # escaped \\& below.
 # Arguments: $1 - the text to escape
 ##

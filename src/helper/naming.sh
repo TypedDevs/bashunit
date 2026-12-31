@@ -26,24 +26,16 @@ function bashunit::helper::find_test_function_name_to_slot() {
   _BASHUNIT_HELPER_TESTFN_OUT=""
 }
 
-# Arguments: $1 - eg: "test_some_logic_camelCase"
-# Returns: eg: "Some logic camelCase"
-#
 _BASHUNIT_HELPER_NORMALIZED_OUT=""
 
 
-#
-# Return-slot variant of normalize_test_function_name: writes the result into
-# _BASHUNIT_HELPER_NORMALIZED_OUT with no fork, removing the command-substitution
-# fork at the (failure-path) call sites in the assertion layer.
-# Arguments: $1 - eg: "test_some_logic_camelCase", $2 - optional interpolated name
-#
+# Writes the title of a test into the slot: "test_some_logic" is "Some logic".
+# Arguments: $1 - function name, $2 - its interpolated name (optional)
 function bashunit::helper::normalize_test_function_name_to_slot() {
   local original_fn_name="${1-}"
   local interpolated_fn_name="${2-}"
 
-  # Read the reserved-namespace state globals directly (the accessors just echo
-  # them) to avoid a nested subshell fork on this per-test hot path.
+  # Not through the accessors, which would fork for each test.
   local custom_title="$_BASHUNIT_TEST_TITLE"
   if [ -n "$custom_title" ]; then
     _BASHUNIT_HELPER_NORMALIZED_OUT=$custom_title
@@ -68,15 +60,13 @@ function bashunit::helper::normalize_test_function_name_to_slot() {
 
   local result
 
-  # Remove the first "test_" prefix, if present
   result="${original_fn_name#test_}"
-  # If no "test_" was removed (e.g., "testFoo"), remove the "test" prefix
+  # "testFoo"
   if [ "$result" = "$original_fn_name" ]; then
     result="${original_fn_name#test}"
   fi
-  # Replace underscores with spaces
   result="${result//_/ }"
-  # Capitalize the first letter (bash 3.0 compatible, no subprocess)
+  # `${result^}` needs Bash 4.
   local first_char="${result:0:1}"
   case "$first_char" in
   a) first_char='A' ;; b) first_char='B' ;; c) first_char='C' ;; d) first_char='D' ;;
@@ -93,9 +83,7 @@ function bashunit::helper::normalize_test_function_name_to_slot() {
 }
 
 
-# Arguments: $1 - eg: "test_some_logic_camelCase"
-# Returns: eg: "Some logic camelCase"
-#
+# Prints what normalize_test_function_name_to_slot writes.
 function bashunit::helper::normalize_test_function_name() {
   bashunit::helper::normalize_test_function_name_to_slot "${1-}" "${2-}"
   echo "$_BASHUNIT_HELPER_NORMALIZED_OUT"
@@ -148,17 +136,12 @@ _BASHUNIT_HELPER_VARNAME_OUT=""
 _BASHUNIT_HELPER_LETTERS=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_
 _BASHUNIT_HELPER_NAME_CHARACTERS=${_BASHUNIT_HELPER_LETTERS}0123456789
 
-# Turns a text into the name of a variable. Writes it into
-# _BASHUNIT_HELPER_VARNAME_OUT with no fork, for hot-path callers that would
-# otherwise capture it with a command substitution (e.g. snapshot path
-# resolution, which calls it twice per assertion).
+# Turns a text into the name of a variable, into _BASHUNIT_HELPER_VARNAME_OUT.
 function bashunit::helper::normalize_variable_name_to_slot() {
   local input_string="$1"
   local normalized_string="${input_string//[!$_BASHUNIT_HELPER_NAME_CHARACTERS]/_}"
 
-  # First character must be alpha or underscore. Empty string also gets a `_`
-  # prefix to satisfy the same identifier rule. Uses pure-bash globbing to
-  # avoid a per-call grep fork (called once per test via generate_id).
+  # The first character must be a letter or an underscore. An empty text becomes `_`.
   case "${normalized_string:0:1}" in
   [$_BASHUNIT_HELPER_LETTERS]) ;;
   *) normalized_string="_$normalized_string" ;;

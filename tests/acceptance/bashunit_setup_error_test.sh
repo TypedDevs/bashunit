@@ -76,7 +76,6 @@ function test_bashunit_when_set_up_with_intermediate_failing_command() {
   assert_general_error "" "" "$exit_code"
 }
 
-# Issue #517: When set_up fails, remaining commands should not execute
 function test_bashunit_set_up_stops_on_first_failure() {
   local test_file=./tests/acceptance/fixtures/test_bashunit_setup_stops_on_failure.sh
   local marker_file
@@ -86,12 +85,9 @@ function test_bashunit_set_up_stops_on_first_failure() {
   SETUP_MARKER_FILE="$marker_file" run_bashunit --no-parallel "$test_file" >/dev/null 2>&1
   set -e
 
-  # The marker file should NOT exist because the touch command
-  # should not have executed after the failing command
   assert_file_not_exists "$marker_file"
 }
 
-# Issue #611: Sourcing a non-existent file in set_up should fail the test
 function test_bashunit_when_set_up_sources_nonexistent_file() {
   local test_file=./tests/acceptance/fixtures/test_bashunit_when_setup_sources_nonexistent_file.sh
   local fixture=$test_file

@@ -93,7 +93,7 @@ function test_a_failed_assertion_at_the_top_level_is_the_reason_that_the_file_ca
   assert_same 2 "$(_count "but got")"
 }
 
-# A subshell has its own counters, so the run went on and passed.
+# A subshell has its own counters.
 # @data_provider provide_subshells
 function test_a_failure_in_a_subshell_outside_of_a_test_fails_the_run() {
   local mode
@@ -185,7 +185,7 @@ function test_a_skip_beside_a_failure_at_the_top_level_is_shown_once() {
   assert_same 1 "$(_count "in May")"
 }
 
-# It became a row of the data, and the test ran once more.
+# A provider's output is data, so this must not become a row.
 # @data_provider provide_quiet_modes
 function test_a_todo_in_a_data_provider_is_no_row() {
   _file 'function rows() {' '  bashunit::todo "more rows"' '  echo one' '  echo two' '}' \
@@ -261,7 +261,6 @@ function test_the_commands_of_a_test_do_not_get_the_results_with_a_bootstrap_fil
   assert_file_not_contains "$DIR/env" "_BASHUNIT_STATE_"
 }
 
-# The error stood on stdout, where a reader expects the document.
 # @data_provider provide_documents
 function test_the_error_of_a_file_that_ends_the_run_is_not_in_the_document() {
   local document

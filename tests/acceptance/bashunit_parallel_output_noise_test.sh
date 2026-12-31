@@ -1,17 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Two artifacts that only a `--parallel` run produced, and only where nobody
-# looks closely -- a piped run, which is every CI log:
-#
-#   * the per-script "no result files" notice was not newline-terminated, so an
-#     empty run rendered as "No tests found  Tests:      0 total" where the
-#     sequential run rendered just the totals line;
-#   * the spinner was erased unconditionally, but it only *draws* on a terminal,
-#     so a piped run carried a literal "\r  \r" for something never drawn.
-#
-# The erase conditions must keep matching the ones bashunit::runner::spinner
-# checks before drawing; these tests are what notices when they drift.
+# In a pipe, as in each CI log, a parallel run prints what a sequential one does: no control
+# characters for a spinner that never drew. The conditions to delete it have to be those of
+# bashunit::runner::spinner.
 
 function set_up_before_script() {
   BASHUNIT_BIN="$(pwd)/bashunit"
@@ -27,23 +19,13 @@ function _run() { # $@ = flags
   (cd "$WORKDIR" && "$BASHUNIT_BIN" "$@" t_test.sh 2>&1) || true
 }
 
-# Same run, stdout only. What a machine --output format promises is that
-# *stdout* is the document; stderr is where diagnostics belong and a consumer
-# redirects stdout on its own (`bashunit --output json > run.json`).
-#
-# Merging the streams made these assertions depend on the shell as well as on
-# bashunit. Bash 3.x prints "wait_for: No record of process <pid>" when a
-# SIGCHLD lands while it is waiting on a child it has already reaped -- a
-# spurious message about a process that simply finished, from bash's internal
-# wait, not from any `wait` this project writes. Under load on a Bash 3.0
-# runner it arrived first and displaced the `{`, failing a test about bashunit
-# over something bashunit never printed (#1274).
+# The same run, only its stdout. A document goes there, and messages to stderr. Bash 3 can
+# also write a line of its own to stderr, "wait_for: No record of process <pid>", which would
+# stand in front of the document.
 function _run_stdout() { # $@ = flags
   (cd "$WORKDIR" && "$BASHUNIT_BIN" "$@" t_test.sh 2>/dev/null) || true
 }
 
-# A command substitution is a pipe, so this is the CI shape: the spinner never
-# drew and nothing should have been erased.
 function test_a_piped_parallel_run_carries_no_carriage_return() {
   local output
   output="$(_run --parallel)"
@@ -58,7 +40,6 @@ function test_a_piped_parallel_run_that_finds_nothing_carries_no_carriage_return
   assert_not_contains "$(printf '\r')" "$output"
 }
 
-# The notice must occupy its own line rather than running into the totals.
 function test_the_no_results_notice_does_not_run_into_the_totals_line() {
   local output
   output="$(_run --parallel --filter nomatch | strip_ansi)"
@@ -67,7 +48,6 @@ function test_the_no_results_notice_does_not_run_into_the_totals_line() {
   assert_not_contains "No tests found  Tests:" "$output"
 }
 
-# The totals line itself must read the same in both modes.
 function test_the_totals_line_is_identical_in_both_modes() {
   local sequential parallel
   sequential="$(_run --no-parallel --filter nomatch | strip_ansi | "$GREP" '^Tests:')"
@@ -76,7 +56,6 @@ function test_the_totals_line_is_identical_in_both_modes() {
   assert_same "$sequential" "$parallel"
 }
 
-# A normal parallel run must not have gained noise either.
 function test_a_passing_parallel_run_reports_the_totals_cleanly() {
   local output
   output="$(_run --parallel | strip_ansi)"
@@ -93,9 +72,7 @@ function _stop_on_failure_project() {
   } >"$WORKDIR/t_test.sh"
 }
 
-# "Stop on failure enabled..." is human output and was printed with no regard
-# for the stream it landed in: under a machine --output format it preceded the
-# document, so the JSON did not parse and the XML declaration was not first.
+# The message is for people, so it must not stand in front of a document.
 function test_stop_on_failure_keeps_json_output_parseable() {
   _stop_on_failure_project
 
@@ -116,8 +93,6 @@ function test_stop_on_failure_keeps_the_xml_declaration_first() {
   assert_same '<?xml version="1.0" encoding="UTF-8"?>' "${output%%$'\n'*}"
 }
 
-# The human run must keep the notice -- and without the carriage return it used
-# to carry, which snapshots strip and therefore never caught.
 function test_stop_on_failure_still_tells_a_human_and_carries_no_carriage_return() {
   _stop_on_failure_project
 

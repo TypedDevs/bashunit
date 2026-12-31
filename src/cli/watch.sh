@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
-# bashunit watch mode
-# Watches test and source files for changes and re-runs tests automatically.
-# Requires: inotifywait (inotify-tools) on Linux, or fswatch on macOS.
+# `bashunit watch`: runs the tests again when a test or source file changes. Uses
+# inotifywait (inotify-tools) or fswatch, and looks at the files itself without them.
 
 function bashunit::watch::_command_exists() {
   command -v "$1" &>/dev/null
@@ -66,7 +65,6 @@ function bashunit::watch::run() {
       "${_BASHUNIT_COLOR_PASSED}" "${_BASHUNIT_COLOR_DEFAULT}" "${_BASHUNIT_WATCH_PATHS[*]}"
   fi
 
-  # Run once immediately before entering the watch loop
   bashunit::watch::run_tests "$path" "${extra_args[@]+"${extra_args[@]}"}"
 
   local status

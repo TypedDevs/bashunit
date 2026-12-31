@@ -2,9 +2,6 @@
 
 # Line capture: DEBUG-trap and xtrace engines, buffering, teardown and parallel merge.
 
-# In-memory buffer for coverage data (reduces file I/O)
-
-
 # Field separator inside an xtrace PS4 prefix. A control character keeps the
 # parse correct for paths containing spaces or colons.
 _BASHUNIT_COVERAGE_XTRACE_FS=$'\034'
@@ -45,8 +42,7 @@ _BASHUNIT_COVERAGE_DATA_TARGET_OUT=""
 _BASHUNIT_COVERAGE_HITS_TARGET_OUT=""
 
 
-# Name kept from the trap-only era: this is the seam runner/exec.sh and
-# runner/hooks.sh already call around every test body and lifecycle hook.
+# Starts the engine of this run, xtrace or trap, around a test body or hook.
 function bashunit::coverage::enable_trap() {
   if ! bashunit::env::is_coverage_enabled; then
     return 0
@@ -63,15 +59,12 @@ function bashunit::coverage::enable_trap() {
     return 0
   fi
 
-  # Enable trap inheritance into functions
+  # DEBUG traps do not reach into functions without it.
   set -T
 
-  # Set DEBUG trap to record line execution
-  # Use ${VAR:-} to handle unset variables when set -u is active (in subshells)
-  #
   # The `case` runs inside the trap, before any function call: a line from a
   # file no coverage path can admit is rejected there instead of paying a call
-  # into record_line to be rejected inside it.
+  # into record_line. `${VAR:-}`, because set -u can be on in the test.
   # shellcheck disable=SC2064  # the body is built here on purpose: what must
   # survive to trap time is the ${BASH_SOURCE}/${LINENO} inside the
   # single-quoted string, and the glob has to be baked in as syntax.
@@ -103,15 +96,11 @@ function bashunit::coverage::disable_trap() {
 
 # Point xtrace at a per-worker trace file and mark the test boundary.
 #
-# The trace is *appended to and never parsed here*: parsing per test costs an
-# awk fork plus a full pass per test, which measured ~27x the cost of capturing
-# and cancelled the engine's whole reason to exist. Attribution that the trap
-# engine reads from globals is written into the trace as a sentinel instead, and
-# bashunit::coverage::finalize does one pass over everything after the run.
+# The trace is not parsed here: an awk process per test costs far more than the capture.
+# A sentinel line names the test, and bashunit::coverage::finalize reads all traces once
+# after the run.
 #
-# Concurrent workers only ever run within a single test file, so the dispatcher
-# ordinal that already names their .result files also keeps traces apart —
-# BASHPID is Bash 4.0+ and banned by the compatibility gate.
+# The ordinal of the test keeps the traces of the workers for one file apart.
 function bashunit::coverage::_enable_xtrace() {
   local coverage_dir="${_BASHUNIT_COVERAGE_DATA_FILE%/*}"
   _BASHUNIT_COVERAGE_XTRACE_FILE="${coverage_dir}/xtrace.$$.$_BASHUNIT_RUNNER_RESULT_ORDINAL.trace"
@@ -341,7 +330,6 @@ function bashunit::coverage::record_line() {
 # Resolve the parallel-safe destinations for hit records into the return slots
 # _BASHUNIT_COVERAGE_DATA_TARGET_OUT and _BASHUNIT_COVERAGE_HITS_TARGET_OUT.
 function bashunit::coverage::_resolve_output_files() {
-  # Cache the parallel check to avoid function calls
   if [ -z "$_BASHUNIT_COVERAGE_IS_PARALLEL" ]; then
     if bashunit::parallel::is_enabled; then
       _BASHUNIT_COVERAGE_IS_PARALLEL="yes"
@@ -379,7 +367,6 @@ function bashunit::coverage::aggregate_parallel() {
   bashunit::coverage::_merge_worker_files "$tracked_base"
   bashunit::coverage::_merge_worker_files "$_BASHUNIT_COVERAGE_TEST_HITS_FILE"
 
-  # Deduplicate tracked files
   if [ -f "$tracked_base" ]; then
     sort -u "$tracked_base" -o "$tracked_base"
   fi

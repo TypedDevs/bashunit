@@ -18,8 +18,7 @@ function test_coverage_get_tracked_files_returns_empty_when_no_file() {
   assert_empty "$result"
 }
 
-# BASHUNIT_COVERAGE_PATHS is emptied first: init seeds the tracked list from it
-# now (#1053), and this asserts on exactly what the test itself wrote.
+# Without coverage paths, because init would add their files to the list.
 function test_coverage_get_tracked_files_returns_sorted_unique() {
   BASHUNIT_COVERAGE="true"
   local original_paths="${BASHUNIT_COVERAGE_PATHS:-}"
@@ -36,11 +35,8 @@ function test_coverage_get_tracked_files_returns_sorted_unique() {
   local result
   result=$(bashunit::coverage::get_tracked_files | tr '\n' ' ')
 
-  # Should be sorted and unique
   assert_equals "/path/to/a.sh /path/to/b.sh " "$result"
 }
-
-# === Path to filename tests ===
 
 function test_coverage_path_to_filename_converts_slashes() {
   cd /tmp || return

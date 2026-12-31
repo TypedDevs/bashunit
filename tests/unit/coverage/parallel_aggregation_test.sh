@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2317
 
-# Parallel coverage aggregation tests.
-# When tests run in parallel, each worker writes to a per-PID file
-# alongside the canonical data file (e.g. hits.dat.12345). The
-# aggregate_parallel function is responsible for merging those into the
-# canonical files at end-of-run and deduplicating the tracked-files
-# index.
+# Each worker writes into a file of its own, such as hits.dat.12345. At the end of the run,
+# aggregate_parallel puts them together.
 
 _ORIG_COVERAGE_DATA_FILE=""
 _ORIG_COVERAGE_TRACKED_FILES=""

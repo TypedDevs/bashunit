@@ -1,20 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The DEBUG trap filters by baking the coverage paths into a `case` pattern as
-# syntax -- the alternation has to arrive as syntax or `|` would not split. The
-# literal path segments were interpolated unquoted, so any path containing a
-# space produced a trap that does not parse:
-#
-#   debug trap: line 265: syntax error near unexpected token `src/*'
-#
-# The damage is not cosmetic: the trap fails on every line, stderr fills with
-# 75 syntax errors for a one-test run, the file reports 0% because record_line
-# never runs, and the test itself is marked failed although its assertion
-# passed (#1245).
-#
-# A path is a literal, not a pattern, so the fix quotes the literal parts and
-# leaves `*` and `|` as syntax.
+# The DEBUG trap has the coverage paths as patterns of a `case`. The paths themselves must
+# be quoted there, or a space makes the trap a syntax error on each line, and only `*` and
+# `|` may stay syntax.
 
 function set_up_before_script() {
   BASHUNIT_BIN="$(pwd)/bashunit"
@@ -51,7 +40,6 @@ function test_a_coverage_path_with_a_space_does_not_break_the_trap() {
   assert_not_contains "syntax error" "$output"
 }
 
-# The test must still pass: a broken trap failed it while its assertion passed.
 function test_a_coverage_path_with_a_space_keeps_the_test_passing() {
   local dir
   dir="$(_project_with_dir "my src")"
@@ -63,7 +51,6 @@ function test_a_coverage_path_with_a_space_keeps_the_test_passing() {
   assert_not_contains "1 failed" "$output"
 }
 
-# And coverage must actually be recorded, not silently reported as 0%.
 function test_a_coverage_path_with_a_space_still_records_lines() {
   local dir
   dir="$(_project_with_dir "my src")"
@@ -74,10 +61,7 @@ function test_a_coverage_path_with_a_space_still_records_lines() {
   assert_not_contains "0/  1 lines" "$output"
 }
 
-# An apostrophe would close the quote the fix adds, so it has to be escaped as
-# '\'' -- and the literal spelling of that cannot be written inline, because
-# the replacement in ${var//pat/repl} processes backslashes and hands it back
-# mangled.
+# An apostrophe ends the quotes of the path, so it needs an escape of its own.
 function test_a_coverage_path_with_an_apostrophe_does_not_break_the_trap() {
   local dir
   dir="$(_project_with_dir "it's src")"
@@ -105,7 +89,6 @@ function test_a_coverage_path_with_a_tab_records_the_lines_of_a_subshell() {
   assert_contains "1/  1 lines (100%)" "$(_run_coverage "$dir" $'my\tsrc' | strip_ansi)"
 }
 
-# A plain path must keep working exactly as before.
 function test_a_plain_coverage_path_is_unaffected() {
   local dir
   dir="$(_project_with_dir "src")"

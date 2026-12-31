@@ -81,11 +81,7 @@ function test_doc_custom_reports_an_unreadable_bootstrap() {
   assert_contains "cannot read the bootstrap file" "$output"
 }
 
-# A bootstrap named explicitly must still fail loudly (above), but the *default*
-# one is optional: BASHUNIT_BOOTSTRAP carries a default of tests/bootstrap.sh, so
-# treating it as mandatory made plain `bashunit doc` abort before printing
-# anything in any project without that file (#929). This mirrors what cmd_test
-# already does -- explicit --env errors, the default is `[ -f ] && source`.
+# The default bootstrap file is optional, and only a path that the user names must exist.
 function test_doc_does_not_error_when_the_default_bootstrap_is_missing() {
   local output
   output=$(BASHUNIT_BOOTSTRAP="does/not/exist.sh" ./bashunit doc 2>&1) || true
@@ -102,11 +98,7 @@ function test_doc_exits_zero_when_the_default_bootstrap_is_missing() {
   assert_same "0" "$exit_code"
 }
 
-# `--custom` with no matches already says "No custom assertions found", but the
-# plain lookup printed nothing at all for a filter that matches no assertion —
-# indistinguishable from a broken install or missing docs. Substring matching
-# is generous (`equal` still returns 9), so this only bites a genuinely wrong
-# term, but silence is a poor answer to a lookup (#1201).
+# No output would look like a broken installation.
 function test_doc_says_so_when_the_filter_matches_no_assertion() {
   local output
   output=$(./bashunit doc no_such_assertion_xyz 2>&1) || true

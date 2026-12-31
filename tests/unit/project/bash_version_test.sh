@@ -35,13 +35,11 @@ function test_accepts_a_suffixed_version_string() {
   assert_successful_code "" "" "$exit_code"
 }
 
-# At a 3.0 floor the minor comparison never rejects anything a major-only check
-# would accept, so nothing above can tell the two apart. Run the real gate with
-# the floor raised to prove it reads BASHUNIT_MIN_BASH_VERSION.
+# With 3.0 as the minimum, a check of the major version alone would do the same. So this runs the
+# real check with a higher one.
 #
-# The probe has to sit next to the real one: the entrypoint resolves src/ from
-# its own location. mktemp keeps it unique, since --parallel runs the tests in
-# this file concurrently and they would otherwise share the path.
+# The copy stands beside the entry point, which looks for src/ in its own folder. mktemp gives it a
+# name of its own.
 function test_the_gate_enforces_the_declared_minimum() {
   local probe
   probe=$(mktemp ./.bashunit-floor-probe.XXXXXX)

@@ -1,16 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# A test driven by a @data_provider runs once per data set, but an unnamed
-# snapshot is named after the test *function* -- so every data set shares one
-# file. The first one to run creates it and the rest compare against its
-# content and fail with "Expected to match the snapshot", which describes the
-# symptom and hides the cause: the snapshot is shared, not wrong (#1185).
-#
-# The behaviour itself is deliberate -- the filename is documented as the test
-# function's, and `assert_match_named_snapshot` gives one file per value. What
-# was missing is any mention of the interaction, so this pins the behaviour and
-# docs/assertions.md now warns about it.
+# A snapshot without a name has the name of the test function, so all rows of a data provider
+# share one file, and each row but the first fails. docs/assertions.md says so.
 
 function set_up_before_script() {
   BASHUNIT_BIN="$(pwd)/bashunit"
@@ -34,10 +26,6 @@ function _run() {
   (cd "$WORKDIR" && "$BASHUNIT_BIN" --no-parallel p_test.sh 2>&1) || true
 }
 
-# The behaviour, pinned: the second data set fails against the first one's
-# snapshot. Documented in docs/assertions.md, because the failure renderer has
-# no signal for "this test ran with provider arguments" -- exposing one is a
-# design change, not a message fix.
 function test_a_second_data_set_fails_against_the_first_ones_snapshot() {
   _run >/dev/null # first run creates the snapshot for the first data set
 
@@ -48,8 +36,7 @@ function test_a_second_data_set_fails_against_the_first_ones_snapshot() {
   assert_contains "1 passed" "$output"
 }
 
-# Only one file, which is the documented behaviour and stays that way: giving
-# each data set its own would orphan every snapshot already on disk.
+# A file for each row would leave the existing snapshots without an owner.
 function test_one_snapshot_file_is_still_written_for_all_data_sets() {
   _run >/dev/null
 
@@ -59,7 +46,6 @@ function test_one_snapshot_file_is_still_written_for_all_data_sets() {
   assert_same 1 "$count"
 }
 
-# A test without a provider must not gain the hint.
 function test_a_plain_test_mismatch_says_nothing_about_providers() {
   {
     printf '%s\n' '#!/usr/bin/env bash'

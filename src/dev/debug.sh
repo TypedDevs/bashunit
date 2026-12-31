@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
-# An alternative to echo when debugging.
-# This is debug function; do not use in prod!
+# For debugging while you work on bashunit. The built file does not have it.
 function bashunit::dump() {
   printf "[%s] %s: %s\n" "${_BASHUNIT_COLOR_SKIPPED}DUMP${_BASHUNIT_COLOR_DEFAULT}" \
     "${_BASHUNIT_COLOR_PASSED}${BASH_SOURCE[1]}:${BASH_LINENO[0]}" \

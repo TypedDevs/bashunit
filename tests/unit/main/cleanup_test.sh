@@ -1,22 +1,11 @@
 #!/usr/bin/env bash
 
-# bashunit::main::cleanup is the Ctrl-C handler. It kills the run's children,
-# releases what the interrupted file still owes, and exits.
-#
-# Every call runs inside a subshell: the function ends in `exit`, and the call of
-# pkill and the other cleanup calls have to be replaced before they run for real. Left
-# alone, cleanup_run_output_dir would delete the live run's own scratch
-# directory, which is the disappearing-scratch-dir shape of #1137.
-#
-# A signal is never sent here. Delivering SIGINT to a real run depends on job
-# control and on which frame the shell is in when it lands, which under a loaded
-# --parallel suite is not reproducible. What #1323 changed is the handler's body,
-# and that is what these pin.
+# bashunit::main::cleanup is the Ctrl-C handler. It runs in a subshell, because it exits, and
+# with doubles, because the real calls would end this run and delete its folder. No signal is
+# sent here: when it arrives depends on the machine.
 #
 # Arguments: $1 - order log, $2 - "owed" to record a pending file teardown
-#
-# The definitions below shadow what cleanup calls, so shellcheck sees
-# functions nothing in this file invokes.
+# The handler calls the functions below.
 # shellcheck disable=SC2329
 function _run_cleanup() {
   local order=$1
@@ -50,9 +39,8 @@ function test_cleanup_runs_the_file_teardown_the_interrupted_run_still_owed() {
 
   _run_cleanup "$order" owed
 
-  # After the tests, so the per-test tear_down that a test subshell's EXIT trap runs
-  # comes first as it does in a normal run. Before pkill, so the hook can stop a server
-  # of the file, and before the temp-file sweep, so it still finds a bashunit::temp_file.
+  # After the tear_down of the test. Before pkill, so that the hook can stop a server, and before
+  # the temporary files go, so that it still finds its own.
   assert_same "test
 workers
 file-teardown

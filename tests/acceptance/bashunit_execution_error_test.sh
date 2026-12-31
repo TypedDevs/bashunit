@@ -29,8 +29,6 @@ function test_bashunit_when_a_execution_error() {
     format_summary_value "0 failed" ", 0 total"
   )
 
-  bashunit::todo "Add snapshots with regex to assert this test (part of the error message is localized)"
-  bashunit::todo "Add snapshots with simple/verbose modes as in bashunit_pass_test and bashunit_fail_test"
 
   local actual exit_code=0
   actual="$(run_bashunit --no-parallel --detailed "$test_file")" || exit_code=$?
