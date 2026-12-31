@@ -165,10 +165,6 @@ function bashunit::env::is_verbose_enabled() {
   [ "$BASHUNIT_VERBOSE" = "true" ] && ! bashunit::env::is_machine_output_enabled
 }
 
-function bashunit::env::is_bench_mode_enabled() {
-  [ "$BASHUNIT_BENCH_MODE" = "true" ]
-}
-
 function bashunit::env::is_show_skipped_enabled() {
   [ "$BASHUNIT_SHOW_SKIPPED" = "true" ]
 }

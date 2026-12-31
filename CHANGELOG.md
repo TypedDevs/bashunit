@@ -10,6 +10,7 @@ Older releases are in the [changelog archive](docs/CHANGELOG-archive.md).
 
 - Settings need the prefix `BASHUNIT_`. Write `BASHUNIT_VERBOSE` for `VERBOSE`, `BASHUNIT_COVERAGE` for `COVERAGE` and so on, in the environment, `.env` and `.bashunitrc`. One line on stderr names the old names that are set, and `BASHUNIT_NO_DEPRECATION_WARNINGS=true` switches it off. `NO_COLOR` still works
 - `bashunit test --assert` and `-a` are gone. Write `bashunit assert equals 1 1` for `bashunit -a equals 1 1`. `bashunit assert` takes `--env` and `--boot` now, so `bashunit --env boot.sh -a is_valid x` becomes `bashunit assert --env boot.sh is_valid x`. It loads no other bootstrap file
+- `BASHUNIT_BENCH_MODE` is gone. Only `bashunit bench` read it, and set it itself. There is nothing to write instead
 
 #### Failures that used to pass
 

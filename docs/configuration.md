@@ -888,13 +888,6 @@ quickly `tail -f` it while the tests run.
 > All internal messages emitted by bashunit are prefixed with `[INTERNAL]`.
 > You can toggle internal messages with `BASHUNIT_INTERNAL_LOG=true|false`.
 
-## Bench mode
-
-> `BASHUNIT_BENCH_MODE=true|false`
-
-Set by the `bashunit bench` subcommand and not meant to be configured by hand. `false` by
-default.
-
 ## Verbose
 
 > `BASHUNIT_VERBOSE=true|false`

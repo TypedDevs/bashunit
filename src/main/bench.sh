@@ -10,9 +10,6 @@ function bashunit::main::cmd_bench() {
   local -a args=()
   local args_count=0
 
-  BASHUNIT_BENCH_MODE=true
-  export -n BASHUNIT_BENCH_MODE
-
   while [ $# -gt 0 ]; do
     case "$1" in
     -f | --filter)
