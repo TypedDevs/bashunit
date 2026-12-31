@@ -12,7 +12,7 @@
 # Arguments: $1 (optional) directory to restore, defaults to BASHUNIT_WORKING_DIR
 ##
 function bashunit::runner::restore_workdir() {
-  local target="${1:-${BASHUNIT_WORKING_DIR:-}}"
+  local target="${1:-$BASHUNIT_WORKING_DIR}"
   if cd "$target" 2>/dev/null; then
     return 0
   fi
@@ -22,22 +22,10 @@ function bashunit::runner::restore_workdir() {
   exit 1
 }
 
-##
-# Whether the running Bash has a reliable `set -o pipefail`. While it is on,
-# Bash 3.0 reports any failing external command or subshell as a success, which
-# makes `--strict` unsound; on 3.0 we fall back to `set -eu` without pipefail.
-# Returns: 0 when pipefail is reliable (Bash >= 3.1), 1 otherwise.
-##
-function bashunit::runner::_supports_reliable_pipefail() {
-  if [ "${BASH_VERSINFO[0]:-0}" -gt 3 ]; then
-    return 0
-  fi
-  [ "${BASH_VERSINFO[0]:-0}" -eq 3 ] && [ "${BASH_VERSINFO[1]:-0}" -ge 1 ]
-}
-
-# Turns pipefail on where it can be trusted, and off where it cannot.
+# Turns pipefail on where it can be trusted. While it is on, Bash 3.0 reports any
+# failing external command or subshell as a success, which makes `--strict` unsound.
 function bashunit::runner::set_reliable_pipefail() {
-  if bashunit::runner::_supports_reliable_pipefail; then
+  if [ "$_BASHUNIT_BASH_GE_31" = 1 ]; then
     set -o pipefail
   else
     set +o pipefail

@@ -453,18 +453,6 @@ function assert_contains() {
   bashunit::state::add_assertions_passed
 }
 
-##
-# Whether `shopt -s nocasematch` exists. Introduced in Bash 3.1; bashunit's
-# floor is 3.0, so the caller keeps a tr-based fallback for that one version.
-# Returns: 0 when nocasematch is available (Bash >= 3.1), 1 otherwise.
-##
-function bashunit::assert::_supports_nocasematch() {
-  if [ "${BASH_VERSINFO[0]:-0}" -gt 3 ]; then
-    return 0
-  fi
-  [ "${BASH_VERSINFO[0]:-0}" -eq 3 ] && [ "${BASH_VERSINFO[1]:-0}" -ge 1 ]
-}
-
 function assert_contains_ignore_case() {
   bashunit::assert::should_skip && return 0
   if [ "$#" -lt 2 ]; then
@@ -480,7 +468,7 @@ function assert_contains_ignore_case() {
   # BSD tr folds non-ASCII in UTF-8 while GNU and busybox tr do not. nocasematch
   # also changes with the locale. Bash 3.0 CI uses Debian.
   # Save and restore nocasematch because a test may have set this global option.
-  if bashunit::assert::_supports_nocasematch; then
+  if [ "$_BASHUNIT_BASH_GE_31" = 1 ]; then
     local nocase_was_set=1
     shopt -q nocasematch || nocase_was_set=0
     shopt -s nocasematch

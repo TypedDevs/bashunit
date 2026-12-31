@@ -152,7 +152,7 @@ function bashunit::main::parse_test_options() {
       # (e.g., process substitution used in load_test_files)
       bashunit::main::run_bootstrap "$boot_file" allexport "$@"
       # The options are validated next, and the bootstrap may have set pipefail.
-      bashunit::runner::_supports_reliable_pipefail || set +o pipefail
+      [ "$_BASHUNIT_BASH_GE_31" = 1 ] || set +o pipefail
       _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
       ;;
     -*)

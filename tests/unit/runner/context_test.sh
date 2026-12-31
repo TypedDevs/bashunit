@@ -27,16 +27,14 @@ function test_sync_coverage_flag_sets_zero_when_unset() {
   bashunit::runner::sync_coverage_flag
 }
 
-function test_supports_reliable_pipefail_matches_bash_version() {
+function test_set_reliable_pipefail_matches_bash_version() {
   # Reliable on Bash >= 3.1; Bash 3.0 ships a broken pipefail.
-  local expected_rc=0
+  local expected="set -o pipefail"
   if [ "${BASH_VERSINFO[0]}" -eq 3 ] && [ "${BASH_VERSINFO[1]}" -eq 0 ]; then
-    expected_rc=1
+    expected="set +o pipefail"
   fi
 
-  local actual_rc=0
-  bashunit::runner::_supports_reliable_pipefail || actual_rc=$?
-  assert_same "$expected_rc" "$actual_rc"
+  assert_contains "$expected" "$(bashunit::runner::set_reliable_pipefail && set +o)"
 }
 
 # --- restore_workdir ----------------------------------------------------------
