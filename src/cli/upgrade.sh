@@ -42,8 +42,7 @@ function bashunit::upgrade::upgrade() {
     rm -f "$download_file"
     return 1
   fi
-  local err_file
-  err_file="$(mktemp 2>/dev/null || echo "/tmp/bashunit_upgrade_err.$$")"
+  local err_file="$_BASHUNIT_RUN_OUTPUT_DIR/upgrade_err"
   local download_status=0
   bashunit::io::download_to "$url" "$download_file" 2>"$err_file" || download_status=$?
 
@@ -53,10 +52,9 @@ function bashunit::upgrade::upgrade() {
       echo "Reason:" >&2
       sed 's/^/  /' "$err_file" >&2
     fi
-    rm -f "$err_file" "$download_file"
+    rm -f "$download_file"
     return 1
   fi
-  rm -f "$err_file"
 
   if [ ! -s "$download_file" ]; then
     echo "Failed to download bashunit $latest_tag from $url (empty file)" >&2
