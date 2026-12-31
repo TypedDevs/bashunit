@@ -650,7 +650,7 @@ whole-file, because their consumers (`genhtml`, Codecov) do their own diffing
 and expect complete records.
 
 ::: warning Shallow clones
-This needs `git` and a ref that resolves locally. An unresolvable ref fails with an error. For shallow CI checkouts, fetch the base ref first:
+This needs `git` and a ref that resolves locally. A ref that does not exist, or that has no common commit with `HEAD`, fails with an error. For shallow CI checkouts, fetch the base ref first:
 
 ```yaml
 - uses: actions/checkout@v4

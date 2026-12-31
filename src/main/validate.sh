@@ -366,11 +366,18 @@ function bashunit::main::validate_number_settings_or_exit() {
   fi
 }
 
-# Validate after flag parsing to cover both CLI values and environment-only
-# settings. Reject invalid numbers before comparisons or worker polling.
-function bashunit::main::validate_config_or_exit() {
-  bashunit::main::validate_number_settings_or_exit
+# Without a common commit, git cannot say what changed since the ref, and nothing would count
+# as changed.
+# Arguments: $1 - the option, $2 - the ref
+function bashunit::main::require_common_commit_or_exit() {
+  if ! bashunit::helper::git_has_common_commit "$2"; then
+    bashunit::main::abort_argument_error "%sError: %s needs a common commit of '%s' and HEAD, and there is none. \
+On a shallow clone, fetch more of the history (git fetch --unshallow).%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$1" "$2" "${_BASHUNIT_COLOR_DEFAULT}"
+  fi
+}
 
+function bashunit::main::validate_git_refs_or_exit() {
   # Reject invalid git context or refs before an error becomes an empty selection.
   if bashunit::env::is_changed_enabled; then
     if ! bashunit::helper::git_is_repo; then
@@ -383,7 +390,39 @@ function bashunit::main::validate_config_or_exit() {
       bashunit::main::abort_argument_error "%sError: --changed cannot resolve the git ref '%s'.%s\n" \
         "${_BASHUNIT_COLOR_FAILED}" "$_changed_ref" "${_BASHUNIT_COLOR_DEFAULT}"
     fi
+    bashunit::main::require_common_commit_or_exit --changed "$_changed_ref"
   fi
+
+  # --coverage-diff needs a repository and a resolvable ref. Left unchecked, a
+  # shallow CI clone (where the base ref is simply absent) would report every
+  # file as "no changed lines" and pass a diff threshold while measuring
+  # nothing — a silent false pass, not a missing feature.
+  if [ -n "${BASHUNIT_COVERAGE_DIFF:-}" ]; then
+    if ! bashunit::dependencies::has_git; then
+      bashunit::main::abort_argument_error "%sError: --coverage-diff needs git, which was not found.%s\n" \
+        "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}"
+    fi
+    if ! bashunit::helper::git_is_repo; then
+      bashunit::main::abort_argument_error \
+        "%sError: --coverage-diff needs a git repository; '%s' is not inside one.%s\n" \
+        "${_BASHUNIT_COLOR_FAILED}" "$(pwd)" "${_BASHUNIT_COLOR_DEFAULT}"
+    fi
+    if ! bashunit::helper::git_ref_exists "${BASHUNIT_COVERAGE_DIFF}"; then
+      bashunit::main::abort_argument_error "%sError: --coverage-diff base '%s' does not resolve to a commit. \
+On a shallow clone, fetch it first (git fetch --depth=... origin %s).%s\n" \
+        "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_COVERAGE_DIFF}" \
+        "${BASHUNIT_COVERAGE_DIFF}" "${_BASHUNIT_COLOR_DEFAULT}"
+    fi
+    bashunit::main::require_common_commit_or_exit --coverage-diff "$BASHUNIT_COVERAGE_DIFF"
+  fi
+}
+
+# Validate after flag parsing to cover both CLI values and environment-only
+# settings. Reject invalid numbers before comparisons or worker polling.
+function bashunit::main::validate_config_or_exit() {
+  bashunit::main::validate_number_settings_or_exit
+
+  bashunit::main::validate_git_refs_or_exit
 
   local _report_var _report_path
   for _report_var in BASHUNIT_LOG_JUNIT BASHUNIT_LOG_GHA BASHUNIT_REPORT_HTML \
@@ -454,28 +493,6 @@ function bashunit::main::validate_config_or_exit() {
       "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_ORDER_BY}" "${_BASHUNIT_COLOR_DEFAULT}"
     ;;
   esac
-
-  # --coverage-diff needs a repository and a resolvable ref. Left unchecked, a
-  # shallow CI clone (where the base ref is simply absent) would report every
-  # file as "no changed lines" and pass a diff threshold while measuring
-  # nothing — a silent false pass, not a missing feature.
-  if [ -n "${BASHUNIT_COVERAGE_DIFF:-}" ]; then
-    if ! bashunit::dependencies::has_git; then
-      bashunit::main::abort_argument_error "%sError: --coverage-diff needs git, which was not found.%s\n" \
-        "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}"
-    fi
-    if ! bashunit::helper::git_is_repo; then
-      bashunit::main::abort_argument_error \
-        "%sError: --coverage-diff needs a git repository; '%s' is not inside one.%s\n" \
-        "${_BASHUNIT_COLOR_FAILED}" "$(pwd)" "${_BASHUNIT_COLOR_DEFAULT}"
-    fi
-    if ! bashunit::helper::git_ref_exists "${BASHUNIT_COVERAGE_DIFF}"; then
-      bashunit::main::abort_argument_error "%sError: --coverage-diff base '%s' does not resolve to a commit. \
-On a shallow clone, fetch it first (git fetch --depth=... origin %s).%s\n" \
-        "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_COVERAGE_DIFF}" \
-        "${BASHUNIT_COVERAGE_DIFF}" "${_BASHUNIT_COLOR_DEFAULT}"
-    fi
-  fi
 
   # Same shape as --output above: an unrecognised name would otherwise fall
   # through to the default renderer and look like it worked.

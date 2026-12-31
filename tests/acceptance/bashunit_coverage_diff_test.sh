@@ -142,6 +142,19 @@ function test_an_unresolvable_base_ref_exits_non_zero() {
   assert_equals 1 "$(_diff_coverage_code "$repo" --coverage-diff no-such-ref)"
 }
 
+function test_a_base_without_a_common_commit_fails_loudly() {
+  local repo output ec=0
+  repo="$(_diff_project)"
+  (cd "$repo" && git checkout -q --orphan other && git commit -q -am "other history") >/dev/null 2>&1
+
+  output="$(_run_diff_coverage "$repo" --coverage-diff base --coverage-min 90 || true)"
+  ec="$(_diff_coverage_code "$repo" --coverage-diff base --coverage-min 90)"
+
+  assert_same 1 "$ec"
+  assert_contains "Error: --coverage-diff needs a common commit of 'base' and HEAD, and there is none." "$output"
+  assert_contains "git fetch --unshallow" "$output"
+}
+
 function test_running_outside_a_repository_fails_loudly() {
   local dir
   dir="$(cd "$(bashunit::temp_dir not_a_repo)" && pwd)"

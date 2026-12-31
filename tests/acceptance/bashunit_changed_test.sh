@@ -55,6 +55,19 @@ function test_changed_lists_only_the_files_committed_since_the_ref() {
 ./alpha_test.sh::test_gamma" "$output"
 }
 
+function test_changed_refuses_a_ref_without_a_common_commit() {
+  local repo output ec=0
+  repo="$(_changed_repo)"
+  _touch_alpha "$repo"
+  (cd "$repo" && git checkout -q --orphan other && git commit -q -am "other history") >/dev/null 2>&1
+
+  output=$(cd "$repo" && "$BASHUNIT_BIN" --skip-env-file --changed=base . 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "Error: --changed needs a common commit of 'base' and HEAD, and there is none." "$output"
+  assert_contains "git fetch --unshallow" "$output"
+}
+
 function test_changed_includes_an_uncommitted_modification() {
   local repo
   repo="$(_changed_repo)"
