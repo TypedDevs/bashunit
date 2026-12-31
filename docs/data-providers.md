@@ -57,13 +57,8 @@ function test_shell_is_available() {
 ```
 :::
 
-::: warning A provider with no rows makes its test disappear
-A provider that does not exist, or that emits no `bashunit::data_set` line, makes its test
-run **zero** times, and bashunit does not error: the header still counts the test, nothing
-runs, and the suite stays green. Compare the header count with the reported total (`Tests: 2`
-in the header but `1 total` at the bottom means a provider produced no rows), or check the
-selection with `./bashunit --list <file>`.
-:::
+A provider that does not exist, or that emits no row, fails its test with an error that names
+the provider.
 
 For example:
 
@@ -79,11 +74,10 @@ function provider_function() {
 ```
 :::
 
-> **Note**: The previous variant of using `echo` to define data within a data
-> provider is still supported but deprecated, as it does not support empty values or
-> values containing spaces. Use `bashunit::data_set` instead. A `#` word or literal
-> parentheses no longer abort a row. An unclosed quote fails only that row,
-> with its provider name and row number; later rows still run.
+> **Note**: A provider can also print its rows with `echo`, one row per line. bashunit splits
+> each line into words like the shell, so a value with spaces needs quotes inside of the text,
+> as in `echo "'two words' three"`, and an empty value at the end is lost. `bashunit::data_set`
+> has neither limit. An unclosed quote fails only its own row.
 
 ## Interpolating arguments in test names
 
