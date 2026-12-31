@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Before Bash 5.3, `cd ""` succeeds and stays where it is. Without this, a test whose temporary
+# folder could not be created would run its `git init` and `git commit` in this repository.
+function cd() {
+  if [ "$#" -gt 0 ] && [ -z "$1" ]; then
+    echo "cd: the name of the folder is empty" >&2
+    return 1
+  fi
+  builtin cd "$@"
+}
+
 # Strips ANSI escape sequences from stdin. Shared by acceptance tests that
 # compare rendered CLI output against plain-text expectations.
 function strip_ansi() {
