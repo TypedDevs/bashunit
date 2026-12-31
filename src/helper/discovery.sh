@@ -80,9 +80,8 @@ EOF
 # Both are inherited by the header-count subshell, keeping it aligned with the
 # runner without threading another argument through every call site.
 #
-# Locals are `__bu_`-prefixed (bash-style.md,). The only caller is
-# get_functions_to_run, and this runs inside its `for fn in ...` loop, so plain
-# `fn`/`prefix` locals here would shadow the caller's by dynamic scoping.
+# Locals are `__bu_`-prefixed: get_functions_to_run calls this in its loop, and has an
+# `fn` and a `prefix` itself.
 #
 # Arguments: $1 - function prefix ("test"/"bench"), $2 - function name
 # Returns: 0 when the name is excluded, 1 otherwise
@@ -109,9 +108,8 @@ function bashunit::helper::name_matches_exclude_filter() {
   return 1
 }
 
-# Arguments: $1 - eg: "prefix", $2 - eg: "filter", $3 - eg: "[fn1, fn2, prefix_filter_fn3, fn4, ...]"
-# Returns: eg: "[prefix_filter_fn3, ...]" The filtered functions with prefix
-#
+# Prints the functions that have the prefix and match the filter.
+# Arguments: $1 - "test" or "bench", $2 - filter, $3 - function names, separated by spaces
 function bashunit::helper::get_functions_to_run() {
   bashunit::helper::get_functions_to_run_to_slot "$@" || return $?
   echo "$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT"
@@ -159,7 +157,6 @@ function bashunit::helper::get_functions_to_run_to_slot() {
 
 
 function bashunit::helper::find_files_recursive() {
-  ## Remove trailing slash using parameter expansion
   local path="${1%%/}"
   local pattern="${2:-*[tT]est.sh}"
 
@@ -175,12 +172,8 @@ function bashunit::helper::find_files_recursive() {
   local _roots
   case "$path" in
   *"*"*)
-    # Expand the glob into an array WITHOUT `eval`: setting IFS to the empty
-    # string disables field splitting, so the unquoted expansion below performs
-    # pathname expansion only. `eval "find $path ..."` also word-split on spaces,
-    # which turned "my dir/*" into the two roots "my" and "dir/*". A non-matching
-    # glob stays literal (nullglob is off), matching the previous behaviour of
-    # handing the unexpanded pattern to find.
+    # With an empty IFS, only the pathname expansion is left, so a folder with a space
+    # in its name stays one word. `eval "find $path"` would split it.
     local _old_ifs=$IFS
     IFS=''
     # shellcheck disable=SC2206 # pathname expansion is the point; IFS='' blocks splitting
@@ -571,9 +564,8 @@ function bashunit::helper::is_selected() {
   return "$selected"
 }
 
+# Prints the line number of a function in its source file.
 # Arguments: $1 - function name, $2 - the file that defines it
-# Returns: line number of the function in the source file
-#
 function bashunit::helper::get_function_line_number() {
   local declaration
   declaration=$(bashunit::helper::function_places "${2:-}" "$1") || true
@@ -582,15 +574,11 @@ function bashunit::helper::get_function_line_number() {
 }
 
 
-#
-# Parses a file path that may contain a filter suffix.
-# Supports two syntaxes:
-#   - path::function_name (filter by function name)
-#   - path:line_number (filter by line number)
-# Arguments: $1 - eg: "tests/test.sh::test_foo" or "tests/test.sh:123"
-# Sets: _BASHUNIT_HELPER_PARSED_PATH_OUT and _BASHUNIT_HELPER_PARSED_FILTER_OUT
-#   (empty when there is no filter)
-#
+# Splits a path from the filter behind it, into _BASHUNIT_HELPER_PARSED_PATH_OUT and
+# _BASHUNIT_HELPER_PARSED_FILTER_OUT, which is empty without a filter.
+#   - tests/a_test.sh::test_foo (function name)
+#   - tests/a_test.sh:123 (line number)
+# Arguments: $1 - the path
 _BASHUNIT_HELPER_PARSED_PATH_OUT=""
 _BASHUNIT_HELPER_PARSED_FILTER_OUT=""
 
@@ -599,15 +587,12 @@ function bashunit::helper::parse_file_path_filter() {
   local file_path=""
   local filter=""
 
-  # Check for :: syntax (function name filter)
   case "$input" in *"::"*)
     file_path="${input%%::*}"
     filter="${input#*::}"
     ;;
   *)
-    # Check for :number syntax (line number filter): a non-empty path, a
-    # colon, then digits to the end of string. Pure-bash parameter expansion
-    # avoids forking grep+sed.
+    # A path, a colon and digits up to the end. Without grep and sed, which would fork.
     local line_number="${input##*:}"
     local maybe_path="${input%:*}"
     case "$line_number" in
@@ -632,11 +617,8 @@ function bashunit::helper::parse_file_path_filter() {
 }
 
 
-#
-# Finds the test function that contains a given line number in a file.
+# Prints the test function that contains a line, or nothing.
 # Arguments: $1 - file path, $2 - line number
-# Returns: the function name, or empty if not found
-#
 function bashunit::helper::find_function_at_line() {
   local file="$1"
   local target_line="$2"
