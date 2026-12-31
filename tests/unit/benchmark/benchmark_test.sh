@@ -341,6 +341,7 @@ function provide_markers_in_a_sentence() {
   bashunit::data_set "@revs=10, @its=2, @max_ms=50."
   bashunit::data_set "@revs=10,@its=2,@max_ms=50ms"
   bashunit::data_set "(@max_ms=50; @its=2; @revs=10)"
+  bashunit::data_set "@revs=10/@its=2/@max_ms=50"
   bashunit::data_set "@revs=10 @its=2 @max_ms=50\\r"
 }
 

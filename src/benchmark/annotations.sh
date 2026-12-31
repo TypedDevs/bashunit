@@ -16,7 +16,7 @@ function bashunit::benchmark::reject_marker() {
 # Arguments: $1 - the comment, $2 - the marker
 function bashunit::benchmark::annotation_number() {
   echo "$1" | bashunit::dependencies::run env LC_ALL=C sed -e "/@$2=/!d" \
-    -e "s/.*@$2=\([^@[:space:]]*\).*/\1/" -e 's/[.,;:)]*$//'
+    -e "s/.*@$2=\([^@[:space:]]*\).*/\1/" -e 's|[.,;:)/]*$||'
 }
 
 _BASHUNIT_BENCH_MARKER_COUNT_OUT=1
