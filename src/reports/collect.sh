@@ -172,7 +172,8 @@ function bashunit::reports::add_test() {
     fi
     if [ "$write_failed" = false ]; then
       # A 26-byte builtin append publishes the complete row.
-      printf '%s\n' "$record_token" >>"$REPORTS_OUTPUT_PATH" 2>/dev/null || write_failed=true
+      # With echo, because the printf of Bash 3.0 returns 0 when it could not write.
+      builtin echo "$record_token" >>"$REPORTS_OUTPUT_PATH" 2>/dev/null || write_failed=true
     fi
     if [ "$write_failed" = true ]; then
       printf 'bashunit: unable to write report record %s\n' "$record" >&2
@@ -195,6 +196,28 @@ function bashunit::reports::add_test() {
   if bashunit::env::is_tap_stream_enabled; then
     bashunit::reports::print_tap_result $((${#_BASHUNIT_REPORTS_TEST_NAMES[@]} - 1))
   fi
+}
+
+_BASHUNIT_REPORTS_INCOMPLETE=false
+
+# Notes whether a report that the user asked for has fewer tests than the run. The rows of a
+# parallel run are in its scratch folder, which a test can delete.
+# Returns 1 when it has fewer
+function bashunit::reports::check_complete() {
+  bashunit::parallel::is_enabled || return 0
+  local requested="${BASHUNIT_REPORT_TAP:-}${BASHUNIT_LOG_JUNIT:-}${BASHUNIT_REPORT_HTML:-}"
+  requested="$requested${BASHUNIT_LOG_GHA:-}${BASHUNIT_REPORT_JSON:-}${BASHUNIT_REPORT_MD:-}"
+  [ -n "$requested" ] || bashunit::env::is_machine_output_enabled || return 0
+
+  local total=$((_BASHUNIT_TESTS_PASSED + _BASHUNIT_TESTS_FAILED + _BASHUNIT_TESTS_SKIPPED))
+  total=$((total + _BASHUNIT_TESTS_INCOMPLETE + _BASHUNIT_TESTS_SNAPSHOT + _BASHUNIT_TESTS_RISKY))
+  [ "${#_BASHUNIT_REPORTS_TEST_NAMES[@]}" -lt "$total" ] || return 0
+
+  _BASHUNIT_REPORTS_INCOMPLETE=true
+  printf "Error: the reports do not have all tests: %s of %s got lost. %s\n" \
+    "$((total - ${#_BASHUNIT_REPORTS_TEST_NAMES[@]}))" "$total" \
+    "A test may have deleted the temporary files of the run." >&2
+  return 1
 }
 
 _BASHUNIT_REPORTS_SPOOLED_FIELD_OUT=""

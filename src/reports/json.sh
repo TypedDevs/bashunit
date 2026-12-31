@@ -98,7 +98,7 @@ function bashunit::reports::print_report_json() {
   done
 
   local outcome=passed
-  if [ "$total" -eq 0 ]; then
+  if [ "$total" -eq 0 ] && [ "$_BASHUNIT_REPORTS_INCOMPLETE" = false ]; then
     outcome=no_tests_selected
   elif [ "$failed" -gt 0 ] || [ "${1:-0}" -ne 0 ]; then
     outcome=tests_failed

@@ -52,6 +52,57 @@ function test_every_report_fails_and_not_only_the_first() {
   assert_same "{" "${output%%$'\n'*}"
 }
 
+# Arguments: $1 - what the test in the middle does
+function write_test_file_around() {
+  {
+    printf 'function test_before() { assert_true true; }\n'
+    printf 'function test_middle() { sleep 0.3; %s; assert_true true; }\n' "$1"
+    printf 'function test_other() { assert_true true; }\n'
+  } >"$DIR/a_test.sh"
+}
+
+# @data_provider provide_lost_rows
+function test_a_parallel_run_fails_when_its_report_lost_tests() {
+  # In a run of its own, this names only the folder of that run.
+  write_test_file_around "$1"
+
+  local ec=0 output
+  output=$(run_bashunit --parallel --report-junit "$DIR/out/junit" "$DIR/a_test.sh" 2>&1) || ec=$?
+
+  assert_same 1 "$ec"
+  assert_contains "3 passed" "$output"
+  assert_contains "Error: the reports do not have all tests" "$output"
+}
+
+function provide_lost_rows() {
+  bashunit::data_set 'rm -rf "${_BASHUNIT_RUN_OUTPUT_DIR:?}"'
+  bashunit::data_set 'rm -rf "${_BASHUNIT_RUN_OUTPUT_DIR:?}"; mkdir "$_BASHUNIT_RUN_OUTPUT_DIR"'
+  bashunit::data_set 'rm -f "${REPORTS_OUTPUT_PATH:?}"*.record'
+}
+
+function test_a_parallel_run_that_lost_tests_is_a_failure_in_the_json_output() {
+  write_test_file_around 'rm -rf "${_BASHUNIT_RUN_OUTPUT_DIR:?}"'
+
+  assert_contains '"outcome": "tests_failed"' \
+    "$(run_bashunit --parallel --output json "$DIR/a_test.sh" 2>/dev/null || true)"
+}
+
+# @data_provider provide_complete_runs
+function test_a_run_without_its_scratch_folder_passes_when_nothing_is_missing() {
+  write_test_file_around 'rm -rf "${_BASHUNIT_RUN_OUTPUT_DIR:?}"'
+
+  local ec=0 output
+  output=$(run_bashunit "$@" "$DIR/a_test.sh" 2>&1) || ec=$?
+
+  assert_same 0 "$ec"
+  assert_contains "3 passed" "$output"
+}
+
+function provide_complete_runs() {
+  bashunit::data_set --parallel
+  bashunit::data_set --no-parallel --report-junit /dev/null
+}
+
 # @data_provider provide_bench_reports
 function test_a_benchmark_report_that_cannot_be_written_fails_the_run() {
   printf 'function bench_deletes_the_folder() { rm -rf "%s/out"; }\n' "$DIR" >"$DIR/a_bench.sh"

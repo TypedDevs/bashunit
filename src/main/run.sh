@@ -250,6 +250,7 @@ function bashunit::main::write_reports() {
   # Rows first, and the Markdown summary before print_profile_and_reset below
   # removes the profile records that summary reads.
   bashunit::reports::load_spooled
+  bashunit::reports::check_complete || _BASHUNIT_MAIN_EXIT_CODE=1
 
   # Coverage data is turned into numbers here rather than with the reports
   # below, because the Markdown summary quotes the same percentage and would

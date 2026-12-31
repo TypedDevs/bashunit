@@ -1878,7 +1878,8 @@ Error: BASHUNIT_REPORT_JSON cannot be written: '/nope/dir/out.json'.
 ```
 
 When a report cannot be written at the end, for example because a test deleted its folder,
-the run says so and exits with `1`.
+the run says so and exits with `1`. The same goes for a report of a parallel run that does not
+have all tests, because a test deleted the temporary files of the run.
 
 ::: tip
 A `0` exit code means nothing *failed* — a run that was entirely skipped, incomplete or
