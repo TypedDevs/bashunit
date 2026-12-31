@@ -69,3 +69,38 @@ function test_trap_engine_still_reports_when_xtrace_is_unavailable() {
   assert_contains "SF:" "$lcov"
   assert_contains "DA:" "$lcov"
 }
+
+# A test file whose test only goes on when the one of the other file runs as well.
+function _write_file_that_waits() { # $1 = name, $2 = the other one, $3 = folder
+  printf '%s\n' "function ${1}_work() {" '  echo work' '}' >"$3/src/$1.sh"
+  printf '%s\n' "source src/$1.sh" "function test_$1() {" '  local i=0' "  : >started_$1" \
+    "  while [ ! -f started_$2 ] && [ \"\$i\" -lt 200 ]; do sleep 0.05; i=\$((i + 1)); done" \
+    "  assert_same work \"\$(${1}_work)\"" "  ${1}_work" '}' >"$3/$1_test.sh"
+}
+
+# @data_provider provide_engines
+function test_two_files_at_the_same_time_keep_their_lines_apart() {
+  [ "$1" = trap ] || ! _skip_without_xtrace_support || return 0
+  local dir root=$PWD
+  dir="$(bashunit::temp_dir)"
+  mkdir "$dir/src"
+  _write_file_that_waits one two "$dir"
+  _write_file_that_waits two one "$dir"
+
+  (cd "$dir" && BASHUNIT_COVERAGE_ENGINE="$1" "$root/bashunit" --skip-env-file --parallel --jobs 4 \
+    --coverage --coverage-paths src/ --coverage-exclude vendor/ --coverage-report-html html \
+    one_test.sh two_test.sh) >/dev/null 2>&1
+
+  assert_same "test_one" "$(_tests_on_page "$dir/html/files/src_one_sh.html")"
+  assert_same "test_two" "$(_tests_on_page "$dir/html/files/src_two_sh.html")"
+}
+
+function provide_engines() {
+  bashunit::data_set trap
+  bashunit::data_set xtrace
+}
+
+# Prints the names of the tests that ran a line of the page.
+function _tests_on_page() {
+  grep -o 'hits-tooltip-fn">[a-z_]*' "$1" | sed 's/.*>//' | sort -u
+}
