@@ -81,8 +81,7 @@ function assert_array_length() {
   done
   shift
 
-  # Use $# / $* rather than building an array: on Bash 3.0 under `set -u`,
-  # expanding "$@" into an array with zero elements is an unbound-variable error.
+  # $# and $*, because under `set -u`, Bash 3.0 calls an array from an empty "$@" unbound.
   local actual_length="$#"
 
   if [ "$expected" != "$actual_length" ]; then

@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 
-# This file provides a facade to developers who wants
-# to interact with the internals of bashunit.
-# e.g. adding custom assertions
+# Functions for custom assertions.
 
 ##
 # Marks the current assertion as failed and prints the standard failure block.
