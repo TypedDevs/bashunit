@@ -6,7 +6,7 @@ function bashunit::helper::check_duplicate_functions() {
   local script="$1"
 
   # Handle directory changes in set_up_before_script
-  if [ ! -f "$script" ] && [ -n "${BASHUNIT_WORKING_DIR:-}" ]; then
+  if [ ! -f "$script" ]; then
     script="$BASHUNIT_WORKING_DIR/$script"
   fi
 

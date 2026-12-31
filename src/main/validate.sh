@@ -142,7 +142,7 @@ function bashunit::main::require_existing_path_or_exit() {
   if [ "${path%/}" = "${BASHUNIT_DEFAULT_PATH:-tests}" ]; then
     end=". 'bashunit init' creates it with an example."
   else
-    if [ "${_SUBCOMMAND_IS_EXPLICIT:-true}" = false ]; then
+    if [ "$_SUBCOMMAND_IS_EXPLICIT" = false ]; then
       subcommands=$'test\nbench\ndoc\ninit\nupgrade\nassert\nwatch'
     fi
     closest=$(bashunit::suggest::closest_path "$path" "$subcommands")

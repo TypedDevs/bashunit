@@ -189,7 +189,7 @@ $lines_xml          </lines>
     echo "<coverage line-rate=\"$line_rate\" branch-rate=\"$branch_rate\"" \
       "lines-covered=\"$total_hit\" lines-valid=\"$total_exec\"" \
       "branches-covered=\"$total_br_taken\" branches-valid=\"$total_br\"" \
-      "complexity=\"0.0\" version=\"${BASHUNIT_VERSION:-0}\" timestamp=\"$timestamp\">"
+      "complexity=\"0.0\" version=\"$BASHUNIT_VERSION\" timestamp=\"$timestamp\">"
     echo "  <sources>"
     bashunit::coverage::__cobertura_escape "$PWD"
     echo "    <source>$_BASHUNIT_COBERTURA_ESCAPED_OUT</source>"

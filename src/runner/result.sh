@@ -173,7 +173,7 @@ function bashunit::runner::source_line_to_slot() {
   local file=${1%:*}
   local wanted=${1##*:}
   _BASHUNIT_RUNNER_SOURCE_LINE_OUT=""
-  [ -f "$file" ] || file="${BASHUNIT_WORKING_DIR:-.}/$file"
+  [ -f "$file" ] || file="$BASHUNIT_WORKING_DIR/$file"
   case "$wanted" in
   '' | *[!0-9]*) return 0 ;;
   esac
