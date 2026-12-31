@@ -8,7 +8,7 @@ on:
 
 jobs:
   linter:
-    name: "Run Lint on ${{ matrix.os }}"
+    name: "Run Lint"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
