@@ -30,8 +30,7 @@ _BASHUNIT_MATH_DECIMALS_OUT=0
 ##
 # Number of decimal places in $1 into _BASHUNIT_MATH_DECIMALS_OUT, or 0 when it
 # has none. A slot rather than an echo: the caller needs this three times per
-# assertion, and three `$( )` captures would cost more than the two `bc` forks
-# this whole path exists to avoid.
+# assertion, and each `$( )` capture would start a process.
 # Arguments: $1 - decimal operand
 ##
 function bashunit::math::decimals_to_slot() {
