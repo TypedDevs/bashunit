@@ -25,14 +25,9 @@ function bashunit::console_results::print_tag_hint() {
 ##
 # Explains an empty run that `--filter` caused.
 #
-# The report prints a humanized title -- `✓ Passed: Alpha` for `test_alpha` --
-# while the flag matches the *function name*, case-sensitively. So the most
-# natural guess, the name the user just read, selects nothing and the run ends
-# on a bare "No tests found" with nowhere to go.
-#
-# Only the filter is lowercased, never the candidate list: test function names
-# are lowercase by convention, so this catches the reported case without a fork
-# per function on a path that has already decided to run nothing.
+# A report shows a title, such as `Alpha` for `test_alpha`, but the flag takes the
+# function name and is case-sensitive. Only the filter is lowercased here, because
+# the names of tests are lowercase by convention.
 ##
 function bashunit::console_results::print_filter_hint() {
   local filter="${_BASHUNIT_ACTIVE_FILTER:-}"
@@ -47,9 +42,7 @@ function bashunit::console_results::print_filter_hint() {
     plain=${plain%\$}
     lowered="$(printf '%s' "${plain#test_}" | bashunit::dependencies::run tr '[:upper:]' '[:lower:]')"
     lowered=${lowered:-$needle}
-    # A humanized title is the function name with underscores shown as spaces,
-    # so putting them back is what resolves the whole-title copy -- the case
-    # the project's own agent rules warn about.
+    # In a title, the underscores of the name are spaces.
     local underscored="${lowered// /_}"
     local fn
     for fn in ${_BASHUNIT_CACHED_ALL_FUNCTIONS:-}; do

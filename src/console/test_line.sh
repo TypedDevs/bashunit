@@ -499,10 +499,8 @@ function bashunit::console_results::print_worker_stderr() {
   # Nothing but noise means no block at all, so a clean run stays quiet.
   bashunit::dependencies::run env LC_ALL=C "$GREP" -qv "$noise" "$stderr_file" || return 0
 
-  # To stderr, which is where this text came from: on stdout it landed ahead of
-  # the document `--output json|junit` promises that stream is, so a worker that
-  # wrote anything to stderr -- a failing `set_up`, for one -- made the report
-  # unparseable.
+  # To stderr, where this text comes from. With `--output json|junit`, stdout only
+  # holds the document.
   printf "\n%sStderr from %s%s\n" \
     "$_BASHUNIT_COLOR_SKIPPED" "$test_file" "$_BASHUNIT_COLOR_DEFAULT" >&2
   bashunit::dependencies::run env LC_ALL=C "$GREP" -v "$noise" "$stderr_file" |
