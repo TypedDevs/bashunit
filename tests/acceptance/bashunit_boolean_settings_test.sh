@@ -112,6 +112,8 @@ function test_a_name_without_the_prefix_does_not_stop_a_nested_run() {
 
 # @data_provider provide_bashunitrc_values
 function test_bashunitrc_ignores_what_a_shell_ignores_behind_a_value() {
+  # The outer run can export it, and the environment wins over the file.
+  unset BASHUNIT_DEFAULT_PATH
   printf 'BASHUNIT_DEFAULT_PATH=%b\n' "$1" >"$DIR/.bashunitrc"
 
   assert_same "$2" "$(cd "$DIR" && "$BASHUNIT_BIN" --verbose a_test.sh 2>&1 |
