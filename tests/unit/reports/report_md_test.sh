@@ -2,14 +2,7 @@
 # shellcheck disable=SC2034,SC2329 # arrays and mocks are read indirectly
 
 function set_up() {
-  _BASHUNIT_REPORTS_TEST_FILES=()
-  _BASHUNIT_REPORTS_TEST_NAMES=()
-  _BASHUNIT_REPORTS_TEST_STATUSES=()
-  _BASHUNIT_REPORTS_TEST_DURATIONS=()
-  _BASHUNIT_REPORTS_TEST_ASSERTIONS=()
-  _BASHUNIT_REPORTS_TEST_FAILURES=()
-  _BASHUNIT_REPORTS_TEST_LINES=()
-  _BASHUNIT_REPORTS_TEST_RETRIES=()
+  bashunit::reports::clear_rows
   _MD_OUTPUT_FILE=$(mktemp)
 }
 

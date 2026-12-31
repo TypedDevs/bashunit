@@ -1,21 +1,13 @@
 name: Coverage
 
-# Dogfoods bashunit's own --coverage engine. Nightly (and on manual dispatch) it
-# measures how much of src/ the unit suite exercises, uploads the LCOV report as
-# a build artifact, and publishes a shields.io endpoint badge to the orphan
-# `badges` branch (which the README badge reads).
+# Runs the unit tests with --coverage each night, keeps the LCOV report and writes the badge
+# of the README to the branch `badges`. It is no check of a commit, because it takes long.
 #
-# This is an OPTIONAL, non-blocking job: it never runs on push or pull_request,
-# so it is not a status check on any commit and cannot gate merges. Coverage is
-# CPU-heavy, so a scheduled cadence keeps it off the critical path.
-#
-# The coverage engine's own meta-tests (tests/unit/coverage/) are excluded from
-# the measured run: executing them under --coverage double-instruments
-# src/coverage/ and corrupts their assertions.
+# Without tests/unit/coverage/, because those tests use the coverage themselves.
 
 on:
   schedule:
-    # Nightly at 04:17 UTC (odd minute to avoid the top-of-hour scheduler rush).
+    # Not at a full hour, when GitHub is busy.
     - cron: "17 4 * * *"
   workflow_dispatch:
 
@@ -30,9 +22,7 @@ jobs:
   coverage:
     name: "Measure and publish coverage"
     runs-on: ubuntu-latest
-    # Coverage instruments every executed line across the whole unit suite, so
-    # the run is inherently heavy. This is a nightly, non-blocking job, so a
-    # generous timeout is free insurance against slow runners.
+    # Coverage is slow, and nobody waits for this job.
     timeout-minutes: 40
     steps:
       - name: Checkout
@@ -43,17 +33,9 @@ jobs:
       - name: Setup Config
         run: cp .env.example .env
 
-      - name: Install jq
-        run: sudo apt-get update && sudo apt-get install -y jq
-
       - name: Run coverage on the unit suite
-        # Coverage instrumentation is CPU-heavy; --parallel --jobs auto keeps the
-        # run well under the job timeout on the multi-core runner. Parallel LCOV
-        # aggregation is deterministic (same total as a sequential run).
         run: |
-          # `find`, not a glob: unit tests live in per-module subdirectories since
-          # #960, so a flat glob there matches nothing and `ls` fails the step.
-          # fixtures/ holds inputs to other tests, never tests themselves.
+          # With `find`, because the tests are in subfolders. The files in fixtures/ are no tests.
           files=$(find tests/unit -name '*_test.sh' \
             -not -path '*/fixtures/*' -not -path '*/coverage/*')
           # shellcheck disable=SC2086

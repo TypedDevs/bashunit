@@ -38,9 +38,7 @@ function test_unsuccessful_return_assert_exit_code() {
   assert_exit_code "1" "$(fake_function)"
 }
 
-# `[ -eq ]`/`[ -ne ]` exit with status 2 (not 1) when an operand is not an
-# integer. The exit-code assertions must read that as "did not match" and fail;
-# reading it as "matched" would count a bogus assertion as passed.
+# `[` exits with 2 when a value is no integer. That must not count as equal.
 function test_assert_exit_code_fails_when_the_expected_code_is_not_an_integer() {
   assert_same "$(bashunit::console_results::print_failed_test \
     "Assert exit code fails when the expected code is not an integer" "0" "to be" "not-a-number")" \
@@ -217,8 +215,7 @@ function test_range_assertions_reject_invalid_inputs_as_usage_errors() {
   assert_same "bashunit: assertion usage error: $assertion $expected_detail" "$output"
 }
 
-# Operands wider than the fork-free fixed-point path fall through to bc, which
-# cannot parse the leading `+` that the assertions otherwise accept.
+# These numbers are too long for the arithmetic of the shell.
 function test_range_assertions_accept_a_leading_plus_on_wide_operands() {
   assert_empty "$(assert_between "+1" "+9999999999999999999999" "+5" 2>&1)"
   assert_empty "$(assert_not_between "+1" "+10" "+9999999999999999999999" 2>&1)"
@@ -262,8 +259,6 @@ function test_unsuccessful_assert_within_delta_with_a_non_numeric_value() {
     "$(assert_within_delta "abc" "105" "3")"
 }
 
-# A second dot and an inner sign both reached bc before: the first leaked a raw
-# `Parse error` into the report, the second silently evaluated `5-3` as 2.
 function test_assert_within_delta_rejects_a_second_decimal_point() {
   assert_same \
     "$(bashunit::console_results::print_failed_test \
@@ -280,18 +275,12 @@ function test_assert_within_delta_rejects_an_inner_sign() {
     "$(assert_within_delta "5-3" "1" "0.5" 2>&1)"
 }
 
-# bc cannot parse a leading `+`, but bashunit::assert::_is_numeric accepts one,
-# so this pair used to reach the comparison, get an empty result back, and fail
-# the assertion. The fixed-point path handles the sign itself.
 function test_assert_within_delta_accepts_a_leading_plus() {
   assert_within_delta "+5" "5" "1"
   assert_within_delta "5" "+5" "1"
 }
 
-# The fixed-point path deliberately refuses operands it cannot represent exactly
-# in 64-bit integer arithmetic and hands them to the bc/awk chain. This one has
-# more digits than that path allows, so it exercises the fallback rather than
-# the fast path -- and must still give the same answer.
+# More digits than the arithmetic of the shell can hold.
 function test_assert_within_delta_falls_back_for_very_high_precision() {
   assert_within_delta "1.00000000000000000001" "1.00000000000000000002" "0.1"
 }
@@ -391,8 +380,7 @@ function test_line_count_does_not_wrap_a_large_expected_value() {
   assert_assertion_fails assert_line_count 18446744073709551618 $'a\nb'
 }
 
-function test_comparisons_keep_large_integer_precision_without_bc() {
-  bashunit::mock bashunit::dependencies::has_bc false
+function test_comparisons_keep_large_integer_precision() {
   assert_empty "$(assert_greater_than 9007199254740992000 9007199254740992001 2>&1)"
   assert_empty "$(assert_less_than 9007199254740992001 9007199254740992000 2>&1)"
   assert_assertion_fails assert_less_or_equal_than 9007199254740992000 9007199254740992001
@@ -403,8 +391,6 @@ function test_comparisons_keep_large_integer_precision_without_bc() {
 
 # @data_provider provide_long_numbers_with_a_delta
 function test_assert_within_delta_knows_all_digits_of_a_long_number() {
-  bashunit::mock bashunit::dependencies::has_bc false
-
   assert_assertion_passes assert_within_delta "$1" "$2" "$3"
   assert_assertion_passes assert_within_delta "$2" "$1" "$3"
   assert_assertion_fails assert_within_delta "$1" "$2" "$4"

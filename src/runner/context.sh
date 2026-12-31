@@ -4,40 +4,26 @@
 # Returns to the directory bashunit was started from, undoing any `cd` a test
 # file performed in `set_up_before_script`.
 #
-# A failure here is not recoverable: every later test file is discovered and
-# sourced through a path relative to this directory, so silently staying put
-# would drop the remaining files from the run without a single error. Abort
-# loudly instead.
+# A failure ends the run: the paths of the test files are relative to this
+# directory, so the remaining ones would be left out without an error.
 #
 # Arguments: $1 (optional) directory to restore, defaults to BASHUNIT_WORKING_DIR
 ##
 function bashunit::runner::restore_workdir() {
-  local target="${1:-${BASHUNIT_WORKING_DIR:-}}"
+  local target="${1:-$BASHUNIT_WORKING_DIR}"
   if cd "$target" 2>/dev/null; then
     return 0
   fi
 
   printf "%sError: cannot restore the working directory '%s'. Aborting run.%s\n" \
-    "${_BASHUNIT_COLOR_FAILED:-}" "$target" "${_BASHUNIT_COLOR_DEFAULT:-}" >&2
+    "$_BASHUNIT_COLOR_FAILED" "$target" "$_BASHUNIT_COLOR_DEFAULT" >&2
   exit 1
 }
 
-##
-# Whether the running Bash has a reliable `set -o pipefail`. While it is on,
-# Bash 3.0 reports any failing external command or subshell as a success, which
-# makes `--strict` unsound; on 3.0 we fall back to `set -eu` without pipefail.
-# Returns: 0 when pipefail is reliable (Bash >= 3.1), 1 otherwise.
-##
-function bashunit::runner::_supports_reliable_pipefail() {
-  if [ "${BASH_VERSINFO[0]:-0}" -gt 3 ]; then
-    return 0
-  fi
-  [ "${BASH_VERSINFO[0]:-0}" -eq 3 ] && [ "${BASH_VERSINFO[1]:-0}" -ge 1 ]
-}
-
-# Turns pipefail on where it can be trusted, and off where it cannot.
+# Turns pipefail on where it can be trusted. While it is on, Bash 3.0 reports any
+# failing external command or subshell as a success, which makes `--strict` unsound.
 function bashunit::runner::set_reliable_pipefail() {
-  if bashunit::runner::_supports_reliable_pipefail; then
+  if [ "$_BASHUNIT_BASH_GE_31" = 1 ]; then
     set -o pipefail
   else
     set +o pipefail
@@ -98,8 +84,8 @@ function bashunit::runner::export_test_identity() {
   local test_file=$1
   local fn_name=$2
   bashunit::helper::generate_id "$fn_name"
-  local file_ordinal=${_BASHUNIT_REPORTS_FILE_ORDINAL:-0}
-  local test_ordinal=${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}
+  local file_ordinal=$_BASHUNIT_REPORTS_FILE_ORDINAL
+  local test_ordinal=$_BASHUNIT_RUNNER_RESULT_ORDINAL
   export BASHUNIT_CURRENT_TEST_ID="${_BASHUNIT_HELPER_ID_OUT}_${file_ordinal}_${test_ordinal}"
   bashunit::runner::set_location_of "$fn_name" "$test_file"
   export _BASHUNIT_TEST_LOCATION
@@ -139,13 +125,9 @@ function bashunit::runner::function_location_to_slot() {
   esac
 }
 
-##
-# Resolves "<test_file>:<line>" for a test function and writes it into the
-# global _BASHUNIT_TEST_LOCATION, using `declare -F` under `extdebug` to read
-# the definition line. Falls back to just the file path when the line cannot be
-# determined. Bash 3.0+ compatible. Writes a global slot (no extra subshell).
+# Writes "<test_file>:<line>" of a test function into _BASHUNIT_TEST_LOCATION, or only
+# the path when nobody knows the line.
 # Arguments: $1 test file, $2 function name
-##
 function bashunit::runner::resolve_test_location() {
   local test_file=$1
   local fn_name=$2

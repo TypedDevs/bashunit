@@ -1,16 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The coverage HTML pages carried both defects the test report had (#1249),
-# independently: rows were joined and split on `|`, and filenames went into the
-# markup unescaped.
-#
-# The pipe case is the one worth remembering -- the coverage *numbers* stayed
-# correct while the index displayed a truncated name, so the output was wrong in
-# a way that looks plausible (#1254).
-#
-# `html_file.sh`'s awk `escape()` covers the rendered source lines and rightly
-# omits `"`, since that text is element content. It was only the filenames.
+# A file name can have a "|", which separates the fields of a row, and characters of HTML.
 
 function set_up_before_script() {
   BASHUNIT_BIN="$(pwd)/bashunit"
@@ -58,7 +49,6 @@ function test_a_filename_with_an_ampersand_is_escaped() {
   assert_contains 'read&amp;write.sh' "$html"
 }
 
-# A plain filename must come through untouched.
 function test_a_plain_filename_is_unchanged() {
   local html
   html="$(_coverage_html_for 'plain.sh')"

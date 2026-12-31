@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
 
-# GitHub parses workflow commands from the job log, so an annotation only lands
-# on a pull request if it reaches stdout. Writing it to a file nobody cats
-# produced exactly zero annotations.
+# GitHub reads the annotations from the job log, so they have to go to stdout.
 #
-# Clearing _BASHUNIT_GHA_ANNOTATIONS_CLAIMED below is how a nested run says
-# "pretend I am the top-level one": this suite is itself a bashunit run and has
-# already claimed the job log for its process tree, which is the very pollution
-# the marker exists to prevent. A run that claims top-level also claims
-# $GITHUB_STEP_SUMMARY, so it is pinned empty alongside or the fixtures'
-# summaries would land on the real job page under CI.
+# Only the outermost run writes them. This suite is a run itself, so a test clears
+# _BASHUNIT_GHA_ANNOTATIONS_CLAIMED to be the outermost one. Such a run also writes to
+# $GITHUB_STEP_SUMMARY, so that is empty, or the fixtures would show up on the job page.
 
 function set_up_before_script() {
   FIXTURE="./tests/acceptance/fixtures/test_bashunit_when_log_junit.sh"
@@ -42,9 +37,7 @@ function test_nothing_extra_is_printed_outside_github_actions() {
   assert_not_contains "::error" "$output"
 }
 
-# The claim marker is left alone here, so this is a genuinely nested run. Under
-# CI it inherits GITHUB_ACTIONS=true and must still stay quiet, or every nested
-# run in a suite would annotate the parent's log with its own fixtures.
+# This run is a nested one, and CI has GITHUB_ACTIONS=true.
 function test_a_nested_run_never_annotates_the_parents_log() {
   local output
   output="$(GITHUB_ACTIONS=true run_bashunit --no-parallel --no-color \
@@ -118,10 +111,7 @@ function test_an_unknown_mode_is_a_usage_error() {
   assert_contains "auto, always, never" "$output"
 }
 
-# GitHub splits an annotation's properties on `,` and its key from its value on
-# `=`, so a property VALUE carries a stricter rule than the message: `:` and `,`
-# must be percent-encoded too. A custom title containing a comma ended the title
-# there and turned the rest into an invented property.
+# A "," ends a property and a ":" is not allowed in it either, unlike in the message.
 function test_a_comma_in_a_custom_title_does_not_split_the_properties() {
   local dir
   dir="$(bashunit::temp_dir gha_title_comma)"

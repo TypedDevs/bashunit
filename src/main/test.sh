@@ -26,7 +26,7 @@ function bashunit::main::apply_suites() {
     --suite)
       if [ -z "${2:-}" ]; then
         bashunit::main::abort_argument_error "%sError: --suite requires a name.%s\n" \
-          "${_BASHUNIT_COLOR_FAILED:-}" "${_BASHUNIT_COLOR_DEFAULT:-}"
+          "$_BASHUNIT_COLOR_FAILED" "$_BASHUNIT_COLOR_DEFAULT"
       fi
       has_suite=true
       suite_names[${#suite_names[@]}]="$2"
@@ -152,7 +152,7 @@ function bashunit::main::parse_test_options() {
       # (e.g., process substitution used in load_test_files)
       bashunit::main::run_bootstrap "$boot_file" allexport "$@"
       # The options are validated next, and the bootstrap may have set pipefail.
-      bashunit::runner::_supports_reliable_pipefail || set +o pipefail
+      [ "$_BASHUNIT_BASH_GE_31" = 1 ] || set +o pipefail
       _BASHUNIT_MAIN_TEST_OPTION_WORDS_OUT=2
       ;;
     -*)
@@ -225,7 +225,7 @@ function bashunit::main::parse_test_selection_option() {
     # flags this parser supports, including --env and --no-parallel.
     # Quote the invocation the user typed, including the inferred test subcommand.
     deprecated_assert_form="bashunit $1"
-    if [ "${_SUBCOMMAND_IS_EXPLICIT:-false}" = "true" ]; then
+    if [ "$_SUBCOMMAND_IS_EXPLICIT" = true ]; then
       deprecated_assert_form="bashunit test $1"
     fi
     bashunit::env::warn_deprecated \
@@ -774,7 +774,10 @@ function bashunit::main::select_rerun_paths() {
   if [ -n "$assert_fn" ] || ! bashunit::rerun::is_enabled; then
     return 0
   fi
-  bashunit::rerun::load
+  if ! bashunit::rerun::load; then
+    bashunit::main::abort_argument_error "%sError: cannot read the failed tests of the last run: '%s'.%s\n" \
+      "$_BASHUNIT_COLOR_FAILED" "$(bashunit::rerun::cache_file)" "$_BASHUNIT_COLOR_DEFAULT"
+  fi
   [ -z "$exact_id" ] || return 0
 
   local notice="No previously failing tests recorded; running the full suite."
@@ -874,7 +877,7 @@ function bashunit::main::dispatch_test_run() {
     ! bashunit::env::is_shard_enabled && ! bashunit::env::is_changed_enabled &&
     ! bashunit::rerun::is_enabled && [ -d "$_rerun_scope" ]; then
     if [ "$_rerun_scope" -ef "${BASHUNIT_DEFAULT_PATH:-}" ] ||
-      [ "$_rerun_scope" -ef "${BASHUNIT_WORKING_DIR:-$PWD}" ]; then
+      [ "$_rerun_scope" -ef "$BASHUNIT_WORKING_DIR" ]; then
       _BASHUNIT_RERUN_FULL_RUN=true
     fi
   fi

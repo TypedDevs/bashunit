@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Bash silently discards the first of two same-named function definitions, so a
-# duplicated test function means one test never runs. The check that catches
-# that lived inside the per-file loop, which --parallel backgrounds -- so the
-# state it set died with the subshell and the check was off in the mode CI uses
-# (#1147). Same boundary as the provider counter in #1145.
+# Bash keeps only the last of two functions with one name, so a test would be lost. Each
+# mode has to find it: a worker of a parallel run cannot set a variable of the main shell.
 
 function duplicate_fixture() {
   local fixture
@@ -43,9 +40,6 @@ function test_sequential_still_reports_duplicates() {
   assert_contains "Duplicate test functions found" "$result"
 }
 
-# The report named the function but not where it was defined, so finding the
-# second definition in a long file was a manual hunt. The awk pass already
-# walks every line.
 function test_the_report_names_the_lines_of_each_definition() {
   local fixture result
   fixture="$(duplicate_fixture)"

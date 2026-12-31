@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 
-# The report picks a class and a colour once per file and once per function. It
-# used to do that in a subshell, which cost more than every other thing the text
-# report did: 168ms of 253ms at 128 files (#1092). The slots below are the same
-# decision without the fork, so they have to agree with the stdout helpers
-# exactly -- these pin them together, including on the threshold boundaries.
+# The class and the color come through slots, because a subshell for each file is slow.
 
 function set_up() {
   # shellcheck disable=SC2034  # read by the class helpers under test
@@ -14,13 +10,10 @@ function set_up() {
 }
 
 # @data_provider percentages
-function test_the_class_slot_agrees_with_the_stdout_helper() {
-  local pct="$1"
+function test_the_class_changes_at_the_thresholds() {
+  bashunit::coverage::class_to_slot "$1"
 
-  bashunit::coverage::class_to_slot "$pct"
-
-  assert_same "$(bashunit::coverage::get_coverage_class "$pct")" \
-    "$_BASHUNIT_COVERAGE_CLASS_OUT"
+  assert_same "$2" "$_BASHUNIT_COVERAGE_CLASS_OUT"
 }
 
 # An unknown class is not a colour, so it empties the slot of the class before it.
@@ -42,12 +35,12 @@ nonsense: " "$colours"
 }
 
 function percentages() {
-  echo 0
-  echo 49
-  echo 50
-  echo 79
-  echo 80
-  echo 100
+  echo 0 low
+  echo 49 low
+  echo 50 medium
+  echo 79 medium
+  echo 80 high
+  echo 100 high
 }
 
 function test_the_class_slot_follows_the_configured_thresholds() {

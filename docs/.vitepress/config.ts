@@ -40,8 +40,7 @@ export default defineConfig({
   transformHead(context) {
     const canonical = context.page.replace(/(index)?\.md$/, '')
     const url = `https://bashunit.com/${canonical}`
-    const description = context.description || context.frontmatter?.description ||
-      'Test your bash scripts in the fastest and simplest way, discover the most modern bash testing library.'
+    const { description } = context
 
     const isHome = context.page === 'index.md'
     const jsonLd = isHome
@@ -79,11 +78,8 @@ export default defineConfig({
 
   sitemap: {
     hostname: 'https://bashunit.com',
-    // lastmod drives Google's recrawl scheduling, but only while it stays
-    // verifiably accurate. Git mtime lies twice here: a repo-wide touch-up
-    // re-stamps years-old announcements as fresh (five 2024 posts all claimed
-    // 2026-06-03), and /blog/ never moves even though its listing is rebuilt
-    // from posts.data.ts on every new post.
+    // Google ignores the dates when some of them are wrong. That of Git changes with every edit
+    // of a post, and not at all for /blog/ after a new one. So they come from the file names.
     transformItems(items) {
       const publishedAt = (url: string) => url.match(/^blog\/(\d{4}-\d{2}-\d{2})-/)?.[1]
       const newestPost = items
@@ -118,11 +114,8 @@ export default defineConfig({
     externalLinkIcon: true,
     siteTitle: false,
 
-    // Reference pages carry their per-flag and per-pattern detail at H3 (27 of them on
-    // command-line, 24 on common-patterns, 23 on coverage). The VitePress default of
-    // H2-only hides exactly the headings people navigate to. Must live under
-    // themeConfig: the outline is read as `frontmatter.outline ?? theme.outline`,
-    // so a top-level `outline` is silently ignored.
+    // With H3, because the reference pages have a heading for each flag there. Only in
+    // themeConfig: VitePress ignores an `outline` at the top level.
     outline: [2, 3],
 
     editLink: {
@@ -221,7 +214,7 @@ export default defineConfig({
 
           return html.replace(
             /{{\s*\$frontmatter\.(\w+)\s*}}/g,
-            (_, key) => env.frontmatter[key]?.toString() || ''
+            (_, key: string) => env.frontmatter?.[key]?.toString() || ''
           )
         }
       }

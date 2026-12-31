@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 
-# Custom assertion that uses fail internally.
-# jq-free on purpose: this scaffolding only needs to route a failure through
-# bashunit::fail deterministically; depending on the external jq binary made the
-# test flaky on the macOS CI runner while the pure-bash sibling tests never were.
+# Without jq, because these tests only need a failure that goes through bashunit::fail.
 function _assert_valid_json() {
   local json="$1"
 
@@ -16,7 +13,6 @@ function _assert_valid_json() {
   esac
 }
 
-# Custom assertion that uses bashunit::assertion_failed
 function _assert_positive_number() {
   local number="$1"
 
@@ -28,7 +24,6 @@ function _assert_positive_number() {
   bashunit::assertion_passed
 }
 
-# Custom assertion that uses assert_same internally
 function _assert_length_equals() {
   local expected_length="$1"
   local string="$2"
@@ -37,11 +32,7 @@ function _assert_length_equals() {
   assert_same "$expected_length" "$actual_length"
 }
 
-# Tests
-
 function test_custom_assertion_with_fail_shows_correct_test_name() {
-  # This test verifies that when a custom assertion uses fail(),
-  # the failure message shows the test function name, not the custom assertion name
   assert_assertion_fails_with \
     "Custom assertion with fail shows correct test name" \
     _assert_valid_json "invalid json"
@@ -50,8 +41,6 @@ function test_custom_assertion_with_fail_shows_correct_test_name() {
 }
 
 function test_custom_assertion_with_bashunit_assertion_failed_shows_correct_test_name() {
-  # This test verifies that when a custom assertion uses bashunit::assertion_failed(),
-  # the failure message shows the test function name, not the custom assertion name
   assert_assertion_fails_with \
     "Custom assertion with bashunit assertion failed shows correct test name" \
     _assert_positive_number "-5"
@@ -60,8 +49,6 @@ function test_custom_assertion_with_bashunit_assertion_failed_shows_correct_test
 }
 
 function test_custom_assertion_calling_assert_same_shows_correct_test_name() {
-  # This test verifies that when a custom assertion calls another assertion like assert_same,
-  # the failure message shows the test function name, not the intermediate assertion name
   assert_assertion_fails_with \
     "Custom assertion calling assert same shows correct test name" \
     _assert_length_equals "5" "abc" # length is 3, not 5
@@ -134,7 +121,7 @@ function test_helper_find_test_function_name_to_slot_finds_test() {
 }
 
 function test_helper_find_test_function_name_to_slot_does_not_shadow_internal_local() {
-  # Regression: a caller local named "fn" (helper internal) must survive the call.
+  # A local of the caller with the name of one in the helper must survive the call.
   local fn="caller-owned"
 
   bashunit::helper::find_test_function_name_to_slot
@@ -169,7 +156,6 @@ function test_helper_find_test_function_name_from_nested_function() {
 }
 
 function test_helper_find_test_function_name_detects_camelcase_frame() {
-  # A camelCase frame (testXxx) must be detected, not just snake_case (test_xxx)
   testCamelCaseInner() {
     bashunit::helper::find_test_function_name_to_slot
     echo "$_BASHUNIT_HELPER_TESTFN_OUT"
@@ -182,7 +168,6 @@ function test_helper_find_test_function_name_detects_camelcase_frame() {
 }
 
 function test_helper_find_test_function_name_from_deeply_nested() {
-  # Test from deeply nested functions
   _level3() {
     bashunit::helper::find_test_function_name_to_slot
     echo "$_BASHUNIT_HELPER_TESTFN_OUT"

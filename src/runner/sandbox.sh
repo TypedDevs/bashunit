@@ -79,9 +79,8 @@ function bashunit::sandbox::shim() {
 }
 
 ##
-# Puts the shim back after a mock for that command is removed. Without it,
-# `bashunit::unmock curl` inside a sandboxed test would hand the test the real
-# curl -- the opposite of what removing a double should mean.
+# Puts the shim back after a mock for that command is removed, or
+# `bashunit::unmock curl` would give the test the real curl.
 # Arguments: $1 - command name
 ##
 function bashunit::sandbox::restore_shim() {
@@ -119,9 +118,7 @@ function bashunit::sandbox::violation_message() {
 # Builds both layers, once per run, in the main shell: the symlink directory
 # PATH will point at, and a blocking function for every executable currently
 # reachable through PATH that the run does not allow.
-#
-# Enumerating PATH costs no fork (globs and builtins only) and takes ~50ms for
-# the ~1800 entries of a developer machine, which only a --sandbox run pays.
+# Uses only globs and builtins, because PATH can have thousands of entries.
 ##
 function bashunit::sandbox::prepare() {
   bashunit::env::is_sandbox_enabled || return 0
@@ -130,8 +127,13 @@ function bashunit::sandbox::prepare() {
   # compgen is a builtin, so the whole list costs no fork.
   _BASHUNIT_SANDBOX_BUILTINS=" $(compgen -b | tr '\n' ' ') "
 
-  local dir="${_BASHUNIT_RUN_OUTPUT_DIR:-${BASHUNIT_TEMP_DIR:-${TMPDIR:-/tmp}}}/sandbox"
-  mkdir -p "$dir" 2>/dev/null || return 0
+  local dir="$_BASHUNIT_RUN_OUTPUT_DIR/sandbox"
+  # Without it, the tests would run with all commands.
+  if ! mkdir -p "$dir"; then
+    printf "%sError: cannot create the folder of the sandbox: '%s'.%s\n" \
+      "$_BASHUNIT_COLOR_FAILED" "$dir" "$_BASHUNIT_COLOR_DEFAULT" >&2
+    exit 1
+  fi
   _BASHUNIT_SANDBOX_DIR="$dir"
   export _BASHUNIT_SANDBOX_DIR
 
@@ -149,10 +151,8 @@ function bashunit::sandbox::prepare() {
     [ -n "$path_dir" ] || continue
     [ -d "$path_dir" ] || continue
     for entry in "$path_dir"/*; do
-      # Two stat calls per PATH entry is the cost of this walk, and Windows
-      # pays it dearly (thousands of entries on a runner). There it only needs
-      # the names -- nothing is linked -- and shimming a name that turns out
-      # not to be executable blocks nothing that would have run anyway.
+      # Two stat calls for each entry take long on Windows, and nothing is linked there. A
+      # shim for a name that is not executable does no harm.
       if [ "$link_allowed" = true ]; then
         [ -f "$entry" ] || continue
         [ -x "$entry" ] || continue
@@ -193,11 +193,8 @@ function bashunit::sandbox::activate() {
   bashunit::env::is_sandbox_enabled || return 0
   [ -n "$_BASHUNIT_SANDBOX_DIR" ] || return 0
 
-  # Not on Windows. Git Bash has no usable symlinks, so the allowed commands
-  # would have to be copies -- and Windows will not execute a PE image whose
-  # name lost its .exe, so narrowing PATH there breaks the allowed commands
-  # instead of the blocked ones. Layer 1 (the function shims) still applies,
-  # so a direct call is caught; only a call from a child process is not.
+  # Not on Windows: Git Bash has no usable symlinks, and a copy without .exe in its name
+  # does not start. So only direct calls are blocked there, by the shims.
   if bashunit::check_os::is_windows; then
     return 0
   fi
@@ -217,7 +214,7 @@ function bashunit::sandbox::begin_test() {
 
   _BASHUNIT_SANDBOX_VIOLATION_SEQ=$((_BASHUNIT_SANDBOX_VIOLATION_SEQ + 1))
   _BASHUNIT_SANDBOX_VIOLATION_FILE="$_BASHUNIT_SANDBOX_DIR/violation-$$-${_BASHUNIT_RUNNER_FILE_SLOT}\
--${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}-$_BASHUNIT_SANDBOX_VIOLATION_SEQ"
+-$_BASHUNIT_RUNNER_RESULT_ORDINAL-$_BASHUNIT_SANDBOX_VIOLATION_SEQ"
   export _BASHUNIT_SANDBOX_VIOLATION_FILE
   bashunit::dependencies::run rm -f "$_BASHUNIT_SANDBOX_VIOLATION_FILE" 2>/dev/null || true
 }

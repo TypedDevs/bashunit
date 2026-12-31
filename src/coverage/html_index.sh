@@ -178,7 +178,7 @@ EOF
           <div class="logo-text">bashunit <span>coverage</span></div>
         </div>
 EOF
-    echo "        <div class=\"header-badge\">v${BASHUNIT_VERSION:-0.0.0}</div>"
+    echo "        <div class=\"header-badge\">v$BASHUNIT_VERSION</div>"
     bashunit::coverage::emit_block <<'EOF'
       </div>
       <h1 class="header-title">Code Coverage Report</h1>

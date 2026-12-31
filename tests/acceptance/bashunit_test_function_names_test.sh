@@ -1,15 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Which functions count as tests is the first thing a user has to get right, and
-# getting it wrong is silent: an uncollected function leaves the run green with
-# fewer tests than the file defines. docs/test-files.md promised two styles the
-# matcher never accepted -- a name with no underscore after `test`, and any
-# capitalisation of the prefix (#1215).
-#
-# The rule `bashunit::helper::get_functions_to_run` implements is a literal,
-# lowercase `test_` prefix. Pin it here so the guide and the matcher cannot
-# drift apart again in either direction.
+# A test is a function whose name starts with a lowercase `test_`. A function that is not
+# collected leaves the run green, so the docs and the code have to agree on this rule.
 
 function set_up_before_script() {
   BASHUNIT_BIN="$(pwd)/bashunit"
@@ -25,8 +18,7 @@ function _list() { # $1 = file contents
   (cd "$WORKDIR" && "$BASHUNIT_BIN" --no-parallel --list n_test.sh 2>/dev/null) || true
 }
 
-# The three definition *styles* are all fine -- `function name()`, `name()` and
-# `function name` without parentheses. What decides collection is the name.
+# The name decides, and not the way to define the function.
 function test_every_definition_style_is_collected_when_the_name_starts_with_test_() {
   local output
   output=$(_list '#!/usr/bin/env bash
@@ -39,7 +31,6 @@ function test_without_parens { assert_same 1 1; }')
   assert_contains "test_without_parens" "$output"
 }
 
-# The underscore is part of the prefix, so a camelCase name is a helper.
 function test_a_name_without_the_underscore_is_not_collected() {
   local output
   output=$(_list '#!/usr/bin/env bash
@@ -50,7 +41,6 @@ function test_real_1() { assert_same 1 1; }')
   assert_not_contains "testRenderAllTestsPassed" "$output"
 }
 
-# The prefix is matched case-sensitively.
 function test_the_prefix_is_case_sensitive() {
   local output
   output=$(_list '#!/usr/bin/env bash
@@ -63,9 +53,7 @@ function test_real_2() { assert_same 1 1; }')
   assert_not_contains "Test_mixed" "$output"
 }
 
-# A helper whose name merely begins with the letters `test` must stay a helper:
-# this is what a bare `test` prefix would break, and why the matcher was left
-# alone in favour of correcting the guide.
+# With `test` as the prefix, helpers with such a name would run as tests.
 function test_a_helper_named_like_a_test_is_left_alone() {
   local output
   output=$(_list '#!/usr/bin/env bash
@@ -76,9 +64,8 @@ function test_real_3() { assert_same 1 1; }')
   assert_not_contains "testdata_path" "$output"
 }
 
-# Bash takes almost any character in the name of a function. A test with such a name
-# ran, but what reads the file as text did not see it: annotations had no effect,
-# `file:line` picked another test, and a second test replaced the first one.
+# Bash takes almost any character in the name of a function, so the code that reads the file as
+# text has to know these names too.
 function provide_unusual_names() {
   bashunit::data_set test_sum_::1::
   bashunit::data_set test_año

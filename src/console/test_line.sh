@@ -28,7 +28,7 @@ function bashunit::console_results::print_successful_test() {
 
   # Retry annotation (e.g. " (retry 1/2)") set by the runner when a test only
   # passed after retrying; empty in the common no-retry path.
-  line="${line}${_BASHUNIT_RETRY_NOTE:-}"
+  line="${line}$_BASHUNIT_RETRY_NOTE"
 
   local full_line=$line
   if bashunit::env::is_show_execution_time_enabled; then
@@ -119,14 +119,14 @@ function bashunit::console_results::print_failure_message() {
   local failure_message=$2
 
   # Absorbed by an open bashunit::assert_once marker: see print_failed_test.
-  if [ "${_BASHUNIT_ASSERT_ONCE_ACTIVE:-0}" -eq 1 ]; then
+  if [ "$_BASHUNIT_ASSERT_ONCE_ACTIVE" -eq 1 ]; then
     if bashunit::assert::once_is_absorbing; then
       bashunit::assert::once_absorb_message "$failure_message" "" ""
       return 0
     fi
   fi
 
-  local line="${_BASHUNIT_COLOR_FAILED}✗ Failed${_BASHUNIT_COLOR_DEFAULT}: $test_name${_BASHUNIT_TEST_ROW:-}"
+  local line="${_BASHUNIT_COLOR_FAILED}✗ Failed${_BASHUNIT_COLOR_DEFAULT}: $test_name$_BASHUNIT_TEST_ROW"
   bashunit::console_results::value_to_slot Message: "$failure_message"
   line="$line"$'\n'"$_BASHUNIT_CONSOLE_VALUE_OUT"
 
@@ -250,7 +250,7 @@ function bashunit::console_results::print_failed_test() {
 
   # Absorbed by an open bashunit::assert_once marker: keep the message as the
   # no-label fallback and print nothing, so the composed assertion reports once.
-  if [ "${_BASHUNIT_ASSERT_ONCE_ACTIVE:-0}" -eq 1 ]; then
+  if [ "$_BASHUNIT_ASSERT_ONCE_ACTIVE" -eq 1 ]; then
     if bashunit::assert::once_is_absorbing; then
       bashunit::assert::once_absorb_message "$expected" \
         "$failure_condition_message" "$actual"
@@ -281,7 +281,7 @@ function bashunit::console_results::print_failed_test() {
     display_actual="$(bashunit::console_results::first_line_ellipsis "$actual")"
   fi
 
-  local line="${_BASHUNIT_COLOR_FAILED}✗ Failed${_BASHUNIT_COLOR_DEFAULT}: $function_name${_BASHUNIT_TEST_ROW:-}"
+  local line="${_BASHUNIT_COLOR_FAILED}✗ Failed${_BASHUNIT_COLOR_DEFAULT}: $function_name$_BASHUNIT_TEST_ROW"
   bashunit::console_results::value_to_slot Expected "$display_expected"
   line="$line"$'\n'"$_BASHUNIT_CONSOLE_VALUE_OUT"
   if [ "$actual" = "$_BASHUNIT_CONSOLE_NO_ACTUAL" ]; then
@@ -327,14 +327,14 @@ $details"
 function bashunit::console_results::print_failed_snapshot_test() {
   local function_name=$1
   local snapshot_file=$2
-  local actual_content=${3-}
+  local actual_content=$3
 
   local line
   line="$(printf "${_BASHUNIT_COLOR_FAILED}✗ Failed${_BASHUNIT_COLOR_DEFAULT}: %s
     ${_BASHUNIT_COLOR_FAINT}Expected to match the snapshot${_BASHUNIT_COLOR_DEFAULT}
     ${_BASHUNIT_COLOR_FAINT}Snapshot: %s${_BASHUNIT_COLOR_DEFAULT}
     ${_BASHUNIT_COLOR_FAINT}Re-record with '--snapshot-update'${_BASHUNIT_COLOR_DEFAULT}\n" \
-    "$function_name${_BASHUNIT_TEST_ROW:-}" "$snapshot_file")"
+    "$function_name$_BASHUNIT_TEST_ROW" "$snapshot_file")"
 
   if bashunit::dependencies::has_git; then
     local actual_file="${snapshot_file}.tmp"
@@ -369,7 +369,7 @@ function bashunit::console_results::print_skipped_test() {
   local reason=${2-}
 
   local line
-  line="${_BASHUNIT_COLOR_SKIPPED}↷ Skipped${_BASHUNIT_COLOR_DEFAULT}: $function_name${_BASHUNIT_TEST_ROW:-}"
+  line="${_BASHUNIT_COLOR_SKIPPED}↷ Skipped${_BASHUNIT_COLOR_DEFAULT}: $function_name$_BASHUNIT_TEST_ROW"
 
   bashunit::console_results::reason_to_slot "$reason"
   bashunit::console_results::print_line "skipped" "$line$_BASHUNIT_CONSOLE_REASON_OUT"
@@ -381,7 +381,7 @@ function bashunit::console_results::print_incomplete_test() {
   local pending=${2-}
 
   local line
-  line="${_BASHUNIT_COLOR_INCOMPLETE}✒ Incomplete${_BASHUNIT_COLOR_DEFAULT}: $function_name${_BASHUNIT_TEST_ROW:-}"
+  line="${_BASHUNIT_COLOR_INCOMPLETE}✒ Incomplete${_BASHUNIT_COLOR_DEFAULT}: $function_name$_BASHUNIT_TEST_ROW"
 
   bashunit::console_results::reason_to_slot "$pending"
   bashunit::console_results::print_line "incomplete" "$line$_BASHUNIT_CONSOLE_REASON_OUT"
@@ -394,7 +394,7 @@ function bashunit::console_results::print_snapshot_test() {
   test_name=$(bashunit::helper::normalize_test_function_name "$function_name")
 
   local line
-  line="${_BASHUNIT_COLOR_SNAPSHOT}✎ Snapshot${_BASHUNIT_COLOR_DEFAULT}: $test_name${_BASHUNIT_TEST_ROW:-}"
+  line="${_BASHUNIT_COLOR_SNAPSHOT}✎ Snapshot${_BASHUNIT_COLOR_DEFAULT}: $test_name$_BASHUNIT_TEST_ROW"
 
   bashunit::console_results::print_line "snapshot" "$line"
 }
@@ -402,10 +402,10 @@ function bashunit::console_results::print_snapshot_test() {
 
 function bashunit::console_results::print_risky_test() {
   local test_name=$1
-  local duration=${2:-"0"}
+  local duration=$2
 
   local line
-  line="${_BASHUNIT_COLOR_RISKY}⚠ Risky${_BASHUNIT_COLOR_DEFAULT}: $test_name${_BASHUNIT_TEST_ROW:-}"
+  line="${_BASHUNIT_COLOR_RISKY}⚠ Risky${_BASHUNIT_COLOR_DEFAULT}: $test_name$_BASHUNIT_TEST_ROW"
 
   local full_line=$line
   if bashunit::env::is_show_execution_time_enabled; then
@@ -499,10 +499,8 @@ function bashunit::console_results::print_worker_stderr() {
   # Nothing but noise means no block at all, so a clean run stays quiet.
   bashunit::dependencies::run env LC_ALL=C "$GREP" -qv "$noise" "$stderr_file" || return 0
 
-  # To stderr, which is where this text came from: on stdout it landed ahead of
-  # the document `--output json|junit` promises that stream is, so a worker that
-  # wrote anything to stderr -- a failing `set_up`, for one -- made the report
-  # unparseable.
+  # To stderr, where this text comes from. With `--output json|junit`, stdout only
+  # holds the document.
   printf "\n%sStderr from %s%s\n" \
     "$_BASHUNIT_COLOR_SKIPPED" "$test_file" "$_BASHUNIT_COLOR_DEFAULT" >&2
   bashunit::dependencies::run env LC_ALL=C "$GREP" -v "$noise" "$stderr_file" |

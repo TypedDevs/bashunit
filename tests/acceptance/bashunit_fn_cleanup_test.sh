@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Regression test for https://github.com/TypedDevs/bashunit/issues/829
-# Test functions must be unset once their file has been processed: they stay
-# defined in the main shell otherwise, and every test's $() subshell forks an
-# ever-fatter process, making multi-file runs quadratic in file count.
+# A test runs in a subshell, which is a copy of the main shell. If the functions of all files
+# stayed there, each file would make the next one slower.
 
 function test_test_functions_are_unset_after_their_file_ran() {
   local first_file=./tests/acceptance/fixtures/test_fn_cleanup_first.sh

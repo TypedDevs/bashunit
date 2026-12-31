@@ -30,7 +30,6 @@ function bashunit::console_header::print_version() {
   local filter=${1:-}
   shift || true
 
-  # Bash 3.0 compatible: check argument count after shift
   local files_count=$#
   local total_tests
   if [ "$files_count" -eq 0 ]; then

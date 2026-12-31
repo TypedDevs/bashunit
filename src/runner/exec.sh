@@ -7,7 +7,7 @@ _BASHUNIT_RUNNER_ORDERED_FNS_OUT=""
 # reproducible orders. Arguments are script path and selected function names.
 function bashunit::runner::order_functions_for_script() {
   local script="$1"
-  local fns="${2:-}"
+  local fns="$2"
   local IFS=$' \t\n'
 
   local -a ordered=()
@@ -160,17 +160,8 @@ function bashunit::runner::report_provider_error() {
 
   # Under --parallel the per-file loop is a background subshell, so the counter
   # above dies with it and only .result files reach the aggregate. Without this
-  # the run printed the error and still exited 0. TEST_EXIT_CODE marks the test
-  # failed without inventing a failed assertion -- none ran.
-  if bashunit::parallel::is_enabled; then
-    bashunit::runner::parallel_suite_dir_to_slot
-    local suite_dir=$_BASHUNIT_RUNNER_SUITE_DIR_OUT
-    [ -d "$suite_dir" ] || bashunit::dependencies::run mkdir -p "$suite_dir"
-    local payload="##ASSERTIONS_FAILED=0##ASSERTIONS_PASSED=0##ASSERTIONS_SKIPPED=0"
-    payload="$payload##ASSERTIONS_INCOMPLETE=0##ASSERTIONS_SNAPSHOT=0##TEST_EXIT_CODE=1##"
-    printf '%s\n' "$payload" \
-      >"${suite_dir}/${_BASHUNIT_RUNNER_RESULT_ORDINAL}.result"
-  fi
+  # the run printed the error and still exited 0.
+  bashunit::runner::publish_failure 1 "$_BASHUNIT_RUNNER_RESULT_ORDINAL"
 }
 
 function bashunit::runner::run_test_parallel() {
@@ -281,7 +272,7 @@ function bashunit::runner::call_test_functions() {
   fi
 
   for fn_name in "${functions_to_run[@]+"${functions_to_run[@]}"}"; do
-    if [ "${_BASHUNIT_STOP_REQUESTED:-false}" = true ] ||
+    if [ "$_BASHUNIT_STOP_REQUESTED" = true ] ||
       { bashunit::parallel::is_enabled && bashunit::parallel::must_stop_on_failure; }; then
       break
     fi
@@ -303,7 +294,7 @@ function bashunit::runner::call_test_functions() {
 
     local data provider_row=0
     for data in "${provider_data[@]+"${provider_data[@]}"}"; do
-      if [ "${_BASHUNIT_STOP_REQUESTED:-false}" = true ]; then
+      if [ "$_BASHUNIT_STOP_REQUESTED" = true ]; then
         break
       fi
       provider_row=$((provider_row + 1))
@@ -406,13 +397,11 @@ _BASHUNIT_RUNNER_TIMEOUT_SECS=0
 # the `$(...)` capture or a backgrounded job), so its `set`/`trap`/`exit` calls
 # stay isolated. Emits the test stdout (with stderr merged) followed by the
 # encoded context from cleanup_on_exit.
-# Arguments: $1 test file, $2 function name, $@ test args
+# Arguments: $1 function name, $@ test args
 ##
 function bashunit::runner::execute_test_body() {
   _BASHUNIT_TEST_FAILURE_LINE="" _BASHUNIT_TEST_SKIP_REASON="" _BASHUNIT_TEST_TODO_REASON=""
   _BASHUNIT_ASSERT_USAGE_MARKED=false
-  local test_file=$1
-  shift
   local fn_name=$1
   shift
 
@@ -422,9 +411,6 @@ function bashunit::runner::execute_test_body() {
   # causing export_subshell_context output to be lost.
   exec 5>&1
   _BASHUNIT_STATE_OUTPUT="test"
-  # Keep the path in a variable and the trap body single-quoted. Trap evaluation
-  # must expand filename data without evaluating embedded command substitutions.
-  _BASHUNIT_RUNNER_EXIT_FILE=$test_file
   # Mark cleanup entry with the exit status before a delayed TERM can run. On Bash 3.0 and
   # 3.1, only the first words of the trap still see the last command of the test.
   _BASHUNIT_RUNNER_CLEANING_UP=false
@@ -436,7 +422,7 @@ function bashunit::runner::execute_test_body() {
   bashunit::env::own_exit_trap
   # shellcheck disable=SC2154 # assigned inside the trap body, read by cleanup_on_exit (runner/hooks.sh)
   trap 'for exit_code in "$? $BASH_COMMAND"; do _BASHUNIT_RUNNER_CLEANING_UP=true; break; done
-    bashunit::env::on_own_exit bashunit::runner::cleanup_on_exit "$_BASHUNIT_RUNNER_EXIT_FILE" "$exit_code"' EXIT
+    bashunit::env::on_own_exit bashunit::runner::cleanup_on_exit "$exit_code"' EXIT
   # TERM must end the test like any other end, so timed-out tests run teardown.
   # Use 143 for SIGTERM. The watchdog's subsequent group SIGKILL still bounds
   # teardown time, since a stuck hook cannot outlive the timeout grace.
@@ -445,7 +431,7 @@ function bashunit::runner::execute_test_body() {
     bashunit::runner::note_stopped_command
     if [ "$_BASHUNIT_RUNNER_CLEANING_UP" != true ] ||
       { [ ! -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ] &&
-        [ ! -f "${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-}" ]; }; then
+        [ ! -f "$_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE" ]; }; then
       bashunit::runner::end_test 143
     fi' TERM
   if [ -n "$_BASHUNIT_RUNNER_FILE_ERR_TRAP" ]; then
@@ -484,7 +470,7 @@ function bashunit::runner::execute_test_body() {
   _BASHUNIT_SETUP_COMPLETED=false
 
   local setup_exit_code=0
-  bashunit::runner::run_set_up "$test_file"
+  bashunit::runner::run_set_up
   setup_exit_code=$?
   _BASHUNIT_SETUP_COMPLETED=true
   if [ $setup_exit_code -ne 0 ] || [ "$_BASHUNIT_ASSERTIONS_SKIPPED" -gt 0 ]; then
@@ -513,7 +499,7 @@ function bashunit::runner::read_output() {
 # Waiting on a background body lets the runner handle signals before that body returns.
 function bashunit::runner::run_without_timeout() {
   _BASHUNIT_RUNNER_EXEC_OUT=""
-  local out_file="$_BASHUNIT_RUN_OUTPUT_DIR/sequential-test-output_${_BASHUNIT_REPORTS_FILE_ORDINAL:-0}"
+  local out_file="$_BASHUNIT_RUN_OUTPUT_DIR/sequential-test-output_$_BASHUNIT_REPORTS_FILE_ORDINAL"
   if [ ! -d "$_BASHUNIT_RUN_OUTPUT_DIR" ] && ! bashunit::env::ensure_run_output_dir; then
     bashunit::runner::capture_failure_to_slot 'Failed to capture test output: run directory is unavailable.'
     return 1
@@ -727,22 +713,16 @@ function bashunit::runner::stop_test_processes() {
 }
 
 function bashunit::runner::stop_active_test() {
-  if [ -n "${_BASHUNIT_RUNNER_ACTIVE_TEST_PID:-}" ]; then
+  if [ -n "$_BASHUNIT_RUNNER_ACTIVE_TEST_PID" ]; then
     bashunit::runner::stop_test_processes "$_BASHUNIT_RUNNER_ACTIVE_TEST_KIND" "$_BASHUNIT_RUNNER_ACTIVE_TEST_PID"
     _BASHUNIT_RUNNER_ACTIVE_TEST_PID=""
   fi
-  if [ -n "${_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID:-}" ]; then
+  if [ -n "$_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID" ]; then
     bashunit::runner::process_tree_to_slot "$_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID" || true
     bashunit::runner::signal_test_processes KILL tree "$_BASHUNIT_RUNNER_PROCESS_TREE_OUT"
     bashunit::runner::wait_in_handler "$_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID"
     _BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID=""
   fi
-}
-
-function bashunit::runner::build_timeout_result() {
-  printf '%s' "##ASSERTIONS_FAILED=0##ASSERTIONS_PASSED=0##ASSERTIONS_SKIPPED=0\
-##ASSERTIONS_INCOMPLETE=0##ASSERTIONS_SNAPSHOT=0##TEST_EXIT_CODE=124\
-##TEST_HOOK_FAILURE=##TEST_HOOK_MESSAGE=##TEST_TITLE=##TEST_OUTPUT=##"
 }
 
 # Makes the captured output of a timed-out test end with a result. When its tear_down
@@ -751,7 +731,7 @@ function bashunit::runner::require_timeout_result() {
   case "$_BASHUNIT_RUNNER_EXEC_OUT" in
   *'##ASSERTIONS_FAILED='*'##TEST_EXIT_CODE='*'##'*) ;;
   *)
-    _BASHUNIT_RUNNER_EXEC_OUT="$_BASHUNIT_RUNNER_EXEC_OUT"$'\n'"$(bashunit::runner::build_timeout_result)"
+    bashunit::runner::capture_failure_to_slot "$_BASHUNIT_RUNNER_EXEC_OUT" 124
     return 0
     ;;
   esac
@@ -778,11 +758,9 @@ function bashunit::runner::signal() {
 # blocks in a child process, which signalling the subshell alone cannot reach.
 # Writes the captured result to _BASHUNIT_RUNNER_EXEC_OUT and "true"/"false" to
 # _BASHUNIT_RUNNER_TIMED_OUT. Bash 3.0+ compatible (validated on Bash 3.2).
-# Arguments: $1 test file, $2 function name, $@ test args
+# Arguments: $1 function name, $@ test args
 ##
 function bashunit::runner::run_with_timeout() {
-  local test_file=$1
-  shift
   local fn_name=$1
   shift
   # Resolved per test by run_test: the annotation may raise, lower or disable
@@ -804,7 +782,7 @@ function bashunit::runner::run_with_timeout() {
   # encoded assertion context.
   set -m
   _BASHUNIT_RUNNER_ACTIVE_TEST_KIND=group
-  (bashunit::runner::execute_test_body "$test_file" "$fn_name" "$@") >"$out_file" 2>&1 &
+  (bashunit::runner::execute_test_body "$fn_name" "$@") >"$out_file" 2>&1 &
   local test_pid=$!
   _BASHUNIT_RUNNER_ACTIVE_TEST_PID=$test_pid
   (
@@ -1138,7 +1116,7 @@ _BASHUNIT_RUNNER_ATTEMPT_SEQ=0
 # The counter tells the attempts of one shell apart, the ordinals the shells.
 function bashunit::runner::name_failure_marker() {
   _BASHUNIT_RUNNER_ATTEMPT_SEQ=$((_BASHUNIT_RUNNER_ATTEMPT_SEQ + 1))
-  local slot="${_BASHUNIT_RUNNER_FILE_SLOT}_${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}_$_BASHUNIT_RUNNER_ATTEMPT_SEQ"
+  local slot="${_BASHUNIT_RUNNER_FILE_SLOT}_${_BASHUNIT_RUNNER_RESULT_ORDINAL}_$_BASHUNIT_RUNNER_ATTEMPT_SEQ"
   _BASHUNIT_STATE_FAILURE_MARKER="$_BASHUNIT_RUN_OUTPUT_DIR/failed_$slot"
 }
 
@@ -1178,14 +1156,14 @@ function bashunit::runner::run_test_attempts() {
       fi
       bashunit::runner::name_failure_marker
       if [ "$_BASHUNIT_RUNNER_TIMEOUT_SECS" -gt 0 ]; then
-        bashunit::runner::run_with_timeout "$test_file" "$fn_name" "$@"
+        bashunit::runner::run_with_timeout "$fn_name" "$@"
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
         timed_out="$_BASHUNIT_RUNNER_TIMED_OUT"
       elif bashunit::parallel::is_enabled && [ "${in_workers:-true}" = true ]; then
-        bashunit::runner::run_in_worker "$test_file" "$fn_name" "$@"
+        bashunit::runner::run_in_worker "$fn_name" "$@"
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
       else
-        bashunit::runner::run_without_timeout "$test_file" "$fn_name" "$@"
+        bashunit::runner::run_without_timeout "$fn_name" "$@"
         test_execution_result="$_BASHUNIT_RUNNER_EXEC_OUT"
       fi
       # Not in the shell of the test: an EXIT trap that it set can still use them,
@@ -1396,7 +1374,9 @@ function bashunit::runner::report_risky_test() {
     bashunit::console_results::print_risky_test "${label}" "$duration"
   fi
   bashunit::reports::add_test_risky "$test_file" "$label$_BASHUNIT_TEST_ROW" "$duration" "$total_assertions"
-  bashunit::runner::write_risky_result_output "$test_file" "$fn_name" "$label$_BASHUNIT_TEST_ROW"
+  local risky_line="${_BASHUNIT_COLOR_RISKY}⚠ Risky${_BASHUNIT_COLOR_DEFAULT}: $label$_BASHUNIT_TEST_ROW"
+  bashunit::runner::write_result_output "$test_file" "$fn_name" "$_BASHUNIT_TESTS_RISKY" \
+    "$risky_line"$'\n'"    Test has no assertions" "$RISKY_OUTPUT_PATH"
   bashunit::internal_log "Test risky" "$label"
 }
 

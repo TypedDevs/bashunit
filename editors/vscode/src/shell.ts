@@ -1,6 +1,12 @@
 /** What can go on in the next line. Parentheses are code or arithmetic, where << shifts bits. */
 type Kind = 'single' | 'ansi' | 'double' | 'parameter' | 'backtick' | 'code' | 'arithmetic' | 'case'
 
+interface HereDocument {
+  end: string
+  /** Whether tabs can stand before the end, as with <<-. */
+  tabs: boolean
+}
+
 const CASE = /^case[ \t].{0,500}?[ \t]in([ \t]|$)/
 /** What stands before a command, and not before the word "case" in an argument. */
 const COMMAND_START = /(^|[;&|(){`]|\b(do|then|else))[ \t]*$/
@@ -38,8 +44,8 @@ function isCase(text: string, at: number): boolean {
 }
 
 /** Updates what is open at the end of a line. Returns the ends of the here-documents that follow. */
-function scanLine(text: string, open: Kind[]): { end: string; tabs: boolean }[] {
-  const documents: { end: string; tabs: boolean }[] = []
+function scanLine(text: string, open: Kind[]): HereDocument[] {
+  const documents: HereDocument[] = []
   for (let at = 0; at < text.length; at++) {
     const kind = open.at(-1) ?? 'code'
     const isCode = kind === 'code' || kind === 'backtick' || kind === 'case'

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
-# bashunit::skip marks a test skipped but does not stop it, so every call site
-# had to remember `&& return`. The conditional helpers below do both.
+# These helpers skip the test and end it, without `&& return`.
 
 function set_up_before_script() {
   FIXTURE="tests/acceptance/fixtures/test_bashunit_conditional_skip.sh"

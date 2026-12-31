@@ -27,8 +27,8 @@ function bashunit::main::watch_get_checksum() {
 
 function bashunit::main::watch_loop() {
   local filter="$1"
-  local tag_filter="${2:-}"
-  local exclude_tag_filter="${3:-}"
+  local tag_filter="$2"
+  local exclude_tag_filter="$3"
   shift 3
 
   local IFS=$' \t\n'
@@ -76,7 +76,3 @@ function bashunit::main::watch_loop() {
     sleep 1
   done
 }
-
-#############################
-# Test execution
-#############################

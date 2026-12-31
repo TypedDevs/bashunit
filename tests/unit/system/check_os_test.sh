@@ -15,24 +15,6 @@ function test_detect_linux_os() {
   assert_equals "Linux" "$_BASHUNIT_OS"
 }
 
-function test_detect_alpine_linux_os() {
-  bashunit::mock uname echo "Linux"
-  bashunit::mock bashunit::check_os::is_ubuntu mock_false
-  bashunit::mock bashunit::check_os::is_alpine mock_true
-  bashunit::check_os::init
-
-  assert_equals "Linux" "$_BASHUNIT_OS"
-  assert_equals "Alpine" "$_BASHUNIT_DISTRO"
-}
-
-function test_detect_alpine_os_file() {
-  bashunit::mock uname echo "Linux"
-  bashunit::mock bashunit::check_os::is_ubuntu mock_false
-  bashunit::mock bashunit::check_os::is_alpine mock_true
-
-  assert_successful_code "$(bashunit::check_os::is_alpine)"
-}
-
 function test_detect_osx_os() {
   bashunit::mock uname echo "Darwin"
 
@@ -58,33 +40,11 @@ function window_linux_variations() {
   bashunit::data_set "junkCYGWINjunk"
 }
 
-function test_alpine_is_busybox() {
-
-  bashunit::mock uname echo "Linux"
-  bashunit::mock bashunit::check_os::is_ubuntu mock_false
-  bashunit::mock bashunit::check_os::is_alpine mock_true
-  bashunit::check_os::init
-  assert_successful_code "$(bashunit::check_os::is_alpine)"
-  assert_successful_code "$(bashunit::check_os::is_busybox)"
-}
-
-function test_not_alpine_is_not_busybox() {
-
-  bashunit::mock uname echo "Linux"
-  bashunit::mock bashunit::check_os::is_ubuntu mock_true
-  bashunit::mock bashunit::check_os::is_alpine mock_false
-  bashunit::check_os::init
-  assert_general_error "$(bashunit::check_os::is_alpine)"
-  assert_general_error "$(bashunit::check_os::is_busybox)"
-}
-
 function test_module_load_detects_os_with_a_single_uname_call() {
   bashunit::spy uname
 
-  # Resolve src relative to this test file, not the running binary:
-  # under `build.sh --verify` the built bashunit lives in a folder
-  # without src/, and sourcing through $BASHUNIT_ROOT_DIR crashed
-  # the whole verification run (silently, until #834 gated it).
+  # From this file and not from $BASHUNIT_ROOT_DIR, which is the folder of the built file under
+  # `build.sh --verify`.
   source "$(dirname "${BASH_SOURCE[0]}")/../../../src/system/check_os.sh"
 
   assert_have_been_called_times 1 uname

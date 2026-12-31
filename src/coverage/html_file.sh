@@ -120,12 +120,8 @@ END {
 function bashunit::coverage::html_function_rows() {
   local file="$1"
 
-  bashunit::coverage::ensure_hits_aggregated
-  bashunit::coverage::hits_file_for "$file"
+  bashunit::coverage::readable_hits_file_to_slot "$file"
   local hits_file="$_BASHUNIT_COVERAGE_HITS_FILE_OUT"
-  if [ -z "$hits_file" ] || [ ! -f "$hits_file" ]; then
-    hits_file="/dev/null"
-  fi
 
   env LC_ALL=C "$AWK" -v hitsfile="$hits_file" \
     "${_BASHUNIT_COVERAGE_AWK_RULES}${_BASHUNIT_COVERAGE_AWK_FUNCTIONS}\
@@ -140,12 +136,8 @@ ${_BASHUNIT_COVERAGE_AWK_HTML_FUNCTIONS}" \
 function bashunit::coverage::html_code_rows() {
   local file="$1" tests_file="$2"
 
-  bashunit::coverage::ensure_hits_aggregated
-  bashunit::coverage::hits_file_for "$file"
+  bashunit::coverage::readable_hits_file_to_slot "$file"
   local hits_file="$_BASHUNIT_COVERAGE_HITS_FILE_OUT"
-  if [ -z "$hits_file" ] || [ ! -f "$hits_file" ]; then
-    hits_file="/dev/null"
-  fi
 
   # The multiplication sign comes in as a value, not as an awk escape: `\x` is
   # not POSIX awk, so the byte sequence stays on the shell side.
@@ -164,24 +156,20 @@ function bashunit::coverage::generate_file_html() {
   local esc_file esc_base
   esc_file=$(bashunit::str::html_escape "$display_file")
   esc_base=$(bashunit::str::html_escape "${display_file##*/}")
-  local executable hit pct class stats
-  stats=$(bashunit::coverage::get_cached_stats "$file")
-  bashunit::coverage::split_stats "$stats"
-  executable="$_BASHUNIT_COVERAGE_SPLIT_EXEC_OUT"
-  hit="$_BASHUNIT_COVERAGE_SPLIT_HIT_OUT"
-  pct="$_BASHUNIT_COVERAGE_SPLIT_PCT_OUT"
-  class="$_BASHUNIT_COVERAGE_SPLIT_CLASS_OUT"
+  local executable hit pct class
+  bashunit::coverage::cached_stats_to_slots "$file"
+  executable="$_BASHUNIT_COVERAGE_FILE_STATS_EXEC_OUT"
+  hit="$_BASHUNIT_COVERAGE_FILE_STATS_HIT_OUT"
+  pct="$_BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT"
+  class="$_BASHUNIT_COVERAGE_FILE_STATS_CLASS_OUT"
   local uncovered=$((executable - hit))
 
-  # Pre-load all line hits into indexed array (performance optimization)
-  bashunit::coverage::load_hits_by_line "$file"
+  # In this shell: a $( ) below would aggregate the hits again for every page.
+  bashunit::coverage::ensure_hits_aggregated
 
-  # Pre-load all file lines into indexed array (avoids sed per line)
-  local -a file_lines=()
-  local _fli=0 _fl
+  local total_lines=0 _fl
   while IFS= read -r _fl || [ -n "$_fl" ]; do
-    file_lines[_fli]="$_fl"
-    ((++_fli))
+    total_lines=$((total_lines + 1))
   done <"$file"
 
   # The per-line test list, for the tooltips. It goes to a file because the row
@@ -192,8 +180,6 @@ function bashunit::coverage::generate_file_html() {
     : >"$tests_file"
   fi
 
-  # Count total lines and functions
-  local total_lines="${#file_lines[@]}"
   local non_executable=$((total_lines - executable))
 
   {

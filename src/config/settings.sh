@@ -92,11 +92,9 @@ function bashunit::env::is_stop_on_failure_enabled() {
   [ "$BASHUNIT_STOP_ON_FAILURE" = "true" ]
 }
 
-# An empty selection is a failure by default -- selecting nothing is usually a
-# typo -- but a sharded CI matrix has shards with no tests in them on purpose.
-# jest and vitest both spell the opt-out --passWithNoTests; this is that flag,
-# kebab-cased. It never excuses a path that is not on disk: that is a wrong
-# invocation, refused by name before discovery runs.
+# An empty selection fails by default, because it usually is a typo. A sharded CI
+# matrix can have shards without tests on purpose. This does not excuse a path that
+# does not exist: that is refused before discovery runs.
 function bashunit::env::is_pass_with_no_tests_enabled() {
   [ "$BASHUNIT_PASS_WITH_NO_TESTS" = "true" ]
 }
@@ -125,12 +123,7 @@ function bashunit::env::is_internal_log_enabled() {
 }
 
 ##
-# Dev-log writers.
-#
-# They live next to BASHUNIT_DEV_LOG/BASHUNIT_INTERNAL_LOG and their predicates
-# rather than in globals.sh: config/ is the lowest layer and scratch.sh logs from
-# its source-time code, so keeping the writers here removes a config <-> globals.sh
-# call cycle instead of papering over it with a duplicated predicate.
+# Dev-log writers. In this layer, because scratch.sh logs while it loads.
 ##
 function bashunit::current_timestamp() {
   bashunit::dependencies::run date +"%Y-%m-%d %H:%M:%S"
@@ -221,7 +214,7 @@ function bashunit::env::is_diff_enabled() {
 ##
 # Whether the current terminal can render ANSI color sequences.
 # Returns 1 when TERM=dumb or when `tput colors` reports fewer than 8.
-# Returns 0 when tput is missing (assume colors work, preserving prior behavior).
+# Returns 0 when tput is missing (assume that colors work).
 ##
 function bashunit::env::supports_color() {
   if [ "${TERM:-}" = "dumb" ]; then
@@ -330,7 +323,7 @@ function bashunit::env::should_print_gha_annotations() {
   always) return 0 ;;
   esac
 
-  [ "${_BASHUNIT_IS_OUTERMOST_RUN:-true}" = true ] &&
+  [ "$_BASHUNIT_IS_OUTERMOST_RUN" = true ] &&
     [ "${GITHUB_ACTIONS:-}" = "true" ] &&
     ! bashunit::env::is_machine_output_enabled
 }
@@ -344,7 +337,7 @@ function bashunit::env::should_print_gha_annotations() {
 function bashunit::env::should_append_step_summary() {
   [ -n "${GITHUB_STEP_SUMMARY:-}" ] || return 1
 
-  [ "${_BASHUNIT_IS_OUTERMOST_RUN:-true}" = true ]
+  [ "$_BASHUNIT_IS_OUTERMOST_RUN" = true ]
 }
 
 function bashunit::env::is_fail_on_flaky_enabled() {
@@ -366,7 +359,6 @@ function bashunit::env::find_terminal_width() {
     cols=$(stty size 2>/dev/null | cut -d' ' -f2)
   fi
 
-  # Directly echo the value with fallback
   echo "${cols:-100}"
 }
 
@@ -419,5 +411,3 @@ function bashunit::env::print_verbose() {
     printf "%s:%*s%s\n" "$key" $((max_length - ${#key} + 1)) "" "${!key}"
   done
 }
-
-EXIT_CODE_STOP_ON_FAILURE=4

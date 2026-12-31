@@ -2,30 +2,24 @@
 
 # @tag extraction and matching.
 
-# Every tag seen this run, comma separated. Accumulated as each file is scanned
-# so an empty --tag selection can name the tags that exist.
+# Every tag of the run, comma separated, so an empty --tag selection can name them.
 _BASHUNIT_SEEN_TAGS=""
 
-# Tags map for the most recently scanned script. Mirrors the provider map
-# (build_provider_map): scanning a file once and caching each test-function ->
-# comma-separated tags pair replaces a per-test grep/sed backward walk with a
-# pure-bash lookup on the hot path when `--tag`/`--exclude-tag` is used.
+# The tags of each test function in the script that was scanned last, comma separated.
+# One scan per file, so a test needs no process to find its tags.
 _BASHUNIT_TAGS_MAP_SCRIPT=""
 _BASHUNIT_TAGS_MAP_FNS=()
 _BASHUNIT_TAGS_MAP_TAGS=()
 _BASHUNIT_TAGS_OUT=""
 
-#
-# Scans a script once and caches its test-function -> tags pairs.
-# Memoized by resolved path, so repeated calls for the same file do not rescan.
+# Scans the tags of a script, once per file.
 # Arguments: $1 - path to the test script
 # The rows of awk end with "_", because `read` can take a line end for a part of the last
 # letter, see _BASHUNIT_BASH_READ_JOINS_LINES.
-#
 function bashunit::helper::build_tags_map() {
   local script=$1
   # Handle directory changes in set_up_before_script
-  if [ ! -f "$script" ] && [ -n "${BASHUNIT_WORKING_DIR:-}" ]; then
+  if [ ! -f "$script" ]; then
     script="$BASHUNIT_WORKING_DIR/$script"
   fi
 
@@ -127,11 +121,8 @@ function bashunit::helper::build_tags_map() {
 }
 
 
-#
-# Pure-bash lookup against the cached tags map.
-# Writes the comma-separated tags (or empty) into _BASHUNIT_TAGS_OUT.
+# Writes the comma-separated tags of a test function into _BASHUNIT_TAGS_OUT, or nothing.
 # Arguments: $1 - test-function name
-#
 function bashunit::helper::tags_for_function() {
   local function_name=$1
   local i=0
@@ -179,10 +170,9 @@ function bashunit::helper::tag_expression_matches() {
   local fn_tags="$1"
   local rest="$2"
 
-  # Always consume one term per iteration and stop only after the last one, so
-  # a trailing separator (`a&&`) yields a final empty term and is rejected. A
-  # `while [ -n "$rest" ]` loop would silently treat `a&&` as `a`, and an empty
-  # expression as "matches everything".
+  # Consumes one term per turn and stops after the last one, so `a&&` ends with an empty
+  # term and is refused. `while [ -n "$rest" ]` would take it for `a`, and an empty
+  # expression for one that matches everything.
   local term negate more=true
   while [ "$more" = true ]; do
     case "$rest" in
@@ -225,22 +215,16 @@ function bashunit::helper::tag_expression_matches() {
   return 0
 }
 
-#
-# Checks if a function's tags match the include/exclude filters.
-# Include is a comma-separated list of expressions, OR'd together: repeated
-# --tag flags arrive comma-joined, so plain tags keep their previous meaning.
-# Exclude uses OR logic (any match fails) and takes precedence over include.
+# Whether a function should run with the tags that it has.
+# Include is a list of expressions, and one that holds is enough. Exclude wins over it.
 # Arguments: $1 - comma-separated tags for the function,
 #            $2 - comma-separated include expressions (empty = no filter),
 #            $3 - comma-separated exclude tags (empty = no filter)
-# Returns: 0 if the function should run, 1 if it should be skipped
-#
 function bashunit::helper::function_matches_tags() {
   local fn_tags="$1"
   local include_tags="$2"
   local exclude_tags="$3"
 
-  # Check exclude tags first (exclude wins over include)
   if [ -n "$exclude_tags" ]; then
     local IFS=','
     local etag
@@ -254,8 +238,7 @@ function bashunit::helper::function_matches_tags() {
     done
   fi
 
-  # Check include expressions (OR logic: any match passes). An untagged
-  # function is not short-circuited here any more: `!slow` must match it.
+  # Also for a function without tags, because `!slow` matches it.
   if [ -n "$include_tags" ]; then
     local IFS=','
     local expression

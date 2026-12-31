@@ -12,7 +12,7 @@ _BASHUNIT_RUNNER_END_STATUS_OUT=0
 function bashunit::runner::end_test() {
   if [ "$BASH_SUBSHELL" = "$_BASHUNIT_STATE_TEST_DEPTH" ]; then
     _BASHUNIT_RUNNER_CLEANING_UP=true
-    bashunit::runner::cleanup_on_exit "$_BASHUNIT_RUNNER_EXIT_FILE" "$1"
+    bashunit::runner::cleanup_on_exit "$1"
   fi
   # A test can mock `exit` as well.
   builtin exit "$1"
@@ -42,15 +42,14 @@ function bashunit::runner::end_status_to_slot() {
 function bashunit::runner::cleanup_on_exit() {
   [ "$_BASHUNIT_RUNNER_RESULT_WRITTEN" != true ] || return 0
   local interrupted=false
-  if [ -f "${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-}" ] ||
+  if [ -f "$_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE" ] ||
     [ -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ]; then
     # A late group TERM must not abort cleanup; the watchdog still bounds it with KILL.
     trap '' TERM
     interrupted=true
   fi
 
-  local test_file="$1"
-  bashunit::runner::end_status_to_slot "$2"
+  bashunit::runner::end_status_to_slot "$1"
   local exit_code=$_BASHUNIT_RUNNER_END_STATUS_OUT
 
   # Disable coverage trap before cleanup to avoid interference
@@ -76,7 +75,7 @@ function bashunit::runner::cleanup_on_exit() {
     bashunit::runner::print_unfinished_hook_output
     # A skip in set_up ends the test too.
     if [ "$exit_code" -ne 0 ] || [ "$_BASHUNIT_ASSERTIONS_SKIPPED" -eq 0 ]; then
-      if [ -z "${_BASHUNIT_TEST_HOOK_FAILURE:-}" ]; then
+      if [ -z "$_BASHUNIT_TEST_HOOK_FAILURE" ]; then
         bashunit::state::set_test_hook_failure "set_up"
         bashunit::state::set_test_hook_message \
           "${_BASHUNIT_RUNNER_HOOK_OUTPUT_OUT:-Hook 'set_up' called exit with status $exit_code}"
@@ -105,7 +104,7 @@ function bashunit::runner::cleanup_on_exit() {
     # All that is left of the failure when tear_down ends the shell as well.
     [ "$exit_code" -eq 0 ] || bashunit::state::leave_failure_marker
     # Don't use || here - it disables ERR trap in the entire call chain
-    bashunit::runner::run_tear_down "$test_file"
+    bashunit::runner::run_tear_down
     teardown_status=$?
   fi
   # Otherwise the runner removes them after this shell has ended.
@@ -198,7 +197,7 @@ function bashunit::runner::hook_output_path() {
     return 0
   fi
 
-  local slot="${_BASHUNIT_RUNNER_FILE_SLOT}_${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}_$1"
+  local slot="${_BASHUNIT_RUNNER_FILE_SLOT}_${_BASHUNIT_RUNNER_RESULT_ORDINAL}_$1"
   _BASHUNIT_RUNNER_HOOK_FILE="${_BASHUNIT_RUN_OUTPUT_DIR}/hook_${slot}"
 }
 
@@ -394,6 +393,17 @@ function bashunit::runner::run_set_up_before_script() {
   return $status
 }
 
+# Counts the functions of a file whose set_up_before_script failed. The failure of the
+# hook counts for the first one.
+# Arguments: $1 - names of the functions
+function bashunit::runner::fail_unrun_functions() {
+  local IFS=$' \t\n' fn counted=false
+  for fn in $1; do
+    [ "$counted" = false ] || bashunit::state::add_tests_failed
+    counted=true
+  done
+}
+
 function bashunit::runner::run_tear_down() {
   bashunit::internal_log "run_tear_down"
   bashunit::runner::execute_test_hook 'tear_down'
@@ -541,9 +551,9 @@ _BASHUNIT_FILE_WORKER_END_MARKER=""
 
 # The last step of a file worker. Without the marker, the main process reports the
 # worker as killed.
-# Arguments: $1 - the status of the file teardown, $2 - the test file
+# Arguments: $1 - the status of the file teardown
 function bashunit::runner::end_file_worker() {
-  bashunit::runner::publish_file_hook_failure "$1" "$2"
+  bashunit::runner::publish_failure "$1" tear_down_after_script
   : >"$_BASHUNIT_FILE_WORKER_END_MARKER"
 }
 
@@ -558,7 +568,7 @@ function bashunit::runner::fail_ended_file_hook() {
 
   bashunit::runner::record_file_hook_failure 'tear_down_after_script' "$test_file" "$output" 1 false \
     "The hook, or a script it sources, called 'exit'."
-  bashunit::runner::end_file_worker 1 "$test_file"
+  bashunit::runner::end_file_worker 1
 }
 
 # Arguments: $1 - the file that exists when this worker has reported everything
@@ -619,22 +629,26 @@ function bashunit::runner::cleanup_worker_on_signal() {
   exit 143
 }
 
+# Not in front of the document of JSON or JUnit, whose XML declaration has to be the first
+# byte. TAP has the line, because it is printed line by line.
+function bashunit::runner::print_blank_line_after_file() {
+  if ! bashunit::env::is_simple_output_enabled &&
+    ! bashunit::env::is_failures_only_enabled &&
+    ! bashunit::env::is_no_progress_enabled &&
+    ! bashunit::env::is_json_output_enabled &&
+    ! bashunit::env::is_junit_output_enabled &&
+    ! bashunit::parallel::is_enabled; then
+    echo ""
+  fi
+}
+
 function bashunit::runner::run_tear_down_after_script() {
   local test_file="$1"
   bashunit::internal_log "run_tear_down_after_script"
 
   # Check if hook exists first
   if ! declare -F "tear_down_after_script" >/dev/null 2>&1; then
-    # JSON and JUnit write one final document, so console blank lines must not
-    # precede them. TAP streams per line and retains its snapshot spacing.
-    if ! bashunit::env::is_simple_output_enabled &&
-      ! bashunit::env::is_failures_only_enabled &&
-      ! bashunit::env::is_no_progress_enabled &&
-      ! bashunit::env::is_json_output_enabled &&
-      ! bashunit::env::is_junit_output_enabled &&
-      ! bashunit::parallel::is_enabled; then
-      echo ""
-    fi
+    bashunit::runner::print_blank_line_after_file
     return 0
   fi
 
@@ -678,23 +692,7 @@ function bashunit::runner::run_tear_down_after_script() {
     bashunit::console_results::print_hook_completed "tear_down_after_script" "$duration_ms"
   fi
 
-  # Add blank line after tear_down output.
-  #
-  # Same guards as the early-return path above, json and junit included: this
-  # line is console decoration, and under `--output` it landed on stdout ahead
-  # of the document. XML wants its declaration at byte 0, so an ordinary
-  # tear_down_after_script -- the hook did not have to fail -- was enough to
-  # make the report malformed. JSON tolerates leading whitespace, which is why
-  # only the XML showed it. tap is still excluded on purpose: it streams line
-  # by line, so a blank line between files is valid there.
-  if ! bashunit::env::is_simple_output_enabled &&
-    ! bashunit::env::is_failures_only_enabled &&
-    ! bashunit::env::is_no_progress_enabled &&
-    ! bashunit::env::is_json_output_enabled &&
-    ! bashunit::env::is_junit_output_enabled &&
-    ! bashunit::parallel::is_enabled; then
-    echo ""
-  fi
+  bashunit::runner::print_blank_line_after_file
 
   return $status
 }

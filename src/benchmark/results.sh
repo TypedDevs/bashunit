@@ -63,11 +63,11 @@ function bashunit::benchmark::print_results() {
 
   local i
   for i in "${!_BASHUNIT_BENCH_NAMES[@]}"; do
-    local name="${_BASHUNIT_BENCH_NAMES[$i]:-}"
-    local revs="${_BASHUNIT_BENCH_REVS[$i]:-}"
-    local its="${_BASHUNIT_BENCH_ITS[$i]:-}"
-    local avg="${_BASHUNIT_BENCH_AVERAGES[$i]:-}"
-    local max_ms="${_BASHUNIT_BENCH_MAX_MILLIS[$i]:-}"
+    local name="${_BASHUNIT_BENCH_NAMES[$i]}"
+    local revs="${_BASHUNIT_BENCH_REVS[$i]}"
+    local its="${_BASHUNIT_BENCH_ITS[$i]}"
+    local avg="${_BASHUNIT_BENCH_AVERAGES[$i]}"
+    local max_ms="${_BASHUNIT_BENCH_MAX_MILLIS[$i]}"
 
     if [ -z "$max_ms" ]; then
       printf '%-40s %6s %6s %10s\n' "$name" "$revs" "$its" "$avg"

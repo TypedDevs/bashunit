@@ -2,20 +2,6 @@
 
 # HTML coverage report: orchestration and shared helpers.
 
-# Escape whole files in one awk pass to avoid a capture and sed per source line.
-# `${text//</&lt;}` cannot do it: since Bash 5.2, `&` means the matched text there,
-# and `\&` writes a backslash on 3.2.
-# Escape & in replacements because it is an awk replacement metacharacter.
-# shellcheck disable=SC2016
-_BASHUNIT_COVERAGE_AWK_HTML_ESCAPE='
-{
-  gsub(/&/, "\\&amp;")
-  gsub(/</, "\\&lt;")
-  gsub(/>/, "\\&gt;")
-  print
-}
-'
-
 # Emit heredoc markup with builtins to avoid a cat fork for each HTML block.
 function bashunit::coverage::emit_block() {
   local _line
@@ -24,24 +10,11 @@ function bashunit::coverage::emit_block() {
   done
 }
 
-##
-# Escapes every line of $1, one line of output per line of input.
-# Arguments: $1 - source file
-##
-function bashunit::coverage::html_escape_file() {
-  env LC_ALL=C "$AWK" "$_BASHUNIT_COVERAGE_AWK_HTML_ESCAPE" "$1"
-}
-
 function bashunit::coverage::report_html() {
-  local output_dir="${1:-coverage/html}"
-
-  if [ -z "$output_dir" ]; then
-    return 0
-  fi
+  local output_dir=$1
 
   mkdir -p "$output_dir/files" || return 1
 
-  # Collect file data for index
   local IFS=$' \t\n'
   local total_executable=0
   local total_hit=0
@@ -54,9 +27,9 @@ function bashunit::coverage::report_html() {
 
     local executable hit pct
     bashunit::coverage::cached_stats_to_slots "$file"
-    executable="$_BASHUNIT_COVERAGE_SPLIT_EXEC_OUT"
-    hit="$_BASHUNIT_COVERAGE_SPLIT_HIT_OUT"
-    pct="$_BASHUNIT_COVERAGE_SPLIT_PCT_OUT"
+    executable="$_BASHUNIT_COVERAGE_FILE_STATS_EXEC_OUT"
+    hit="$_BASHUNIT_COVERAGE_FILE_STATS_HIT_OUT"
+    pct="$_BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT"
 
     total_executable=$((total_executable + executable))
     total_hit=$((total_hit + hit))
@@ -70,21 +43,17 @@ function bashunit::coverage::report_html() {
     file_data[file_data_count]="${file_data[file_data_count]}$(printf '\037')$pct$(printf '\037')$safe_filename"
     file_data_count=$((file_data_count + 1))
 
-    # Generate individual file HTML
     bashunit::coverage::generate_file_html "$file" "$output_dir/files/${safe_filename}.html" || return 1
   done < <(bashunit::coverage::get_tracked_files)
 
-  # Calculate total percentage
   local total_pct
   total_pct=$(bashunit::coverage::calculate_percentage "$total_hit" "$total_executable")
 
-  # Get test results
   local tests_passed tests_failed tests_total
   tests_passed=$(bashunit::state::get_tests_passed)
   tests_failed=$(bashunit::state::get_tests_failed)
   tests_total=$((tests_passed + tests_failed))
 
-  # Generate index.html
   bashunit::coverage::generate_index_html \
     "$output_dir/index.html" "$total_hit" "$total_executable" "$total_pct" \
     "$tests_total" "$tests_passed" "$tests_failed" ${file_data[@]+"${file_data[@]}"} || return 1

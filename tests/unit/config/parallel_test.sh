@@ -12,20 +12,16 @@ function set_up_before_script() {
 function set_up() {
   original_parallel_run=$BASHUNIT_PARALLEL_RUN
   export BASHUNIT_PARALLEL_RUN=true
-  # Start each test unresolved so is_enabled recomputes from the per-test
-  # env/OS mocks (the global persists across tests in this no-parallel file).
+  # Without a cached answer, because this file does not run in parallel and the tests share it.
   _BASHUNIT_PARALLEL_ENABLED=""
 
-  # Create isolated temp directory for tests
   _TEST_TEMP_DIR=$(mktemp -d)
 
-  # Save and override global temp paths
   _ORIGINAL_TEMP_DIR_PARALLEL="${TEMP_DIR_PARALLEL_TEST_SUITE:-}"
   _ORIGINAL_TEMP_FILE_STOP="${TEMP_FILE_PARALLEL_STOP_ON_FAILURE:-}"
 
-  # Mirrors the production shape "<tmp>/bashunit/parallel/<os>/<token>": the
-  # cleanup guard requires the token segment, because the per-OS parent is
-  # shared between concurrent runs and deleting it takes their data too (#1165).
+  # As in a run: "<tmp>/bashunit/parallel/<os>/<token>". The cleanup refuses a path without the
+  # token.
   export TEMP_DIR_PARALLEL_TEST_SUITE="$_TEST_TEMP_DIR/bashunit/parallel/OSX/suite"
   export TEMP_FILE_PARALLEL_STOP_ON_FAILURE="$_TEST_TEMP_DIR/stop_on_failure"
 }
@@ -33,17 +29,13 @@ function set_up() {
 function tear_down() {
   export BASHUNIT_PARALLEL_RUN=$original_parallel_run
 
-  # Clean up test temp directory
   if [ -d "$_TEST_TEMP_DIR" ]; then
     rm -rf "$_TEST_TEMP_DIR"
   fi
 
-  # Restore original paths
   export TEMP_DIR_PARALLEL_TEST_SUITE="$_ORIGINAL_TEMP_DIR_PARALLEL"
   export TEMP_FILE_PARALLEL_STOP_ON_FAILURE="$_ORIGINAL_TEMP_FILE_STOP"
 }
-
-# === wait_for_job_slot tests ===
 
 function test_wait_for_job_slot_returns_immediately_when_no_limit() {
   export BASHUNIT_PARALLEL_JOBS=0
@@ -111,8 +103,6 @@ function test_count_running_jobs_is_zero_with_no_background_jobs() {
   assert_same "0" "$out"
 }
 
-# === is_enabled tests ===
-
 # @data_provider provide_systems
 function test_parallel_is_enabled_on_these_systems() {
   local _BASHUNIT_UNAME=$1
@@ -170,13 +160,10 @@ function test_is_enabled_reads_resolved_global_without_recomputing() {
   _BASHUNIT_PARALLEL_ENABLED=true
   bashunit::mock bashunit::check_os::is_windows mock_false
   bashunit::mock bashunit::check_os::is_macos mock_false
-  bashunit::mock bashunit::check_os::is_ubuntu mock_false
-  bashunit::mock bashunit::check_os::is_alpine mock_false
+  bashunit::mock bashunit::check_os::is_linux mock_false
 
   assert_successful_code "$(bashunit::parallel::is_enabled)"
 }
-
-# === init/cleanup tests ===
 
 function test_init_creates_temp_directory() {
   bashunit::parallel::init
@@ -192,10 +179,7 @@ function test_cleanup_removes_temp_directory() {
   assert_directory_not_exists "$TEMP_DIR_PARALLEL_TEST_SUITE"
 }
 
-# The per-OS parent is shared by every concurrent run, and the guard used to
-# accept it because it only looked for "/bashunit/parallel/" anywhere in the
-# path. A run whose random token came out empty would resolve there and take
-# every other run's suite directory with it (#1165).
+# All runs at the same time share this folder. A run without its token must not delete it.
 function test_cleanup_refuses_the_shared_per_os_parent() {
   local parent="$_TEST_TEMP_DIR/bashunit/parallel/OSX"
   local sibling="$parent/another_run"
@@ -222,8 +206,6 @@ function test_cleanup_refuses_path_outside_bashunit_parallel() {
   assert_directory_exists "$unsafe_dir"
 }
 
-# === stop_on_failure tests ===
-
 function test_mark_stop_on_failure_creates_file() {
   bashunit::parallel::mark_stop_on_failure
 
@@ -241,8 +223,6 @@ function test_must_stop_on_failure_returns_false_when_no_file() {
 
   assert_general_error "$(bashunit::parallel::must_stop_on_failure)"
 }
-
-# === aggregate_parallel_results tests ===
 
 function _create_result_file() {
   local dir="$1"
@@ -297,7 +277,6 @@ function test_aggregate_sets_passed_assertion_count() {
   _create_result_file "$TEMP_DIR_PARALLEL_TEST_SUITE/script1" "test1.result" \
     "##ASSERTIONS_PASSED=5##ASSERTIONS_FAILED=0##TEST_EXIT_CODE=0##"
 
-  # Run in subshell to isolate state changes
   local passed
   passed=$(
     bashunit::state::aggregate_parallel_results "$TEMP_DIR_PARALLEL_TEST_SUITE" >/dev/null
@@ -359,15 +338,12 @@ function test_aggregate_sets_snapshot_assertion_count() {
   assert_same "4" "$snapshot"
 }
 
-# A .result file that never received the encoded payload leaves every ##KEY=
-# strip a no-op, so the raw text would reach $(( )) and abort the aggregation
-# with an arithmetic syntax error. It must degrade to zeros and count as failed.
+# A result file can be cut off. Its text must not reach a calculation.
 function test_aggregate_treats_an_unparseable_result_file_as_a_failed_test() {
   _create_result_file "$TEMP_DIR_PARALLEL_TEST_SUITE/script1" "test1.result" \
     "bash: line 3: syntax error near unexpected token"
 
-  # get_tests_failed is cumulative for the whole run, so assert the delta this
-  # aggregation adds — an absolute value would also count any earlier failure.
+  # The difference, because the counter belongs to the whole run.
   local before
   before=$(bashunit::state::get_tests_failed)
 
@@ -404,9 +380,7 @@ EOF
   assert_same "3" "$failed"
 }
 
-# A retried-then-passed worker carries its retry count in the payload, because
-# the parent re-derives every status from the .result file and would otherwise
-# record a plain pass.
+# The main shell only knows the result file, so that has the number of retries.
 function test_aggregate_counts_a_retried_pass_as_flaky() {
   _create_result_file "$TEMP_DIR_PARALLEL_TEST_SUITE/script1" "test1.result" \
     "##ASSERTIONS_PASSED=1##ASSERTIONS_FAILED=0##TEST_EXIT_CODE=0##TEST_RETRIES=2##"
@@ -439,8 +413,6 @@ function test_aggregate_does_not_count_a_first_try_pass_as_flaky() {
   assert_same "0" "$((flaky - before))"
 }
 
-# A payload predating the field leaves the ##TEST_RETRIES= strip a no-op, which
-# would hand the numeric guard arbitrary text and mark every test failed.
 function test_aggregate_treats_a_payload_without_the_retry_field_as_a_plain_pass() {
   _create_result_file "$TEMP_DIR_PARALLEL_TEST_SUITE/script1" "test1.result" \
     "##ASSERTIONS_PASSED=1##ASSERTIONS_FAILED=0##TEST_EXIT_CODE=0##"

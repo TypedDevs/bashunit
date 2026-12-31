@@ -27,12 +27,14 @@ export class TestTree {
 
   /** Reads a file again, as it is on the disk. A file without tests has no item. */
   async read(file: vscode.Uri): Promise<vscode.TestItem | undefined> {
+    let content: Uint8Array
     try {
-      return this.update(file, Buffer.from(await vscode.workspace.fs.readFile(file)).toString('utf8'))
+      content = await vscode.workspace.fs.readFile(file)
     } catch {
       this.remove(file)
       return undefined
     }
+    return this.update(file, Buffer.from(content).toString('utf8'))
   }
 
   update(file: vscode.Uri, source: string): vscode.TestItem | undefined {

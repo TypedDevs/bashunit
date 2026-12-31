@@ -23,13 +23,8 @@ function execution_modes() {
   bashunit::data_set --parallel
 }
 
-# Cleanup stats one marker instead of expanding a glob over BASHUNIT_TEMP_DIR,
-# which can hold the files of many test files.
-#
-# Deterministic guard rather than a timing one: a file the test wrote itself,
-# named with its own id, is reachable *only* by scanning the directory. It
-# surviving proves no scan happened. A test that used the helper still has its
-# file removed, which is the behaviour that must not regress.
+# The cleanup looks for a marker and does not read the folder, which can be large. So a file
+# that the test made itself, with the prefix of the test, stays.
 function test_cleanup_of_a_test_does_not_read_the_whole_folder() {
   local fixture="tests/acceptance/fixtures/temp_marker_cleanup.sh"
   local spy_planted spy_handed

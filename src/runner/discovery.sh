@@ -16,9 +16,9 @@ function bashunit::runner::add_worker_stderr() {
 function bashunit::runner::replay_worker_stderr() {
   local i=0
   while [ "$i" -lt "$worker_stderr_count" ]; do
-    if [ -s "${worker_stderr_paths[i]:-}" ]; then
+    if [ -s "${worker_stderr_paths[i]}" ]; then
       bashunit::console_results::print_worker_stderr \
-        "${worker_stderr_owners[i]:-}" "${worker_stderr_paths[i]:-}"
+        "${worker_stderr_owners[i]}" "${worker_stderr_paths[i]}"
     fi
     i=$((i + 1))
   done
@@ -92,8 +92,8 @@ function bashunit::runner::report_unmatched_selections() {
 
 function bashunit::runner::load_test_files() {
   local filter=$1
-  local tag_filter="${2:-}"
-  local exclude_tag_filter="${3:-}"
+  local tag_filter=$2
+  local exclude_tag_filter=$3
   bashunit::runner::begin_selection "$filter" "$tag_filter" "$exclude_tag_filter"
   shift 3
   local IFS=$' \t\n'
@@ -121,7 +121,7 @@ function bashunit::runner::load_test_files() {
 
   local test_file source_err_file source_status
   for test_file in "${files[@]+"${files[@]}"}"; do
-    if [ "${_BASHUNIT_STOP_REQUESTED:-false}" = true ]; then
+    if [ "$_BASHUNIT_STOP_REQUESTED" = true ]; then
       break
     fi
     if [ ! -f "$test_file" ]; then
@@ -366,22 +366,9 @@ function bashunit::runner::run_test_file() {
   bashunit::runner::run_set_up_before_script "$test_file"
   local setup_before_script_status=$?
   if [ $setup_before_script_status -ne 0 ]; then
-    # Count the test functions that couldn't run due to set_up_before_script
-    # failure and add them as failed (minus 1 since the hook failure already
-    # counts as 1). Use this file's own function list — scanning the cached
-    # ALL-functions set would also count fns left over from earlier files
-    # and inflate the totals.
-    if [ -n "$functions_for_script" ]; then
-      # Bash 3.0 compatible: separate declaration and assignment for arrays
-      local functions_to_run
-      # shellcheck disable=SC2206
-      functions_to_run=($functions_for_script)
-      local additional_failures=$((${#functions_to_run[@]} - 1))
-      local i
-      for ((i = 0; i < additional_failures; i++)); do
-        bashunit::state::add_tests_failed
-      done
-    fi
+    # This file's own function list: the cached ALL-functions set would also count
+    # fns left over from earlier files and inflate the totals.
+    bashunit::runner::fail_unrun_functions "$functions_for_script"
     # Setup may have acquired resources before it failed. Pair every setup
     # invocation with teardown, as the per-test lifecycle already does.
     bashunit::runner::run_tear_down_after_script "$test_file"
@@ -424,7 +411,7 @@ function bashunit::runner::run_test_file() {
       # A hook failure recorded in here dies with the subshell, so
       # publish it the way a test publishes its result. Reads $? directly, so
       # nothing may come between it and the call above.
-      bashunit::runner::end_file_worker "$?" "$test_file"
+      bashunit::runner::end_file_worker "$?"
     } 2>"${worker_stderr_paths[worker_stderr_count - 1]}" &
     bashunit::runner::note_starting_file_worker
   else
@@ -434,7 +421,7 @@ function bashunit::runner::run_test_file() {
     # failing set_up stopped firing, so a broken hook passed on bash 5.
     bashunit::runner::call_test_functions "$test_file" "$_cached_fns"
     file_status=$?
-    if [ "${_BASHUNIT_STOP_REQUESTED:-false}" = true ]; then
+    if [ "$_BASHUNIT_STOP_REQUESTED" = true ]; then
       bashunit::runner::run_pending_file_teardown
     else
       bashunit::runner::run_tear_down_after_script "$test_file"

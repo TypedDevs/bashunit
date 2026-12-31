@@ -3,11 +3,8 @@
 # Branch coverage extraction and hit computation. See adrs/adr-007-branch-coverage-mvp.md.
 
 
-# Append "start:end" to a comma-separated arms string. Result is
-# returned via the global _BASHUNIT_BRANCH_ARMS_OUT to avoid the cost
-# of a subshell on a hot per-line path. Bash 3.0 cannot pass arrays
-# (or namerefs) by reference, so a single output slot is the cheapest
-# portable option.
+# Append "start:end" to a comma-separated arms string, into the slot below: this
+# runs for each line, and a capture would fork.
 _BASHUNIT_BRANCH_ARMS_OUT=""
 
 function bashunit::coverage::_append_arm() {
@@ -20,8 +17,7 @@ function bashunit::coverage::_append_arm() {
 }
 
 # Detect whether a trimmed line is a case-pattern opener (ends with
-# `)` optionally followed by whitespace and a comment). Avoids
-# matching mid-line uses such as `cmd $(other)`.
+# `)`, optionally followed by a comment). `cmd $(other)` is none.
 function bashunit::coverage::_is_case_pattern_line() {
   local trimmed="$1"
   case "$trimmed" in
@@ -42,13 +38,9 @@ function bashunit::coverage::_is_case_pattern_line() {
 
 # Extract branch points from a Bash file.
 # Output format: <decision_line>|<kind>|<arm_start>:<arm_end>[,<arm_start>:<arm_end>]...
-# kind ∈ {if, case, loop}
-# Scope: if/elif/else chains, case patterns and loop bodies.
-# See adrs/adr-007-branch-coverage-mvp.md.
-# The handlers below operate on the per-construct state arrays that
-# extract_branches keeps as locals. Bash 3.0 has dynamic scoping for
-# `local` vars, so the helpers see and mutate the caller's state
-# without needing namerefs (which would require Bash 4.3+).
+# kind: if, case or loop. Scope: if/elif/else chains, case patterns and loop bodies.
+# The _branch_* helpers below read and change the arrays that extract_branches keeps as
+# locals. That works through dynamic scoping, because namerefs need Bash 4.3.
 
 
 function bashunit::coverage::_branch_push_if() {
@@ -131,7 +123,7 @@ function bashunit::coverage::_branch_emit_loop() {
 # diffed line by line over every shell file in the repo by
 # tests/unit/coverage/branches_differential_test.sh. This one exists so the
 # whole LCOV report can be emitted in one awk invocation; the Bash one
-# still serves the per-file API and the fallback path.
+# serves the Cobertura report.
 #
 # Records land in br_dec/br_kind/br_arms rather than being printed, so the
 # caller decides what to do with them.
@@ -246,9 +238,7 @@ function bashunit::coverage::extract_branches() {
   done <"$file"
   local total_lines=$_i
 
-  # State arrays — read and mutated by the _branch_* helpers via Bash's
-  # dynamic scoping. Each array is keyed by depth so nested constructs
-  # work without associative arrays.
+  # Read and changed by the _branch_* helpers. The keys are the nesting depth.
   local -a if_decision_line=() if_arms=() if_arm_start=()
   local if_depth=0
   local -a case_decision_line=() case_arms=() case_arm_start=() case_in_pattern=()
@@ -306,15 +296,11 @@ function bashunit::coverage::extract_branches() {
 # Sets _BASHUNIT_ARM_TAKEN_OUT to how many times the arm [arm_start..arm_end]
 # ran, or 0 when it never did.
 #
-# The count is the FIRST executable line's, not the maximum across the arm.
-# Entering an arm executes its first line exactly once per entry, while a later
-# line can run more often (a loop) or fewer times (an early return), so the
-# first line is the one that answers "how often was this branch taken".
+# That is the count of the FIRST executable line, which runs once per entry. A later
+# line can run more often (a loop) or fewer times (an early return).
 #
-# Reads hit counts from the shared _BASHUNIT_COVERAGE_HITS_BY_LINE global (see
-# load_hits_by_line); the caller must have populated the src_lines array in
-# scope -- Bash 3.0 cannot pass arrays into a function. Result is returned via
-# the global to avoid a per-arm subshell.
+# Reads _BASHUNIT_COVERAGE_HITS_BY_LINE (see load_hits_by_line) and the src_lines
+# array of the caller, because Bash 3.0 cannot pass arrays into a function.
 _BASHUNIT_ARM_TAKEN_OUT=0
 
 function bashunit::coverage::_arm_taken() {
@@ -330,16 +316,13 @@ function bashunit::coverage::_arm_taken() {
 
 # Compute branch hit data for a file.
 # Output format: <decision_line>|<block>|<branch_index>|<taken_count>
-# block = sequential id per decision (0..N-1), branch_index = arm index (0..M-1).
-# taken_count is the execution count of the arm's first executable line, which
-# is what an LCOV consumer reads out of the BRDA fourth field.
-# An arm is "taken" iff at least one executable line inside its range
-# has a recorded hit. taken_count is 0 or 1 — MVP does not preserve
-# per-arm hit counts.
+# block = sequential id per decision (0..N-1), branch_index = arm index (0..M-1),
+# taken_count = how often the arm ran, see _arm_taken. LCOV has it as the fourth
+# field of BRDA.
 function bashunit::coverage::compute_branch_hits() {
   local file="$1"
 
-  # A no-op when the caller (report_lcov) already loaded this file: the loader
+  # A no-op when the caller (report_cobertura) already loaded this file: the loader
   # remembers which file its array holds.
   bashunit::coverage::load_hits_by_line "$file"
 

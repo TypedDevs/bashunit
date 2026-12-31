@@ -1,75 +1,6 @@
 #!/usr/bin/env bash
 
-# shellcheck disable=SC2155
-
-function test_calculate_integer_addition() {
-  local result
-  result=$(bashunit::math::calculate "2 + 3")
-
-  assert_equals "5" "$result"
-}
-
-function test_calculate_integer_subtraction() {
-  local result
-  result=$(bashunit::math::calculate "10 - 4")
-
-  assert_equals "6" "$result"
-}
-
-function test_calculate_integer_multiplication() {
-  local result
-  result=$(bashunit::math::calculate "3 * 7")
-
-  assert_equals "21" "$result"
-}
-
-function test_calculate_integer_division() {
-  local result
-  result=$(bashunit::math::calculate "10 / 2")
-
-  assert_equals "5" "$result"
-}
-
-function test_calculate_zero_result() {
-  local result
-  result=$(bashunit::math::calculate "0 + 0")
-
-  assert_equals "0" "$result"
-}
-
-function test_calculate_with_bc_for_decimal() {
-  bashunit::skip_unless_command bc
-
-  local result
-  result=$(bashunit::math::calculate "1.5 + 2.5")
-
-  assert_equals "4.0" "$result"
-}
-
-function test_calculate_fallback_to_awk_for_decimal() {
-  bashunit::skip_unless_command awk
-
-  bashunit::mock bashunit::dependencies::has_bc false
-
-  local result
-  result=$(bashunit::math::calculate "1.5 + 2.5")
-
-  assert_equals "4" "$result"
-}
-
-function test_calculate_fallback_to_bash_arithmetic_for_decimal() {
-  bashunit::mock bashunit::dependencies::has_bc false
-  bashunit::mock bashunit::dependencies::has_awk false
-
-  local result
-  result=$(bashunit::math::calculate "10.5 + 20.3")
-
-  assert_equals "30" "$result"
-}
-
-# The fixed-point path refuses operands too wide for 64-bit integer arithmetic
-# and hands them to bc, which cannot parse a leading `+` and answers with a parse
-# error on stderr and an empty result -- read as "greater than" by the caller.
+# These operands are too wide for 64-bit integer arithmetic.
 function test_is_le_handles_a_leading_plus_on_operands_wider_than_the_fixed_point_path() {
   local stderr exit_code=0
   stderr=$(bashunit::math::is_le "+1" "+9999999999999999999999" 2>&1) || exit_code=$?
@@ -86,11 +17,9 @@ function test_is_le_rejects_a_greater_left_operand_with_a_leading_plus() {
   assert_empty "$stderr"
 }
 
-# Neither the shell nor awk knows all digits of such a number, and bc is often missing.
+# Neither the shell nor awk knows all digits of such a number.
 # @data_provider provide_long_numbers
 function test_is_le_compares_all_digits_of_a_long_number() {
-  bashunit::mock bashunit::dependencies::has_bc false
-
   assert_successful_code "$(bashunit::math::is_le "$1" "$2")"
   assert_unsuccessful_code "$(bashunit::math::is_le "$2" "$1")"
 }
@@ -106,8 +35,6 @@ function provide_long_numbers() {
 }
 
 function test_is_le_takes_a_long_number_for_equal_to_itself() {
-  bashunit::mock bashunit::dependencies::has_bc false
-
   assert_successful_code "$(bashunit::math::is_le 1720705883457000001.50 +01720705883457000001.5)"
   assert_successful_code "$(bashunit::math::is_le 0 -0.00000000000000000000)"
   assert_successful_code "$(bashunit::math::is_le -0.00000000000000000000 0)"

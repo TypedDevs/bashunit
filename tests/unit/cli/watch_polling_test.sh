@@ -2,10 +2,6 @@
 
 # shellcheck disable=SC2329 # Test functions are invoked indirectly by bashunit
 
-############################
-# bashunit::watch::_poll_changes
-############################
-
 function test_poll_changes_detects_sh_file_newer_than_sentinel() {
   local dir
   dir=$(bashunit::temp_dir watch_poll_new)
@@ -41,10 +37,6 @@ function test_poll_changes_ignores_non_sh_files() {
 
   assert_empty "$(bashunit::watch::_poll_changes "$sentinel" "$dir")"
 }
-
-############################
-# bashunit::env::positive_int_or_default
-############################
 
 function test_positive_int_or_default_keeps_valid_integer() {
   assert_equals "5" "$(bashunit::env::positive_int_or_default 5 2)"

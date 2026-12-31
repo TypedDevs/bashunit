@@ -4,10 +4,7 @@
 # for the reason recorded in adrs/adr-011-source-layout-and-build-pipeline.md.
 #
 # The CLI layer: flag parsing per subcommand, plus the run lifecycle it drives.
-# The `cmd_*` parsers stay together rather than moving next to their src/cli/
-# implementations -- that would put two namespaces in one file, and renaming is
-# not on the table. Parsing is its own concern, and it owns the shared *_or_exit
-# validators.
+# It owns the shared *_or_exit validators. The subcommands themselves are in src/cli/.
 #
 # Sourced leaves first: validate <- run <- watch, with test and bench on top.
 source "$BASHUNIT_ROOT_DIR/src/main/validate.sh"

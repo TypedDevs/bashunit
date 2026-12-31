@@ -1,45 +1,12 @@
-# Resolved from PATH rather than hardcoded: /bin/bash does not exist inside
-# `nix-shell --pure` (or on a bare NixOS host), where every target failed with
-# "make: /bin/bash: No such file or directory".
+# From PATH, because NixOS and `nix-shell --pure` have no /bin/bash.
 SHELL := $(shell command -v bash 2>/dev/null || echo /bin/bash)
 
 -include .env
 
-# `command -v`, not `which`: which is its own package on Nix and absent from a
-# `nix-shell --pure`, so the probe came back empty and every checker looked
-# uninstalled even when it was on PATH.
+# `command -v`, because `nix-shell --pure` has no `which`.
 STATIC_ANALYSIS_CHECKER := $(shell command -v shellcheck 2> /dev/null)
 LINTER_CHECKER := $(shell command -v editorconfig-checker 2> /dev/null)
 GIT_DIR = $(shell git rev-parse --git-dir 2> /dev/null)
-
-OS:=
-ifeq ($(OS),Windows_NT)
-	OS +=WIN32
-	ifeq ($(PROCESSOR_ARCHITECTURE),AMD64)
-		OS +=_AMD64
-	endif
-	ifeq ($(PROCESSOR_ARCHITECTURE),x86)
-		OS +=_IA32
-	endif
-else
-	UNAME_S := $(shell uname -s)
-	ifeq ($(UNAME_S),Linux)
-		OS+=LINUX
-	endif
-	ifeq ($(UNAME_S),Darwin)
-		OS+=OSX
-	endif
-		UNAME_P := $(shell uname -p)
-	ifeq ($(UNAME_P),x86_64)
-		OS +=_AMD64
-	endif
-		ifneq ($(filter %86,$(UNAME_P)),)
-			OS+=_IA32
-		endif
-	ifneq ($(filter arm%,$(UNAME_P)),)
-		OS+=_ARM
-	endif
-endif
 
 help:
 	@echo ""
@@ -65,22 +32,13 @@ SRC_SCRIPTS_DIR=src
 TEST_SCRIPTS_DIR=tests
 PRE_COMMIT_SCRIPTS_FILE=./bin/pre-commit
 
-# Collected recursively so tests/unit/ can mirror the src/ module layout. A
-# plain $(wildcard tests/*/*[tT]est.sh) matches exactly one level, so a nested
-# test would be skipped by `make test` while `./bashunit tests/` still ran it --
-# green, and quietly testing less.
-#
-# fixtures/ is excluded by path: those files are inputs to other tests, not
-# tests. Four of them end in _test.sh and a naive recursive glob collects them.
-# tests/unit/project/collection_test.sh keeps this list honest.
-# The one definition of "a test file": both the list `make test` runs and the
-# list `make test/list` prints expand from it, so the two cannot drift.
+# In all folders, because tests/unit/ has the folders of src/. The files in fixtures/ are no
+# tests, although some of their names end like one. `make test` and `make test/list` both use
+# this, and tests/unit/project/collection_test.sh checks it.
 TEST_SCRIPTS_FIND = find $(TEST_SCRIPTS_DIR) -name '*[tT]est.sh' -not -path '*/fixtures/*'
 TEST_SCRIPTS = $(shell $(TEST_SCRIPTS_FIND) | sort)
 
-# Runs the find rather than expanding the ~14 KB variable into the recipe:
-# Git Bash handed back a truncated command line once the suite grew past it,
-# and the collection contract failed on Windows for that alone.
+# Runs `find` again, because the list is too long for a command line in Git Bash.
 test/list:
 	@echo "Test scripts found:"
 	@$(TEST_SCRIPTS_FIND) | sort
@@ -107,31 +65,19 @@ pre_commit/install:
 pre_commit/run:
 	@$(MAKE) -j3 test/parallel sa lint
 
-# The option sets live in .bashunitrc as named suites; the file list stays here
-# because it is the one `find` that excludes tests/**/fixtures/.
+# The options are in .bashunitrc, and the files here, because a suite cannot leave out fixtures/.
 test/parallel: $(TEST_SCRIPTS)
 	@bash ./bashunit --suite parallel $(TEST_SCRIPTS)
 
-# What CI's strict job runs: the mode that catches set -euo pipefail breakage
-# a plain sequential run never sees.
+# As the strict job of CI.
 test/strict: $(TEST_SCRIPTS)
 	@bash ./bashunit --suite strict $(TEST_SCRIPTS)
 
-# sa: xargs (unlike `find -exec {} \;`) propagates shellcheck's exit code, so
-# findings actually fail the target; the excludes mirror the CI workflow's
-# SHELLCHECK_OPTS for local/CI parity. One file per invocation (like CI's
-# action) because shellcheck 0.11.0 can crash on multi-file batches with -x;
-# -P 4 keeps the wall time reasonable.
+# With xargs, because `find -exec {} \;` loses the exit code. One file per call, as in CI:
+# shellcheck 0.11.0 can crash with several files and -x. The -e options are those of the CI job.
 #
-# The file list comes from git, not `find`, for two reasons: `find .` descends
-# into .claude/worktrees/ (linked worktrees hold whole copies of the tree, so
-# the target lints the repo N+1 times and appears to hang), and its "*.sh" glob
-# never sees the extensionless entrypoint or the bin/ scripts. `find` remains
-# the fallback outside a git checkout.
-#
-# --others --exclude-standard includes files that are new and not yet staged:
-# without it a brand-new script is invisible to `make sa` and only fails once CI
-# lints it, which is exactly backwards.
+# The files come from git, because `find` also looks into .claude/worktrees/ and does not find
+# scripts without an ending. --others adds new files that nobody has staged yet.
 sa:
 ifndef STATIC_ANALYSIS_CHECKER
 	@printf "\e[1m\e[31m%s\e[0m\n" "Shellcheck not installed: Static analysis not performed!" && exit 1

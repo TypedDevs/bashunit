@@ -60,8 +60,7 @@ function test_cli_flag_overrides_env_var() {
   assert_contains "failed" "$output"
 }
 
-# On Bash 3.0, --strict turned on a pipefail that hid the failing command, so
-# strict mode passed a hook that the default mode fails.
+# On Bash 3.0, pipefail would hide the command that fails.
 function test_strict_mode_fails_on_a_failing_command_in_a_hook() {
   local dir hook output status
   dir="$(bashunit::temp_dir)"

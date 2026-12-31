@@ -80,8 +80,8 @@ function bashunit::reports::print_report_json() {
   local passed=0 failed=0 skipped=0 incomplete=0 flaky=0 duration_total=0
   local i
   for i in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
-    duration_total=$((duration_total + ${_BASHUNIT_REPORTS_TEST_DURATIONS[$i]:-0}))
-    case "${_BASHUNIT_REPORTS_TEST_STATUSES[$i]:-}" in
+    duration_total=$((duration_total + ${_BASHUNIT_REPORTS_TEST_DURATIONS[$i]}))
+    case "${_BASHUNIT_REPORTS_TEST_STATUSES[$i]}" in
     failed) failed=$((failed + 1)) ;;
     skipped) skipped=$((skipped + 1)) ;;
     incomplete) incomplete=$((incomplete + 1)) ;;
@@ -115,17 +115,17 @@ function bashunit::reports::print_report_json() {
     local seq=0
     for i in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
       local file name status duration message sep test_function id
-      test_function="${_BASHUNIT_REPORTS_TEST_FUNCTIONS[$i]:-}"
-      bashunit::helper::test_id_to_slot "${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}" "$test_function"
+      test_function="${_BASHUNIT_REPORTS_TEST_FUNCTIONS[$i]}"
+      bashunit::helper::test_id_to_slot "${_BASHUNIT_REPORTS_TEST_FILES[$i]}" "$test_function"
       bashunit::reports::__json_escape_to_slot "$_BASHUNIT_HELPER_TEST_ID_OUT" true
       id="$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
-      bashunit::reports::__json_escape_to_slot "${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}"
+      bashunit::reports::__json_escape_to_slot "${_BASHUNIT_REPORTS_TEST_FILES[$i]}"
       file="$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
-      bashunit::reports::__json_escape_to_slot "${_BASHUNIT_REPORTS_TEST_NAMES[$i]:-}"
+      bashunit::reports::__json_escape_to_slot "${_BASHUNIT_REPORTS_TEST_NAMES[$i]}"
       name="$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
-      status="${_BASHUNIT_REPORTS_TEST_STATUSES[$i]:-}"
-      duration="${_BASHUNIT_REPORTS_TEST_DURATIONS[$i]:-0}"
-      bashunit::reports::__json_escape_to_slot "${_BASHUNIT_REPORTS_TEST_FAILURES[$i]:-}"
+      status="${_BASHUNIT_REPORTS_TEST_STATUSES[$i]}"
+      duration="${_BASHUNIT_REPORTS_TEST_DURATIONS[$i]}"
+      bashunit::reports::__json_escape_to_slot "${_BASHUNIT_REPORTS_TEST_FAILURES[$i]}"
       message="$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
       sep=","
       [ "$seq" -eq "$((total - 1))" ] && sep=""
@@ -134,15 +134,15 @@ function bashunit::reports::print_report_json() {
       if [ -n "$test_function" ]; then
         printf ' "id": "%s",' "$id"
       fi
-      local failure_line="${_BASHUNIT_REPORTS_TEST_FAILURE_LINES[$i]:-}"
+      local failure_line="${_BASHUNIT_REPORTS_TEST_FAILURE_LINES[$i]}"
       if [ "$status" = failed ] && [ -n "$failure_line" ]; then
-        bashunit::reports::__json_escape_to_slot "${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}" true
+        bashunit::reports::__json_escape_to_slot "${_BASHUNIT_REPORTS_TEST_FILES[$i]}" true
         printf ' "failure_location": { "file": "%s", "line": %d },' \
           "$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT" "$failure_line"
       else
         printf ' "failure_location": null,'
       fi
-      local compared="${_BASHUNIT_REPORTS_TEST_COMPARED[$i]:-}"
+      local compared="${_BASHUNIT_REPORTS_TEST_COMPARED[$i]}"
       if [ -n "$compared" ]; then
         bashunit::reports::__json_compared_to_slot "$compared.expected"
         printf ' "expected": "%s",' "$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
@@ -150,7 +150,7 @@ function bashunit::reports::print_report_json() {
         printf ' "actual": "%s",' "$_BASHUNIT_REPORTS_JSON_ESCAPE_OUT"
       fi
       printf ' "retries": %d, "message": "%s" }%s\n' \
-        "${_BASHUNIT_REPORTS_TEST_RETRIES[$i]:-0}" "$message" "$sep"
+        "${_BASHUNIT_REPORTS_TEST_RETRIES[$i]}" "$message" "$sep"
       seq=$((seq + 1))
     done
     printf '  ]\n'

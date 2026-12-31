@@ -28,9 +28,7 @@ function test_successful_assert_equals() {
 }
 
 function test_successful_assert_equals_with_special_chars() {
-  # Two independently-colored strings, not the same variable twice: both
-  # sides must have their ANSI codes stripped for this to pass, so a broken
-  # strip on either side would surface here.
+  # Two different texts, so both of them have to lose their colors.
   local str1="${_BASHUNIT_COLOR_FAILED}✗ Failed${_BASHUNIT_COLOR_DEFAULT} foo"
   local str2="${_BASHUNIT_COLOR_PASSED}✗ Failed${_BASHUNIT_COLOR_DEFAULT} foo"
 
@@ -53,12 +51,8 @@ function test_successful_assert_contains_ignore_case() {
   assert_empty "$(assert_contains_ignore_case "Linux" "GNU/LINUX")"
 }
 
-# ASCII case folding is the whole of what this assertion promises, and it has
-# two implementations -- nocasematch from Bash 3.1, two `tr` pipelines below
-# that. This runs on both: the Bash 3.0 job takes the `tr` branch, every other
-# job the fast one. Non-ASCII is deliberately not asserted, because BSD `tr`
-# folds it, GNU and busybox `tr` do not, and nocasematch itself only folds it
-# in a UTF-8 locale (#1351).
+# Only ASCII: tr and nocasematch differ for other letters, depending on the system and the
+# locale. Bash 3.0 uses tr, and every other version nocasematch.
 function test_assert_contains_ignore_case_folds_ascii_on_either_implementation() {
   assert_empty "$(assert_contains_ignore_case "linux" "GNU/LINUX")"
   assert_empty "$(assert_contains_ignore_case "LINUX" "gnu/linux")"
@@ -150,7 +144,7 @@ function test_unsuccessful_assert_not_matches_with_cross_line_leading_dash_patte
     "$(assert_not_matches "-5 -6" $'-5\n-6' 2>&1)"
 }
 
-# For grep, a pattern with two lines is two patterns, so one of them was enough.
+# For grep, a pattern with two lines is two patterns, so one of them would be enough.
 function test_a_pattern_with_several_lines_matches_as_a_whole() {
   assert_matches $'^one\nt.o$' $'one\ntwo'
   assert_not_matches $'one\nthree' $'one\ntwo'
@@ -261,9 +255,6 @@ function test_unsuccessful_assert_string_not_ends_with() {
     "$(assert_string_not_ends_with "bar" "foobar")"
 }
 
-# Characterization: the haystack join must strip trailing newlines (the behavior
-# $(printf '%s\n' ...) gave), preserve internal newlines, and join multiple args
-# with newlines. These pin the contract the fork-free join must keep.
 function test_assert_contains_ignores_trailing_newlines_in_haystack() {
   assert_empty "$(assert_contains "bar" "$(printf 'foobar')"$'\n')"
   assert_empty "$(assert_contains "bar" "foobar"$'\n\n\n')"
@@ -361,7 +352,7 @@ function test_unsuccessful_assert_string_matches_format() {
     "$(assert_string_matches_format "%d items" "hello world")"
 }
 
-# grep compares line by line, so one line that matches was enough.
+# grep compares line by line, so one line that matches would be enough.
 function test_a_format_matches_a_text_with_several_lines_as_a_whole() {
   assert_string_matches_format $'total: %d\nfailed: %d' $'total: 3\nfailed: 9'
   assert_string_matches_format 'a%sb' $'a\nb'
@@ -386,17 +377,10 @@ function test_unsuccessful_assert_string_not_matches_format() {
     "$(assert_string_not_matches_format "%d items" "42 items")"
 }
 
-# Guarded on the same predicate the production code uses: `shopt -u nocasematch`
-# is itself an "invalid shell option name" error on Bash 3.0, so these tests
-# cannot even set up there -- and on 3.0 the tr path runs, where there is no
-# option to leak.
-#
-# nocasematch is a global shell option, so the fast path in
-# assert_contains_ignore_case has to leave it exactly as it found it -- a user's
-# test file may have set it deliberately, and silently clearing it would change
-# how their own `case` statements match.
+# nocasematch is an option of the whole shell, and a test file can have set it, so the
+# assertion has to leave it as it was. Bash 3.0 does not have it.
 function test_assert_contains_ignore_case_leaves_nocasematch_unset_when_it_was_unset() {
-  if ! bashunit::assert::_supports_nocasematch; then
+  if [ "$_BASHUNIT_BASH_GE_31" != 1 ]; then
     bashunit::skip "nocasematch requires Bash 3.1+"
     return
   fi
@@ -411,7 +395,7 @@ function test_assert_contains_ignore_case_leaves_nocasematch_unset_when_it_was_u
 }
 
 function test_assert_contains_ignore_case_leaves_nocasematch_set_when_it_was_set() {
-  if ! bashunit::assert::_supports_nocasematch; then
+  if [ "$_BASHUNIT_BASH_GE_31" != 1 ]; then
     bashunit::skip "nocasematch requires Bash 3.1+"
     return
   fi
@@ -427,14 +411,8 @@ function test_assert_contains_ignore_case_leaves_nocasematch_set_when_it_was_set
   assert_equals "1" "$still_set"
 }
 
-# Non-ASCII folding is why the tr fallback cannot be replaced with a pure-bash
-# A-Z loop: where the locale folds accented text, both nocasematch and tr do it
-# and an ASCII-only loop would silently stop matching.
-#
-# Whether it folds at all is a property of the platform's locale, not of
-# bashunit: under LC_ALL=C neither path folds, which is correct and is what Git
-# Bash on Windows does. So the capability is probed first and the assertion is
-# skipped where it does not apply, rather than pinning a UTF-8-only outcome.
+# An ASCII loop in place of tr would lose this. The locale decides whether it works: in the C
+# locale, and in Git Bash, no such letter is folded.
 function test_assert_contains_ignore_case_folds_non_ascii() {
   local folded
   folded=$(printf '%s' "ÑÜ" | tr '[:upper:]' '[:lower:]')

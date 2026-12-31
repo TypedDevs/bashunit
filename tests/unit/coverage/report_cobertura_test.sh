@@ -95,9 +95,7 @@ function test_cobertura_lines_carry_number_and_hits() {
 }
 
 function test_cobertura_filename_is_repo_relative() {
-  # A tracked file under $PWD must be reported relative to it: GitLab resolves
-  # filenames against the repository root and silently shows nothing when they
-  # are absolute.
+  # GitLab needs paths from the root of the repo, and shows nothing for others.
   local scratch_dir temp_file report_file
   scratch_dir=$(mktemp -d "$PWD/.cobertura_fixture.XXXXXX")
   temp_file="$scratch_dir/covered.sh"

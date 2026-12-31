@@ -1,16 +1,13 @@
 #!/usr/bin/env bash
 
-# Engine-equivalence oracle for ADR-009. The xtrace engine is only allowed to
-# ship while it produces the same report as the DEBUG-trap engine, so this
-# compares real end-to-end LCOV output from both engines over one fixture.
+# The xtrace engine has to give the same report as the DEBUG trap (ADR-009).
 
 TRAP_LCOV=""
 XTRACE_LCOV=""
 PARALLEL_LCOV=""
 FIXTURE_DIR=""
 
-# Per test, not per script: two tests write these, and under --parallel they run
-# as concurrent processes that would otherwise race on the same paths.
+# Per test, because two tests write these at the same time in a parallel run.
 function set_up() {
   TRAP_LCOV="$(bashunit::temp_file "lcov-engine-trap")"
   XTRACE_LCOV="$(bashunit::temp_file "lcov-engine-xtrace")"

@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
 
-# Guards the minimum-bash contract mechanically.
-#
-# The Bash 3.0 CI job only catches a too-new construct when a test happens to
-# EXECUTE the line: `${var,,}` inside a rarely-taken branch parses fine and fails
-# at runtime, so it can ship. These greps close that gap by rejecting the
-# construct at source level regardless of coverage.
-#
-# Only genuinely version-breaking syntax belongs here. Style preferences (for
-# example preferring `[ ]` over `[[ ]]`) are not compatibility rules and are not
-# enforced by these tests -- `[[ ]]` works on every bash we support.
+# Refuses syntax that the oldest supported Bash does not have. The job with Bash 3.0 only finds
+# it when a test runs that line. Rules of style do not belong here.
 
 # Return offending shell source lines, excluding comments and documentation.
 function bashunit::compat::offenders_in() {
@@ -31,19 +23,10 @@ function test_compatibility_scan_ignores_documentation_and_checks_nested_shell_f
   assert_contains "nested sources/runtime.sh:1:declare -A unsupported" "$hits"
 }
 
-function bashunit::compat::offenders() {
-  bashunit::compat::offenders_in "src/" "$1"
-}
-
-# Every "<file>:<line>" sitting in the then-branch of a version gate whose tier
-# is at least $2.
+# Every "<file>:<line>" in the then-branch of a version gate of at least $2.
 #
-# A gate is a column-0 `if [ "$_BASHUNIT_BASH_GE_NN" = 1 ]; then`, closed by a
-# column-0 `else` or `fi`. Column 0 is the whole check: an indented header is a
-# runtime condition inside some other block, and gates nothing, so a construct
-# under it would still reach a shell that cannot parse or run it.
-#
-# The tier is read from the flag name, which is why the name carries it. See
+# A gate is `if [ "$_BASHUNIT_BASH_GE_NN" = 1 ]; then` at column 0, up to the `else` or `fi` at
+# column 0. An indented one is only a condition inside of other code, see
 # adrs/adr-013-bash-version-gated-fast-paths.md.
 function bashunit::compat::gated_lines_in() {
   find "$1" -name '*.sh' -type f -print0 |
@@ -61,17 +44,12 @@ function bashunit::compat::gated_lines_in() {
     '
 }
 
-# Offenders for a pattern, minus the ones a sufficient gate covers.
+# The lines with a construct that no gate covers.
 #
-# $3 is the construct's minimum Bash version as a tier: `printf -v` is 31,
-# `declare -A` is 40. A tier of 0 means no gate is ever enough -- either the
-# construct is a parse error below the floor, so it kills the file even in a
-# branch that shell never takes, or its boundary is not established and
-# guessing one would be worse than forbidding it.
+# $3 is the version of Bash that has it, such as 31 for `printf -v`. With 0, no gate is enough,
+# because an older Bash cannot even read the file.
 #
-# Matching stays with `grep -E`, and only the filtering is new: the patterns
-# here are written for grep, and handing them to a second regex engine would
-# quietly change which lines a rule catches.
+# grep does the matching, because the patterns are written for it.
 function bashunit::compat::ungated_offenders_in() {
   local dir=$1
   local pattern=$2
@@ -108,9 +86,7 @@ function bashunit::compat::ungated_offenders() {
   bashunit::compat::ungated_offenders_in "src/" "$1" "$2"
 }
 
-# The statement boundary both append rules anchor at: `cmd; x+=y`,
-# `if c; then x+=y; fi` and `for i; do x+=y; done` are all appends, and a
-# `^`-only anchor walked straight past every one of them.
+# Where a statement can start: also behind a `;`, `then` or `do`.
 function bashunit::compat::append_prefix_pattern() {
   local pattern='(^|[;&|]|\bthen\b|\bdo\b|\belse\b)[[:space:]]*'
   pattern="$pattern"'(local[[:space:]]+|declare[[:space:]]+[^[:space:]]+[[:space:]]+|export[[:space:]]+)?'
@@ -118,45 +94,29 @@ function bashunit::compat::append_prefix_pattern() {
   echo "$pattern"
 }
 
-# Bash 3.0 does not expand a compound array assignment attached to `local`:
-# `local arr=(a b)` stores the literal string "(a b)" as a single element
-# instead of building the array. Every bash >= 3.2 does the right thing, so
-# this only ever breaks on the Bash 3.0 jobs, and silently (see #764).
-# Declare and assign on separate lines instead:
+# Bash 3.0 stores `local arr=(a b)` as the text "(a b)" in one element. Write it on two lines:
 #
 #   local arr
 #   arr=(a b)
-#
 function test_src_has_no_compound_array_assignment_attached_to_local() {
   assert_empty "$(bashunit::compat::ungated_offenders \
     '^[[:space:]]*local[[:space:]]+[A-Za-z_][A-Za-z0-9_]*=\(' 32)"
 }
 
-# `${var//#pat/repl}` and `${var//%pat/repl}` anchor the match to the start or
-# the end. So a bare `#` or `%` as the WHOLE pattern is ambiguous, and Bash 3.0
-# resolves it as the anchor with an empty pattern: the replacement is
-# prepended/appended and the text is left untouched. `${t//#/\#}` on
-# "check # SKIP me" gives "\#check # SKIP me" there, and `${t//%/%25}` on
-# "100%" gives "100%%25" -- both silent, and both shipped (#1119, #1121).
-#
-# Write the pattern as a bracket expression: `${var//[#]/…}`, `${var//[%]/…}`.
+# In `${var//#/x}`, Bash 3.0 takes the `#` for the start of the text and replaces nothing, and a
+# `%` for its end. Write `${var//[#]/…}` and `${var//[%]/…}`.
 function test_src_has_no_bare_hash_or_percent_substitution_pattern() {
   assert_empty "$(bashunit::compat::ungated_offenders \
     '\$\{[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?//[#%][^a-zA-Z0-9_[]' 0)"
 }
 
-# `printf -v` is Bash 3.1+. Use the return-slot pattern documented in
-# .agnostic-ai/rules/bash-style.md instead (which also avoids its dynamic-scope trap).
+# `printf -v` is Bash 3.1+. Use a return slot, see .agnostic-ai/rules/return-slots.md.
 function test_src_has_no_printf_assignment() {
   assert_empty "$(bashunit::compat::ungated_offenders 'printf[[:space:]]+(-[a-zA-Z]*v)' 31)"
 }
 
-# String `x+=y` is Bash 3.1+. Use `var="$var$more"`. Arithmetic `(( x += 1 ))`
-# is fine on 3.0, so only assignment-position `+=` is matched here.
-#
-# Measured on a real 3.00.22: this form parses on 3.0 and is simply inert in a
-# branch that shell never takes, which is why it is a separate, weaker rule
-# from the array form below (#1349).
+# String `x+=y` is Bash 3.1+. Use `var="$var$more"`. `(( x += 1 ))` works on 3.0. An older Bash
+# can read a file with it, unlike the one for arrays below.
 function test_src_has_no_string_append_assignment() {
   local pattern
   pattern="$(bashunit::compat::append_prefix_pattern)"'([^(]|$)'
@@ -164,10 +124,8 @@ function test_src_has_no_string_append_assignment() {
   assert_empty "$(bashunit::compat::ungated_offenders "$pattern" 31)"
 }
 
-# Array `arr+=(x)` is a Bash 3.0 **parse** error, not a runtime one: it kills
-# the whole file on 3.0 even inside `if false; then … fi` or an uncalled
-# function, and parses fine on 3.2 -- so a green macOS run says nothing about
-# it (#1349). No version guard can make it safe; use `arr[${#arr[@]}]=x`.
+# With `arr+=(x)`, Bash 3.0 cannot read the file at all, so no gate helps. Bash 3.2 can, so a
+# run on macOS does not show it. Use `arr[${#arr[@]}]=x`.
 function test_src_has_no_array_append_assignment() {
   local pattern
   pattern="$(bashunit::compat::append_prefix_pattern)"'\('
@@ -175,8 +133,6 @@ function test_src_has_no_array_append_assignment() {
   assert_empty "$(bashunit::compat::ungated_offenders "$pattern" 0)"
 }
 
-# The two rules must not answer for each other, or the split means nothing: a
-# rule that matched both would keep calling a parse error a runtime concern.
 function test_the_append_rules_each_match_only_their_own_construct() {
   local dir
   dir="$(bashunit::temp_dir)"
@@ -197,9 +153,7 @@ function test_the_append_rules_each_match_only_their_own_construct() {
   assert_not_contains "string_append.sh" "$array_hits"
 }
 
-# `[[ =~ ]]` exists on Bash 3.0, but 3.2 changed whether a quoted right-hand side
-# is a regex or a literal, so the same match behaves differently across supported
-# versions. Regex matching goes through `grep -E` -- see perf-fork-budget.md.
+# From Bash 3.2 on, a quoted text on the right of `=~` is no pattern. Use `grep -E`.
 function test_src_has_no_regex_match_operator() {
   assert_empty "$(bashunit::compat::ungated_offenders '\[\[[^]]*=~' 0)"
 }
@@ -210,12 +164,7 @@ function test_src_has_no_associative_arrays() {
     '(declare|local|typeset)[[:space:]]+(-[a-zA-Z]*A)' 40)"
 }
 
-# ${var,,} / ${var^^} case conversion is Bash 4.0+. Use tr instead.
-#
-# The name class covers positional and `$@`/`$*` too: a rule built only around
-# `[A-Za-z_][A-Za-z0-9_]*` saw `${var,,}` and walked past `${1,,}` and `${@,,}`,
-# which are the same Bash 4.0 construct and fail the same way -- at runtime, so
-# an uncaught one ships and breaks only when its line executes (#1350).
+# ${var,,} / ${var^^} is Bash 4.0+, also as `${1,,}` and `${@,,}`. Use tr.
 function bashunit::compat::case_conversion_pattern() {
   echo '\$\{([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*])(\[[^]]*\])?(,,|\^\^|,|\^)\}'
 }
@@ -225,8 +174,6 @@ function test_src_has_no_parameter_expansion_case_conversion() {
     "$(bashunit::compat::case_conversion_pattern)" 40)"
 }
 
-# Every spelling of the construct, so the rule cannot silently narrow back to
-# the one that happens to be written most often.
 function test_the_case_conversion_rule_sees_every_parameter_spelling() {
   local dir
   dir="$(bashunit::temp_dir)"
@@ -257,8 +204,6 @@ function test_the_case_conversion_rule_sees_every_parameter_spelling() {
   assert_empty "$missed"
 }
 
-# And nothing that is not the construct: `${var:-,}` and `${#var}` are ordinary
-# expansions on every supported bash.
 function test_the_case_conversion_rule_ignores_other_expansions() {
   local dir
   dir="$(bashunit::temp_dir)"
@@ -282,8 +227,8 @@ function test_src_has_no_append_both_streams_redirect() {
   assert_empty "$(bashunit::compat::ungated_offenders '&>>' 0)"
 }
 
-# BASHPID is Bash 4.0+. Subshells inherit $$, so a per-worker unique token needs
-# a fork (mktemp) or an externally assigned ordinal -- see #851.
+# BASHPID is Bash 4.0+, and a subshell has the $$ of its parent. Use a number that the main
+# shell gives, or mktemp.
 function test_src_has_no_bashpid() {
   assert_empty "$(bashunit::compat::ungated_offenders 'BASHPID' 40)"
 }
@@ -294,8 +239,7 @@ function test_src_has_no_mapfile_or_readarray() {
     '(^|[^[:alnum:]_])(mapfile|readarray)([^[:alnum:]_]|$)' 40)"
 }
 
-# declare -n / local -n (namerefs) are Bash 4.3+. Use the return-slot pattern
-# documented in .agnostic-ai/rules/bash-style.md instead.
+# declare -n / local -n are Bash 4.3+. Use a return slot, see .agnostic-ai/rules/return-slots.md.
 function test_src_has_no_namerefs() {
   assert_empty "$(bashunit::compat::ungated_offenders \
     '(declare|local|typeset)[[:space:]]+(-[a-zA-Z]*n)[[:space:]]' 43)"
@@ -311,11 +255,8 @@ function test_src_has_no_parameter_transformations() {
   assert_empty "$(bashunit::compat::ungated_offenders '\$\{[A-Za-z_][A-Za-z0-9_]*@[QEPAKa]\}' 44)"
 }
 
-# A temporary-environment locale prefix (`LC_ALL=C cmd`) makes bash change its
-# own locale for that command. Bash 5.3.9 on macOS segfaults on that form inside
-# a command substitution -- `x=$(LC_ALL=C echo hi)` exits 139 (#912) -- and no CI
-# job runs that build. Use `env LC_ALL=C cmd` instead, which passes the locale
-# straight to the child and never touches bash's own.
+# Bash 5.3.9 on macOS crashes on `x=$(LC_ALL=C echo hi)`, and no CI job has that version. Use
+# `env LC_ALL=C cmd`.
 function test_src_has_no_temporary_locale_assignment_prefix() {
   local pattern='(^|[;&|(])[[:space:]]*((LC_[A-Z_]+|LANG)=[^[:space:]]*[[:space:]]+)+[^[:space:]=]'
 
@@ -356,12 +297,7 @@ function test_the_pipefail_rule_sees_every_spelling() {
   assert_same 7 "$(bashunit::compat::pipefail_lines "$file" | grep -c .)"
 }
 
-# --- the gate mechanism itself --------------------------------------------
-#
-# Everything above trusts bashunit::compat::ungated_offenders to allow a
-# construct only where a sufficient gate covers it. These pin what "sufficient"
-# means, on fixtures rather than on src/, because src/ is expected to be clean
-# and a rule that quietly stopped matching would still look green.
+# src/ has no wrong line, so these tests use files of their own.
 
 # Writes $2 into a fixture file under a fresh directory and echoes the directory.
 function _gate_fixture() { # $1 = basename, $2 = contents
@@ -410,8 +346,7 @@ fi')"
     '(declare|local|typeset)[[:space:]]+(-[a-zA-Z]*A)' 40)"
 }
 
-# The else-branch is what the OLD shell runs, so it is the one place a new
-# construct is guaranteed to reach a shell that cannot handle it.
+# An older Bash runs the else-branch.
 function test_a_construct_is_rejected_in_the_else_branch_of_a_gate() {
   local dir
   dir="$(_gate_fixture else_branch 'if [ "$_BASHUNIT_BASH_GE_31" = 1 ]; then
@@ -435,9 +370,6 @@ printf -v out "%s" "x"')"
     'printf[[:space:]]+(-[a-zA-Z]*v)' 31)"
 }
 
-# An indented header is a runtime condition inside some other block. The body
-# is parsed on every shell, and reached whenever that outer block runs, so it
-# gates nothing.
 function test_an_indented_gate_header_gates_nothing() {
   local dir
   dir="$(_gate_fixture indented 'function f() {
@@ -450,8 +382,6 @@ function test_an_indented_gate_header_gates_nothing() {
     'printf[[:space:]]+(-[a-zA-Z]*v)' 31)"
 }
 
-# A header the recogniser does not accept must gate nothing, rather than being
-# read loosely: a near-miss is how a rule quietly stops enforcing.
 function test_a_non_canonical_gate_header_gates_nothing() {
   local dir
   dir="$(_gate_fixture non_canonical 'if [ "$_BASHUNIT_BASH_GE_31" = "1" ]; then
@@ -462,8 +392,6 @@ fi')"
     'printf[[:space:]]+(-[a-zA-Z]*v)' 31)"
 }
 
-# A pragma is the author's claim, not a structural fact, so honouring one would
-# be a smuggling path by construction. It was considered and rejected.
 function test_a_pragma_comment_cannot_smuggle_a_construct_in() {
   local dir
   dir="$(_gate_fixture pragma 'printf -v out "%s" "x" # bashunit: bash4')"
@@ -472,8 +400,7 @@ function test_a_pragma_comment_cannot_smuggle_a_construct_in() {
     'printf[[:space:]]+(-[a-zA-Z]*v)' 31)"
 }
 
-# Tier 0 means no gate is ever enough: `arr+=(x)` and `&>>` are parse errors on
-# the floor, so they kill the file from inside a branch that shell never takes.
+# An older Bash cannot read a file with these, wherever they stand.
 function test_a_tier_zero_construct_is_rejected_even_inside_the_highest_gate() {
   local dir
   dir="$(_gate_fixture parse_time 'if [ "$_BASHUNIT_BASH_GE_50" = 1 ]; then
@@ -502,9 +429,7 @@ function test_a_gate_does_not_carry_over_into_the_next_file() {
     'printf[[:space:]]+(-[a-zA-Z]*v)' 31)"
 }
 
-# Every gate in src/ names a flag the flags file actually declares. A typo
-# would leave the flag empty, the fast body unreachable and the fallback in use
-# on every shell -- green, silently slower, and impossible to see in review.
+# With a typo in the name, each Bash would use the slow body, and nothing would show it.
 function test_every_gate_in_src_names_a_declared_flag() {
   local used declared missing
   used="$(find src -name '*.sh' -type f -print0 |
@@ -526,10 +451,7 @@ EOF
   assert_empty "$missing"
 }
 
-# The Bash 3.0 job catches a parse-time construct anywhere in src/ because the
-# entrypoint sources every module. This says the same thing about the shell
-# running right now, which is trivially true on 5.x and the actual check on the
-# macOS 3.2 and real-3.0 jobs.
+# The entry point sources each file, so the job with Bash 3.0 checks this too.
 function test_every_src_file_parses_with_the_running_bash() {
   local file
   local failures=""
@@ -545,37 +467,13 @@ EOF
 }
 
 
-# --- shell facts the code is built on -------------------------------------
-#
-# Both of these were stated wrongly in the rules files and relied on while
-# planning performance work (#1354). A claim about the shell is worth a test
-# precisely because nothing else notices when it stops being true.
-
-# The rules said a Bash 3 subshell inherits the `RANDOM` state, and gave that
-# as the reason a --parallel worker cannot mint a unique token. Measured, the
-# truth is messier than either that or its correction:
-#
-#   plain shell, every supported version   three `$( )` reads differ
-#   --parallel worker, Linux 3.0 and 5.2   three `$( )` reads differ
-#   --parallel worker, macOS 3.2.57        three `$( )` reads are IDENTICAL
-#
-# So RANDOM is neither reliably shared nor reliably reseeded: it depends on the
-# platform and on how deeply nested the subshell is. Nothing may depend on it
-# either way, which is why there is no assertion about it here -- pinning either
-# direction would just make one platform red. The ordinal scheme (#851) stands,
-# now for a stronger reason than the one originally written down (#1354).
-#
-# What IS stable is the half the design actually rests on: a subshell inherits
-# `$$`, so a token built from it repeats across workers.
+# A token from `$$` is the same in each worker. RANDOM is no way out: on macOS with Bash 3.2, the
+# workers of a parallel run read the same numbers.
 function test_a_subshell_inherits_the_parent_pid() {
   assert_same "$$" "$(printf '%s' "$$")"
 }
 
-# `shopt -s extdebug` turns on errtrace and functrace everywhere. Turning it
-# back off does not behave the same across the supported range: up to 4.3 it
-# leaves them as they were, from 4.4 it clears both. That is the concrete shape
-# of the hazard #808 works around, and anything that stops doing this inside a
-# subshell has to save and restore them.
+# So code that changes extdebug does it in a subshell, or has to set both options again.
 function test_unsetting_extdebug_clears_error_tracing_from_bash_44() {
   local state
   state=$(

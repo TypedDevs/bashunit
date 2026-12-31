@@ -77,16 +77,16 @@ function bashunit::assert::once_absorb_message() {
     return 0
   fi
 
-  _BASHUNIT_ASSERT_ONCE_IN_EXPECTED=${1-}
-  _BASHUNIT_ASSERT_ONCE_IN_CONDITION=${2-}
-  _BASHUNIT_ASSERT_ONCE_IN_ACTUAL=${3-}
+  _BASHUNIT_ASSERT_ONCE_IN_EXPECTED=$1
+  _BASHUNIT_ASSERT_ONCE_IN_CONDITION=$2
+  _BASHUNIT_ASSERT_ONCE_IN_ACTUAL=$3
 
   # A subshell ends without settling anything.
   bashunit::state::is_lost_in_subshell || return 0
   if [ "$_BASHUNIT_ASSERT_ONCE_DEPTH" = "$_BASHUNIT_STATE_SUBSHELL_DEPTH" ]; then
-    bashunit::state::leave_in_subshell line "${_BASHUNIT_TEST_FAILURE_LINE:-}"
+    bashunit::state::leave_in_subshell line "$_BASHUNIT_TEST_FAILURE_LINE"
     bashunit::state::leave_text_in_subshell once \
-      "$_BASHUNIT_ASSERT_ONCE_FOOTER"$'\x1e'"${1-}"$'\x1e'"${2-}"$'\x1e'"${3-}"
+      "$_BASHUNIT_ASSERT_ONCE_FOOTER"$'\x1e'"$1"$'\x1e'"$2"$'\x1e'"$3"
   else
     bashunit::assert::once_report
     # What fails after this belongs to the same assertion.
@@ -144,8 +144,7 @@ function bashunit::assert::once_report() {
   local actual=$_BASHUNIT_ASSERT_ONCE_ACTUAL
   [ "$actual" != "$_BASHUNIT_CONSOLE_NO_ACTUAL" ] || condition="but the check failed"
 
-  # With no label of its own, fall back to the innermost failure, which is
-  # exactly what bashunit reports today.
+  # Without a label, the innermost failure is the message.
   if [ -z "$expected" ]; then
     expected=$_BASHUNIT_ASSERT_ONCE_IN_EXPECTED
     condition=$_BASHUNIT_ASSERT_ONCE_IN_CONDITION
@@ -184,8 +183,8 @@ function bashunit::assert::once_reset() {
 ##
 # Declares that the calling custom assertion counts and reports as one
 # assertion, whatever it asserts internally.
-# Arguments: $1 - label shown in the failure block (optional; without it the
-#                 innermost failure message is reported, as it is today),
+# Arguments: $1 - label shown in the failure block (optional, by default the
+#                 innermost failure message),
 #            $2 - actual value shown against that label (optional)
 ##
 function bashunit::assert_once() {

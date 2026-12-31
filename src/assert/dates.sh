@@ -94,7 +94,6 @@ function bashunit::date::to_epoch() {
     ;;
   esac
 
-  # Format conversion (GNU vs BSD date)
   local epoch
   # Try GNU date first (-d flag) with original input
   epoch=$(bashunit::dependencies::run date -d "$input" +%s 2>/dev/null) && {
@@ -131,7 +130,6 @@ function bashunit::date::to_epoch() {
     return 0
   }
 
-  # Unsupported format
   echo "$1"
   return 1
 }

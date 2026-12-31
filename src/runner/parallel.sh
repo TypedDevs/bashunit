@@ -2,8 +2,8 @@
 
 # Returns 0 when this Bash supports `wait -n` (Bash 4.3+), 1 otherwise.
 function bashunit::runner::_supports_wait_n() {
-  local major="${BASH_VERSINFO[0]:-0}"
-  local minor="${BASH_VERSINFO[1]:-0}"
+  local major="${BASH_VERSINFO[0]}"
+  local minor="${BASH_VERSINFO[1]}"
   if [ "$major" -gt 4 ]; then
     return 0
   fi
@@ -15,9 +15,8 @@ function bashunit::runner::_supports_wait_n() {
 
 _BASHUNIT_RUNNER_RUNNING_JOBS_OUT=0
 
-# Counts running background jobs into _BASHUNIT_RUNNER_RUNNING_JOBS_OUT. `jobs -pr`
-# still needs one command substitution, but the line count is pure-bash, so this
-# drops the extra `wc` fork per poll iteration on the parallel hot path.
+# Counts running background jobs into _BASHUNIT_RUNNER_RUNNING_JOBS_OUT. The lines are
+# counted in the shell, because `wc` would fork at each poll.
 function bashunit::runner::_count_running_jobs() {
   local running
   running=$(jobs -pr)

@@ -76,7 +76,7 @@ function bashunit::state::add_tests_flaky() {
 function bashunit::state::add_assertions_passed() {
   # Cheap global test first: the function call only happens while a
   # bashunit::assert_once marker is open, keeping the per-assertion path flat.
-  if [ "${_BASHUNIT_ASSERT_ONCE_ACTIVE:-0}" -eq 1 ]; then
+  if [ "$_BASHUNIT_ASSERT_ONCE_ACTIVE" -eq 1 ]; then
     bashunit::assert::once_is_absorbing && return 0
   fi
   # One command for both, because this runs for every assertion.

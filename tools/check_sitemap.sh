@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 
-# Verify the built VitePress sitemap still describes the site exactly: one entry
-# per published page, nothing extra, every entry dated, no date in the future.
-# Google only keeps using <lastmod> for recrawl scheduling while it stays
-# verifiably accurate, and a single leaked non-page (public/*.md has slipped in
-# before) is enough to poison that.
+# Checks the sitemap of the built site: one entry for each page, nothing else, each with a date
+# that is not in the future. Google ignores the dates when some of them are wrong.
 #
 # Usage: check_sitemap.sh [dist-dir]
 
@@ -50,7 +47,7 @@ dated=$(grep -o '<lastmod>' "$sitemap" | wc -l | tr -d ' ')
 
 future=$(grep -o '<lastmod>[^<]*</lastmod>' "$sitemap" \
   | sed 's|<lastmod>||; s|</lastmod>||' | cut -c1-10 | sort -u \
-  | awk -v today="$(date -u +%Y-%m-%d)" '$0 > today' || true)
+  | awk -v today="$(date -u +%Y-%m-%d)" '$0 > today')
 [ -z "$future" ] || fail "lastmod in the future: $(echo "$future" | tr '\n' ' ')"
 
 if [ ! -f "$robots" ]; then

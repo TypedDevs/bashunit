@@ -183,14 +183,10 @@ function bashunit::doubles::refuse_unusable_name() {
     return 0
     ;;
   *[[:space:]\;\|\&\(\)\{\}\<\>\"\'\`]*)
-    # Through fail_with, like an assertion: it labels the failure with the test
-    # name and counts it, so the misuse is visible in a default run rather than
-    # only under --strict.
-    # $fn is the namespaced helper: a bare `mock` is `command not found`, so
-    # advice built from the short name sends the reader nowhere. The
-    # example names the command alone, which is true for all three callers --
-    # spy takes only a name, and mock forwards the call's own arguments to the
-    # replacement, so the name never carries them.
+    # Through fail_with, like an assertion, so the misuse fails the test in every
+    # mode and not only under --strict.
+    # The advice has the full name of the helper, because a bare `mock` does not exist, and
+    # only the name of the command, because `spy` takes nothing else.
     bashunit::assert::fail_with "" "$command" \
       "is not a usable command name for $fn; name the command alone, as in" "$fn ls"
     return 0

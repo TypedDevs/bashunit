@@ -1,76 +1,12 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2317
-
-# Save original coverage state to restore after tests
-_ORIG_COVERAGE_DATA_FILE=""
-_ORIG_COVERAGE_TRACKED_FILES=""
-_ORIG_COVERAGE_TRACKED_CACHE_FILE=""
-_ORIG_COVERAGE=""
-_ORIG_COVERAGE_PATHS=""
-_ORIG_COVERAGE_EXCLUDE=""
-_ORIG_COVERAGE_REPORT=""
-_ORIG_COVERAGE_MIN=""
+# shellcheck disable=SC2317,SC2034 # The module reads these variables
 
 function set_up() {
-  # Save original coverage state
-  _ORIG_COVERAGE_DATA_FILE="$_BASHUNIT_COVERAGE_DATA_FILE"
-  _ORIG_COVERAGE_TRACKED_FILES="$_BASHUNIT_COVERAGE_TRACKED_FILES"
-  _ORIG_COVERAGE_TRACKED_CACHE_FILE="$_BASHUNIT_COVERAGE_TRACKED_CACHE_FILE"
-  _ORIG_COVERAGE="${BASHUNIT_COVERAGE:-}"
-  _ORIG_COVERAGE_PATHS="${BASHUNIT_COVERAGE_PATHS:-}"
-  _ORIG_COVERAGE_EXCLUDE="${BASHUNIT_COVERAGE_EXCLUDE:-}"
-  _ORIG_COVERAGE_REPORT="${BASHUNIT_COVERAGE_REPORT:-}"
-  _ORIG_COVERAGE_MIN="${BASHUNIT_COVERAGE_MIN:-}"
-
-  # Reset coverage state for testing
-  _BASHUNIT_COVERAGE_DATA_FILE=""
-  _BASHUNIT_COVERAGE_TRACKED_FILES=""
-  _BASHUNIT_COVERAGE_TRACKED_CACHE_FILE=""
-  export BASHUNIT_COVERAGE="false"
-  export BASHUNIT_COVERAGE_PATHS="src/"
-  export BASHUNIT_COVERAGE_EXCLUDE="tests/*,vendor/*,*_test.sh,*Test.sh"
-  export BASHUNIT_COVERAGE_REPORT=""
-  export BASHUNIT_COVERAGE_MIN=""
+  isolate_coverage_state
 }
 
 function tear_down() {
-  # Clean up any coverage temp files created by tests
-  if [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ] &&
-    [ "$_BASHUNIT_COVERAGE_DATA_FILE" != "$_ORIG_COVERAGE_DATA_FILE" ]; then
-    local coverage_dir
-    coverage_dir=$(dirname "$_BASHUNIT_COVERAGE_DATA_FILE")
-    rm -rf "$coverage_dir" 2>/dev/null || true
-  fi
-
-  # Restore original coverage state
-  _BASHUNIT_COVERAGE_DATA_FILE="$_ORIG_COVERAGE_DATA_FILE"
-  _BASHUNIT_COVERAGE_TRACKED_FILES="$_ORIG_COVERAGE_TRACKED_FILES"
-  _BASHUNIT_COVERAGE_TRACKED_CACHE_FILE="$_ORIG_COVERAGE_TRACKED_CACHE_FILE"
-  if [ -n "$_ORIG_COVERAGE" ]; then
-    export BASHUNIT_COVERAGE="$_ORIG_COVERAGE"
-  else
-    unset BASHUNIT_COVERAGE
-  fi
-  if [ -n "$_ORIG_COVERAGE_PATHS" ]; then
-    export BASHUNIT_COVERAGE_PATHS="$_ORIG_COVERAGE_PATHS"
-  else
-    unset BASHUNIT_COVERAGE_PATHS
-  fi
-  if [ -n "$_ORIG_COVERAGE_EXCLUDE" ]; then
-    export BASHUNIT_COVERAGE_EXCLUDE="$_ORIG_COVERAGE_EXCLUDE"
-  else
-    unset BASHUNIT_COVERAGE_EXCLUDE
-  fi
-  if [ -n "$_ORIG_COVERAGE_REPORT" ]; then
-    export BASHUNIT_COVERAGE_REPORT="$_ORIG_COVERAGE_REPORT"
-  else
-    unset BASHUNIT_COVERAGE_REPORT
-  fi
-  if [ -n "$_ORIG_COVERAGE_MIN" ]; then
-    export BASHUNIT_COVERAGE_MIN="$_ORIG_COVERAGE_MIN"
-  else
-    unset BASHUNIT_COVERAGE_MIN
-  fi
+  restore_coverage_state
 }
 
 function test_coverage_disabled_by_default() {
@@ -79,7 +15,6 @@ function test_coverage_disabled_by_default() {
 
 function test_is_coverage_enabled_returns_false_when_disabled() {
   BASHUNIT_COVERAGE="false"
-  # Use subshell to capture exit code without triggering errexit
   local result
   result=$(bashunit::env::is_coverage_enabled && echo "true" || echo "false")
   assert_equals "false" "$result"
@@ -115,7 +50,6 @@ function test_coverage_should_track_excludes_test_files() {
   BASHUNIT_COVERAGE_EXCLUDE="*_test.sh"
   bashunit::coverage::init
 
-  # Use subshell to capture exit code without triggering errexit
   local result
   result=$(bashunit::coverage::should_track '/path/to/my_test.sh' && echo "tracked" || echo "excluded")
   assert_equals "excluded" "$result"
@@ -157,15 +91,7 @@ function my_func() {
 my_func
 EOF
 
-  # Expected executable lines:
-  # Line 1: shebang (not counted - it's a comment)
-  # Line 3: comment (not counted)
-  # Line 4: function declaration (not counted)
-  # Line 5: echo "hello" (counted)
-  # Line 6: echo "world" (counted)
-  # Line 7: } (not counted)
-  # Line 9: my_func (counted)
-  # Total: 3 executable lines
+  # The lines 5, 6 and 9.
 
   local count
   count=$(bashunit::coverage::get_executable_lines "$temp_file")
@@ -176,8 +102,6 @@ EOF
 }
 
 function test_coverage_get_executable_lines_ignores_case_comments_and_done_redirects() {
-  # Regression for #634: case patterns with trailing comments and loop terminators
-  # with redirections or pipes must be ignored when counting executable lines.
   local temp_file
   temp_file=$(mktemp)
 
@@ -207,9 +131,7 @@ function demo() {
 }
 EOF
 
-  # Executable lines: case "$1" in, echo "thing", echo "other",
-  # while read -r line, echo "$line", while read -r item, echo "$item",
-  # while read -r x, echo "$x" -> 9 total.
+  # The `case` and the two lines in it, and three loops with one line each.
   local count
   count=$(bashunit::coverage::get_executable_lines "$temp_file")
 
@@ -228,8 +150,7 @@ echo "line 1"
 echo "line 2"
 EOF
 
-  # ((var++)) when var=0 evaluates to 0 (falsy) causing exit code 1;
-  # under set -e this silently terminates the function (#618)
+  # `((var++))` returns 1 when the variable is 0, which ends a function under set -e.
   local result
   result=$(
     set -e
@@ -265,8 +186,6 @@ function test_coverage_record_line_writes_to_file() {
   assert_contains "$test_file:20" "$content"
 }
 
-# The write happens inside record_line now (#1101), so the spy has to be in
-# place before it, not before a flush.
 function test_coverage_records_even_when_printf_is_spied() {
   BASHUNIT_COVERAGE="true"
   BASHUNIT_COVERAGE_PATHS="/"
@@ -275,7 +194,6 @@ function test_coverage_records_even_when_printf_is_spied() {
 
   local test_file="/some/path/script.sh"
 
-  # Spying printf must not shadow the coverage write (issue #724)
   bashunit::spy printf
   bashunit::coverage::record_line "$test_file" "10"
   bashunit::coverage::record_line "$test_file" "20"
@@ -319,11 +237,9 @@ function test_coverage_should_track_caches_decisions() {
 
   local test_file="/some/path/script.sh"
 
-  # First call should cache the decision
   bashunit::coverage::should_track "$test_file"
 
-  # Verify cache file contains the decision
-  # In parallel mode, cache is written to per-process file
+  # A parallel run has a cache for each process.
   local cache_file="$_BASHUNIT_COVERAGE_TRACKED_CACHE_FILE"
   if bashunit::parallel::is_enabled; then
     cache_file="${cache_file}.$$"

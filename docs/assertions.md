@@ -2029,10 +2029,6 @@ function test_failure() {
 
 Reports an error if `command` takes longer than `threshold_ms` milliseconds to execute, or if it cannot run, such as a command that does not exist or has a syntax error. Uses the framework's portable clock internally.
 
-Requires `awk`, plus `bc` or `awk` for the arithmetic. Unlike the JSON assertions, the
-duration assertions do **not** skip when the tool is missing: the test is reported as an
-Error.
-
 ::: code-group
 ```bash [Example]
 function test_success() {

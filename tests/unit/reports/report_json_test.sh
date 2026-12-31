@@ -85,6 +85,7 @@ function test_report_json_plain_fields_do_not_run_strip_ansi_or_tr() {
     _BASHUNIT_REPORTS_TEST_DURATIONS=("5")
     _BASHUNIT_REPORTS_TEST_FAILURES=("")
     _BASHUNIT_REPORTS_TEST_RETRIES=("0")
+    _BASHUNIT_REPORTS_TEST_FUNCTIONS=("") _BASHUNIT_REPORTS_TEST_FAILURE_LINES=("") _BASHUNIT_REPORTS_TEST_COMPARED=("")
     bashunit::reports::generate_report_json "$out"
     assert_same '0' "${#_BASHUNIT_REPORTS_JSON_ESCAPE_OUT}"
   )
@@ -133,4 +134,8 @@ function set_up_report_fixture() {
   _BASHUNIT_REPORTS_TEST_ASSERTIONS=("1" "1")
   _BASHUNIT_REPORTS_TEST_FAILURES=("" "$(printf 'say "hi"\nnext')")
   _BASHUNIT_REPORTS_TEST_LINES=("10" "20")
+  _BASHUNIT_REPORTS_TEST_RETRIES=("0" "0")
+  _BASHUNIT_REPORTS_TEST_FUNCTIONS=("" "")
+  _BASHUNIT_REPORTS_TEST_FAILURE_LINES=("" "")
+  _BASHUNIT_REPORTS_TEST_COMPARED=("" "")
 }

@@ -7,14 +7,11 @@ case "${BASH_VERSION:-}" in
 esac
 
 source src/system/check_os.sh
-bashunit::check_os::init
 
 BASHUNIT_ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export BASHUNIT_ROOT_DIR
 
-# Files already embedded by build::process_file, keyed by repo-relative path.
-# Without the dedupe a cross-module source would bundle a file twice (duplicate
-# function definitions and double top-level execution).
+# The files that are already in the build, or a file with two readers would be in it twice.
 _BUILD_EMBEDDED_FILES=""
 
 function build() {
@@ -67,14 +64,10 @@ function build::generate_bin() {
   rm "$temp"
   chmod u+x "$out"
 
-  # Embed the assertions.md docs into the binary
   build::embed_docs "$out"
 
-  # Keep the source tree documented without shipping those comments in every
-  # standalone binary. A shell parser is required here: the built file contains
-  # heredocs whose Markdown and example scripts legitimately start with `#`.
-  # Structural build tests use the raw form so platforms without release-tool
-  # dependencies still exercise bundling; release builds always take this path.
+  # Only a parser can tell the comments, because the file has heredocs with lines that start
+  # with `#`. The build tests leave this out, so they need no shfmt and jq.
   if [[ ${_BASHUNIT_BUILD_SKIP_COMMENT_STRIP:-false} != true ]]; then
     build::strip_comments "$out"
   fi
@@ -82,16 +75,13 @@ function build::generate_bin() {
   build::assert_valid_syntax "$out"
 }
 
-# Recursive function to process each file and any files it sources
+# Adds a file and then the files that it sources.
 function build::process_file() {
   local file=$1
   local temp=$2
 
-  # Key the dedupe and the marker on a repo-relative path, never a basename: the
-  # top-level loop passes `src/x.sh` while the recursion passes an absolute path,
-  # and two modules can hold the same basename (src/config/parallel.sh vs
-  # src/runner/parallel.sh). `$file` itself stays untouched so the `tail` and
-  # `dirname` below work on whichever form the caller passed.
+  # The path from the root of the repo: `$file` can be an absolute path, and two modules can
+  # have a file with the same name.
   local marker="${file#"$BASHUNIT_ROOT_DIR"/}"
 
   case " $_BUILD_EMBEDDED_FILES " in
@@ -105,34 +95,29 @@ function build::process_file() {
     echo ""
   } >>"$temp"
 
-  # Recurse into any 'source' lines of the current file. Process substitution
-  # (not a pipe) keeps the loop in this shell so _BUILD_EMBEDDED_FILES persists.
+  # No pipe, because _BUILD_EMBEDDED_FILES has to change in this shell.
   local line
   while read -r line; do
     local sourced_file
     sourced_file=$(echo "$line" | awk '{print $2}' | sed 's/^"//;s/"$//') # Remove any quotes
 
-    # Expand the literal $BASHUNIT_ROOT_DIR prefix without eval
     sourced_file="${sourced_file/\$BASHUNIT_ROOT_DIR/$BASHUNIT_ROOT_DIR}"
 
-    # Handle relative paths if necessary. Strip a leading `./` first, or each
-    # recursion level appends another `/.` segment and the same file reaches the
-    # dedupe under two spellings.
+    # Without the `./`, or one file could have two paths.
     local _absolute_path_pattern='^/'
     if [[ ! "$sourced_file" =~ $_absolute_path_pattern ]]; then
       sourced_file="$(dirname "$file")/${sourced_file#./}"
     fi
 
-    # Recursively process the sourced file if it exists
-    if [[ -f "$sourced_file" ]]; then
-      build::process_file "$sourced_file" "$temp"
+    if [[ ! -f "$sourced_file" ]]; then
+      echo "❌ $marker sources a file that does not exist: $sourced_file" >&2
+      exit 1
     fi
-  done < <(grep '^source ' "$file" || true)
+    build::process_file "$sourced_file" "$temp"
+  done < <(grep '^source ' "$file")
 }
 
-# The embed list is derived from the entrypoint's own source order: a single
-# source of truth, so a src file added to the entrypoint can never be missing
-# from the distributable (regressions: bench #0.31.0, watch #735).
+# From the entry point, so the build and the repo load the same files.
 function build::dependencies() {
   grep '^source ' bashunit \
     | sed -e 's|^source "\$BASHUNIT_ROOT_DIR/||' -e 's|"$||' \
@@ -155,17 +140,13 @@ function build::embed_docs() {
     exit 1
   fi
 
-  # Build the replacement content
   {
-    # Print everything before the start marker (excluding the marker line)
     head -n "$((start_line - 1))" "$file"
 
-    # Print the heredoc with embedded docs
     echo "  cat <<'__BASHUNIT_DOCS_EOF__'"
     cat "$docs_file"
     echo "__BASHUNIT_DOCS_EOF__"
 
-    # Print everything after the end marker
     sed -n '/# __BASHUNIT_EMBEDDED_DOCS_END__/,$p' "$file" | tail -n +2
   } >"$temp_file"
 
@@ -185,15 +166,8 @@ function build::strip_comments() {
     fi
   done
 
-  # shfmt distinguishes real shell comments from `#` text inside heredocs. Keep
-  # the executable shebang and the tiny source-boundary markers: they make the
-  # flattened artifact navigable and let the build tests detect duplicate
-  # embeds. Everything else remains available in the repository source.
-  # `walk` is defined in jq's own language and rebuilds every node of the AST;
-  # this file's AST is ~57 MB, and walking it cost 5.1s of a 6.5s strip. `..`
-  # is jq's C-level recursive descent and only the matched paths are updated,
-  # and `-c` skips pretty-printing 57 MB that shfmt immediately re-parses.
-  # Same filter, byte-identical artifact, 6.5s -> 2.6s.
+  # Keeps the shebang and the lines with the name of a file, which the build tests read. With
+  # `..`, because `walk` is much slower for a file of this size.
   # The second part is for the comments in awk programs, which are strings here, in
   # variables with _AWK in their name. Behind a backslash, such a line is no comment.
   local jq_filter='(.. | objects | select(has("Comments")) | .Comments) |= map(select(
@@ -231,7 +205,6 @@ function build::generate_checksum() {
     return
   fi
 
-  # Use a single command for both macOS and Linux
   if command -v shasum &>/dev/null; then
     checksum=$(shasum -a 256 "$out")
   else
@@ -242,11 +215,7 @@ function build::generate_checksum() {
   echo "$checksum"
 }
 
-########################
-######### MAIN #########
-########################
-
-# Skip when sourced (tests source this file to exercise the functions above)
+# Not when a test sources this file.
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   DIR="bin"
   SHOULD_VERIFY_BUILD=false

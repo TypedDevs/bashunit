@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 
-# The HTML report escapes every source line it prints, once per file: one sed
-# per line took 58.7s for this repo (#1096).
-#
-# Escaping in pure Bash is not an option here, and the failure is silent both
-# ways: Bash 5.2 made a bare `&` in a substitution REPLACEMENT mean "the
-# matched text", so `${line//</&lt;}` yields `<lt;` on 5.2+, while writing it
-# as `\&` for 5.2 emits a literal backslash on 3.2. These tests pin the output
-# itself, so either mistake fails here rather than in a rendered page.
+# The report escapes the source in awk, because Bash cannot do it in all versions: from 5.2 on,
+# a bare `&` in a replacement is the matched text, and `\&` leaves a backslash on 3.2.
 
 function fixture_with() { # $@ = lines
   local file
   file="$(bashunit::temp_file html_escape).txt"
   printf '%s\n' "$@" >"$file"
   echo "$file"
+}
+
+function escaped_lines() { # $1 = source file
+  bashunit::coverage::html_code_rows "$1" /dev/null |
+    sed -n 's|^ *<td class="code">\(.*\)</td>$|\1|p'
 }
 
 function test_every_line_of_a_file_is_escaped() {
@@ -35,26 +34,23 @@ if [ "$a" -lt "$b" ]; then
 printf "%s\n" "&lt;tag&gt;"
 &amp;amp; already escaped
 back\slash &lt;tag&gt;
-no specials here' "$(bashunit::coverage::html_escape_file "$file")"
+no specials here' "$(escaped_lines "$file")"
 }
 
-# The three substitutions, spelled out. `<` must become `&lt;` and not `<lt;`,
-# which is what a bare `&` in a Bash 5.2 replacement would produce.
 function test_the_ampersand_is_not_a_backreference() {
   local file
   file="$(fixture_with '<a href="x">A & B</a>' 'x > y')"
 
   assert_same '&lt;a href="x"&gt;A &amp; B&lt;/a&gt;
-x &gt; y' "$(bashunit::coverage::html_escape_file "$file")"
+x &gt; y' "$(escaped_lines "$file")"
 }
 
-# `&` has to be replaced before `<` and `>`, or the `&` of an already-emitted
-# `&lt;` gets escaped again into `&amp;lt;`.
+# The `&` first, or the one of `&lt;` would be escaped again.
 function test_the_ampersand_is_replaced_before_the_angle_brackets() {
   local file
   file="$(fixture_with '<x>')"
 
-  assert_same '&lt;x&gt;' "$(bashunit::coverage::html_escape_file "$file")"
+  assert_same '&lt;x&gt;' "$(escaped_lines "$file")"
 }
 
 function test_an_empty_line_stays_an_empty_line() {
@@ -63,5 +59,5 @@ function test_an_empty_line_stays_an_empty_line() {
 
   assert_same 'a
 
-b' "$(bashunit::coverage::html_escape_file "$file")"
+b' "$(escaped_lines "$file")"
 }

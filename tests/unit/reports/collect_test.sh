@@ -2,52 +2,12 @@
 
 # shellcheck disable=SC2034,SC2329 # Mock functions are invoked indirectly
 
-function set_up_before_script() {
-  _TEMP_OUTPUT_FILE=""
-}
-
 function set_up() {
-  # Reset all report arrays before each test
-  _BASHUNIT_REPORTS_TEST_FILES=()
-  _BASHUNIT_REPORTS_TEST_NAMES=()
-  _BASHUNIT_REPORTS_TEST_STATUSES=()
-  _BASHUNIT_REPORTS_TEST_DURATIONS=()
-  _BASHUNIT_REPORTS_TEST_ASSERTIONS=()
-  _BASHUNIT_REPORTS_TEST_FAILURES=()
-  _BASHUNIT_REPORTS_TEST_LINES=()
-  _BASHUNIT_REPORTS_TEST_RETRIES=()
-  _BASHUNIT_REPORTS_TEST_OUTPUTS=()
-  _BASHUNIT_REPORTS_CURRENT_OUTPUT=""
-  _BASHUNIT_TEST_LOCATION=""
-
-  # Unset report env vars by default
-  unset BASHUNIT_LOG_JUNIT
-  unset BASHUNIT_REPORT_HTML
-  unset BASHUNIT_LOG_GHA
-  unset BASHUNIT_REPORT_TAP
-
-  # These tests ask whether a *file* report was configured. Stdout annotations
-  # and the Markdown step summary are two further reasons to collect rows, and
-  # both switch themselves on inside GitHub Actions, so pin them off to keep the
-  # answer independent of the ambient CI environment.
-  export BASHUNIT_GHA_ANNOTATIONS=never
-  unset GITHUB_STEP_SUMMARY
-  unset BASHUNIT_REPORT_MD
-
-  # Create temp file for output tests
-  _TEMP_OUTPUT_FILE=$(mktemp)
+  isolate_report_state
 }
 
 function tear_down() {
-  # Clean up temp files
-  [[ -n "$_TEMP_OUTPUT_FILE" && -f "$_TEMP_OUTPUT_FILE" ]] && rm -f "$_TEMP_OUTPUT_FILE"
-
-  # Restore env vars
-  unset BASHUNIT_LOG_JUNIT
-  unset BASHUNIT_REPORT_HTML
-  unset BASHUNIT_LOG_GHA
-  unset BASHUNIT_GHA_ANNOTATIONS
-  unset BASHUNIT_REPORT_MD
+  restore_report_state
 }
 
 function _reports_is_enabled_state() {
@@ -71,8 +31,6 @@ function test_reports_is_enabled_true_when_a_report_is_configured() {
   unset BASHUNIT_REPORT_JSON
   assert_same "enabled" "$state"
 }
-
-# === No-report-output short circuit ===
 
 function test_add_test_skips_tracking_without_report_output() {
   local before after
@@ -257,8 +215,8 @@ function test_parallel_spool_skips_incomplete_records_and_sidecars() {
   local missing="$REPORTS_OUTPUT_PATH.$missing_token.record"
   local incomplete="$REPORTS_OUTPUT_PATH.$incomplete_token.record"
   printf '%s\0' "file.sh" "truncated" >"$truncated"
-  printf '%s\0' "file.sh" "missing" failed 0 0 "" 0 1 0 "" >"$missing"
-  printf '%s\0' "file.sh" "incomplete" passed 0 1 "" 0 0 1 "" >"$incomplete"
+  printf '%s\0' "file.sh" "missing" failed 0 0 "" 0 1 0 "" "" "" >"$missing"
+  printf '%s\0' "file.sh" "incomplete" passed 0 1 "" 0 0 1 "" "" "" >"$incomplete"
   printf '%s' "unfinished output" >"$incomplete.output"
   printf '%s' "orphaned field_" >"$REPORTS_OUTPUT_PATH.orphan.record.failure"
   printf '%s\n' "$truncated_token" "$missing_token" "$incomplete_token" >"$REPORTS_OUTPUT_PATH"
@@ -272,8 +230,6 @@ function test_parallel_spool_skips_incomplete_records_and_sidecars() {
   assert_file_contains "$dir/warnings" "missing report field $missing.failure"
   assert_file_contains "$dir/warnings" "incomplete report field $incomplete.output"
 }
-
-# === Wrapper function tests ===
 
 function test_add_test_snapshot_sets_snapshot_status() {
   BASHUNIT_LOG_JUNIT="report.xml"
@@ -315,8 +271,6 @@ function test_add_test_failed_sets_failed_status() {
   assert_same "failed" "${_BASHUNIT_REPORTS_TEST_STATUSES[0]}"
   assert_same "some error" "${_BASHUNIT_REPORTS_TEST_FAILURES[0]}"
 }
-
-# === Core add_test tests ===
 
 function test_add_test_tracks_when_junit_enabled() {
   BASHUNIT_LOG_JUNIT="report.xml"

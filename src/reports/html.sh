@@ -28,10 +28,10 @@ function bashunit::reports::generate_report_html() {
   : >"$temp_file" # Clear temp file if it exists
   local i
   for i in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
-    local file="${_BASHUNIT_REPORTS_TEST_FILES[$i]:-}"
-    local name="${_BASHUNIT_REPORTS_TEST_NAMES[$i]:-}"
-    local status="${_BASHUNIT_REPORTS_TEST_STATUSES[$i]:-}"
-    local test_time="${_BASHUNIT_REPORTS_TEST_DURATIONS[$i]:-}"
+    local file="${_BASHUNIT_REPORTS_TEST_FILES[$i]}"
+    local name="${_BASHUNIT_REPORTS_TEST_NAMES[$i]}"
+    local status="${_BASHUNIT_REPORTS_TEST_STATUSES[$i]}"
+    local test_time="${_BASHUNIT_REPORTS_TEST_DURATIONS[$i]}"
     local test_case="$file$_us$name$_us$status$_us$test_time"
 
     echo "$test_case" >>"$temp_file"
@@ -146,7 +146,7 @@ function bashunit::reports::generate_report_html() {
       # A runtime error is recorded as failed. The message of the others is
       # deliberately not here: a flaky test passed, and its first-attempt message
       # belongs in JUnit's <flakyFailure>, not under a heading that says Failures.
-      case "${_BASHUNIT_REPORTS_TEST_STATUSES[$j]:-}" in
+      case "${_BASHUNIT_REPORTS_TEST_STATUSES[$j]}" in
       failed) ;;
       *) continue ;;
       esac
@@ -157,11 +157,11 @@ function bashunit::reports::generate_report_html() {
       fi
 
       local f_name f_file f_line f_message
-      f_name=$(bashunit::str::html_escape "${_BASHUNIT_REPORTS_TEST_NAMES[$j]:-}")
-      f_file=$(bashunit::str::html_escape "${_BASHUNIT_REPORTS_TEST_FILES[$j]:-}")
-      f_line="${_BASHUNIT_REPORTS_TEST_LINES[$j]:-}"
+      f_name=$(bashunit::str::html_escape "${_BASHUNIT_REPORTS_TEST_NAMES[$j]}")
+      f_file=$(bashunit::str::html_escape "${_BASHUNIT_REPORTS_TEST_FILES[$j]}")
+      f_line="${_BASHUNIT_REPORTS_TEST_LINES[$j]}"
       f_message=$(bashunit::str::html_escape \
-        "$(bashunit::reports::__strip_ansi "${_BASHUNIT_REPORTS_TEST_FAILURES[$j]:-}")")
+        "$(bashunit::reports::__strip_ansi "${_BASHUNIT_REPORTS_TEST_FAILURES[$j]}")")
 
       echo "  <h3>$f_name</h3>"
       if [ -n "$f_line" ]; then

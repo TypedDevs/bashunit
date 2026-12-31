@@ -60,7 +60,7 @@ function bashunit::coverage::lookup_get() {
 ##
 function bashunit::coverage::reset_lookup_namespace() {
   local name
-  for name in $(compgen -v "$1" 2>/dev/null || true); do
+  for name in $(compgen -v "$1"); do
     unset "$name"
   done
 }
@@ -179,7 +179,7 @@ function bashunit::coverage::seed_tracked_files() {
   _BASHUNIT_COVERAGE_SEEDED=true
 
   [ -n "${BASHUNIT_COVERAGE_PATHS:-}" ] || return 0
-  [ -n "${_BASHUNIT_COVERAGE_TRACKED_FILES:-}" ] || return 0
+  [ -n "$_BASHUNIT_COVERAGE_TRACKED_FILES" ] || return 0
 
   local old_ifs="$IFS"
   IFS=','

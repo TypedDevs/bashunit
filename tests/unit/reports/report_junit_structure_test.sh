@@ -7,15 +7,7 @@ if command -v xmllint >/dev/null 2>&1; then
 fi
 
 function set_up() {
-  _BASHUNIT_REPORTS_TEST_FILES=()
-  _BASHUNIT_REPORTS_TEST_NAMES=()
-  _BASHUNIT_REPORTS_TEST_STATUSES=()
-  _BASHUNIT_REPORTS_TEST_DURATIONS=()
-  _BASHUNIT_REPORTS_TEST_ASSERTIONS=()
-  _BASHUNIT_REPORTS_TEST_FAILURES=()
-  _BASHUNIT_REPORTS_TEST_LINES=()
-  _BASHUNIT_REPORTS_TEST_RETRIES=()
-  _BASHUNIT_REPORTS_TEST_OUTPUTS=()
+  bashunit::reports::clear_rows
 }
 
 function test_junit_groups_testcases_into_one_suite_per_file() {

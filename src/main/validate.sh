@@ -78,7 +78,7 @@ function bashunit::main::require_non_negative_int_or_exit() {
 # Arguments are the path and setting name.
 function bashunit::main::report_path_is_a_directory() {
   bashunit::main::abort_argument_error "%sError: %s is a directory, not a file: '%s'.%s\n" \
-    "$_BASHUNIT_COLOR_FAILED" "${2:-path}" "$1" "$_BASHUNIT_COLOR_DEFAULT"
+    "$_BASHUNIT_COLOR_FAILED" "$2" "$1" "$_BASHUNIT_COLOR_DEFAULT"
 }
 
 
@@ -87,7 +87,7 @@ function bashunit::main::report_path_is_a_directory() {
 # which preserves spaces. Arguments are the split file and complete value.
 function bashunit::main::report_unreadable_bootstrap() {
   local boot_file=$1
-  local raw=${2-}
+  local raw=$2
 
   # Distinguish missing paths, directories and unreadable files so the error
   # identifies the required correction.
@@ -142,7 +142,7 @@ function bashunit::main::require_existing_path_or_exit() {
   if [ "${path%/}" = "${BASHUNIT_DEFAULT_PATH:-tests}" ]; then
     end=". 'bashunit init' creates it with an example."
   else
-    if [ "${_SUBCOMMAND_IS_EXPLICIT:-true}" = false ]; then
+    if [ "$_SUBCOMMAND_IS_EXPLICIT" = false ]; then
       subcommands=$'test\nbench\ndoc\ninit\nupgrade\nassert\nwatch'
     fi
     closest=$(bashunit::suggest::closest_path "$path" "$subcommands")
@@ -248,14 +248,14 @@ function bashunit::main::refuse_shell_script_or_exit() {
   *.sh | *.bash)
     if [ -f "$script" ]; then
       bashunit::main::abort_argument_error "%sError: %s needs a report file, got the shell script '%s'.%s\n" \
-        "$_BASHUNIT_COLOR_FAILED" "${2:-path}" "$1" "$_BASHUNIT_COLOR_DEFAULT"
+        "$_BASHUNIT_COLOR_FAILED" "$2" "$1" "$_BASHUNIT_COLOR_DEFAULT"
     fi
     ;;
   esac
 }
 
 function bashunit::main::require_writable_path_or_exit() {
-  bashunit::main::refuse_shell_script_or_exit "$1" "${2:-}"
+  bashunit::main::refuse_shell_script_or_exit "$1" "$2"
   local path=$1
   local parent=${1%/*}
   [ "$parent" = "$1" ] && parent="."
@@ -263,7 +263,7 @@ function bashunit::main::require_writable_path_or_exit() {
 
   # A directory passes -e and -w but cannot be a report file.
   if [ -d "$path" ]; then
-    bashunit::main::report_path_is_a_directory "$path" "${2:-}"
+    bashunit::main::report_path_is_a_directory "$path" "$2"
   fi
 
   if [ -e "$path" ]; then
@@ -278,7 +278,7 @@ function bashunit::main::require_writable_path_or_exit() {
 
 # Writers may create missing ancestors, but cannot create a directory through a regular file.
 function bashunit::main::require_creatable_path_or_exit() {
-  bashunit::main::refuse_shell_script_or_exit "$1" "${2:-}"
+  bashunit::main::refuse_shell_script_or_exit "$1" "$2"
   local path=$1
   if [ "${3:-file}" = file ] && [ -f "$path" ] && [ -w "$path" ]; then
     return 0
@@ -293,7 +293,7 @@ function bashunit::main::require_creatable_path_or_exit() {
   [ -z "$ancestor" ] && ancestor="/"
 
   if [ -d "$path" ] && [ "${3:-file}" != directory ]; then
-    bashunit::main::report_path_is_a_directory "$path" "${2:-}"
+    bashunit::main::report_path_is_a_directory "$path" "$2"
   fi
 
   if [ -d "$ancestor" ] && [ -w "$ancestor" ] &&
@@ -329,7 +329,7 @@ function bashunit::main::validate_config_or_exit() {
     bashunit::main::require_non_negative_int_or_exit \
       "${BASHUNIT_COVERAGE_MIN}" "BASHUNIT_COVERAGE_MIN (--coverage-min)"
   fi
-  # Validate this env-only number before get_coverage_class compares it with -ge.
+  # Validate this env-only number before class_to_slot compares it with -ge.
   bashunit::main::require_non_negative_int_or_exit \
     "${BASHUNIT_COVERAGE_THRESHOLD_LOW:-$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_LOW}" \
     "BASHUNIT_COVERAGE_THRESHOLD_LOW"
@@ -478,7 +478,7 @@ On a shallow clone, fetch it first (git fetch --depth=... origin %s).%s\n" \
 # Empty terms such as a&&, && or ! cannot match and must fail explicitly.
 # Argument is the raw --tag value.
 function bashunit::main::require_valid_tag_expression_or_exit() {
-  local value="${1:-}"
+  local value=$1
   local IFS=','
   local expression
   for expression in $value; do
@@ -521,7 +521,7 @@ Use 'a', 'a&&b', '!a' or 'a&&!b'.%s\n" \
 # error and exits non-zero. Requires numeric index/total with 1 <= index <= total.
 ##
 function bashunit::main::set_shard_or_exit() {
-  local spec="${1:-}"
+  local spec=$1
   local index total
   case "$spec" in
   */*)

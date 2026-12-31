@@ -1,69 +1,16 @@
 #!/usr/bin/env bash
 
-# shellcheck disable=SC2034,SC2329 # Mock functions are invoked indirectly
-
-function set_up_before_script() {
-  _TEMP_OUTPUT_FILE=""
-}
+# shellcheck disable=SC2034 # The writers read these variables
 
 function set_up() {
-  # Reset all report arrays before each test
-  _BASHUNIT_REPORTS_TEST_FILES=()
-  _BASHUNIT_REPORTS_TEST_NAMES=()
-  _BASHUNIT_REPORTS_TEST_STATUSES=()
-  _BASHUNIT_REPORTS_TEST_DURATIONS=()
-  _BASHUNIT_REPORTS_TEST_ASSERTIONS=()
-  _BASHUNIT_REPORTS_TEST_FAILURES=()
-  _BASHUNIT_REPORTS_TEST_LINES=()
-  _BASHUNIT_REPORTS_TEST_RETRIES=()
-  _BASHUNIT_REPORTS_TEST_OUTPUTS=()
-  _BASHUNIT_REPORTS_CURRENT_OUTPUT=""
-  _BASHUNIT_TEST_LOCATION=""
-
-  # Unset report env vars by default
-  unset BASHUNIT_LOG_JUNIT
-  unset BASHUNIT_REPORT_HTML
-  unset BASHUNIT_LOG_GHA
-  unset BASHUNIT_REPORT_TAP
-
-  # These tests ask whether a *file* report was configured. Stdout annotations
-  # and the Markdown step summary are two further reasons to collect rows, and
-  # both switch themselves on inside GitHub Actions, so pin them off to keep the
-  # answer independent of the ambient CI environment.
-  export BASHUNIT_GHA_ANNOTATIONS=never
-  unset GITHUB_STEP_SUMMARY
-  unset BASHUNIT_REPORT_MD
-
-  # Create temp file for output tests
-  _TEMP_OUTPUT_FILE=$(mktemp)
+  isolate_report_state
 }
 
 function tear_down() {
-  # Clean up temp files
-  [[ -n "$_TEMP_OUTPUT_FILE" && -f "$_TEMP_OUTPUT_FILE" ]] && rm -f "$_TEMP_OUTPUT_FILE"
-
-  # Restore env vars
-  unset BASHUNIT_LOG_JUNIT
-  unset BASHUNIT_REPORT_HTML
-  unset BASHUNIT_LOG_GHA
-  unset BASHUNIT_GHA_ANNOTATIONS
-  unset BASHUNIT_REPORT_MD
+  restore_report_state
 }
-
-# Mock functions for report generation tests
-function _mock_state_functions() {
-  function bashunit::state::get_tests_passed() { echo "5"; }
-  function bashunit::state::get_tests_skipped() { echo "1"; }
-  function bashunit::state::get_tests_incomplete() { echo "2"; }
-  function bashunit::state::get_tests_snapshot() { echo "1"; }
-  function bashunit::state::get_tests_failed() { echo "1"; }
-  function bashunit::clock::total_runtime_in_milliseconds() { echo "1234"; }
-}
-
-# === JUnit XML generation tests ===
 
 function test_generate_junit_xml_creates_valid_xml_header() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "test.sh" "test_one" "100" "2" "passed"
@@ -78,7 +25,6 @@ function test_generate_junit_xml_creates_valid_xml_header() {
 }
 
 function test_generate_junit_xml_includes_testsuite_attributes() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "test.sh" "test_one" "100" "2" "passed"
@@ -87,15 +33,13 @@ function test_generate_junit_xml_includes_testsuite_attributes() {
   local content
   content=$(cat "$_TEMP_OUTPUT_FILE")
 
-  # One suite per test file; the counts derive from the recorded rows, not the
-  # global state counters (#1016).
+  # The numbers come from the rows, not from the counters of the run.
   assert_contains '<testsuite name="test.sh" tests="1" failures="0" skipped="0" errors="0"' "$content"
   assert_contains '<testsuites name="bashunit" tests="1" failures="0" skipped="0" errors="0"' "$content"
   assert_contains 'time="0.100"' "$content"
 }
 
 function test_generate_junit_xml_includes_testcase_elements() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "my_test.sh" "test_example" "500" "3" "passed"
@@ -112,7 +56,6 @@ function test_generate_junit_xml_includes_testcase_elements() {
 }
 
 function test_generate_junit_xml_passed_has_no_children() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "test.sh" "test_ok" "200" "1" "passed"
@@ -126,7 +69,6 @@ function test_generate_junit_xml_passed_has_no_children() {
 }
 
 function test_generate_junit_xml_skipped_testcase() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "test.sh" "test_skip" "0" "0" "skipped"
@@ -140,7 +82,6 @@ function test_generate_junit_xml_skipped_testcase() {
 }
 
 function test_generate_junit_xml_incomplete_testcase() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "test.sh" "test_todo" "0" "0" "incomplete"
@@ -154,7 +95,6 @@ function test_generate_junit_xml_incomplete_testcase() {
 }
 
 function test_generate_junit_xml_failure_message_carries_the_real_reason() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   local failure_msg="Assertion failed: expected 42 but got 0"
@@ -170,7 +110,6 @@ function test_generate_junit_xml_failure_message_carries_the_real_reason() {
 }
 
 function test_generate_junit_xml_failure_element_with_xml_escaping() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   local failure_msg='Expected "value1" & "value2" to be > other'
@@ -180,12 +119,10 @@ function test_generate_junit_xml_failure_element_with_xml_escaping() {
   local content
   content=$(cat "$_TEMP_OUTPUT_FILE")
 
-  # Verify XML escaping is applied
   assert_contains 'Expected &quot;value1&quot; &amp; &quot;value2&quot; to be &gt; other</failure>' "$content"
 }
 
 function test_generate_junit_xml_strips_ansi_color_codes() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   local msg
@@ -201,7 +138,6 @@ function test_generate_junit_xml_strips_ansi_color_codes() {
 }
 
 function test_generate_junit_xml_flaky_testcase() {
-  _mock_state_functions
   BASHUNIT_LOG_JUNIT="report.xml"
 
   bashunit::reports::add_test "test.sh" "test_flaky" "10" "1" "flaky" "expected 1 got 2" "2"

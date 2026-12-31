@@ -41,10 +41,10 @@ function bashunit::helper::annotations_record() {
   local count=${#_BASHUNIT_ANNOT_MAP_FNS[@]}
   _BASHUNIT_ANNOT_MAP_INDEXED=false
   _BASHUNIT_ANNOT_MAP_FNS[count]="$1"
-  _BASHUNIT_ANNOT_MAP_TIMEOUTS[count]="${2-}"
-  _BASHUNIT_ANNOT_MAP_RETRIES[count]="${3-}"
-  _BASHUNIT_ANNOT_MAP_SKIPS[count]="${4-}"
-  _BASHUNIT_ANNOT_MAP_REASONS[count]="${5-}"
+  _BASHUNIT_ANNOT_MAP_TIMEOUTS[count]="$2"
+  _BASHUNIT_ANNOT_MAP_RETRIES[count]="$3"
+  _BASHUNIT_ANNOT_MAP_SKIPS[count]="$4"
+  _BASHUNIT_ANNOT_MAP_REASONS[count]="$5"
 }
 
 ##

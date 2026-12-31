@@ -231,7 +231,7 @@ if [ "$checksum" = true ]; then
   exit 0
 fi
 case "$INSTALL_TEST_DOWNLOAD_RESULT" in
-  failure) printf 'partial download\n' >"$target"; exit 22 ;;
+  failure) printf 'partial download\n' >"$target"; echo 'curl: (22) error 404' >&2; exit 22 ;;
   empty) : >"$target" ;;
   *) printf '#!/bin/sh\nexit 0\n' >"$target" ;;
 esac
@@ -261,6 +261,7 @@ SH
       assert_contains 'checksum mismatch' "$output"
     else
       assert_contains 'failed to download' "$output"
+      [ "$result" = empty ] || assert_contains '  curl: (22) error 404' "$output"
     fi
   fi
   local leftover
@@ -437,13 +438,11 @@ function test_install_downloads_the_non_stable_beta_version() {
   assert_same "$(find ./tmp_deps -name 'bashunit')" "./tmp_deps/bashunit"
 }
 
-# Regression guard for #840: a failed `git clone` in the beta path must abort
-# with a non-zero exit — it used to cascade (failed cd, build.sh executed in
-# the caller's directory, missing copy) and still print the success message.
+# Nothing may go on after a failed `git clone`, or build.sh runs in the folder of the caller.
 function test_install_beta_aborts_when_clone_fails() {
   local shim_dir
   shim_dir="$(bashunit::temp_dir)"
-  printf '#!/usr/bin/env bash\nexit 128\n' >"$shim_dir/git"
+  printf '#!/usr/bin/env bash\necho "fatal: no network" >&2\nexit 128\n' >"$shim_dir/git"
   chmod +x "$shim_dir/git"
 
   local output
@@ -451,17 +450,15 @@ function test_install_beta_aborts_when_clone_fails() {
   output="$(PATH="$shim_dir:$PATH" ./install.sh tmp_install beta 2>&1)" || exit_code=$?
 
   assert_not_equals 0 "$exit_code"
+  assert_contains "Error: failed to clone" "$output"
+  assert_contains "  fatal: no network" "$output"
   assert_not_contains "has been installed" "$output"
   assert_file_not_exists "./tmp_install/bashunit"
   assert_directory_not_exists "./tmp_install/bin"
   assert_directory_not_exists "./tmp_install/temp_bashunit"
 }
 
-# The destination is validated before any network call, so these need no
-# internet and no downloader. Both used to misdiagnose: an unwritable folder
-# reported "failed to download ... from <url>", pointing at the network or the
-# version, and a path that is a regular file leaked a raw `rm: Not a directory`
-# that never mentioned bashunit (#1197).
+# The folder is checked first, so these tests need no network.
 function test_install_rejects_a_destination_that_is_a_regular_file() {
   local dir
   dir="$(bashunit::temp_dir)"
@@ -497,19 +494,8 @@ function test_install_rejects_a_destination_it_cannot_write() {
   assert_contains "cannot write to" "$output"
 }
 
-# The three destination errors above all end with advice on how to recover, and
-# the advice named a `-d` flag the script never had -- `install.sh` parses
-# positional arguments only, so following it produced "Invalid arguments"
-# (#1221). The assertions covered the diagnosis line and stopped there, which is
-# exactly how an invented flag survives.
-#
-# So run the suggested form instead of string-matching it.
-#
-# Both runs stop before the network: the destination is validated first, and an
-# unparseable argument is rejected before that. The retry therefore names a
-# *second* blocked path rather than a usable one -- pointing it at a writable
-# folder would parse, validate and then download the release, which cost this
-# one test ~10s of the suite and made it fail without internet.
+# Runs the command that the advice names, instead of comparing the text. The second path is
+# blocked as well, because a free one would download the release.
 function test_the_recovery_advice_names_a_form_the_parser_accepts() {
   local dir
   dir="$(bashunit::temp_dir)"
@@ -521,14 +507,10 @@ function test_the_recovery_advice_names_a_form_the_parser_accepts() {
   output=$(cd "$dir" && ./install.sh 0.47.0 blocked 2>&1) || true
   assert_contains "Choose another destination" "$output"
 
-  # The advice must not name a flag. Asserted against the run that actually
-  # prints it: a flag-shaped argument dies in the parser before any of this,
-  # so checking the advice there would compare against nothing at all.
+  # The script has no options.
   assert_not_contains "-d" "$output"
 
-  # And what it does tell the reader to do -- pass a different destination as
-  # an argument -- has to get past argument parsing. Reaching the destination
-  # check at all is the proof: that is the stage after parsing.
+  # The advice works when the script gets as far as the check of the new path.
   local retry
   retry=$(cd "$dir" && ./install.sh 0.47.0 elsewhere 2>&1) || true
 
@@ -536,8 +518,6 @@ function test_the_recovery_advice_names_a_form_the_parser_accepts() {
   assert_contains "Choose another destination" "$retry"
 }
 
-# The parser takes positional arguments only, which is what the advice above
-# now describes.
 function test_a_flag_shaped_destination_is_rejected() {
   local dir
   dir="$(bashunit::temp_dir)"

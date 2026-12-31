@@ -44,13 +44,11 @@ function bashunit::coverage::is_executable_line() {
   local line="$1"
   local lineno="$2"
 
-  # Unused but kept for API compatibility
+  # The callers pass it, but no rule needs it.
   : "$lineno"
 
-  # Skip empty lines (line with only whitespace) — built-in, no subshell
   [ -z "${line// /}" ] && return 1
 
-  # Fast path: pure Bash checks for common non-executable patterns (no subshell)
   local stripped="${line#"${line%%[![:space:]]*}"}"
   local _trail="${stripped##*[![:space:]]}"
   local trimmed="${stripped%"$_trail"}"
@@ -125,7 +123,6 @@ function bashunit::coverage::get_hit_lines() {
     return
   fi
 
-  # Get unique hit line numbers
   local hit_lines
   hit_lines=$( (grep "^${file}:" "$_BASHUNIT_COVERAGE_DATA_FILE" 2>/dev/null || true) |
     cut -d: -f2 | sort -u)
@@ -135,10 +132,9 @@ function bashunit::coverage::get_hit_lines() {
     return
   fi
 
-  # Only count hits that correspond to executable lines
-  # This prevents >100% coverage when DEBUG trap fires on non-executable lines
+  # The DEBUG trap also fires on lines that are not executable. Counting those would
+  # give more than 100%.
 
-  # Pre-load file lines into indexed array (avoids sed per line)
   local -a file_lines=()
   local _idx=0 _fl
   while IFS= read -r _fl || [ -n "$_fl" ]; do
@@ -599,9 +595,6 @@ function bashunit::coverage::_scan_span_state() { # $1 = stack, $2 = continuatio
   _BASHUNIT_COVERAGE_SCAN_SPAN_DEPTHS="$spans"
 }
 
-# Get all line hits for a file in one pass (performance optimization)
-# Output format: one "lineno:count" per line
-
 # Aggregate execution-event records once per run into file/line hit blocks.
 # Reports read each file's block without rescanning the whole capture.
 _BASHUNIT_COVERAGE_HITS_AGGREGATED=false
@@ -618,11 +611,20 @@ _BASHUNIT_COVERAGE_HITS_FILE_OUT=""
 ##
 function bashunit::coverage::hits_file_for() {
   _BASHUNIT_COVERAGE_HITS_FILE_OUT=""
-  [ -n "${_BASHUNIT_COVERAGE_DATA_FILE:-}" ] || return 0
+  [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ] || return 0
 
   local dir="${_BASHUNIT_COVERAGE_DATA_FILE%/*}/hits"
   local name="${1//[^a-zA-Z0-9]/_}"
   _BASHUNIT_COVERAGE_HITS_FILE_OUT="$dir/$name"
+}
+
+# The same for a pass over one file: aggregates the hits first, when nobody has, and names
+# /dev/null for a file without any.
+# Arguments: $1 - source file
+function bashunit::coverage::readable_hits_file_to_slot() {
+  bashunit::coverage::ensure_hits_aggregated
+  bashunit::coverage::hits_file_for "$1"
+  [ -f "$_BASHUNIT_COVERAGE_HITS_FILE_OUT" ] || _BASHUNIT_COVERAGE_HITS_FILE_OUT=/dev/null
 }
 
 # The path of the manifest written by write_batch_manifest, empty when there is
@@ -632,13 +634,13 @@ _BASHUNIT_COVERAGE_MANIFEST_OUT=""
 # Write <hits block>	<source> pairs for batch coverage passes under the data
 # directory. Put source last so tabs in its path remain intact.
 # Set _BASHUNIT_COVERAGE_MANIFEST_OUT to the path, or empty for no files.
-# Return 1 when unwritable so callers can use the per-file fallback.
+# Return 1 when unwritable.
 # Argument is the manifest filename.
 function bashunit::coverage::write_batch_manifest() {
   _BASHUNIT_COVERAGE_MANIFEST_OUT=""
 
   local data_dir="${_BASHUNIT_COVERAGE_DATA_FILE%/*}"
-  { [ -n "${_BASHUNIT_COVERAGE_DATA_FILE:-}" ] && [ -d "$data_dir" ]; } || return 1
+  { [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ] && [ -d "$data_dir" ]; } || return 1
 
   bashunit::coverage::ensure_hits_aggregated
 
@@ -678,12 +680,12 @@ function bashunit::coverage::ensure_hits_aggregated() {
   fi
   _BASHUNIT_COVERAGE_HITS_AGGREGATED=true
 
-  [ -n "${_BASHUNIT_COVERAGE_DATA_FILE:-}" ] || return 0
+  [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ] || return 0
   [ -f "$_BASHUNIT_COVERAGE_DATA_FILE" ] || return 0
 
   local dir="${_BASHUNIT_COVERAGE_DATA_FILE%/*}/hits"
-  rm -rf "$dir" 2>/dev/null || true
-  mkdir -p "$dir" 2>/dev/null || return 0
+  rm -rf "$dir"
+  mkdir -p "$dir" || return 0
 
   # The record is "<path>:<line>", and a path may itself contain a colon, so the
   # split is on the LAST one. Each block is written sorted by line number, which
@@ -715,15 +717,11 @@ function bashunit::coverage::ensure_hits_aggregated() {
         close(dir "/" name)
       }
     }
-  ' "$_BASHUNIT_COVERAGE_DATA_FILE" 2>/dev/null || true
+  ' "$_BASHUNIT_COVERAGE_DATA_FILE" || true
 }
 
-#
-# Bash's DEBUG trap attributes a multi-line statement's execution to the line
-# where the statement starts; backslash continuation lines never receive their
-# own hit. To match the report's expectation that continuation lines are
-# covered, the start line's count is propagated forward across the
-# continuation chain.
+# Prints one "<line>:<count>" for each hit line of a file. Bash reports a statement
+# with several lines on only one of them, so each line of it gets the highest count.
 function bashunit::coverage::get_all_line_hits() {
   local file="$1"
 
@@ -731,24 +729,15 @@ function bashunit::coverage::get_all_line_hits() {
     return
   fi
 
-  # Load this file's aggregated block. The parent normally aggregates once.
-  # direct callers, including unit tests, initialize it here.
-  bashunit::coverage::ensure_hits_aggregated
-
   local -a counts=()
   local count lineno maxln=0
-  local hits_file
-  bashunit::coverage::hits_file_for "$file"
-  hits_file=$_BASHUNIT_COVERAGE_HITS_FILE_OUT
-
-  if [ -n "$hits_file" ] && [ -f "$hits_file" ]; then
-    while read -r lineno count; do
-      if [ -n "$count" ]; then
-        counts[lineno]=$count
-        [ "$lineno" -gt "$maxln" ] && maxln=$lineno
-      fi
-    done <"$hits_file"
-  fi
+  bashunit::coverage::readable_hits_file_to_slot "$file"
+  while read -r lineno count; do
+    if [ -n "$count" ]; then
+      counts[lineno]=$count
+      [ "$lineno" -gt "$maxln" ] && maxln=$lineno
+    fi
+  done <"$_BASHUNIT_COVERAGE_HITS_FILE_OUT"
 
   if [ "$maxln" -eq 0 ]; then
     return
@@ -866,9 +855,8 @@ function bashunit::coverage::load_hits_by_line() {
     return 0
   fi
 
-  # Here, not inside get_all_line_hits: that runs in the process substitution
-  # below, and a flag set in a subshell dies with it -- the aggregation would
-  # run again for every file, which is slower than the scan it replaced.
+  # Here and not in get_all_line_hits, which runs in a process substitution: the flag
+  # would be lost there, and each file would aggregate the hits again.
   bashunit::coverage::ensure_hits_aggregated
 
   _BASHUNIT_COVERAGE_HITS_BY_LINE=()
@@ -879,17 +867,15 @@ function bashunit::coverage::load_hits_by_line() {
   done < <(bashunit::coverage::get_all_line_hits "$file")
 }
 
-# Get all test hits for a file in one pass (performance optimization)
-# Output format: lineno|test_file:test_function (may have duplicates, one per hit)
+# Prints "<line>|<test_file>:<test_function>" for each hit, so a pair can repeat.
 function bashunit::coverage::get_all_line_tests() {
   local file="$1"
 
-  if [ ! -f "${_BASHUNIT_COVERAGE_TEST_HITS_FILE:-}" ]; then
+  if [ ! -f "$_BASHUNIT_COVERAGE_TEST_HITS_FILE" ]; then
     return
   fi
 
-  # Format in file: source_file:line|test_file:test_function
-  # Output: lineno|test_file:test_function
+  # The file has "<source_file>:<line>|<test_file>:<test_function>".
   grep "^${file}:" "$_BASHUNIT_COVERAGE_TEST_HITS_FILE" 2>/dev/null |
     sed "s|^${file}:||" | sort -u
 }

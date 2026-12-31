@@ -2,9 +2,6 @@
 
 # Line capture: DEBUG-trap and xtrace engines, buffering, teardown and parallel merge.
 
-# In-memory buffer for coverage data (reduces file I/O)
-
-
 # Field separator inside an xtrace PS4 prefix. A control character keeps the
 # parse correct for paths containing spaces or colons.
 _BASHUNIT_COVERAGE_XTRACE_FS=$'\034'
@@ -45,14 +42,13 @@ _BASHUNIT_COVERAGE_DATA_TARGET_OUT=""
 _BASHUNIT_COVERAGE_HITS_TARGET_OUT=""
 
 
-# Name kept from the trap-only era: this is the seam runner/exec.sh and
-# runner/hooks.sh already call around every test body and lifecycle hook.
+# Starts the engine of this run, xtrace or trap, around a test body or hook.
 function bashunit::coverage::enable_trap() {
   if ! bashunit::env::is_coverage_enabled; then
     return 0
   fi
 
-  local engine="${_BASHUNIT_COVERAGE_ENGINE_RESOLVED:-}"
+  local engine="$_BASHUNIT_COVERAGE_ENGINE_RESOLVED"
   if [ -z "$engine" ]; then
     engine=$(bashunit::coverage::resolve_engine)
   fi
@@ -63,21 +59,18 @@ function bashunit::coverage::enable_trap() {
     return 0
   fi
 
-  # Enable trap inheritance into functions
+  # DEBUG traps do not reach into functions without it.
   set -T
 
-  # Set DEBUG trap to record line execution
-  # Use ${VAR:-} to handle unset variables when set -u is active (in subshells)
-  #
   # The `case` runs inside the trap, before any function call: a line from a
   # file no coverage path can admit is rejected there instead of paying a call
-  # into record_line to be rejected inside it.
+  # into record_line. `${VAR:-}`, because set -u can be on in the test.
   # shellcheck disable=SC2064  # the body is built here on purpose: what must
   # survive to trap time is the ${BASH_SOURCE}/${LINENO} inside the
   # single-quoted string, and the glob has to be baked in as syntax.
   local record='bashunit::coverage::record_line "${BASH_SOURCE[0]:-}"'
   record="$record \"$_BASHUNIT_COVERAGE_LINE\" \"$_BASHUNIT_COVERAGE_COMMAND\" \"$_BASHUNIT_COVERAGE_FUNCTION\""
-  if [ -n "${_BASHUNIT_COVERAGE_TRAP_GLOB:-}" ]; then
+  if [ -n "$_BASHUNIT_COVERAGE_TRAP_GLOB" ]; then
     # The alternation has to reach the trap as syntax, not as an expanded
     # variable: `case $x in $pattern)` does not split a `|` that arrived
     # through a parameter.
@@ -103,18 +96,14 @@ function bashunit::coverage::disable_trap() {
 
 # Point xtrace at a per-worker trace file and mark the test boundary.
 #
-# The trace is *appended to and never parsed here*: parsing per test costs an
-# awk fork plus a full pass per test, which measured ~27x the cost of capturing
-# and cancelled the engine's whole reason to exist. Attribution that the trap
-# engine reads from globals is written into the trace as a sentinel instead, and
-# bashunit::coverage::finalize does one pass over everything after the run.
+# The trace is not parsed here: an awk process per test costs far more than the capture.
+# A sentinel line names the test, and bashunit::coverage::finalize reads all traces once
+# after the run.
 #
-# Concurrent workers only ever run within a single test file, so the dispatcher
-# ordinal that already names their .result files also keeps traces apart —
-# BASHPID is Bash 4.0+ and banned by the compatibility gate.
+# The ordinal of the test keeps the traces of the workers for one file apart.
 function bashunit::coverage::_enable_xtrace() {
   local coverage_dir="${_BASHUNIT_COVERAGE_DATA_FILE%/*}"
-  _BASHUNIT_COVERAGE_XTRACE_FILE="${coverage_dir}/xtrace.$$.${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}.trace"
+  _BASHUNIT_COVERAGE_XTRACE_FILE="${coverage_dir}/xtrace.$$.$_BASHUNIT_RUNNER_RESULT_ORDINAL.trace"
 
   exec {_BASHUNIT_COVERAGE_XTRACE_FD}>>"$_BASHUNIT_COVERAGE_XTRACE_FILE"
 
@@ -341,7 +330,6 @@ function bashunit::coverage::record_line() {
 # Resolve the parallel-safe destinations for hit records into the return slots
 # _BASHUNIT_COVERAGE_DATA_TARGET_OUT and _BASHUNIT_COVERAGE_HITS_TARGET_OUT.
 function bashunit::coverage::_resolve_output_files() {
-  # Cache the parallel check to avoid function calls
   if [ -z "$_BASHUNIT_COVERAGE_IS_PARALLEL" ]; then
     if bashunit::parallel::is_enabled; then
       _BASHUNIT_COVERAGE_IS_PARALLEL="yes"
@@ -359,48 +347,26 @@ function bashunit::coverage::_resolve_output_files() {
   fi
 }
 
+# Appends what the workers wrote to "<file>.<pid>" to the file itself.
+# Arguments: $1 - the file
+function bashunit::coverage::_merge_worker_files() {
+  [ -n "$1" ] || return 0
+  local worker_file
+  for worker_file in "$1".*; do
+    [ -f "$worker_file" ] || continue
+    cat "$worker_file" >>"$1"
+    rm -f "$worker_file"
+  done
+}
+
 function bashunit::coverage::aggregate_parallel() {
   bashunit::coverage::invalidate_hits_aggregation
-  # Aggregate per-process coverage files created during parallel execution
-  local base_file="$_BASHUNIT_COVERAGE_DATA_FILE"
   local tracked_base="$_BASHUNIT_COVERAGE_TRACKED_FILES"
-  local test_hits_base="$_BASHUNIT_COVERAGE_TEST_HITS_FILE"
 
-  # Find and merge all per-process coverage data files
-  # Use nullglob to handle case when no files match
-  local pid_files pid_file
-  pid_files=$(ls -1 "${base_file}."* 2>/dev/null) || true
-  if [ -n "$pid_files" ]; then
-    while IFS= read -r pid_file; do
-      [ -f "$pid_file" ] || continue
-      cat "$pid_file" >>"$base_file"
-      rm -f "$pid_file"
-    done <<<"$pid_files"
-  fi
+  bashunit::coverage::_merge_worker_files "$_BASHUNIT_COVERAGE_DATA_FILE"
+  bashunit::coverage::_merge_worker_files "$tracked_base"
+  bashunit::coverage::_merge_worker_files "$_BASHUNIT_COVERAGE_TEST_HITS_FILE"
 
-  # Find and merge all per-process tracked files lists
-  pid_files=$(ls -1 "${tracked_base}."* 2>/dev/null) || true
-  if [ -n "$pid_files" ]; then
-    while IFS= read -r pid_file; do
-      [ -f "$pid_file" ] || continue
-      cat "$pid_file" >>"$tracked_base"
-      rm -f "$pid_file"
-    done <<<"$pid_files"
-  fi
-
-  # Find and merge all per-process test hits files
-  if [ -n "$test_hits_base" ]; then
-    pid_files=$(ls -1 "${test_hits_base}."* 2>/dev/null) || true
-    if [ -n "$pid_files" ]; then
-      while IFS= read -r pid_file; do
-        [ -f "$pid_file" ] || continue
-        cat "$pid_file" >>"$test_hits_base"
-        rm -f "$pid_file"
-      done <<<"$pid_files"
-    fi
-  fi
-
-  # Deduplicate tracked files
   if [ -f "$tracked_base" ]; then
     sort -u "$tracked_base" -o "$tracked_base"
   fi

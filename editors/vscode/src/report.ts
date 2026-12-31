@@ -1,4 +1,5 @@
-export type Status = 'passed' | 'failed' | 'skipped' | 'incomplete' | 'flaky' | 'snapshot' | 'risky'
+const STATUSES = ['passed', 'failed', 'skipped', 'incomplete', 'flaky', 'snapshot', 'risky'] as const
+export type Status = (typeof STATUSES)[number]
 
 /** One row of the JSON report. A test with a data provider has a row for each set of values. */
 export interface Row {
@@ -21,28 +22,27 @@ export interface Report {
   rows: Row[]
 }
 
-const STATUSES: readonly string[] = ['passed', 'failed', 'skipped', 'incomplete', 'flaky', 'snapshot', 'risky']
-
 /** Reads the report of `--report-json`. Throws when the text is no such report. */
 export function parseReport(text: string): Report {
   const document = record(JSON.parse(text), 'The report')
-  const tests = document.tests ?? []
+  const { outcome, tests } = document
   // Version 0.53.0 and older do not write it.
-  if (typeof document.outcome !== 'string') {
+  if (typeof outcome !== 'string') {
     throw new Error('The extension needs bashunit 0.54.0 or newer, see https://bashunit.com/installation#updating.')
   }
   if (!Array.isArray(tests)) throw new Error('The report has no list of tests.')
-  return { outcome: document.outcome, rows: tests.map(parseRow) }
+  return { outcome, rows: tests.map(parseRow) }
 }
 
 function parseRow(value: unknown): Row {
   const row = record(value, 'A test of the report')
-  const { id, file, name, status } = row
+  const { id, file, name } = row
   if (typeof file !== 'string' || typeof name !== 'string') {
     throw new Error('A test of the report has no file or name.')
   }
-  if (typeof status !== 'string' || !STATUSES.includes(status)) {
-    throw new Error(`The report has a test with the unknown status '${String(status)}'.`)
+  const status = STATUSES.find((known) => known === row.status)
+  if (status === undefined) {
+    throw new Error(`The report has a test with the unknown status '${String(row.status)}'.`)
   }
   const location = row.failure_location === null || row.failure_location === undefined
     ? {}
@@ -51,7 +51,7 @@ function parseRow(value: unknown): Row {
     id: optionalText(id),
     file,
     name,
-    status: status as Status,
+    status,
     duration: typeof row.duration_ms === 'number' ? row.duration_ms : 0,
     message: optionalText(row.message) ?? '',
     line: typeof location.line === 'number' ? location.line : undefined,
@@ -114,14 +114,9 @@ export function failuresByFile(rows: Row[]): Map<string, Row[]> {
 }
 
 /** One thing that went wrong in a test. */
-export interface Failure {
+export interface Failure extends Pick<Row, 'line' | 'expected' | 'actual'> {
   /** The editor shows only the first line beside the code, so that one says what went wrong. */
   text: string
-  /** 1-based line in the test file, if known. */
-  line?: number
-  /** Both values of a failed comparison. */
-  expected?: string
-  actual?: string
 }
 
 const HEADING = /^✗ (?:Failed|Error): /

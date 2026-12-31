@@ -46,14 +46,6 @@ function bashunit::dependencies::has_powershell() {
   bashunit::dependencies::has powershell
 }
 
-function bashunit::dependencies::has_bc() {
-  bashunit::dependencies::has bc
-}
-
-function bashunit::dependencies::has_awk() {
-  bashunit::dependencies::has awk
-}
-
 function bashunit::dependencies::has_git() {
   bashunit::dependencies::has git
 }

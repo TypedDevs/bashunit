@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
-# A return slot (`_BASHUNIT_<PKG>_<FN>_OUT`) has one writer. Its file-scope
-# declaration belongs next to that writer, or a reader of the helper cannot
-# find where the slot starts, and two files can reset it in different orders.
+# Only one file writes to a return slot (`_BASHUNIT_<PKG>_<FN>_OUT`), and its first value stands
+# there too. Otherwise, a reader cannot find out where the value comes from.
 
 function set_up_before_script() {
   ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -29,7 +28,7 @@ function test_every_return_slot_is_assigned_in_one_file() {
   assert_empty "$(_slots_assigned_in_several_files "$ROOT_DIR/src")"
 }
 
-# The tree is expected to be clean, so prove the scan can still fail.
+# src/ has no such slot, so this shows that the scan can fail.
 function test_the_scan_reports_a_slot_assigned_in_two_files() {
   local dir
   dir="$(bashunit::temp_dir)"

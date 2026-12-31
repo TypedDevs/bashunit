@@ -1,28 +1,15 @@
 #!/usr/bin/env bash
 
-# The "Running N tests" header counts a file's tests from the provider scan
-# instead of sourcing the file a second time and re-running every data provider
-# (#1347). A static scan cannot see a function that eval, a nested source or a
-# condition defines, and files like that keep the sourcing path -- but nothing
-# at runtime checks that the two paths agree on the files that do not.
-#
-# This is that check, over every test file in the repo: for each file the static
-# path claims, its count must equal what sourcing the file produces. A
-# disagreement means the header lies about how many tests are about to run.
+# The header counts most files by reading them as text, and the others by loading them. For each
+# file that it only reads, both ways have to give the same number.
 
 function set_up_before_script() {
   ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
   PARITY_MISMATCHES="$(_parity_mismatches)"
 }
 
-# Both counts for every repo test file, compared in a shell that has sourced
-# nothing but src/. The comparison cannot run in this one: the sourcing path
-# asks `compgen -A function`, which would also see the test functions of
-# whichever file is currently running -- every file would come out four tests
-# short, and a real mismatch would hide in the noise.
-#
-# One walk checks every case, since sourcing each file is the slow part. Each
-# offender is reported as "<case> <file>: ..." so a failure names the file.
+# Prints "<case> <file>: ..." for each file with two numbers. In a shell of its own, because
+# loading asks for all functions, and this one has those of the running test file.
 function _parity_mismatches() {
   (
     cd "$ROOT_DIR" || return 1

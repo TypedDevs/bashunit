@@ -38,7 +38,6 @@ function test_sgr_bold_code() {
 }
 
 function test_faint_color_uses_bright_black_for_ci_compatibility() {
-  # SGR 2 (faint/dim) is not rendered by GitHub Actions log UI.
-  # Use SGR 90 (bright black / gray) which renders everywhere.
+  # GitHub Actions does not show SGR 2 (faint).
   assert_same $'\e[90m' "$_BASHUNIT_COLOR_FAINT"
 }

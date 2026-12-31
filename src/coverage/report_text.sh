@@ -47,13 +47,12 @@ function bashunit::coverage::report_text() {
     { [ -z "$file" ] || [ ! -f "$file" ]; } && continue
     has_files=true
 
-    local executable hit pct class stats
-    stats=$(bashunit::coverage::get_cached_stats "$file")
-    bashunit::coverage::split_stats "$stats"
-    executable="$_BASHUNIT_COVERAGE_SPLIT_EXEC_OUT"
-    hit="$_BASHUNIT_COVERAGE_SPLIT_HIT_OUT"
-    pct="$_BASHUNIT_COVERAGE_SPLIT_PCT_OUT"
-    class="$_BASHUNIT_COVERAGE_SPLIT_CLASS_OUT"
+    local executable hit pct class
+    bashunit::coverage::cached_stats_to_slots "$file"
+    executable="$_BASHUNIT_COVERAGE_FILE_STATS_EXEC_OUT"
+    hit="$_BASHUNIT_COVERAGE_FILE_STATS_HIT_OUT"
+    pct="$_BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT"
+    class="$_BASHUNIT_COVERAGE_FILE_STATS_CLASS_OUT"
 
     total_executable=$((total_executable + executable))
     total_hit=$((total_hit + hit))
@@ -62,7 +61,6 @@ function bashunit::coverage::report_text() {
     bashunit::coverage::color_to_slot "$class"
     color="$_BASHUNIT_COVERAGE_COLOR_OUT"
 
-    # Display relative path
     local display_file="${file#"$(pwd)"/}"
     printf "%s%-40s %3d/%3d lines (%3d%%)%s\n" \
       "$color" "$display_file" "$hit" "$executable" "$pct" "$reset"
@@ -76,7 +74,6 @@ function bashunit::coverage::report_text() {
 
   echo "---------------"
 
-  # Total
   local total_pct total_class
   total_pct=$(bashunit::coverage::calculate_percentage "$total_hit" "$total_executable")
   bashunit::coverage::class_to_slot "$total_pct"
@@ -89,17 +86,14 @@ function bashunit::coverage::report_text() {
   printf "%sTotal: %d/%d (%d%%)%s\n" \
     "$color" "$total_hit" "$total_executable" "$total_pct" "$reset"
 
-  # Optional per-function summary (gated on BASHUNIT_COVERAGE_SHOW_FUNCTIONS)
   if [ "${BASHUNIT_COVERAGE_SHOW_FUNCTIONS:-false}" = "true" ]; then
     bashunit::coverage::report_text_functions
   fi
 
-  # Optional uncovered hotspots (gated on BASHUNIT_COVERAGE_SHOW_UNCOVERED)
   if [ "${BASHUNIT_COVERAGE_SHOW_UNCOVERED:-false}" = "true" ]; then
     bashunit::coverage::report_text_uncovered
   fi
 
-  # Optional per-line execution counts (gated on BASHUNIT_COVERAGE_SHOW_LINE_HITS)
   if [ "${BASHUNIT_COVERAGE_SHOW_LINE_HITS:-false}" = "true" ]; then
     bashunit::coverage::report_text_line_hits
   fi

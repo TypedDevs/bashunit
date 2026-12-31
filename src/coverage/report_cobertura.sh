@@ -9,16 +9,11 @@
 # Escapes a path for an XML attribute or element body. `&` first, or the
 # entities written after it would have their own ampersands escaped again.
 #
-# `sed`, not `${text//&/&amp;}`: Bash 5.2 reads a bare `&` in the REPLACEMENT as
-# "the matched text", so that spelling yields `<lt;` there while producing
-# `&lt;` on 3.2, and escaping it for 5.2 emits a literal backslash on 3.2. There
-# is no spelling correct across the supported range, which is why report_html.sh
-# escapes through sed too.
+# `sed`, not `${text//&/&amp;}`: from Bash 5.2 on, a bare `&` in the replacement is
+# the matched text, and `\&` leaves a backslash on 3.2.
 #
-# The `case` keeps it fork-free for the paths that need nothing, which is nearly
-# all of them -- this runs once per file and once per package. The result goes
-# into the slot below rather than being echoed, like __cobertura_rate: a
-# `$(...)` capture would fork once per file even for the paths the `case` clears.
+# The `case` keeps it fork-free for nearly all paths, and the result goes into the
+# slot below, because a capture would fork for each file.
 ##
 _BASHUNIT_COBERTURA_ESCAPED_OUT=""
 function bashunit::coverage::__cobertura_escape() {
@@ -189,7 +184,7 @@ $lines_xml          </lines>
     echo "<coverage line-rate=\"$line_rate\" branch-rate=\"$branch_rate\"" \
       "lines-covered=\"$total_hit\" lines-valid=\"$total_exec\"" \
       "branches-covered=\"$total_br_taken\" branches-valid=\"$total_br\"" \
-      "complexity=\"0.0\" version=\"${BASHUNIT_VERSION:-0}\" timestamp=\"$timestamp\">"
+      "complexity=\"0.0\" version=\"$BASHUNIT_VERSION\" timestamp=\"$timestamp\">"
     echo "  <sources>"
     bashunit::coverage::__cobertura_escape "$PWD"
     echo "    <source>$_BASHUNIT_COBERTURA_ESCAPED_OUT</source>"

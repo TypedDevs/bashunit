@@ -25,7 +25,7 @@ function test_has_a_program_that_one_of_the_paths_has() {
 
 function provide_programs() {
   local program
-  for program in awk bc curl git node perl powershell python tput wget; do
+  for program in curl git node perl powershell python tput wget; do
     bashunit::data_set "$program"
   done
 }

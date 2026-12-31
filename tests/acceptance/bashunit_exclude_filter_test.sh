@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# --exclude-filter is the name-based counterpart of --exclude-tag (#1009).
-# Selection is asserted through --list: same pipeline, exact comparison.
+# Most tests use --list: it selects in the same way as a run, and the output is exact.
 
 FIXTURE=./tests/acceptance/fixtures/exclude_filter_fixture.sh
 

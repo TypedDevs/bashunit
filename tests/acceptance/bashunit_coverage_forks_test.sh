@@ -1,17 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Regression guard for the coverage *report* phase.
-#
-# Profiling #1005 showed the report, not the capture engine, was half the cost
-# of a `--coverage` run: `is_executable_line` fell back to a `grep -E` fork for
-# every line it could not classify in pure Bash, and every tracked line is
-# classified twice per run (once by precompute_file_stats, once by report_lcov).
-# 286 source lines cost 1055 grep forks; the classification is pure Bash now.
-#
-# The budget is expressed as "does not grow with the number of source lines"
-# rather than an absolute count: that is the property that was fixed, and it
-# does not need retuning when an unrelated grep is added elsewhere.
+# The report classifies each line without a process. The test compares two sizes instead of
+# a fixed number, so a new grep elsewhere does not break it.
 
 # Writes a fixture pair into $1: a test file, plus a source file of $2 lines
 # whose content exercises every branch of the classifier (comments, function
@@ -79,17 +70,13 @@ function test_coverage_report_does_not_fork_grep_per_source_line() {
   local real_grep
   real_grep="$(command -v grep)"
 
-  # Canonicalise: bashunit::temp_dir can yield a doubled slash (TMPDIR already
-  # ends in one), and BASHUNIT_COVERAGE_PATHS is prefix-matched against paths
-  # that coverage has already canonicalised — a mismatch tracks nothing at all
-  # and the census would silently measure an empty run.
+  # The path can have a double slash, because TMPDIR ends in one. Then it does not match the
+  # paths of the coverage, nothing is tracked, and the test measures an empty run.
   local small_dir large_dir
   small_dir="$(cd "$(bashunit::temp_dir)" && pwd)"
   large_dir="$(cd "$(bashunit::temp_dir)" && pwd)"
 
-  # 6 lines of source per unit: the large fixture has ~240 more lines to
-  # classify than the small one, which used to cost ~480 extra grep forks
-  # (every line is classified twice per run).
+  # The large file has about 240 lines more.
   _coverage_fixture "$small_dir" 2
   _coverage_fixture "$large_dir" 42
 

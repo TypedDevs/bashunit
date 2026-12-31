@@ -26,9 +26,7 @@ function bashunit::state::aggregate_parallel_results() {
   local total_snapshot=0
 
   local script_dir=""
-  # Include hidden keys without matching . or .., regardless of dotglob state.
-  for script_dir in "$temp_dir_parallel_test_suite"/[!.]* \
-    "$temp_dir_parallel_test_suite"/.[!.]* "$temp_dir_parallel_test_suite"/..?*; do
+  for script_dir in "$temp_dir_parallel_test_suite"/*; do
     # Skip unmatched patterns so an empty run keeps machine-readable output valid.
     [ -d "$script_dir" ] || continue
     shopt -s nullglob
@@ -80,22 +78,22 @@ function bashunit::state::aggregate_parallel_results() {
       # A test can go on after an error that the shell reports, and end with 0.
       case "$result_line" in *"##TEST_RUNTIME_ERROR=1##"*) exit_code=1 ;; esac
 
-      if [ "${failed:-0}" -gt 0 ] || [ "${exit_code:-0}" -ne 0 ]; then
+      if [ "$failed" -gt 0 ] || [ "$exit_code" -ne 0 ]; then
         bashunit::state::add_tests_failed
         continue
       fi
 
-      if [ "${snapshot:-0}" -gt 0 ]; then
+      if [ "$snapshot" -gt 0 ]; then
         bashunit::state::add_tests_snapshot
         continue
       fi
 
-      if [ "${incomplete:-0}" -gt 0 ]; then
+      if [ "$incomplete" -gt 0 ]; then
         bashunit::state::add_tests_incomplete
         continue
       fi
 
-      if [ "${skipped:-0}" -gt 0 ]; then
+      if [ "$skipped" -gt 0 ]; then
         bashunit::state::add_tests_skipped
         continue
       fi

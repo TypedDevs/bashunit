@@ -24,14 +24,12 @@ function bashunit::rerun::is_enabled() {
 function bashunit::rerun::record() {
   local test_file=$1
   local fn_name=$2
-  [ -n "${RERUN_FAILED_OUTPUT_PATH:-}" ] || return 0
   printf '%s:%s\n' "$test_file" "$fn_name" >>"$RERUN_FAILED_OUTPUT_PATH" 2>/dev/null || true
 }
 
 function bashunit::rerun::record_ran() {
   local test_file=$1
   local fn_name=$2
-  [ -n "${RERUN_RAN_OUTPUT_PATH:-}" ] || return 0
   builtin printf '%s:%s\n' "$test_file" "$fn_name" 2>/dev/null >>"$RERUN_RAN_OUTPUT_PATH" || true
 }
 
@@ -39,7 +37,7 @@ function bashunit::rerun::record_ran() {
 function bashunit::rerun::_compare_entries() {
   local program=$1
   shift
-  _BASHUNIT_RERUN_WORKING_DIR="${BASHUNIT_WORKING_DIR:-$PWD}" "$AWK" '
+  _BASHUNIT_RERUN_WORKING_DIR="$BASHUNIT_WORKING_DIR" "$AWK" '
     BEGIN {
       working_dir = ENVIRON["_BASHUNIT_RERUN_WORKING_DIR"]
       sub(/\/$/, "", working_dir)
@@ -107,6 +105,7 @@ EOF
 
 ##
 # Loads the cache into _BASHUNIT_RERUN_ENTRIES (empty when the cache is absent).
+# Returns: 1 when it cannot be read
 ##
 function bashunit::rerun::load() {
   local cache

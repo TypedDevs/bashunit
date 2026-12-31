@@ -1,69 +1,16 @@
 #!/usr/bin/env bash
 
-# shellcheck disable=SC2034,SC2329 # Mock functions are invoked indirectly
-
-function set_up_before_script() {
-  _TEMP_OUTPUT_FILE=""
-}
+# shellcheck disable=SC2034 # The writers read these variables
 
 function set_up() {
-  # Reset all report arrays before each test
-  _BASHUNIT_REPORTS_TEST_FILES=()
-  _BASHUNIT_REPORTS_TEST_NAMES=()
-  _BASHUNIT_REPORTS_TEST_STATUSES=()
-  _BASHUNIT_REPORTS_TEST_DURATIONS=()
-  _BASHUNIT_REPORTS_TEST_ASSERTIONS=()
-  _BASHUNIT_REPORTS_TEST_FAILURES=()
-  _BASHUNIT_REPORTS_TEST_LINES=()
-  _BASHUNIT_REPORTS_TEST_RETRIES=()
-  _BASHUNIT_REPORTS_TEST_OUTPUTS=()
-  _BASHUNIT_REPORTS_CURRENT_OUTPUT=""
-  _BASHUNIT_TEST_LOCATION=""
-
-  # Unset report env vars by default
-  unset BASHUNIT_LOG_JUNIT
-  unset BASHUNIT_REPORT_HTML
-  unset BASHUNIT_LOG_GHA
-  unset BASHUNIT_REPORT_TAP
-
-  # These tests ask whether a *file* report was configured. Stdout annotations
-  # and the Markdown step summary are two further reasons to collect rows, and
-  # both switch themselves on inside GitHub Actions, so pin them off to keep the
-  # answer independent of the ambient CI environment.
-  export BASHUNIT_GHA_ANNOTATIONS=never
-  unset GITHUB_STEP_SUMMARY
-  unset BASHUNIT_REPORT_MD
-
-  # Create temp file for output tests
-  _TEMP_OUTPUT_FILE=$(mktemp)
+  isolate_report_state
 }
 
 function tear_down() {
-  # Clean up temp files
-  [[ -n "$_TEMP_OUTPUT_FILE" && -f "$_TEMP_OUTPUT_FILE" ]] && rm -f "$_TEMP_OUTPUT_FILE"
-
-  # Restore env vars
-  unset BASHUNIT_LOG_JUNIT
-  unset BASHUNIT_REPORT_HTML
-  unset BASHUNIT_LOG_GHA
-  unset BASHUNIT_GHA_ANNOTATIONS
-  unset BASHUNIT_REPORT_MD
+  restore_report_state
 }
-
-# Mock functions for report generation tests
-function _mock_state_functions() {
-  function bashunit::state::get_tests_passed() { echo "5"; }
-  function bashunit::state::get_tests_skipped() { echo "1"; }
-  function bashunit::state::get_tests_incomplete() { echo "2"; }
-  function bashunit::state::get_tests_snapshot() { echo "1"; }
-  function bashunit::state::get_tests_failed() { echo "1"; }
-  function bashunit::clock::total_runtime_in_milliseconds() { echo "1234"; }
-}
-
-# === GitHub Actions log generation tests ===
 
 function test_generate_gha_log_emits_error_for_failed_test() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_fail" "100" "1" "failed" "expected 1 got 2"
@@ -78,7 +25,6 @@ function test_generate_gha_log_emits_error_for_failed_test() {
 }
 
 function test_generate_gha_log_emits_warning_for_risky_test() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_risky" "10" "0" "risky"
@@ -93,7 +39,6 @@ function test_generate_gha_log_emits_warning_for_risky_test() {
 }
 
 function test_generate_gha_log_emits_notice_for_incomplete_test() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_incomplete" "0" "0" "incomplete"
@@ -107,7 +52,6 @@ function test_generate_gha_log_emits_notice_for_incomplete_test() {
 }
 
 function test_generate_gha_log_skips_passed_test() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_ok" "100" "1" "passed"
@@ -120,7 +64,6 @@ function test_generate_gha_log_skips_passed_test() {
 }
 
 function test_generate_gha_log_skips_skipped_test() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_skip" "0" "0" "skipped"
@@ -133,7 +76,6 @@ function test_generate_gha_log_skips_skipped_test() {
 }
 
 function test_generate_gha_log_includes_line_when_location_known() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
   _BASHUNIT_TEST_LOCATION="tests/foo_test.sh:42"
 
@@ -147,7 +89,6 @@ function test_generate_gha_log_includes_line_when_location_known() {
 }
 
 function test_print_gha_annotations_failed_only_to_stdout() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_ok" "100" "1" "passed"
@@ -162,12 +103,8 @@ function test_print_gha_annotations_failed_only_to_stdout() {
   assert_not_contains 'test_risky' "$output"
 }
 
-# The encoder writes %25 first so its own escapes stay literal, and on Bash 3.0
-# that substitution silently did nothing: `${text//%/%25}` reads the `%` after
-# `//` as the anchor-to-end form, so the replacement was appended and the text
-# left unencoded (#1121).
+# The `%` comes first, or those of the other escapes would be escaped again.
 function test_gha_annotation_percent_encodes_a_percent_sign() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_bad" "100" "1" "failed" \
@@ -181,7 +118,6 @@ function test_gha_annotation_percent_encodes_a_percent_sign() {
 }
 
 function test_generate_gha_log_encodes_newlines_in_message() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   local msg
@@ -198,7 +134,6 @@ line two' "$content"
 }
 
 function test_generate_gha_log_strips_ansi_color_codes() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   local msg
@@ -214,7 +149,6 @@ function test_generate_gha_log_strips_ansi_color_codes() {
 }
 
 function test_gha_annotates_a_flaky_test_as_a_warning() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="log-gha.txt"
 
   bashunit::reports::add_test "test.sh" "test_flaky" "10" "1" "flaky" "boom" "2"

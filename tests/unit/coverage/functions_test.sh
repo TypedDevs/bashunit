@@ -1,79 +1,13 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2317
 
-# Save original coverage state to restore after tests
-_ORIG_COVERAGE_DATA_FILE=""
-_ORIG_COVERAGE_TRACKED_FILES=""
-_ORIG_COVERAGE_TRACKED_CACHE_FILE=""
-_ORIG_COVERAGE=""
-_ORIG_COVERAGE_PATHS=""
-_ORIG_COVERAGE_EXCLUDE=""
-_ORIG_COVERAGE_REPORT=""
-_ORIG_COVERAGE_MIN=""
-
 function set_up() {
-  # Save original coverage state
-  _ORIG_COVERAGE_DATA_FILE="$_BASHUNIT_COVERAGE_DATA_FILE"
-  _ORIG_COVERAGE_TRACKED_FILES="$_BASHUNIT_COVERAGE_TRACKED_FILES"
-  _ORIG_COVERAGE_TRACKED_CACHE_FILE="$_BASHUNIT_COVERAGE_TRACKED_CACHE_FILE"
-  _ORIG_COVERAGE="${BASHUNIT_COVERAGE:-}"
-  _ORIG_COVERAGE_PATHS="${BASHUNIT_COVERAGE_PATHS:-}"
-  _ORIG_COVERAGE_EXCLUDE="${BASHUNIT_COVERAGE_EXCLUDE:-}"
-  _ORIG_COVERAGE_REPORT="${BASHUNIT_COVERAGE_REPORT:-}"
-  _ORIG_COVERAGE_MIN="${BASHUNIT_COVERAGE_MIN:-}"
-
-  # Reset coverage state for testing
-  _BASHUNIT_COVERAGE_DATA_FILE=""
-  _BASHUNIT_COVERAGE_TRACKED_FILES=""
-  _BASHUNIT_COVERAGE_TRACKED_CACHE_FILE=""
-  export BASHUNIT_COVERAGE="false"
-  export BASHUNIT_COVERAGE_PATHS="src/"
-  export BASHUNIT_COVERAGE_EXCLUDE="tests/*,vendor/*,*_test.sh,*Test.sh"
-  export BASHUNIT_COVERAGE_REPORT=""
-  export BASHUNIT_COVERAGE_MIN=""
+  isolate_coverage_state
 }
 
 function tear_down() {
-  # Clean up any coverage temp files created by tests
-  if [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ] &&
-    [ "$_BASHUNIT_COVERAGE_DATA_FILE" != "$_ORIG_COVERAGE_DATA_FILE" ]; then
-    local coverage_dir
-    coverage_dir=$(dirname "$_BASHUNIT_COVERAGE_DATA_FILE")
-    rm -rf "$coverage_dir" 2>/dev/null || true
-  fi
-
-  # Restore original coverage state
-  _BASHUNIT_COVERAGE_DATA_FILE="$_ORIG_COVERAGE_DATA_FILE"
-  _BASHUNIT_COVERAGE_TRACKED_FILES="$_ORIG_COVERAGE_TRACKED_FILES"
-  _BASHUNIT_COVERAGE_TRACKED_CACHE_FILE="$_ORIG_COVERAGE_TRACKED_CACHE_FILE"
-  if [ -n "$_ORIG_COVERAGE" ]; then
-    export BASHUNIT_COVERAGE="$_ORIG_COVERAGE"
-  else
-    unset BASHUNIT_COVERAGE
-  fi
-  if [ -n "$_ORIG_COVERAGE_PATHS" ]; then
-    export BASHUNIT_COVERAGE_PATHS="$_ORIG_COVERAGE_PATHS"
-  else
-    unset BASHUNIT_COVERAGE_PATHS
-  fi
-  if [ -n "$_ORIG_COVERAGE_EXCLUDE" ]; then
-    export BASHUNIT_COVERAGE_EXCLUDE="$_ORIG_COVERAGE_EXCLUDE"
-  else
-    unset BASHUNIT_COVERAGE_EXCLUDE
-  fi
-  if [ -n "$_ORIG_COVERAGE_REPORT" ]; then
-    export BASHUNIT_COVERAGE_REPORT="$_ORIG_COVERAGE_REPORT"
-  else
-    unset BASHUNIT_COVERAGE_REPORT
-  fi
-  if [ -n "$_ORIG_COVERAGE_MIN" ]; then
-    export BASHUNIT_COVERAGE_MIN="$_ORIG_COVERAGE_MIN"
-  else
-    unset BASHUNIT_COVERAGE_MIN
-  fi
+  restore_coverage_state
 }
-
-# === Extract functions tests ===
 
 function test_coverage_extract_functions_finds_basic_function() {
   local temp_file
@@ -133,8 +67,6 @@ EOF
   rm -f "$temp_file"
 }
 
-# The span of a function is decided by brace balance, so a nested block inside
-# the body must not close it early.
 function test_coverage_extract_functions_spans_nested_braces() {
   local temp_file
   temp_file=$(mktemp)
@@ -160,8 +92,6 @@ after|8|10" "$result"
   rm -f "$temp_file"
 }
 
-# A body that opens and closes on the declaration line is one record whose start
-# and end are the same line.
 function test_coverage_extract_functions_reports_a_single_line_function() {
   local temp_file
   temp_file=$(mktemp)
@@ -231,8 +161,7 @@ año_nuevo|22|24
   rm -f "$temp_file"
 }
 
-# An unbalanced file still reports the function, ending at the last line, so a
-# truncated or generated file cannot drop a record silently.
+# A file can be cut off.
 function test_coverage_extract_functions_closes_an_unclosed_function_at_eof() {
   local temp_file
   temp_file=$(mktemp)
@@ -276,10 +205,8 @@ FIXTURE
   rm -f "$temp_file"
 }
 
-# A function ends where its braces balance, so a brace that is not code at all
-# must not count. One stray `{` in a comment or a string used to keep the
-# function open and swallow every later declaration in the file: 11 functions
-# in src/coverage/lines.sh collapsed into 1 (#1086).
+# A brace in a comment or a text is no code. Counting it would keep the function open and hide
+# all functions behind it.
 function test_coverage_extract_functions_ignores_a_brace_in_a_comment() {
   local temp_file
   temp_file=$(mktemp)
@@ -327,9 +254,7 @@ second|7|9" "$result"
   rm -f "$temp_file"
 }
 
-# An embedded awk program is a single-quoted string spanning many lines. Its
-# `END {` was read as a declaration of a function called END, and its braces
-# were counted as if they belonged to the enclosing file.
+# An awk program is a text with many lines, and has braces of its own.
 function test_coverage_extract_functions_ignores_a_multi_line_quoted_program() {
   local temp_file
   temp_file=$(mktemp)
@@ -352,8 +277,6 @@ FIXTURE
   rm -f "$temp_file"
 }
 
-# A heredoc body is data, not code: neither its braces nor a line that looks
-# like a declaration belong to the file being scanned.
 function test_coverage_extract_functions_skips_a_heredoc_body() {
   local temp_file
   temp_file=$(mktemp)
@@ -379,8 +302,7 @@ after_heredoc|8|10" "$result"
   rm -f "$temp_file"
 }
 
-# `<<<` is a here-string, not a heredoc: it has no body to skip, so scanning
-# must not swallow the rest of the file waiting for a terminator.
+# `<<<` has no lines to skip.
 function test_coverage_extract_functions_treats_a_here_string_as_one_line() {
   local temp_file
   temp_file=$(mktemp)
@@ -406,10 +328,8 @@ after_here_string|8|10" "$result"
   rm -f "$temp_file"
 }
 
-# Bash itself is the oracle: under `extdebug`, `declare -F` reports the real
-# start line of every function it sourced. Extraction has to agree with it on a
-# file holding all of the shapes above. extdebug is enabled inside the
-# subshell only -- in the caller it clobbers state the runner depends on (#808).
+# Bash itself knows the lines with `extdebug`. Only in the subshell, because the option changes
+# others of the runner.
 function test_coverage_extract_functions_agrees_with_bash_on_the_hard_shapes() {
   local temp_file
   temp_file="$(bashunit::temp_file extract_oracle).sh"
@@ -455,11 +375,7 @@ FIXTURE
   assert_same "$oracle" "$extracted"
 }
 
-# A variable assignment is not a function definition. extract_functions cut the
-# candidate name at the first space, `(` or `{`, so in `VAR="x${Y}"` the `{` of
-# the expansion ended the name and the remaining `{Y}"` looked like a function
-# body opener. Every such assignment became a phantom FN record, corrupting
-# FNF/FNH in the LCOV report (#936).
+# An expansion has braces, but that is no function.
 function test_coverage_extract_functions_ignores_assignment_with_expansion() {
   local temp_file
   temp_file=$(mktemp)
@@ -482,10 +398,7 @@ FIXTURE
   rm -f "$temp_file"
 }
 
-# Same misdetection, but the value also contains the `|` used as the record
-# separator, so the emitted record gained a fourth field. report_lcov reads it
-# with `IFS='|' read -r fn_name fn_start fn_end`, landing a literal `$` in
-# fn_start and aborting its `for ((...))` with a bash arithmetic error (#936).
+# A "|" also separates the fields of a record.
 function test_coverage_extract_functions_ignores_assignment_containing_a_pipe() {
   local temp_file
   temp_file=$(mktemp)
@@ -506,8 +419,6 @@ FIXTURE
   rm -f "$temp_file"
 }
 
-# Every emitted record must be exactly name|start|end, so a malformed one can
-# never reach the arithmetic in report_lcov.
 function test_coverage_extract_functions_emits_three_fields_per_record() {
   local temp_file
   temp_file=$(mktemp)

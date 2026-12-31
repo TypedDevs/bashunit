@@ -50,12 +50,7 @@ BOOTSTRAP
   done
 }
 
-# Regression guard for the per-file run path. Running a test file used to fork
-# `grep` twice: once in the runner to scan sourcing stderr for "syntax error"/
-# "unexpected EOF", and once in discovery to decide whether to also match the
-# `.bash` variant of the test pattern. Both are shell `case` matches now, so a
-# plain run forks `grep` zero times — this matters across the acceptance suite's
-# ~258 nested runs, each of which sources at least one test file.
+# Loading a file needs no grep: its errors and its name are matched with `case`.
 function test_running_a_test_file_does_not_fork_grep() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "process tracing is unreliable under Git Bash" && return
@@ -76,10 +71,7 @@ function test_running_a_test_file_does_not_fork_grep() {
   assert_equals 0 "$grep_forks"
 }
 
-# Regression guard: exporting a test's subshell result must not fork `cat`. It
-# used to emit the encoded result payload with a `cat <<EOF` heredoc — one fork
-# per test — which `printf` (a builtin) does without forking. Four independent
-# tests must therefore fork `cat` far fewer than four times.
+# The result of a test is written with `printf`, not with a `cat` for each test.
 function test_running_tests_does_not_fork_cat_per_test() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "process tracing is unreliable under Git Bash" && return
@@ -104,10 +96,7 @@ function test_running_tests_does_not_fork_cat_per_test() {
   assert_less_or_equal_than 1 "$cat_forks"
 }
 
-# Regression guard: rendering the "Source:" assert-line context of a failing
-# test must not fork `sed` once per line of the test function's body. The body
-# is read in a single pass now, so the `sed` fork count does not grow with the
-# function length (a 20-line body used to cost ~20 `sed` forks here).
+# The "Source:" lines of a failure are read in one pass, not with a sed per line.
 function test_failure_source_context_does_not_fork_sed_per_line() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "process tracing is unreliable under Git Bash" && return
@@ -135,11 +124,8 @@ function test_failure_source_context_does_not_fork_sed_per_line() {
   assert_less_than 10 "$sed_forks"
 }
 
-# Regression guard: ordering a file's test functions by definition line used to
-# pipe `declare -F` through `awk | sort | awk` — and the pipeline ran twice per
-# file. The ordering is pure bash now, so a plain run forks `sort` zero times.
-# Counted with a PATH shim (a `bash -x` trace would also count re-echoed test
-# output, inflating the numbers).
+# The order of the tests is computed in the shell. A shim in PATH counts better here than
+# `bash -x`, which also prints the output of the tests.
 function test_running_a_test_file_does_not_fork_sort() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "PATH shims are unreliable under Git Bash" && return
@@ -173,11 +159,8 @@ function test_running_a_test_file_does_not_fork_sort() {
   assert_equals 0 "$sort_forks"
 }
 
-# Regression guard: listing all defined functions must use the `compgen -A
-# function` builtin, not a `declare -F | awk` fork. The remaining awk budget of
-# a single-file run is one data-provider scan (built once in the main shell so
-# the header-count subshell and the runner both hit the cache) plus the
-# duplicate-name check.
+# `compgen -A function` lists the functions. The awk that is left is one scan of the file for
+# the header and the runner, and the check for duplicate names.
 function test_running_a_test_file_stays_within_the_awk_fork_budget() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "PATH shims are unreliable under Git Bash" && return
@@ -407,14 +390,8 @@ FIXTURE
   done
 }
 
-# Regression guard for the parallel per-test result path. Publishing each
-# test's result file used to fork `basename` (suite dir name), `mkdir -p`
-# (suite dir, per test), an `echo | tr | sed` pipeline (arg sanitizing, even
-# with no args) and a final `mv` (adding the `.result` suffix to the mktemp
-# name) — ~5 forks per test in the mode CI runs everything in. The dir name is
-# parameter expansion now, mkdir is guarded by a `[ -d ]` builtin check, arg
-# sanitizing is skipped when there are no provider args, and the result file is
-# named by a per-suite ordinal (no mktemp, no mv).
+# The result of a test in a parallel run is written without a process: the file has the number
+# of the test as its name.
 function test_parallel_result_publishing_does_not_fork_per_test() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "PATH shims are unreliable under Git Bash" && return
@@ -585,15 +562,8 @@ function test_provider_arguments_do_not_fork_base64_per_value() {
   assert_equals 0 "$calls"
 }
 
-# Regression guard for the per-test hook path. A test in a file that defines
-# `set_up` or `tear_down` used to cost five process forks: each hook minted its
-# output file with `mktemp` and removed it with `rm -f`, and the temp-owner
-# marker `mktemp` left behind made the EXIT trap `rm -rf` the test's temp files
-# even when the test itself created none. That is 3.3x the cost of a hookless
-# test (28.3ms vs 8.5ms). The hook output file is named arithmetically inside
-# the run directory now, and the `>` redirect truncates it, so a hooked test
-# forks neither binary — only the run's own single `rm` of its scratch dir
-# remains.
+# A hook of a test needs no process either. Its output file has a fixed name in the folder of
+# the run, so only the rm at the end of the run is left.
 function test_test_hooks_do_not_fork_mktemp_or_rm_per_test() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "PATH shims are unreliable under Git Bash" && return
@@ -638,7 +608,7 @@ function test_test_hooks_do_not_fork_mktemp_or_rm_per_test() {
   assert_less_or_equal_than 1 "$rm_forks"
 }
 
-# The JUnit report started nine programs for each test, to escape three short texts.
+# Escaping the texts of a report starts no program for each test.
 # @data_provider provide_run_modes
 function test_the_junit_report_does_not_start_programs_per_test() {
   if bashunit::check_os::is_windows; then
@@ -677,17 +647,8 @@ function provide_run_modes() {
   bashunit::data_set --parallel
 }
 
-# Regression guard for the parallel clock probe. Resolving the clock
-# implementation used to happen inside a `$( )`, so the resolved value died
-# with that subshell and every --parallel worker re-probed. On a shell without
-# EPOCHREALTIME the probe forks `perl`, so the count scaled one-for-one with
-# the tests: 502 execs for a 500-test file against 2 (#1353). It fired even
-# with per-test timing off, because deciding that timing is off is what asks
-# whether the clock is expensive, which resolves the impl.
-#
-# Asserted as a differential rather than a budget: on a platform whose clock is
-# `EPOCHREALTIME` or `date` this forks no `perl` at all, and comparing two sizes
-# still fails loudly if the count ever starts tracking the test count.
+# The clock is chosen once in the main shell, because each worker would try the clocks again,
+# which can start perl. The test compares two sizes, since other clocks need no perl.
 function test_parallel_clock_probes_do_not_scale_with_the_test_count() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "PATH shims are unreliable under Git Bash" && return
@@ -734,13 +695,10 @@ function test_parallel_clock_probes_do_not_scale_with_the_test_count() {
   local many_calls
   many_calls="$(grep -c . "$count_file" || true)"
 
-  # Eight times the tests must not cost more probes. Equality, not a budget:
-  # the run resolves the clock once whatever the size.
   assert_same "$few_calls" "$many_calls"
 }
 
-# Trace lines, not timings: the runner once passed every framework function
-# through a shell loop for each file, which no PATH shim can see.
+# Counts the lines of a trace, because a shim in PATH does not see a loop of the shell.
 function test_per_file_selection_does_not_scan_framework_functions() {
   if bashunit::check_os::is_windows; then
     bashunit::skip "Tracing is unreliable under Git Bash" && return

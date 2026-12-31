@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
 
-# bashunit::mock returns one fixed answer forever, which cannot express the
-# code that most needs a double: retry loops, polling and backoff.
-
 function test_a_sequence_of_exit_codes_is_consumed_in_order() {
   bashunit::mock_sequence a_flaky_command 1 1 0
 

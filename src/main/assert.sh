@@ -36,29 +36,19 @@ function bashunit::main::cmd_assert() {
     exit 1
   fi
 
-  # Disable strict mode for assert execution
+  # An assertion that fails must not end the shell before it reports.
   set +euo pipefail
 
-  # Route to appropriate handler based on first argument
-  if bashunit::main::is_assertion_function "$first_arg"; then
-    # Old single-assertion syntax: bashunit assert <fn> <args...>
-    local assert_fn="$first_arg"
-    shift
-    bashunit::main::exec_assert "$assert_fn" "$@"
-  elif [ $# -ge 2 ] && bashunit::main::is_assertion_function "$2"; then
-    # New multi-assertion syntax: bashunit assert "<cmd>" <assertion1> <arg1> ...
-    # Detected by: first arg is not assertion, but second arg is an assertion name
+  if [ $# -ge 2 ] && ! bashunit::main::is_assertion_function "$first_arg" &&
+    bashunit::main::is_assertion_function "$2"; then
+    # bashunit assert "<command>" <assertion1> <arg1> [<assertion2> <arg2>...]
     bashunit::main::exec_multi_assert "$@"
   else
-    # Fallback: try as single assertion (may fail with function not found)
+    # bashunit assert <assertion> <args...>
     bashunit::main::exec_assert "$@"
   fi
   exit $?
 }
-
-#############################
-# Watch mode
-#############################
 
 function bashunit::main::exec_assert() {
   local original_assert_fn=$1
@@ -97,12 +87,11 @@ function bashunit::main::exec_assert() {
   assert_exit_code)
     output=$(bashunit::main::handle_assert_exit_code "$last_arg")
     inner_exit_code=$?
-    # Remove the last argument and append the exit code
     args=("${args[@]:0:last_index}")
     args[last_index]="$inner_exit_code"
     ;;
   *)
-    # Every other assertion takes its argument as-is; no rewriting needed.
+    # Every other assertion takes its argument as it is.
     ;;
   esac
 
@@ -203,10 +192,8 @@ function bashunit::main::exec_multi_assert() {
     bashunit::state::set_test_title "assert ${assertion_name#assert_}"
 
     if bashunit::main::is_exit_code_assertion "$assertion_name"; then
-      # Exit code assertion: pass expected value and captured exit code
       "$assert_fn" "$assertion_arg" "" "$cmd_exit_code" 1>&2
     else
-      # Output assertion: pass expected value and captured stdout
       "$assert_fn" "$assertion_arg" "$stdout" 1>&2
     fi
 

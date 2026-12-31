@@ -33,7 +33,7 @@ function bashunit::main::cmd_doc() {
   # Snapshot before sourcing: whatever assert_* appears afterwards is the
   # project's own.
   local known
-  known="$(compgen -A function assert_ 2>/dev/null)"
+  known="$(compgen -A function assert_)"
 
   if [ -n "$boot_file" ]; then
     if [ ! -r "$boot_file" ]; then
@@ -79,9 +79,6 @@ function bashunit::main::cmd_doc() {
   exit 0
 }
 
-#############################
-# Subcommand: init
-#############################
 function bashunit::main::cmd_init() {
   case "${1:-}" in
   -h | --help)
@@ -94,9 +91,6 @@ function bashunit::main::cmd_init() {
   exit 0
 }
 
-#############################
-# Subcommand: watch
-#############################
 function bashunit::main::cmd_watch() {
   local path=""
   local id_path=""
@@ -140,9 +134,6 @@ function bashunit::main::cmd_watch() {
   bashunit::watch::run "$path" "${extra_args[@]+"${extra_args[@]}"}"
 }
 
-#############################
-# Subcommand: upgrade
-#############################
 function bashunit::main::cmd_upgrade() {
   case "${1:-}" in
   -h | --help)
@@ -154,9 +145,3 @@ function bashunit::main::cmd_upgrade() {
   bashunit::upgrade::upgrade
   exit 0
 }
-
-#############################
-# Subcommand: assert
-#############################
-
-# Check if a name corresponds to an assertion function (not a file or command)

@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
 
-# Nothing stopped a test from reaching a real command: a typo in a mock name
-# means the test hits the network and passes, slowly and differently in CI.
-
 function set_up_before_script() {
   FIXTURE="tests/acceptance/fixtures/test_bashunit_sandbox.sh"
 }
@@ -111,8 +108,6 @@ function test_the_sandbox_holds_under_parallel() {
   assert_empty "$(cat "$PROBE_LOG")"
 }
 
-# The framework itself must keep working: its own suite is full of tests that
-# use assertions, temp files, snapshots and hooks.
 function test_the_framework_is_not_sandboxed_against_itself() {
   local output
   output=$(NO_COLOR=1 run_bashunit --no-parallel --sandbox \
@@ -132,17 +127,10 @@ function test_an_invalid_sandbox_allow_value_is_rejected() {
   assert_contains "invalid --sandbox-allow value" "$output"
 }
 
-# A child process inherits the narrowed PATH, so an unmocked command is not
-# merely unreported there -- it is unresolvable. That is what makes
-# `sh -c 'curl …'` useless as an escape off Windows.
-#
-# It holds because the sandbox *replaces* PATH rather than prepending to it.
-# Verified by mutation: prepending the sandbox dir instead fails this test and
-# nothing else. (Dropping the `export` does not -- PATH is exported already.)
+# A child process gets the narrowed PATH, so it cannot find the command. The sandbox has to
+# replace PATH for that, and not only stand in front of it.
 function test_a_child_process_cannot_resolve_an_unmocked_command() {
-  # Windows is the documented exception: narrowing PATH is not workable under
-  # Git Bash, so a command reached from a child process is *not* blocked there.
-  # docs/test-doubles.md says so, and ADR-012 records the mechanism.
+  # On Windows, PATH stays as it is, see ADR-012.
   if bashunit::check_os::is_windows; then
     bashunit::skip "a child process is not sandboxed under Git Bash" && return
   fi
@@ -155,8 +143,7 @@ function test_a_child_process_cannot_resolve_an_unmocked_command() {
   assert_empty "$(cat "$PROBE_LOG")"
 }
 
-# The documented limitation. Pinned so it stays a deliberate boundary: an
-# absolute path bypasses PATH, so the sandbox cannot see it.
+# An absolute path does not use PATH. The docs name this limit.
 function test_an_absolute_path_bypasses_the_sandbox_as_documented() {
   local output
   SANDBOX_PROBE_ABS="$PROBE_DIR/bashunit_sandbox_probe"
@@ -167,8 +154,7 @@ function test_an_absolute_path_bypasses_the_sandbox_as_documented() {
   assert_contains "the real command ran" "$(cat "$PROBE_LOG")"
 }
 
-# Every parallel test forks with the same counter, so the counter alone named one
-# file for all of them and the blocked command of one test failed another.
+# All tests of a parallel run start with the same counter, so the name needs more than that.
 function test_each_parallel_test_has_its_own_violation_file() {
   local names
   names=$(
@@ -183,4 +169,17 @@ function test_each_parallel_test_has_its_own_violation_file() {
   )
 
   assert_same 2 "$(printf '%s\n' "$names" | sort -u | grep -c violation)"
+}
+
+function test_a_sandbox_that_cannot_be_created_stops_the_run() {
+  local env_file output status=0
+  env_file="$(bashunit::temp_file env)"
+  # shellcheck disable=SC2016 # for the bootstrap file
+  echo ': >"$_BASHUNIT_RUN_OUTPUT_DIR/sandbox"' >"$env_file"
+
+  output=$(NO_COLOR=1 ./bashunit --no-parallel --env "$env_file" --sandbox "$FIXTURE" 2>&1) || status=$?
+
+  assert_same 1 "$status"
+  assert_contains "Error: cannot create the folder of the sandbox" "$output"
+  assert_not_contains "Passed" "$output"
 }

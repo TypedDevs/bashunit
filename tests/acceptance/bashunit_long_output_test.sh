@@ -2,8 +2,7 @@
 # shellcheck disable=SC2016 # fixture lines are written literally, not expanded
 set -euo pipefail
 
-# On Bash 3 the time to read the result of a test grew with the square of what the
-# test printed: these runs took minutes.
+# On Bash 3, searching in a long text gets slow very fast, so these runs could take minutes.
 
 function _run() {
   STATUS=0

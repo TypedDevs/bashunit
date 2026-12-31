@@ -1,76 +1,12 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2317
-
-# Save original coverage state to restore after tests
-_ORIG_COVERAGE_DATA_FILE=""
-_ORIG_COVERAGE_TRACKED_FILES=""
-_ORIG_COVERAGE_TRACKED_CACHE_FILE=""
-_ORIG_COVERAGE=""
-_ORIG_COVERAGE_PATHS=""
-_ORIG_COVERAGE_EXCLUDE=""
-_ORIG_COVERAGE_REPORT=""
-_ORIG_COVERAGE_MIN=""
+# shellcheck disable=SC2317,SC2034 # The module reads these variables
 
 function set_up() {
-  # Save original coverage state
-  _ORIG_COVERAGE_DATA_FILE="$_BASHUNIT_COVERAGE_DATA_FILE"
-  _ORIG_COVERAGE_TRACKED_FILES="$_BASHUNIT_COVERAGE_TRACKED_FILES"
-  _ORIG_COVERAGE_TRACKED_CACHE_FILE="$_BASHUNIT_COVERAGE_TRACKED_CACHE_FILE"
-  _ORIG_COVERAGE="${BASHUNIT_COVERAGE:-}"
-  _ORIG_COVERAGE_PATHS="${BASHUNIT_COVERAGE_PATHS:-}"
-  _ORIG_COVERAGE_EXCLUDE="${BASHUNIT_COVERAGE_EXCLUDE:-}"
-  _ORIG_COVERAGE_REPORT="${BASHUNIT_COVERAGE_REPORT:-}"
-  _ORIG_COVERAGE_MIN="${BASHUNIT_COVERAGE_MIN:-}"
-
-  # Reset coverage state for testing
-  _BASHUNIT_COVERAGE_DATA_FILE=""
-  _BASHUNIT_COVERAGE_TRACKED_FILES=""
-  _BASHUNIT_COVERAGE_TRACKED_CACHE_FILE=""
-  export BASHUNIT_COVERAGE="false"
-  export BASHUNIT_COVERAGE_PATHS="src/"
-  export BASHUNIT_COVERAGE_EXCLUDE="tests/*,vendor/*,*_test.sh,*Test.sh"
-  export BASHUNIT_COVERAGE_REPORT=""
-  export BASHUNIT_COVERAGE_MIN=""
+  isolate_coverage_state
 }
 
 function tear_down() {
-  # Clean up any coverage temp files created by tests
-  if [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ] &&
-    [ "$_BASHUNIT_COVERAGE_DATA_FILE" != "$_ORIG_COVERAGE_DATA_FILE" ]; then
-    local coverage_dir
-    coverage_dir=$(dirname "$_BASHUNIT_COVERAGE_DATA_FILE")
-    rm -rf "$coverage_dir" 2>/dev/null || true
-  fi
-
-  # Restore original coverage state
-  _BASHUNIT_COVERAGE_DATA_FILE="$_ORIG_COVERAGE_DATA_FILE"
-  _BASHUNIT_COVERAGE_TRACKED_FILES="$_ORIG_COVERAGE_TRACKED_FILES"
-  _BASHUNIT_COVERAGE_TRACKED_CACHE_FILE="$_ORIG_COVERAGE_TRACKED_CACHE_FILE"
-  if [ -n "$_ORIG_COVERAGE" ]; then
-    export BASHUNIT_COVERAGE="$_ORIG_COVERAGE"
-  else
-    unset BASHUNIT_COVERAGE
-  fi
-  if [ -n "$_ORIG_COVERAGE_PATHS" ]; then
-    export BASHUNIT_COVERAGE_PATHS="$_ORIG_COVERAGE_PATHS"
-  else
-    unset BASHUNIT_COVERAGE_PATHS
-  fi
-  if [ -n "$_ORIG_COVERAGE_EXCLUDE" ]; then
-    export BASHUNIT_COVERAGE_EXCLUDE="$_ORIG_COVERAGE_EXCLUDE"
-  else
-    unset BASHUNIT_COVERAGE_EXCLUDE
-  fi
-  if [ -n "$_ORIG_COVERAGE_REPORT" ]; then
-    export BASHUNIT_COVERAGE_REPORT="$_ORIG_COVERAGE_REPORT"
-  else
-    unset BASHUNIT_COVERAGE_REPORT
-  fi
-  if [ -n "$_ORIG_COVERAGE_MIN" ]; then
-    export BASHUNIT_COVERAGE_MIN="$_ORIG_COVERAGE_MIN"
-  else
-    unset BASHUNIT_COVERAGE_MIN
-  fi
+  restore_coverage_state
 }
 
 function test_coverage_html_index_contains_overall_metrics() {
@@ -131,7 +67,6 @@ EOF
 
   bashunit::coverage::report_html "$out_dir" >/dev/null
 
-  # Per-file HTML page exists under files/
   local file_pages
   file_pages=$(find "$out_dir/files/" -maxdepth 1 -type f -name '*.html' | wc -l | tr -d ' ')
   assert_equals "1" "$file_pages"

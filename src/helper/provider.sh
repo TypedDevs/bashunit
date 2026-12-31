@@ -17,15 +17,12 @@ function bashunit::helper::_read_short_provider_script() {
   return 0
 }
 
-#
-# Resolves a script path, applying the working-dir fallback.
-# Writes the resolved path into _BASHUNIT_PROVIDER_RESOLVED_OUT (empty if unreadable).
-#
+# Resolves a script path, also after set_up_before_script changed the directory.
+# Writes it into the slot, which is empty when nobody can read the file.
 _BASHUNIT_PROVIDER_RESOLVED_OUT=""
 function bashunit::helper::_resolve_provider_script() {
   local script=$1
-  # Handle directory changes in set_up_before_script
-  if [ ! -f "$script" ] && [ -n "${BASHUNIT_WORKING_DIR:-}" ]; then
+  if [ ! -f "$script" ]; then
     script="$BASHUNIT_WORKING_DIR/$script"
   fi
   if [ ! -f "$script" ]; then
@@ -36,29 +33,24 @@ function bashunit::helper::_resolve_provider_script() {
 }
 
 
-# Provider map for the most recently scanned script. Scanning a file once and
-# caching the test-function -> provider-function pairs replaces a per-test
-# grep+sed fork with a pure-bash lookup on the hot path.
+# The provider of each test function in the script that was scanned last. One scan
+# per file, so a test needs no process to find its provider.
 _BASHUNIT_PROVIDER_MAP_SCRIPT=""
 _BASHUNIT_PROVIDER_MAP_FNS=()
 _BASHUNIT_PROVIDER_MAP_PROVIDERS=()
 _BASHUNIT_PROVIDER_FN_OUT=""
-# Set true when the scanned file carries the "# bashunit: no-parallel-tests"
-# opt-out; detected in the same awk pass to avoid a per-file grep fork.
+# Whether the file has "# bashunit: no-parallel-tests".
 _BASHUNIT_PROVIDER_MAP_NO_PARALLEL=false
 # The same for "# bashunit: errexit".
 _BASHUNIT_PROVIDER_MAP_ERREXIT=false
-# Every function the scanned file defines at column 0, space-separated, and
-# whether the file could also define one out of the scan's sight. The header
-# counts a file's tests from these instead of sourcing it a second time and
-# re-running its providers.
+# The functions that the file defines at column 0, separated by spaces, and whether it
+# could define others that the scan cannot see. With them, the header counts the tests
+# without sourcing the file and running its providers.
 _BASHUNIT_PROVIDER_MAP_TEST_FNS=""
 _BASHUNIT_PROVIDER_MAP_DYNAMIC=false
 
-#
-# Scans provider pairs, annotations and test discovery metadata for the current script.
+# Scans the providers, annotations and functions of a script.
 # Arguments: $1 - path to the test script
-#
 function bashunit::helper::build_provider_map() {
   bashunit::helper::_resolve_provider_script "$1"
   local script=$_BASHUNIT_PROVIDER_RESOLVED_OUT
@@ -299,11 +291,8 @@ function bashunit::helper::build_provider_map() {
 }
 
 
-#
-# Pure-bash lookup against the cached provider map.
-# Writes the provider-function name (or empty) into _BASHUNIT_PROVIDER_FN_OUT.
+# Writes the provider of a test function into _BASHUNIT_PROVIDER_FN_OUT, or nothing.
 # Arguments: $1 - test-function name
-#
 function bashunit::helper::provider_for_function() {
   local function_name=$1 index=0
   local total=${#_BASHUNIT_PROVIDER_MAP_FNS[@]}

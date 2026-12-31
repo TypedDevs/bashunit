@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Bash 3.x reaps the descriptors process substitution allocates only when it
-# returns to the top level or after forking an external command. bashunit scans
-# every test file from inside a function the run never leaves, so a `< <(…)`
-# there leaks one descriptor per file. Nothing noticed while a per-file `rm`
-# fork happened to follow it and collect them; removing that fork for #1271
-# turned it loose.
-#
-# The failure is the worst kind for a test runner: at the limit the run stops
-# executing tests and says "risky" rather than failing. 120 files under a
-# 120-descriptor limit ran 2 assertions instead of 120, and still exited 0.
+# Bash 3 closes the descriptor of a `< <(...)` only at the top level or after it has started
+# a program. The loop over the files is in a function, so one per file adds up. At the limit,
+# the run executes no tests any more and still exits with 0.
 
 function set_up_before_script() {
   BASHUNIT_BIN="$(pwd)/bashunit"
@@ -27,9 +20,7 @@ function set_up() {
   done
 }
 
-# The descriptor limit is the assertion. Counting open descriptors would need a
-# per-platform probe; running out of them is the thing users actually hit, and
-# one file must not cost one.
+# Counting open descriptors differs between systems, so the test sets a low limit.
 function test_a_sequential_run_does_not_leak_a_descriptor_per_file() {
   local output
   output=$(
@@ -41,9 +32,7 @@ function test_a_sequential_run_does_not_leak_a_descriptor_per_file() {
   assert_not_contains "risky" "$output"
 }
 
-# Each path argument used to cost two descriptors before discovery started, so
-# `make test`, which passes every file by name, crashed Apple's Bash 3.2 at
-# about 126 files (#1461).
+# The same for the paths on the command line: `make test` passes each file by its name.
 function test_explicit_file_arguments_do_not_leak_a_descriptor_each() {
   local output
   output=$(

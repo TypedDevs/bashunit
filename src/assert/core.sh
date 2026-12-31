@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 
-# Helper to mark assertion as failed and set the guard flag
 function bashunit::assert::mark_failed() {
   # While a bashunit::assert_once marker absorbs this assertion, neither the
   # counter nor the guard moves: the marker's flush reports the single verdict,
   # and leaving the guard clear lets the rest of the composed assertion run.
-  if [ "${_BASHUNIT_ASSERT_ONCE_ACTIVE:-0}" -eq 1 ]; then
+  if [ "$_BASHUNIT_ASSERT_ONCE_ACTIVE" -eq 1 ]; then
     if bashunit::assert::once_is_absorbing; then
       bashunit::assert::once_record_failure
       return 0
@@ -74,9 +73,7 @@ function bashunit::assert::label_to_slot() {
 
 ##
 # Reports an assertion failure: resolves the label, marks the assertion failed
-# and prints the standard "Expected / <condition>" block. Collapses the
-# label_to_slot + mark_failed + print_failed_test sequence every assertion
-# repeats.
+# and prints the standard "Expected / <condition>" block.
 #
 # Arguments: $1 - label override (empty to derive), then those of print_failed_test
 #            after the name
@@ -148,14 +145,10 @@ _BASHUNIT_ASSERT_BOOL_EXIT_OUT=0
 # Runs the subject of assert_true / assert_false and leaves its exit code in
 # _BASHUNIT_ASSERT_BOOL_EXIT_OUT.
 #
-# With more than one argument the arguments are passed through as arguments --
-# no re-parsing, so a path containing a space survives. With exactly one they go
-# through run_command_or_eval, which is the historical behaviour: a bare command
-# word, or an `eval `-prefixed string. Keeping that split is what makes the
-# variadic form purely additive.
+# Several arguments are run as they are, so a path with a space survives. A single
+# one goes through run_command_or_eval: a command, or a string that starts with `eval `.
 #
-# The `|| exit_code=$?` capture is deliberate: a bare failing command as a
-# statement would abort the whole test under --strict (`set -e`).
+# With `||`, because a command that fails ends the test under --strict (`set -e`).
 ##
 function bashunit::assert::_run_bool_subject() {
   local exit_code=0
@@ -179,7 +172,7 @@ function bashunit::assert::_describe_exit_code() {
   case "$1" in
   127)
     _BASHUNIT_ASSERT_EXIT_DESC_OUT="unknown command: $2"
-    if [ "${3:-0}" -eq 1 ]; then
+    if [ "$3" -eq 1 ]; then
       case "$2" in
       eval\ *) ;;
       *[[:space:]]*)
@@ -258,9 +251,8 @@ function assert_false() {
   local exit_code=$_BASHUNIT_ASSERT_BOOL_EXIT_OUT
   actual="$*"
 
-  # 127/126 mean the command never ran. Treating "did not run" as "returned
-  # false" let a typo in the command name satisfy this assertion while testing
-  # nothing, so those are failures here as well as in assert_true.
+  # 127 and 126 mean that the command never ran, for example because of a typo in its
+  # name. That is not the same as "returned false".
   case "$exit_code" in
   0 | 126 | 127)
     bashunit::assert::_describe_exit_code "$exit_code" "$actual" "$#"
@@ -279,16 +271,12 @@ function bashunit::run_command_or_eval() {
     eval "${cmd#eval }" &>/dev/null
     ;;
   *[=[:space:]]* | "")
-    # An alias name never contains "=" or whitespace, so this can't be an alias
-    # invocation: run it directly. Guarding here also stops `alias -- "$cmd"`
-    # below from *defining* an alias as a side effect when "$cmd" looks like
-    # "name=value" (which would wrongly succeed).
+    # The name of an alias has no "=" and no blanks, so this is none. And the check below
+    # would define an alias when it gets "name=value".
     "$cmd" &>/dev/null
     ;;
   *)
-    # Detect aliases with the `alias` builtin instead of forking
-    # `command -v | grep`: it exits 0 only for a defined alias, matching the
-    # old `^alias` check for functions/binaries/unknown commands (all non-zero).
+    # `alias` succeeds only for a defined alias, and needs no process.
     if alias -- "$cmd" >/dev/null 2>&1; then
       eval "$cmd" &>/dev/null
     else
@@ -315,7 +303,7 @@ function assert_same() {
   local label_override="${3:-}"
 
   if [ "$expected" != "$actual" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${expected}" "but got " "${actual}"
+    bashunit::assert::fail_with "$label_override" "${expected}" "but got " "${actual}"
     return
   fi
 
@@ -351,7 +339,7 @@ function assert_equals() {
     bashunit::str::strip_ansi_lines_to_slot "$expected"
     expected_cleaned=$_BASHUNIT_STR_STRIPPED_OUT
     bashunit::str::strip_ansi_lines_to_slot "$actual"
-    bashunit::assert::fail_with "${label_override:-}" "${expected_cleaned}" "but got " "$_BASHUNIT_STR_STRIPPED_OUT"
+    bashunit::assert::fail_with "$label_override" "${expected_cleaned}" "but got " "$_BASHUNIT_STR_STRIPPED_OUT"
     return
   fi
 
@@ -375,7 +363,7 @@ function assert_not_equals() {
   local expected_cleaned=$_BASHUNIT_STR_STRIPPED_OUT
 
   if bashunit::assert::_is_equal_text "$expected_cleaned" "$actual_cleaned"; then
-    bashunit::assert::fail_with "${label_override:-}" "${expected_cleaned}" "to not be" "${actual_cleaned}"
+    bashunit::assert::fail_with "$label_override" "${expected_cleaned}" "to not be" "${actual_cleaned}"
     return
   fi
 
@@ -389,7 +377,7 @@ function assert_empty() {
   local label_override="${2:-}"
 
   if [ "$expected" != "" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${expected}" "to be empty"
+    bashunit::assert::fail_with "$label_override" "${expected}" "to be empty"
     return
   fi
 
@@ -403,7 +391,7 @@ function assert_not_empty() {
   local label_override="${2:-}"
 
   if [ "$expected" = "" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${expected}" "to not be empty"
+    bashunit::assert::fail_with "$label_override" "${expected}" "to not be empty"
     return
   fi
 
@@ -422,7 +410,7 @@ function assert_not_same() {
   local label_override="${3:-}"
 
   if [ "$expected" = "$actual" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${expected}" "to not be" "${actual}"
+    bashunit::assert::fail_with "$label_override" "${expected}" "to not be" "${actual}"
     return
   fi
 
@@ -445,24 +433,12 @@ function assert_contains() {
   case "$actual" in
   *"$expected"*) ;;
   *)
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to contain" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to contain" "${expected}"
     return
     ;;
   esac
 
   bashunit::state::add_assertions_passed
-}
-
-##
-# Whether `shopt -s nocasematch` exists. Introduced in Bash 3.1; bashunit's
-# floor is 3.0, so the caller keeps a tr-based fallback for that one version.
-# Returns: 0 when nocasematch is available (Bash >= 3.1), 1 otherwise.
-##
-function bashunit::assert::_supports_nocasematch() {
-  if [ "${BASH_VERSINFO[0]:-0}" -gt 3 ]; then
-    return 0
-  fi
-  [ "${BASH_VERSINFO[0]:-0}" -eq 3 ] && [ "${BASH_VERSINFO[1]:-0}" -ge 1 ]
 }
 
 function assert_contains_ignore_case() {
@@ -480,7 +456,7 @@ function assert_contains_ignore_case() {
   # BSD tr folds non-ASCII in UTF-8 while GNU and busybox tr do not. nocasematch
   # also changes with the locale. Bash 3.0 CI uses Debian.
   # Save and restore nocasematch because a test may have set this global option.
-  if bashunit::assert::_supports_nocasematch; then
+  if [ "$_BASHUNIT_BASH_GE_31" = 1 ]; then
     local nocase_was_set=1
     shopt -q nocasematch || nocase_was_set=0
     shopt -s nocasematch
@@ -494,7 +470,7 @@ function assert_contains_ignore_case() {
     [ "$nocase_was_set" -eq 1 ] || shopt -u nocasematch
 
     if [ "$matched" -eq 0 ]; then
-      bashunit::assert::fail_with "${label_override:-}" "${actual}" "to contain" "${expected}"
+      bashunit::assert::fail_with "$label_override" "${actual}" "to contain" "${expected}"
       return
     fi
 
@@ -512,7 +488,7 @@ function assert_contains_ignore_case() {
   case "$actual_lower" in
   *"$expected_lower"*) ;;
   *)
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to contain" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to contain" "${expected}"
     return
     ;;
   esac
@@ -535,7 +511,7 @@ function assert_not_contains() {
 
   case "$actual" in
   *"$expected"*)
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to not contain" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to not contain" "${expected}"
     return
     ;;
   esac
@@ -663,7 +639,7 @@ function assert_not_matches() {
 
   if ! bashunit::assert::_grep_count_to_slot "$expected" "$actual" ||
     [ "$_BASHUNIT_ASSERT_GREP_COUNT_OUT" -gt 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to not match" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to not match" "${expected}"
     return
   fi
 
@@ -822,7 +798,7 @@ function assert_exec() {
   fi
 
   if [ "$failed" -eq 1 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "$expected_desc" "but got " "$actual_desc"
+    bashunit::assert::fail_with "$label_override" "$expected_desc" "but got " "$actual_desc"
     return
   fi
 
@@ -836,12 +812,9 @@ function assert_exit_code() {
 
   local expected_exit_code="$1"
 
-  # State the PASS condition and negate it. `[ -eq ]` exits 2 (not 1) on a
-  # non-integer operand, so the old `[ -ne ]` form read that error as "equal"
-  # and counted the assertion as passed. Negating makes unparseable input
-  # fail closed, matching the `! [ -lt ]` form of the comparison assertions.
+  # Negated, because `[ -eq ]` exits with 2 when a value is no integer, and that has to fail.
   if ! [ "$actual_exit_code" -eq "$expected_exit_code" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual_exit_code}" "to be" "${expected_exit_code}"
+    bashunit::assert::fail_with "$label_override" "${actual_exit_code}" "to be" "${expected_exit_code}"
     return
   fi
 
@@ -857,7 +830,7 @@ function assert_successful_code() {
 
   # Negated pass condition: see assert_exit_code.
   if ! [ "$actual_exit_code" -eq "$expected_exit_code" ]; then
-    bashunit::assert::fail_with "${label_override:-}" \
+    bashunit::assert::fail_with "$label_override" \
       "${actual_exit_code}" "to be exactly" "${expected_exit_code}"
     return
   fi
@@ -872,7 +845,7 @@ function assert_unsuccessful_code() {
 
   # Negated pass condition: see assert_exit_code.
   if ! [ "$actual_exit_code" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual_exit_code}" "to be non-zero"
+    bashunit::assert::fail_with "$label_override" "${actual_exit_code}" "to be non-zero"
     return
   fi
 
@@ -888,7 +861,7 @@ function assert_general_error() {
 
   # Negated pass condition: see assert_exit_code.
   if ! [ "$actual_exit_code" -eq "$expected_exit_code" ]; then
-    bashunit::assert::fail_with "${label_override:-}" \
+    bashunit::assert::fail_with "$label_override" \
       "${actual_exit_code}" "to be exactly" "${expected_exit_code}"
     return
   fi
@@ -914,7 +887,7 @@ function assert_command_available() {
   local label_override="${2:-}"
 
   if ! bashunit::is_command_available "$command"; then
-    bashunit::assert::fail_with "${label_override:-}" \
+    bashunit::assert::fail_with "$label_override" \
       "${command}" "to be available, but it was not found"
     return
   fi
@@ -931,7 +904,7 @@ function assert_command_not_found() {
 
   # Negated pass condition: see assert_exit_code.
   if ! [ "$actual_exit_code" -eq "$expected_exit_code" ]; then
-    bashunit::assert::fail_with "${label_override:-}" \
+    bashunit::assert::fail_with "$label_override" \
       "${actual_exit_code}" "to be exactly" "${expected_exit_code}"
     return
   fi
@@ -955,7 +928,7 @@ function assert_string_starts_with() {
   case "$actual" in
   "$expected"*) ;;
   *)
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to start with" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to start with" "${expected}"
     return
     ;;
   esac
@@ -978,7 +951,7 @@ function assert_string_not_starts_with() {
 
   case "$actual" in
   "$expected"*)
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to not start with" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to not start with" "${expected}"
     return
     ;;
   esac
@@ -1002,7 +975,7 @@ function assert_string_ends_with() {
   case "$actual" in
   *"$expected") ;;
   *)
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to end with" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to end with" "${expected}"
     return
     ;;
   esac
@@ -1025,7 +998,7 @@ function assert_string_not_ends_with() {
 
   case "$actual" in
   *"$expected")
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to not end with" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to not end with" "${expected}"
     return
     ;;
   esac
@@ -1118,7 +1091,7 @@ function assert_less_than() {
   esac
 
   if [ "$holds" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to be less than" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to be less than" "${expected}"
     return
   fi
 
@@ -1136,9 +1109,7 @@ function assert_less_or_equal_than() {
   local actual="$2"
   local label_override="${3:-}"
 
-  # Short unsigned integers, nearly every call, go straight to `[`; every
-  # extra command or redirect here is paid on each assertion. The rest (signs,
-  # decimals, padding, 19+ digits, invalid input) takes the helper.
+  # As in assert_less_than.
   local holds=0
   case "$expected:$actual" in
   :* | *: | *[!0-9:]* | *:*:* | ????????????????????*)
@@ -1151,7 +1122,7 @@ function assert_less_or_equal_than() {
   esac
 
   if [ "$holds" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to be less than or equal to" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to be less than or equal to" "${expected}"
     return
   fi
 
@@ -1169,9 +1140,7 @@ function assert_greater_than() {
   local actual="$2"
   local label_override="${3:-}"
 
-  # Short unsigned integers, nearly every call, go straight to `[`; every
-  # extra command or redirect here is paid on each assertion. The rest (signs,
-  # decimals, padding, 19+ digits, invalid input) takes the helper.
+  # As in assert_less_than.
   local holds=0
   case "$expected:$actual" in
   :* | *: | *[!0-9:]* | *:*:* | ????????????????????*)
@@ -1184,7 +1153,7 @@ function assert_greater_than() {
   esac
 
   if [ "$holds" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to be greater than" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to be greater than" "${expected}"
     return
   fi
 
@@ -1202,9 +1171,7 @@ function assert_greater_or_equal_than() {
   local actual="$2"
   local label_override="${3:-}"
 
-  # Short unsigned integers, nearly every call, go straight to `[`; every
-  # extra command or redirect here is paid on each assertion. The rest (signs,
-  # decimals, padding, 19+ digits, invalid input) takes the helper.
+  # As in assert_less_than.
   local holds=0
   case "$expected:$actual" in
   :* | *: | *[!0-9:]* | *:*:* | ????????????????????*)
@@ -1217,7 +1184,7 @@ function assert_greater_or_equal_than() {
   esac
 
   if [ "$holds" -ne 0 ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to be greater than or equal to" "${expected}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to be greater than or equal to" "${expected}"
     return
   fi
 
@@ -1429,7 +1396,7 @@ function assert_line_count() {
   fi
 
   if [ "$expected" != "$actual" ]; then
-    bashunit::assert::fail_with "${label_override:-}" "${input_str}" \
+    bashunit::assert::fail_with "$label_override" "${input_str}" \
       "to have a line count of ${expected}, but it has ${actual}"
     return
   fi
@@ -1508,7 +1475,7 @@ function assert_string_matches_format() {
   local label_override="${3:-}"
 
   if ! bashunit::assert::_matches_format "$format" "$actual"; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to match format" "${format}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to match format" "${format}"
     return
   fi
 
@@ -1527,7 +1494,7 @@ function assert_string_not_matches_format() {
   local label_override="${3:-}"
 
   if bashunit::assert::_matches_format "$format" "$actual"; then
-    bashunit::assert::fail_with "${label_override:-}" "${actual}" "to not match format" "${format}"
+    bashunit::assert::fail_with "$label_override" "${actual}" "to not match format" "${format}"
     return
   fi
 
