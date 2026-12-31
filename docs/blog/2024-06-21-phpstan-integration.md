@@ -37,7 +37,7 @@ Their [implementation](https://github.com/phpstan/phpstan-src/pull/3160/files#di
 + ../bashunit -a contains 'Method TraitsCachingIssue\TestClassUsingTrait::doBar() should return stdClass but returns Exception.' "$OUTPUT"
 ```
 
-`./bashunit -a|--assert [...args]` allows you to call any [assertion](/assertions) outside the test runner, which means you can run them [standalone](/standalone).
+`./bashunit -a|--assert [...args]` (today [`./bashunit assert [...args]`](/standalone)) allows you to call any [assertion](/assertions) outside the test runner, which means you can run them [standalone](/standalone).
 
 The integration also exposed a bug in multiline string comparison, which we fixed. `@staabm` helped add an assertion to check the number of lines in a string.
 

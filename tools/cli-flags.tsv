@@ -71,4 +71,3 @@ Environment and help	-e --env --boot	<file>	:file:_files	Load an env/bootstrap f
 Environment and help	--skip-env-file	-	-	Ignore the settings in .env and .bashunitrc	-	Ignore the settings in `.env` and `.bashunitrc`
 Environment and help	-l --login	-	-	Run tests in a login shell	-
 Environment and help	-h --help	-	-	Show this help message	-
-Deprecated	-a --assert	<fn> <args>	:function:	Run a standalone assertion	deprecated: use 'bashunit assert'	Run a standalone assert function (deprecated: use [`bashunit assert`](#assert))

@@ -167,7 +167,6 @@ A missing literal path still fails with an error naming the path.
 | `--skip-env-file` | Ignore the settings in `.env` and `.bashunitrc` |
 | `-l, --login` | Run tests in a login shell |
 | `-h, --help` | Show this help message |
-| `-a, --assert <fn> <args>` | Run a standalone assert function (deprecated: use [`bashunit assert`](#assert)) |
 <!-- END GENERATED test flags -->
 
 A long option takes its value as the next argument or behind `=`: `--filter login` and `--filter=login` are the same. For `--changed` and `--debug`, whose value is optional, `=` is safer: `--changed main` runs the folder `main` if there is one, `--changed=main` always means the git ref.
@@ -185,29 +184,6 @@ A long option takes its value as the next argument or behind `=`: `--filter logi
 ```
 
 Use a new filename to write a trace file. With no filename, tracing goes to the terminal.
-
-### Standalone Assert
-
-> `bashunit test -a|--assert function "arg1" "arg2"`
-
-::: warning Deprecated
-Use the [`assert` subcommand](#assert) instead. This form still works and prints a
-deprecation notice on stderr.
-:::
-
-Run a core assert function standalone without a test context.
-
-::: code-group
-```bash [Example]
-bashunit test --assert equals "foo" "bar"
-```
-```[Output]
-Deprecated: `bashunit test --assert`. Use `bashunit assert` instead.
-✗ Failed: assert equals
-    Expected 'foo'
-    but got  'bar'
-```
-:::
 
 ### Filter
 
@@ -1550,9 +1526,9 @@ judged on the code it touched. See [Coverage > Diff coverage](/coverage#diff-cov
 
 ## assert
 
-> `bashunit assert <function> [args...]`
+> `bashunit assert [--env <file>] <function> [args...]`
 >
-> `bashunit assert "<command>" <assertion> <arg> [<assertion> <arg>...]`
+> `bashunit assert [--env <file>] "<command>" <assertion> <arg> [<assertion> <arg>...]`
 
 Run assertions without creating a test file. The function name works with or without the
 `assert_` prefix.
@@ -1565,10 +1541,15 @@ bashunit assert exit_code 0 "echo 'success'"
 ```bash [Several assertions on one command]
 bashunit assert "./my_script.sh" exit_code "0" contains "success" not_contains "error"
 ```
+```bash [Your own assertion]
+bashunit assert --env tests/bootstrap.sh is_valid_json '{"a": 1}'
+```
 :::
 
-See [Standalone](/standalone) for the full story. `bashunit test --assert` is the
-deprecated form of the first mode.
+`-e, --env, --boot <file>` loads a file first, as [for the tests](#environment-bootstrap). It has
+to stand in front of the function or the command.
+
+See [Standalone](/standalone) for the full story.
 
 ## bench
 

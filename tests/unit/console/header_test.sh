@@ -139,7 +139,5 @@ function test_test_help_groups_the_complete_option_reference() {
   assert_contains 'Snapshots:' "$reference"
   assert_contains 'Coverage:' "$reference"
   assert_contains 'Environment and help:' "$reference"
-  assert_contains 'Deprecated:' "$reference"
-  assert_contains '-a, --assert' "$reference"
-  assert_contains "deprecated: use 'bashunit assert'" "$reference"
+  assert_not_contains '--assert' "$reference"
 }

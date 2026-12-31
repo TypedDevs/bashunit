@@ -1319,11 +1319,7 @@ A form that still works but is on its way out warns for at least one minor
 release before it is removed in a major one.
 :::
 
-Currently deprecated:
-
-| Deprecated | Use instead |
-|------------|-------------|
-| `bashunit test --assert <fn>` | [`bashunit assert <fn>`](/standalone) |
+No option is deprecated right now.
 
 ## Related
 

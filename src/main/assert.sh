@@ -21,12 +21,27 @@ function bashunit::main::is_exit_code_assertion() {
 }
 
 function bashunit::main::cmd_assert() {
-  case "${1:-}" in
-  -h | --help)
-    bashunit::console_header::print_assert_help
-    exit 0
-    ;;
-  esac
+  # Only in front of the assertion, whose arguments can look like an option.
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    -h | --help)
+      bashunit::console_header::print_assert_help
+      exit 0
+      ;;
+    -e | --env | --boot)
+      if [ $# -lt 2 ]; then
+        bashunit::main::abort_argument_error 'Error: %s requires a value.\n' "$1"
+      fi
+      bashunit::main::load_env_option "$2"
+      shift 2
+      ;;
+    --env=* | --boot=*)
+      bashunit::main::load_env_option "${1#*=}"
+      shift
+      ;;
+    *) break ;;
+    esac
+  done
 
   local first_arg="${1:-}"
   if [ -z "$first_arg" ]; then
