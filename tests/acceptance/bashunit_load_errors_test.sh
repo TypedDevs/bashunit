@@ -224,7 +224,6 @@ function test_the_error_of_a_data_provider_is_complete() {
   assert_contains '"failure_location": { "file": "a_test.sh", "line": 3 }' "$OUTPUT"
 }
 
-# Its message became data, and the test could pass with it.
 # @data_provider provide_assertions_that_fail
 function test_a_failed_assertion_in_a_data_provider_fails_the_test() {
   _file 'function rows() {' '  bashunit::data_set "a row"' "  $2" '}' '# @data_provider rows' \

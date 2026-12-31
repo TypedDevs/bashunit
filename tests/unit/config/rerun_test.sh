@@ -295,7 +295,7 @@ function test_filter_functions_keeps_only_allowed() {
     "$(bashunit::rerun::filter_functions "tests/a_test.sh" "test_one test_two test_three")"
 }
 
-# Writes a cache and loads it, so the ordering tests read as data -> expectation.
+# Writes a cache and loads it.
 function _rerun_cache_with() {
   local cache
   cache="$(bashunit::rerun::cache_file)"

@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# --snapshot-report-unused stops halfway: it names the dead snapshots and says
-# "delete them yourself", one path at a time. Pruning finishes the job, under
-# the same full-run rule -- a subset run resolves a subset of the snapshots,
-# and deleting the rest would be data loss dressed as cleanup.
+# --snapshot-prune deletes what --snapshot-report-unused lists. A run with a part of the tests
+# must not use it, because it needs only a part of the snapshots.
 
 function set_up_before_script() {
   BASHUNIT_BIN="$(pwd)/bashunit"
@@ -79,9 +77,7 @@ function test_prune_preserves_snapshots_when_no_test_file_is_selected() {
 }
 
 function test_prune_leaves_a_snapshot_of_a_file_outside_the_run_alone() {
-  # The owner has to be on disk for this to be the case the name describes: a
-  # file that exists and simply was not selected. This is the guarantee that
-  # keeps prune safe on a path subset (#1194).
+  # This file did not run, but it is there and owns the snapshot.
   echo "" >"$WORKDIR/other_test.sh"
   local foreign="$WORKDIR/snapshots/other_test_sh.test_something.snapshot"
   echo "not mine" >"$foreign"
@@ -91,8 +87,7 @@ function test_prune_leaves_a_snapshot_of_a_file_outside_the_run_alone() {
   assert_file_exists "$foreign"
 }
 
-# The kind no run can own: the test file that named it was deleted or renamed,
-# so no run will ever discover it and the owner check skipped it forever (#1194).
+# No run can need such a snapshot any more.
 function test_prune_deletes_a_snapshot_whose_owner_file_is_gone() {
   local gone="$WORKDIR/snapshots/gone_test_sh.test_something.snapshot"
   echo "nobody's" >"$gone"
@@ -106,8 +101,6 @@ function test_prune_deletes_a_snapshot_whose_owner_file_is_gone() {
   assert_contains "gone_test_sh" "$output"
 }
 
-# The failing-run gate has to cover the new class too, or a run that never
-# reached its assertions would delete what it could not have resolved.
 function test_prune_keeps_an_owner_missing_snapshot_when_the_run_fails() {
   local gone="$WORKDIR/snapshots/gone_test_sh.test_something.snapshot"
   echo "nobody's" >"$gone"
@@ -123,8 +116,7 @@ TEST
   assert_file_exists "$gone"
 }
 
-# A failing run may never have reached the assertions that resolve those
-# snapshots, so what looks unused might simply not have run.
+# A test that failed may not have come to its snapshot.
 function test_prune_deletes_nothing_when_the_run_has_failures() {
   cat >>"$WORKDIR/snap.sh" <<'TEST'
 
@@ -241,8 +233,7 @@ function test_prune_refuses_to_run_with_a_shard() {
   assert_file_exists "$ORPHAN"
 }
 
-# Both flags together: update rewrites what the tests resolved, prune removes
-# what nothing resolved. They touch disjoint sets.
+# One writes the snapshots that were used, and the other deletes the rest.
 function test_prune_and_update_together_touch_disjoint_sets() {
   echo "stale" >"$ALPHA"
 

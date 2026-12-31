@@ -30,14 +30,8 @@ function test_tap_output_exits_non_zero_on_failure() {
   assert_general_error "$(run_bashunit --no-parallel --output tap "$test_file" 2>&1)"
 }
 
-# TAP 13 reads an unescaped `#` on a test line as the start of a directive, so a
-# title holding one hands the consumer a directive bashunit never meant. The
-# dangerous direction is a FAILING test titled "... # SKIP ...": every consumer
-# reads `not ok` with a SKIP directive as not-a-failure, and the failure leaves
-# CI silently.
-#
-# `--report-tap` has escaped this since #1119; the `--output tap` stream, which
-# a different emitter writes, never did.
+# In TAP, a "#" in the title starts a directive. With "# SKIP" in it, a test that fails would
+# count as skipped.
 function test_output_tap_escapes_a_hash_in_the_description() {
   local dir
   dir="$(bashunit::temp_dir tap_hash)"
@@ -77,8 +71,8 @@ function test_output_tap_keeps_a_number_at_the_end_of_a_name() {
   assert_contains $'\nok 5 - Plan 5 # TODO in    May\n' "$output"
 }
 
-# The workers numbered their tests from 1, the plan was "1..0", and the lines of two
-# failures mixed.
+# The plan and the numbers of the tests have to fit together, although each worker only knows
+# its own tests.
 function test_output_tap_of_a_parallel_run_is_one_valid_report() {
   local dir output status=0
   dir="$(bashunit::temp_dir)"
@@ -100,9 +94,7 @@ function test_output_tap_of_a_parallel_run_is_one_valid_report() {
   assert_matches "not ok [0-9] - Tear down after script" "$output"
 }
 
-# The lines came from the texts that a test prints, not from its result: a test that failed
-# after a bashunit::skip was "ok", and one with a failed assertion and an error was there
-# twice.
+# The line of a test comes from its result, and not from what it prints.
 # @data_provider provide_tap_options
 function test_output_tap_has_one_line_for_the_result_of_each_test() {
   local dir stream report

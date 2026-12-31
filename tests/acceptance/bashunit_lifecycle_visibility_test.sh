@@ -27,7 +27,6 @@ assert_same "foo" "foo"
 EOF
 
   local output
-  # Explicitly disable simple/parallel modes to ensure normal output
   output=$(BASHUNIT_SIMPLE_OUTPUT=false BASHUNIT_PARALLEL_RUN=false ./bashunit "$test_file" 2>&1)
 
   assert_contains "● set_up_before_script" "$output"
@@ -78,7 +77,6 @@ assert_same "foo" "foo"
 EOF
 
   local output
-  # Explicitly set simple mode and disable parallel to test simple output format
   output=$(BASHUNIT_SIMPLE_OUTPUT=true BASHUNIT_PARALLEL_RUN=false ./bashunit --simple "$test_file" 2>&1)
 
   assert_not_contains "set_up_before_script" "$output"

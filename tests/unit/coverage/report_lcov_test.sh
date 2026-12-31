@@ -13,7 +13,6 @@ function test_coverage_report_lcov_generates_valid_format() {
   BASHUNIT_COVERAGE="true"
   bashunit::coverage::init
 
-  # Create a test source file
   local temp_file
   temp_file=$(mktemp)
   cat >"$temp_file" <<'EOF'
@@ -24,10 +23,8 @@ EOF
 
   echo "$temp_file" >"$_BASHUNIT_COVERAGE_TRACKED_FILES"
 
-  # Simulate some hits
   echo "${temp_file}:2" >>"$_BASHUNIT_COVERAGE_DATA_FILE"
 
-  # Generate report to temp file
   local report_file
   report_file=$(mktemp)
   bashunit::coverage::report_lcov "$report_file"
@@ -93,8 +90,7 @@ EOF
   local report_file
   report_file=$(mktemp)
 
-  # ((lineno++)) when lineno=0 returns exit code 1 under set -e
-  # causing incomplete LCOV output (#618)
+  # `((lineno++))` returns 1 when the variable is 0, which ends a function under set -e.
   (
     set -e
     bashunit::coverage::report_lcov "$report_file"

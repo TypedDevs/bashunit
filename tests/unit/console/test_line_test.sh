@@ -91,9 +91,7 @@ function test_test_location_falls_back_to_the_resolved_location() {
   _BASHUNIT_TEST_LOCATION_FN="$original_fn"
 }
 
-# The suffix resolves the location on demand now (#1346), so "unknown" means
-# the inputs are gone too -- clearing only the cached value would just make it
-# resolve the test that is running.
+# Without the function and the file, because the location is resolved from them.
 function test_test_location_empty_when_unset() {
   local original=${_BASHUNIT_TEST_LOCATION:-}
   local original_fn=${_BASHUNIT_TEST_LOCATION_FN:-}

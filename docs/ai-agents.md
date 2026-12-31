@@ -30,15 +30,22 @@ message and the exact source line:
 
 ```json
 {
-  "summary": { "total": 2, "passed": 1, "failed": 1, "skipped": 0, "incomplete": 0, "duration_ms": 24 },
+  "outcome": "tests_failed",
+  "summary": { "total": 2, "passed": 1, "failed": 1, "skipped": 0, "incomplete": 0, "flaky": 0, "duration_ms": 24 },
   "tests": [
-    { "file": "tests/math_test.sh", "name": "Passes", "status": "passed", "duration_ms": 9, "message": "" },
+    { "file": "tests/math_test.sh", "name": "Passes", "status": "passed", "duration_ms": 9,
+      "id": "tests/math_test.sh::test_passes", "failure_location": null, "retries": 0, "message": "" },
     { "file": "tests/math_test.sh", "name": "Fails", "status": "failed", "duration_ms": 15,
-      "expected": "a", "actual": "b",
+      "id": "tests/math_test.sh::test_fails",
+      "failure_location": { "file": "tests/math_test.sh", "line": 7 },
+      "expected": "a", "actual": "b", "retries": 0,
       "message": "✗ Failed: Fails\n    Expected 'a'\n    but got  'b'\n    at tests/math_test.sh:7" }
   ]
 }
 ```
+
+A failure outside of a test, for example in `tear_down_after_script`, has no `id`. The
+[command line reference](/command-line#reports) describes every field.
 
 `--output json` prints that same document on stdout instead, so an agent can pipe a run
 straight into a parser without a temp file:

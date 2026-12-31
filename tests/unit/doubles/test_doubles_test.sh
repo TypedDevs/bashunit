@@ -395,9 +395,7 @@ function test_assert_have_never_been_called_fails_when_the_command_ran() {
     "$(assert_have_never_been_called a_called_command)"
 }
 
-# #895: a command nobody spied fails the assertion instead of passing. Compared
-# against the renderer rather than the captured text, because --simple mode
-# prints a one-char marker and would make an assert_contains here vacuous.
+# Compares the whole text, because --simple only prints one character.
 function test_assert_have_never_been_called_fails_for_a_command_that_was_never_spied() {
   assert_same "$(bashunit::console_results::print_failed_test \
     "Assert have never been called fails for a command that was never spied" \

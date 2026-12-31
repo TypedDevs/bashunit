@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 
-# Helper to mark assertion as failed and set the guard flag
 function bashunit::assert::mark_failed() {
   # While a bashunit::assert_once marker absorbs this assertion, neither the
   # counter nor the guard moves: the marker's flush reports the single verdict,
@@ -74,9 +73,7 @@ function bashunit::assert::label_to_slot() {
 
 ##
 # Reports an assertion failure: resolves the label, marks the assertion failed
-# and prints the standard "Expected / <condition>" block. Collapses the
-# label_to_slot + mark_failed + print_failed_test sequence every assertion
-# repeats.
+# and prints the standard "Expected / <condition>" block.
 #
 # Arguments: $1 - label override (empty to derive), then those of print_failed_test
 #            after the name
@@ -148,14 +145,10 @@ _BASHUNIT_ASSERT_BOOL_EXIT_OUT=0
 # Runs the subject of assert_true / assert_false and leaves its exit code in
 # _BASHUNIT_ASSERT_BOOL_EXIT_OUT.
 #
-# With more than one argument the arguments are passed through as arguments --
-# no re-parsing, so a path containing a space survives. With exactly one they go
-# through run_command_or_eval, which is the historical behaviour: a bare command
-# word, or an `eval `-prefixed string. Keeping that split is what makes the
-# variadic form purely additive.
+# Several arguments are run as they are, so a path with a space survives. A single
+# one goes through run_command_or_eval: a command, or a string that starts with `eval `.
 #
-# The `|| exit_code=$?` capture is deliberate: a bare failing command as a
-# statement would abort the whole test under --strict (`set -e`).
+# With `||`, because a command that fails ends the test under --strict (`set -e`).
 ##
 function bashunit::assert::_run_bool_subject() {
   local exit_code=0
@@ -258,9 +251,8 @@ function assert_false() {
   local exit_code=$_BASHUNIT_ASSERT_BOOL_EXIT_OUT
   actual="$*"
 
-  # 127/126 mean the command never ran. Treating "did not run" as "returned
-  # false" let a typo in the command name satisfy this assertion while testing
-  # nothing, so those are failures here as well as in assert_true.
+  # 127 and 126 mean that the command never ran, for example because of a typo in its
+  # name. That is not the same as "returned false".
   case "$exit_code" in
   0 | 126 | 127)
     bashunit::assert::_describe_exit_code "$exit_code" "$actual" "$#"
@@ -279,16 +271,12 @@ function bashunit::run_command_or_eval() {
     eval "${cmd#eval }" &>/dev/null
     ;;
   *[=[:space:]]* | "")
-    # An alias name never contains "=" or whitespace, so this can't be an alias
-    # invocation: run it directly. Guarding here also stops `alias -- "$cmd"`
-    # below from *defining* an alias as a side effect when "$cmd" looks like
-    # "name=value" (which would wrongly succeed).
+    # The name of an alias has no "=" and no blanks, so this is none. And the check below
+    # would define an alias when it gets "name=value".
     "$cmd" &>/dev/null
     ;;
   *)
-    # Detect aliases with the `alias` builtin instead of forking
-    # `command -v | grep`: it exits 0 only for a defined alias, matching the
-    # old `^alias` check for functions/binaries/unknown commands (all non-zero).
+    # `alias` succeeds only for a defined alias, and needs no process.
     if alias -- "$cmd" >/dev/null 2>&1; then
       eval "$cmd" &>/dev/null
     else
@@ -824,10 +812,7 @@ function assert_exit_code() {
 
   local expected_exit_code="$1"
 
-  # State the PASS condition and negate it. `[ -eq ]` exits 2 (not 1) on a
-  # non-integer operand, so the old `[ -ne ]` form read that error as "equal"
-  # and counted the assertion as passed. Negating makes unparseable input
-  # fail closed, matching the `! [ -lt ]` form of the comparison assertions.
+  # Negated, because `[ -eq ]` exits with 2 when a value is no integer, and that has to fail.
   if ! [ "$actual_exit_code" -eq "$expected_exit_code" ]; then
     bashunit::assert::fail_with "$label_override" "${actual_exit_code}" "to be" "${expected_exit_code}"
     return
@@ -1124,9 +1109,7 @@ function assert_less_or_equal_than() {
   local actual="$2"
   local label_override="${3:-}"
 
-  # Short unsigned integers, nearly every call, go straight to `[`; every
-  # extra command or redirect here is paid on each assertion. The rest (signs,
-  # decimals, padding, 19+ digits, invalid input) takes the helper.
+  # As in assert_less_than.
   local holds=0
   case "$expected:$actual" in
   :* | *: | *[!0-9:]* | *:*:* | ????????????????????*)
@@ -1157,9 +1140,7 @@ function assert_greater_than() {
   local actual="$2"
   local label_override="${3:-}"
 
-  # Short unsigned integers, nearly every call, go straight to `[`; every
-  # extra command or redirect here is paid on each assertion. The rest (signs,
-  # decimals, padding, 19+ digits, invalid input) takes the helper.
+  # As in assert_less_than.
   local holds=0
   case "$expected:$actual" in
   :* | *: | *[!0-9:]* | *:*:* | ????????????????????*)
@@ -1190,9 +1171,7 @@ function assert_greater_or_equal_than() {
   local actual="$2"
   local label_override="${3:-}"
 
-  # Short unsigned integers, nearly every call, go straight to `[`; every
-  # extra command or redirect here is paid on each assertion. The rest (signs,
-  # decimals, padding, 19+ digits, invalid input) takes the helper.
+  # As in assert_less_than.
   local holds=0
   case "$expected:$actual" in
   :* | *: | *[!0-9:]* | *:*:* | ????????????????????*)

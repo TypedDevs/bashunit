@@ -2,10 +2,8 @@
 
 # Spies: recording calls without changing behaviour, and the per-spy state slots.
 
-# Spy/mock state is keyed by the sanitized command name and stored in globals
-# prefixed with `_BASHUNIT_SPY_` so they cannot collide with caller locals.
-# A test that does `local foo_times_file=...` is harmless because the helper
-# resolves `_BASHUNIT_SPY_foo_TIMES_FILE` instead.
+# The state of a double is in globals with its name, such as _BASHUNIT_SPY_foo_TIMES_FILE. The
+# prefix keeps them apart from the variables of a test.
 
 _BASHUNIT_SPY_TIMES_OUT=0
 _BASHUNIT_SPY_REGISTERED_OUT=false
@@ -13,8 +11,6 @@ _BASHUNIT_SPY_REGISTERED_OUT=false
 
 # Reads the recorded call count for $1 into _BASHUNIT_SPY_TIMES_OUT (0 when
 # never called) and whether $1 is a spy that has its files into _BASHUNIT_SPY_REGISTERED_OUT.
-# Shared by the call-count assertions instead of each repeating the "resolve
-# times file, cat it, default to 0" sequence.
 function bashunit::spy::times_to_slot() {
   local command="$1"
   local variable
@@ -25,8 +21,6 @@ function bashunit::spy::times_to_slot() {
   _BASHUNIT_SPY_REGISTERED_OUT=false
   if [ -f "${!file_var-}" ] && [ -f "${!params_var-}" ]; then
     _BASHUNIT_SPY_REGISTERED_OUT=true
-    # `read` is a builtin: the count is a single short line, so this avoids a
-    # `cat` fork on a path a spy-heavy test hits once per assertion.
     local times_line=""
     read -r times_line <"${!file_var}" 2>/dev/null || times_line=""
     case "$times_line" in
@@ -127,8 +121,7 @@ _BASHUNIT_SPY_CALL_LOG_OUT=""
 
 # Renders the calls recorded for $1 into _BASHUNIT_SPY_CALL_LOG_OUT, one per
 # line, capped at _BASHUNIT_SPY_CALL_LOG_MAX with an explicit "and N more".
-# Empty when $1 is not a spy or was never called. Failure path only: reading the
-# params file on every assertion would break the per-test fork budget.
+# Empty when $1 is not a spy or was never called. Only for a failure, because it reads a file.
 # Arguments: $1 - command, $2 - "raw" (space-joined, default) or "args"
 #            (per-argument, boundaries kept)
 function bashunit::spy::call_log_to_slot() {
@@ -206,10 +199,8 @@ function bashunit::spy::fail_never_called_with() {
     "to have been called${expected:+ with '$_BASHUNIT_STR_CUT_OUT'}" 0
 }
 
-# Fails the calling assertion because $1 is not a registered spy. Reporting
-# "never called" for a name that was never spied — a typo, or a spy that was
-# unmocked — makes the assertion vacuous while still printing green. The same goes for a
-# spy whose file is gone.
+# Fails the calling assertion because $1 is no registered spy, or one whose file is gone. For a
+# typo, "never called" would always be true.
 # Arguments: $1 - command, $2 - label (optional)
 function bashunit::spy::fail_unregistered() {
   bashunit::doubles::variable_to_slot "$1"
@@ -324,9 +315,7 @@ function bashunit::spy() {
   }"
 
   export -f "${command?}"
-  # The recorder travels with the double: an exported spy that reaches an
-  # external script (bash 4+) would otherwise call a function the child has
-  # never heard of.
+  # An exported spy can run in a script of its own, which needs this function too.
   export -f bashunit::doubles::record_call
 
   _BASHUNIT_MOCKED_FUNCTIONS=("${_BASHUNIT_MOCKED_FUNCTIONS[@]+"${_BASHUNIT_MOCKED_FUNCTIONS[@]}"}" "$command")

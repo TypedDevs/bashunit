@@ -41,8 +41,7 @@ _BASHUNIT_RUNNER_FOUND_TESTS=false
 
 # Arguments: $1 - filter, $2 - tag filter, $3 - exclude tag filter
 function bashunit::runner::begin_selection() {
-  # Carried to the summary so an empty selection can explain itself: the filter
-  # is a local of the caller, and the report renders long after this returns.
+  # For the summary, which says why a run is empty.
   _BASHUNIT_ACTIVE_FILTER="$1"
   _BASHUNIT_ACTIVE_TAG_FILTER="$2"
   _BASHUNIT_ACTIVE_EXCLUDE_TAG_FILTER="$3"
@@ -57,7 +56,7 @@ function bashunit::runner::begin_selection() {
 # the command line leave into _BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT.
 # Arguments: $1 - test file, $2 - filter
 function bashunit::runner::select_functions_to_slot() {
-  # The prefix keeps the framework's own ~800 functions out of the shell loops.
+  # Only names of tests, because bashunit itself has hundreds of functions.
   bashunit::runner::functions_for_script_to_slot "$1" "$(compgen -A function test_ || true)"
   bashunit::helper::count_loaded_selections
   bashunit::helper::get_functions_to_run_to_slot "test" "$2" "$_BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT"
@@ -155,9 +154,8 @@ function bashunit::runner::load_test_files() {
     bashunit::runner::finish_loading_file $? "$source_err_file"
     source_status=$_BASHUNIT_RUNNER_SOURCE_STATUS_OUT
     bashunit::runner::keep_file_err_trap
-    # A sourced test file can enable strict options in this shell. Reset the
-    # runner's set +euo invariant so a later failure cannot abort the suite before
-    # its summary. execute_test_body applies strictness per test.
+    # The file can have set strict options in this shell, and a failure must not end the run.
+    # execute_test_body sets them for each test.
     set +Eeuo pipefail
     bashunit::runner::run_test_file "$test_file" "$filter" "$tag_filter" "$exclude_tag_filter" \
       "$source_err_file" "$source_status"
@@ -167,9 +165,7 @@ function bashunit::runner::load_test_files() {
     bashunit::runner::find_lookalikes "${files[@]+"${files[@]}"}"
   fi
 
-  # A listing dispatched no worker, so there is nothing to wait for and no
-  # result file to aggregate -- and aggregating an empty per-script dir prints
-  # "No tests found" into what must be a clean list of ids.
+  # A list has no workers. Adding up nothing would print "No tests found" between the names.
   if bashunit::parallel::is_enabled && ! bashunit::env::is_list_enabled; then
     bashunit::runner::finish_file_workers
   fi
@@ -211,8 +207,7 @@ function bashunit::runner::order_test_files() {
   local -a files
   files=("$@")
 
-  # --order-by defects: files holding last run's failures go first. The cache is
-  # only read here, never used to drop a file, so the full suite still runs.
+  # The files that failed last time come first. All others still run.
   if bashunit::env::is_defects_order_enabled; then
     bashunit::rerun::load
     local -a _defect_files=()
@@ -223,7 +218,6 @@ function bashunit::runner::order_test_files() {
     files=("${_defect_files[@]+"${_defect_files[@]}"}")
   fi
 
-  # Randomize file execution order (deterministic for the resolved seed).
   if bashunit::env::is_random_order_enabled; then
     local -a _shuffled_files=()
     local _sf
@@ -238,12 +232,9 @@ function bashunit::runner::order_test_files() {
 
 
 function bashunit::runner::init_coverage_for_files() {
-  # Initialize coverage tracking if enabled
   if [ "$_BASHUNIT_COVERAGE_ON" = 1 ]; then
-    # Auto-discover coverage paths if not explicitly set
     if [ -z "$BASHUNIT_COVERAGE_PATHS" ]; then
       BASHUNIT_COVERAGE_PATHS=$(bashunit::coverage::auto_discover_paths "$@")
-      # Fallback: if auto-discovery yields no paths, track the src/ folder
       if [ -z "$BASHUNIT_COVERAGE_PATHS" ]; then
         BASHUNIT_COVERAGE_PATHS="src/"
       fi
@@ -274,12 +265,8 @@ function bashunit::runner::begin_test_file() {
   bashunit::runner::forget_missing_function
   bashunit::helper::select_file "$test_file"
   bashunit::internal_log "Loading file" "$test_file"
-  # Files are sourced sequentially in load_test_files (parallel workers fork after),
-  # so a fixed path in the run dir is safe: `2>` truncates it per file and the
-  # run-dir cleanup removes it, saving a mktemp and an rm fork per file.
+  # One name for all files, because they are sourced one after the other.
   local source_err_file="$_BASHUNIT_RUN_OUTPUT_DIR/source_err"
-  # Restore scratch storage before redirecting, so redirect errors cannot look
-  # like source failures. If restoration fails, discard the capture.
   if ! bashunit::env::ensure_run_output_dir; then
     source_err_file=/dev/null
   fi
@@ -305,8 +292,7 @@ function bashunit::runner::run_test_file() {
   if [ "$source_status" -ne 0 ]; then
     local message="$source_err"
     if [ -z "$message" ]; then
-      # File size distinguishes empty or truncated input from a parsed file whose
-      # final command returned non-zero without stderr.
+      # The size tells a file that was cut off from one whose last command failed.
       local source_bytes="unknown"
       if [ -f "$test_file" ]; then
         source_bytes=$(bashunit::io::file_size "$test_file")
@@ -315,19 +301,15 @@ function bashunit::runner::run_test_file() {
     fi
     bashunit::runner::record_load_failure "$test_file" "$message"
     bashunit::runner::clean_file_hooks_and_doubles
-    # Unconditional, unlike the sweeps further down: the file dispatched no
-    # worker, and --parallel --list never reaches the end-of-run sweep that
-    # would otherwise own its ids.
+    # Always, because with --parallel --list no worker does it.
     bashunit::cleanup_script_temp_files
     bashunit::runner::restore_workdir
     return 0
   fi
-  # Check if any tests match the filter before rendering header or running hooks
   bashunit::runner::select_functions_to_slot "$test_file" "$filter"
   local functions_for_script=$_BASHUNIT_HELPER_FUNCTIONS_TO_RUN_OUT
   # All of them are unset once the file has been processed, whatever subset runs.
   local _script_fns_to_clean=$_BASHUNIT_RUNNER_FUNCTIONS_FOR_SCRIPT_OUT
-  # Apply tag filtering to the early check as well
   if [ -n "$tag_filter" ] || [ -n "$exclude_tag_filter" ]; then
     bashunit::helper::build_tags_map "$test_file"
     local _early_filtered=""
@@ -340,7 +322,6 @@ function bashunit::runner::run_test_file() {
     done
     functions_for_script="${_early_filtered# }"
   fi
-  # Replay filtering: keep only the functions recorded as failing last run.
   if bashunit::rerun::is_enabled && bashunit::rerun::has_entries; then
     functions_for_script=$(bashunit::rerun::filter_functions "$test_file" "$functions_for_script")
   fi
@@ -351,8 +332,7 @@ function bashunit::runner::run_test_file() {
     return 0
   fi
   _BASHUNIT_RUNNER_FOUND_TESTS=true
-  # --list stops here: every selection step has been applied, and nothing
-  # below this point can run without producing side effects.
+  # Behind this point, code of the tests runs.
   if bashunit::env::is_list_enabled; then
     bashunit::runner::list_functions "$test_file" "$functions_for_script"
     bashunit::runner::clean_script_test_functions "$_script_fns_to_clean"
@@ -360,20 +340,17 @@ function bashunit::runner::run_test_file() {
     bashunit::runner::restore_workdir
     return 0
   fi
-  # Render header BEFORE set_up_before_script so user sees activity immediately
+  # Before the hook, which can take long.
   bashunit::runner::render_running_file_header "$test_file"
-  # Call hook directly (not with `if !`) to preserve errexit behavior inside the hook
+  # Not in an `if`, which turns errexit off in the hook.
   bashunit::runner::run_set_up_before_script "$test_file"
   local setup_before_script_status=$?
   if [ $setup_before_script_status -ne 0 ]; then
-    # This file's own function list: the cached ALL-functions set would also count
-    # fns left over from earlier files and inflate the totals.
+    # Only the functions of this file.
     bashunit::runner::fail_unrun_functions "$functions_for_script"
-    # Setup may have acquired resources before it failed. Pair every setup
-    # invocation with teardown, as the per-test lifecycle already does.
+    # The setup can have made something before it failed.
     bashunit::runner::run_tear_down_after_script "$test_file"
-    # Same cleanup as the success path: without it the file's test functions
-    # leak into the next iteration's counts and the main shell.
+    # Or the next file would count these functions.
     bashunit::runner::clean_script_test_functions "$_script_fns_to_clean"
     bashunit::runner::clean_file_hooks_and_doubles
     if ! bashunit::parallel::is_enabled; then
@@ -383,42 +360,32 @@ function bashunit::runner::run_test_file() {
     return 0
   fi
   local _cached_fns="$functions_for_script"
-  # Check duplicates before parallel dispatch so failures reach parent state.
-  # State written inside the background worker cannot affect the summary.
+  # Not in the worker, whose variables are lost.
   bashunit::helper::check_duplicate_functions "$test_file" || true
-  # Non-zero only when a malformed annotation aborted the file before any test
-  # ran; the loop settles the file below and then honours the abort.
+  # Not zero when a wrong annotation stopped the file before its first test.
   local file_status=0
   if bashunit::parallel::is_enabled; then
     bashunit::runner::wait_for_job_slot
     bashunit::runner::add_worker_stderr "$test_file"
     _BASHUNIT_FILE_WORKER_STARTING="before:$!"
-    # Run file teardown inside the worker, after its per-test workers finish,
-    # so the parent cannot remove fixtures while tests are still reading them.
+    # The worker runs the teardown, because its tests can still need what the file has made.
     {
-      # Ctrl-C reaches this frame as the SIGTERM of stop_file_workers, and this
-      # is the only frame holding this file's hook.
+      # stop_file_workers sends SIGTERM, and only this shell knows the hook of the file.
       bashunit::runner::set_file_worker_traps "$TEMP_DIR_PARALLEL_TEST_SUITE/$((worker_stderr_count - 1)).ended"
-      # A group per test, so the handler above can signal a body subshell
-      # together with the command it is blocked on, as run_with_timeout does.
+      # With a group for each test, the handler above also reaches what the test has started.
       set -m
-      # An annotation abort is already recorded on both channels. This shell keeps
-      # errexit off so teardown still runs. Do not wrap the call in ||, which makes
-      # Bash suppress errexit in every function and subshell it calls, including a
-      # set_up hook that must abort on failure.
+      # Not with `||`: Bash turns errexit off in everything that such a call runs, and a set_up that
+      # fails would go on.
       bashunit::runner::call_test_functions "$test_file" "$_cached_fns"
       bashunit::runner::run_tear_down_after_script "$test_file"
-      # A hook failure recorded in here dies with the subshell, so
-      # publish it the way a test publishes its result. Reads $? directly, so
-      # nothing may come between it and the call above.
+      # A failure of the hook would be lost with this shell. Reads $?, so nothing may stand in
+      # between.
       bashunit::runner::end_file_worker "$?"
     } 2>"${worker_stderr_paths[worker_stderr_count - 1]}" &
     bashunit::runner::note_starting_file_worker
   else
-    # Read after, never `call_test_functions || file_status=$?`: a command on
-    # the left of `||` runs with errexit ignored, and bash carries that down
-    # into every function and subshell it calls. The `set -e` that aborts a
-    # failing set_up stopped firing, so a broken hook passed on bash 5.
+    # Not with `||`: Bash turns errexit off in everything that such a call runs, and a set_up that
+    # fails would go on.
     bashunit::runner::call_test_functions "$test_file" "$_cached_fns"
     file_status=$?
     if [ "$_BASHUNIT_STOP_REQUESTED" = true ]; then
@@ -427,7 +394,6 @@ function bashunit::runner::run_test_file() {
       bashunit::runner::run_tear_down_after_script "$test_file"
     fi
   fi
-  # The sequential hook is complete. Parallel teardown belongs to the worker.
   _BASHUNIT_FILE_TEARDOWN_PENDING=""
   bashunit::runner::clean_script_test_functions "$_script_fns_to_clean"
   bashunit::runner::clean_file_hooks_and_doubles
@@ -436,8 +402,7 @@ function bashunit::runner::run_test_file() {
   fi
   bashunit::internal_log "Finished file" "$test_file"
   bashunit::runner::restore_workdir
-  # Invalid annotations abort after file teardown, before settings could run a
-  # different test than requested.
+  # Behind the teardown of the file.
   if [ "$file_status" -ne 0 ]; then
     exit "$file_status"
   fi
@@ -466,9 +431,7 @@ function bashunit::runner::functions_for_script_to_slot() {
   # shellcheck disable=SC2086
   declarations=$(bashunit::helper::function_places "$script" $all_fn_names)
 
-  # Keep the functions defined in this script, insertion-sorted by definition
-  # line. Pure bash: the old `awk | sort | awk` pipeline cost three forks and
-  # ran twice per file, while a file's function list is small (tens of names).
+  # Sorted by line, in the shell because a file has few tests.
   local -a fns=()
   local -a fn_lines=()
   local count=0

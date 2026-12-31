@@ -77,19 +77,10 @@ function test_shard_rejects_non_numeric_input() {
     "$(run_bashunit --no-parallel --shard x/2 $FILES 2>&1)"
 }
 
-## BASHUNIT_SHARD_INDEX/BASHUNIT_SHARD_TOTAL set directly (bypassing the --shard
-## flag's own parser) used to reach unguarded arithmetic in main/run.sh: a zero
-## or non-numeric total crashed with a raw "division by 0" shell error, and an
-## out-of-range index silently printed "No tests found" -- neither produced the
-## "Error:"-prefixed message every other invalid setting gives.
-## validate_config_or_exit now checks both directly, same as every other
-## BASHUNIT_* numeric setting.
+# These settings do not pass the parser of --shard, and a calculation with them would fail.
 function test_shard_env_rejects_zero_total() {
-  # Inlined rather than `output="$(...)"` on its own line: under --strict
-  # (set -euo pipefail) a bare assignment from a failing command substitution
-  # aborts the test before the assertion below ever runs, same as the two
-  # --shard-flag tests above. This one fails via a bashunit that now exits 1
-  # on purpose, so it must survive strict mode exactly like they do.
+  # Inside of the assertion, because the run fails, and an assignment would end the test in
+  # strict mode.
   # shellcheck disable=SC2086
   assert_contains "Error:" \
     "$(BASHUNIT_SHARD_INDEX=1 BASHUNIT_SHARD_TOTAL=0 \

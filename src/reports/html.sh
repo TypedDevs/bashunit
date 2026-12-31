@@ -11,20 +11,18 @@ function bashunit::reports::generate_report_html() {
   local tests_incomplete=$(bashunit::state::get_tests_incomplete)
   local tests_snapshot=$(bashunit::state::get_tests_snapshot)
   local tests_failed=$(bashunit::state::get_tests_failed)
-  # Include risky tests so summary categories add up to the displayed total.
+  # Without them, the categories do not add up to the total.
   local tests_risky=$(bashunit::state::get_tests_risky)
   local tests_flaky=$(bashunit::state::get_tests_flaky)
   local time=$(bashunit::clock::total_runtime_in_milliseconds)
 
-  # Temporary file to store test cases by file (use mktemp for parallel safety)
   local temp_file
   temp_file=$("$MKTEMP" "$_BASHUNIT_RUN_OUTPUT_DIR/html.XXXXXX")
 
-  # Use US (0x1f) between fields because user-controlled titles may contain |.
+  # Between the fields, because a title can have a "|".
   local _us
   _us=$(printf '\037')
 
-  # Collect test cases by file
   : >"$temp_file" # Clear temp file if it exists
   local i
   for i in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
@@ -37,9 +35,8 @@ function bashunit::reports::generate_report_html() {
     echo "$test_case" >>"$temp_file"
   done
 
-  # Escape every HTML field so user-controlled titles cannot execute markup.
-  # Bash replacement & changes meaning in 5.2, so use awk and escape & in gsub.
-  # Pass the separator byte directly because POSIX awk has no \x1f escape.
+  # A title is a text of the user. With awk, because from Bash 5.2 on, a `&` in a replacement is
+  # the matched text. The separator is a value, because `\x1f` is not POSIX awk.
   local escaped_file
   escaped_file=$("$MKTEMP" "$_BASHUNIT_RUN_OUTPUT_DIR/html-escaped.XXXXXX")
   "$AWK" -v FS="$_us" -v OFS="$_us" '{
@@ -105,7 +102,6 @@ function bashunit::reports::generate_report_html() {
     echo "  </table>"
     echo "  <p>Time: $time ms</p>"
 
-    # Read the temporary file and group by file
     local current_file=""
     local file name status test_time
     while IFS="$_us" read -r file name status test_time; do
@@ -133,19 +129,15 @@ function bashunit::reports::generate_report_html() {
       echo "      </tr>"
     done <"$temp_file"
 
-    # Close the last table
     if [ -n "$current_file" ]; then
       echo "    </tbody>"
       echo "  </table>"
     fi
 
-    # Match the Markdown failure details with name, file:line and message.
     local any_failure=false
     local j
     for j in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
-      # A runtime error is recorded as failed. The message of the others is
-      # deliberately not here: a flaky test passed, and its first-attempt message
-      # belongs in JUnit's <flakyFailure>, not under a heading that says Failures.
+      # Not the first failure of a flaky test, because that test passed.
       case "${_BASHUNIT_REPORTS_TEST_STATUSES[$j]}" in
       failed) ;;
       *) continue ;;

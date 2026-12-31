@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Regression guard for #834. The dev entrypoint never sourced the benchmark module
-# (only the hand-maintained build list bundled it), so `./bashunit bench` worked
-# in the built binary but crashed with `command not found` in dev mode — and no
-# *_test.sh exercised the bench CLI path.
+# With the source tree, because the built file loads its modules in another way.
 function test_bench_command_runs_in_dev_mode() {
   local fixture_dir
   fixture_dir=$(bashunit::temp_dir)
@@ -19,15 +16,7 @@ function test_bench_command_runs_in_dev_mode() {
   assert_contains "bench_sample" "$output"
 }
 
-# `bench` was silent and green where `test` is explicit and red: a path that
-# does not exist, or one holding no bench_ function, printed a header and
-# exited 0. A typo in the path or in the prefix gave a CI job that measured
-# nothing, and a benchmark's whole output is numbers nobody notices are
-# missing (#1199).
-# #1263 gave `test` a second answer: a path that is not on disk is a wrong
-# invocation and gets named, while an empty selection keeps "No benchmarks
-# found". `bench` has to follow, or the two drift apart again — which is the
-# exact misalignment #1199 closed.
+# As for `test`: a path that does not exist is an error, and an empty run fails.
 function test_bench_names_a_path_that_does_not_exist() {
   local ec=0
   local output
@@ -61,11 +50,7 @@ function test_bench_fails_when_a_file_holds_no_bench_function() {
   assert_contains "No benchmarks found" "$output"
 }
 
-# `bench` exits on "No benchmarks found" and on a baseline regression, and
-# consulted nothing else -- so a file that failed alongside one that ran left
-# the run green. The error is printed either way, which is what makes it a
-# silent green rather than a silent failure: a human reading the log sees it,
-# CI does not. `test` exits non-zero for both of these shapes.
+# The other file runs well, and the run still has to fail.
 function test_bench_fails_when_a_files_set_up_before_script_fails() {
   local dir
   dir="$(bashunit::temp_dir bench_hook_fail)"
@@ -108,8 +93,7 @@ function test_bench_cleans_up_when_set_up_before_script_fails() {
   assert_file_not_exists "$marker"
 }
 
-# A malformed annotation aborts the run from inside call_bench_functions, which
-# used to skip the file's teardown along with everything else (#1322).
+# The abort comes in the middle of the file, and its teardown still has to run.
 function test_bench_cleans_up_when_an_annotation_is_malformed() {
   local dir fixture marker
   dir="$(bashunit::temp_dir bench_annotation_cleanup)"

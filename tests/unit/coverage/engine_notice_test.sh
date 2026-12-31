@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 
-# Before Bash 3.2 the DEBUG trap does not reach a subshell even under `set -T`,
-# so lines run inside ( ), $( ) or <( ) are never recorded and the percentage
-# comes out lower than the same project measures on a newer Bash. The numbers give
-# no hint of it, so `--verbose` says so next to the engine it already reports
-# (#1112).
+# Before Bash 3.2, the DEBUG trap does not reach a subshell, so the percentage is lower than with
+# a newer Bash. `--verbose` says so.
 
 function set_up() {
   # shellcheck disable=SC2034  # read by the header under test

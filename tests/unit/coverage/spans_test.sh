@@ -2,14 +2,9 @@
 
 # shellcheck disable=SC1003 # intentional literal trailing backslashes in test inputs
 
-# Multi-line statement spans (#1338).
-#
-# #722 taught the report that a backslash chain is one statement. A statement
-# that spans lines because a quote, an array literal or a heredoc is still open
-# is the same shape, and the DEBUG trap attributes it to one line of the span --
-# which line depends on the Bash version: 3.2 reports an array assignment on its
-# closing `)`, 5.x on its opening line. So the propagation has to cover the whole
-# span from a hit anywhere inside it.
+# A statement can have several lines: with a backslash, or with an open quote, array or heredoc.
+# Bash reports only one of them, for an array the last one in 3.2 and the first one in 5.x. So a
+# hit on any line covers all of them.
 
 function set_up() {
   WORK="$(bashunit::temp_dir)/spans"
@@ -55,10 +50,6 @@ function awk_hits_for() { # $1 = source file, $@ = line numbers to record
   ' "$src"
 }
 
-# --- the scanner -------------------------------------------------------------
-
-# Runs the scanner over the given lines and reports the open flag of each, so a
-# state machine bug points at the line that broke it.
 function open_flags() { # $@ = source lines
   local line out=""
   bashunit::coverage::scan_reset
@@ -228,8 +219,6 @@ function test_a_nested_case_after_an_arm_delimiter_keeps_both_cases_open() {
     '  esac' ')"')"
 }
 
-# --- span propagation --------------------------------------------------------
-
 function test_an_array_hit_on_the_closing_paren_covers_the_whole_span() {
   # What Bash 3.2 records: the assignment is attributed to the `)` line.
   local src="$WORK/array_close.sh"
@@ -261,8 +250,7 @@ function test_a_heredoc_hit_covers_its_body() {
 }
 
 function test_the_commands_of_a_multi_line_substitution_are_left_alone() {
-  # Its interior lines are real commands: they get their own DEBUG hits, so
-  # crediting them from the opening line would report lines that never ran.
+  # The lines in it are commands with hits of their own.
   local src="$WORK/cmdsub.sh"
   printf '%s\n' 'x=$(' '  compute_a' '  compute_b' ') || exit 1' >"$src"
 
@@ -493,7 +481,6 @@ function test_the_highest_count_in_a_span_wins() {
   assert_same "$(printf '%s\n' '1:3' '2:3' '3:3')" "$(hits_for "$src" 3 3 3)"
 }
 
-# #722 stays exactly as it was: a chain propagates, an unrelated line does not.
 function test_a_backslash_chain_still_propagates() {
   local src="$WORK/chain.sh"
   printf '%s\n' 'echo start \' '  middle \' '  end' 'echo other' >"$src"

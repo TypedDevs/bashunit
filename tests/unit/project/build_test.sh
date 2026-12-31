@@ -4,18 +4,13 @@ ROOT_DIR=""
 
 function set_up_before_script() {
   ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-  # Four tests below inspect the same unoptimized artifact and only ever read
-  # it, so they built it four times over -- ~0.9s each, and four builds
-  # competing for CPU under --parallel. Build it once for the file.
+  # The tests that only read the built file share one.
   SHARED_BUILD_DIR="$(bashunit::temp_dir shared_build)"
   build_unoptimized "$SHARED_BUILD_DIR" >/dev/null 2>&1
 }
 
 function src_files_sourced_by_entrypoint() {
-  # Anchored on `^source ` like build::dependencies is, not on anything
-  # path-shaped anywhere in the file: a comment mentioning a src/ path used to
-  # register here as a bundled dependency and fail this contract for no reason.
-  # Dev-only helpers under src/dev/ are intentionally excluded from the build.
+  # As build::dependencies does. The build leaves out src/dev/.
   grep '^source ' "$ROOT_DIR/bashunit" |
     grep -oE 'src/[a-zA-Z0-9_/]+\.sh' | grep -v '^src/dev/' | sort -u
 }
@@ -32,9 +27,6 @@ function build_optimizer_is_available() {
   command -v shfmt >/dev/null 2>&1 && command -v jq >/dev/null 2>&1
 }
 
-# Every src file the dev entrypoint sources (except dev-only helpers) must also be
-# bundled by build.sh, otherwise its functions are missing from the distributable
-# single-file binary (regressions: bench #0.31.0, watch #735).
 function test_build_bundles_every_src_file_sourced_by_entrypoint() {
   local missing
   missing=$(comm -23 <(src_files_sourced_by_entrypoint) <(build_dependencies | sort -u))
@@ -42,9 +34,6 @@ function test_build_bundles_every_src_file_sourced_by_entrypoint() {
   assert_empty "$missing"
 }
 
-# The reverse direction: the build must not bundle files the entrypoint does not
-# source (a stale hand-maintained list shipped benchmark.sh while dev mode lacked
-# it — the two must stay a single source of truth).
 function test_build_bundles_only_files_sourced_by_entrypoint() {
   local extra
   extra=$(comm -13 <(src_files_sourced_by_entrypoint) <(build_dependencies | sort -u))
@@ -185,16 +174,8 @@ function twice(n) {
 text' "$(bash "$file")"
 }
 
-# build::process_file emits a file's body and *then* recurses into its `source`
-# lines, so an aggregator holding anything else at top level would run that code
-# before its dependencies in the built binary but after them in dev mode.
-#
-# Discovered by glob, never by a hand-maintained list: the previous list named
-# src/assertions.sh and src/runner.sh, and src/coverage.sh was added in #928
-# without being appended, so the rule silently stopped covering it. Every
-# aggregator is now src/<module>/index.sh (ADR-010), so the glob covers them all
-# -- src/assertions.sh was the last flat-file exception and became
-# src/assert/index.sh in #940.
+# The build writes a file in front of the ones that it sources, so a command in an index.sh would
+# run before them there, and behind them in the repo.
 function build_aggregators() {
   local index
   for index in "$ROOT_DIR"/src/*/index.sh; do
@@ -215,7 +196,6 @@ function test_module_aggregators_hold_only_source_lines_and_comments() {
   assert_empty "$offenders"
 }
 
-# The glob above is only a safety net if it actually finds the modules.
 function test_module_aggregator_discovery_finds_every_module() {
   local found
   found=$(build_aggregators | tr '\n' ' ')
@@ -239,9 +219,7 @@ function test_build_process_file_embeds_a_file_only_once() {
   assert_equals "1" "$(grep -cFx "# $dir/common.sh" "$dir/out.tmp")"
 }
 
-# build::dependencies yields repo-relative paths while the recursion yields absolute
-# ones, so the dedupe must normalise both spellings or a cross-module source bundles
-# the same file twice (duplicate function definitions in the distributable).
+# build::dependencies gives relative paths, and the files that a file sources get absolute ones.
 function test_build_process_file_embeds_a_file_only_once_across_relative_and_absolute_paths() {
   local dir
   dir=$(bashunit::temp_dir)
@@ -260,8 +238,7 @@ function test_build_process_file_embeds_a_file_only_once_across_relative_and_abs
   assert_equals "1" "$(grep -c 'function common_fn()' "$dir/out.tmp")"
 }
 
-# A basename marker collides across directories, which both hides a genuine
-# duplicate and reports a false one for two distinct files.
+# Two folders can have a file with the same name.
 function test_build_process_file_marks_same_basename_files_in_different_dirs_distinctly() {
   local dir
   dir=$(bashunit::temp_dir)
@@ -301,9 +278,7 @@ function build_process_fixture_root() {
   ' _ "$1") >/dev/null 2>&1
 }
 
-# build::process_file walks `source` statements, not directories, so nesting
-# depth is invisible to it. Module directories may therefore nest freely
-# (adrs/adr-010-src-module-directories.md); without this test nothing says so.
+# The build follows the `source` lines, so folders can be nested (ADR-010).
 function test_build_process_file_embeds_modules_nested_at_any_depth() {
   local dir
   dir=$(build_nested_module_fixture)
@@ -316,10 +291,7 @@ function test_build_process_file_embeds_modules_nested_at_any_depth() {
   assert_equals "1" "$(grep -c 'function deep_leaf_fn()' "$dir/out.tmp")"
 }
 
-# The ordering contract behind the "aggregators hold only source lines" rule: a
-# file's own body is emitted *before* the bodies of the files it sources. Were it
-# reversed, an aggregator's statements would run after its dependencies in the
-# built binary but before them in dev mode.
+# That is why an index.sh may only have `source` lines.
 function test_build_process_file_emits_a_file_before_the_files_it_sources() {
   local dir
   dir=$(build_nested_module_fixture)
@@ -332,9 +304,7 @@ function test_build_process_file_emits_a_file_before_the_files_it_sources() {
   assert_same "# src/mod.sh|# src/mod/mid.sh|# src/mod/deep/leaf.sh|" "$order"
 }
 
-# The embed dedupe keys on the repo-relative path (#923). Two modules holding the
-# same basename must both survive -- the situation every further module split
-# creates (src/config/parallel.sh vs src/runner/parallel.sh today).
+# As src/config/parallel.sh and src/runner/parallel.sh.
 function test_build_process_file_embeds_same_basename_from_two_module_dirs() {
   local dir
   dir=$(bashunit::temp_dir)
@@ -358,11 +328,8 @@ function test_build_process_file_embeds_same_basename_from_two_module_dirs() {
   assert_equals "1" "$(grep -c 'function two_helpers_fn()' "$dir/out.tmp")"
 }
 
-# The distributable is one flat script: every `source` line is stripped, so a
-# surviving one would try to read a src/ tree the installed binary does not ship
-# with (regressions: bench #0.31.0, watch #735).
-# The entrypoint sets its options and reads these flags before it loads a module.
-# The build has to keep that order, or the released binary ignores them.
+# The entry point sets its options and reads these flags before it loads a module.
+# Without this order, the released file ignores them.
 function test_built_binary_reads_the_early_flags_before_loading_modules() {
   local dir output
   dir="$(bashunit::temp_dir)"
@@ -395,8 +362,8 @@ function test_built_binary_contains_no_source_lines() {
   assert_equals "0" "$(grep -c '^source ' "$build_dir/bashunit")"
 }
 
-# The branch before assertions in a subshell counted (#1578) built to 781831 bytes,
-# 4601 under the 768 KiB step; keep the 32 KiB growth steps.
+# npm and the installer download this file, so its growth should be noticed. Raise the limit in
+# steps of 32 KiB.
 function test_built_binary_stays_below_800_kib() {
   if ! build_optimizer_is_available; then
     bashunit::skip "shfmt and jq are required for standalone optimization"
@@ -435,10 +402,7 @@ function test_built_binary_defines_watch_run() {
 function test_built_binary_embeds_each_src_file_exactly_once() {
   local build_dir=$SHARED_BUILD_DIR
 
-  # Without this the test passes on a missing artifact: `grep` over a file that
-  # is not there prints nothing, and "nothing is duplicated" is exactly what the
-  # assertion below wants to see. Proven by mutation -- blanking the shared
-  # build killed only two of these four tests.
+  # Without the file, there would be nothing twice in it.
   assert_file_exists "$build_dir/bashunit"
 
   local duplicated
@@ -447,29 +411,21 @@ function test_built_binary_embeds_each_src_file_exactly_once() {
   assert_empty "$duplicated"
 }
 
-# The marker guard above only catches a file embedded twice under the *same*
-# spelling; this one catches the symptom directly, whatever the cause.
 function test_built_binary_defines_each_bashunit_function_exactly_once() {
   local build_dir=$SHARED_BUILD_DIR
 
-  # Same vacuity guard as above: an absent artifact greps to nothing, which
-  # reads as "no duplicates".
+  # Without the file, there would be nothing twice in it.
   assert_file_exists "$build_dir/bashunit"
 
-  # Scoped to the bashunit:: namespace on purpose: an unqualified `^function `
-  # also matches the example code inside the embedded docs/assertions.md heredoc.
+  # Only names with bashunit::, because the docs in the file have examples with functions.
   local duplicated
   duplicated=$(grep -oE '^function bashunit::[a-zA-Z_:]+\(\)' "$build_dir/bashunit" | sort | uniq -d)
 
   assert_empty "$duplicated"
 }
 
-# The guard above anchors at column 0, so it cannot see either body of a
-# version-gated helper -- both sit indented inside the gate's `if/else`, and a
-# gated name is defined twice on purpose (#1352). Cap every name at two
-# definitions whatever the indentation: embedding a file twice takes a gated
-# function from two to four, and an ungated one from one to two, which the
-# column-0 guard already rejects.
+# A helper with a body for each version of Bash is there twice, and indented. A file that is built
+# in twice would give four.
 function test_built_binary_defines_no_bashunit_function_more_than_twice() {
   local build_dir=$SHARED_BUILD_DIR
 

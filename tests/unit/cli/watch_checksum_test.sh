@@ -2,10 +2,6 @@
 
 # shellcheck disable=SC2329 # Test functions are invoked indirectly by bashunit
 
-############################
-# bashunit::main::watch_get_checksum
-############################
-
 function test_checksum_is_stable_for_unchanged_paths() {
   local dir
   dir=$(bashunit::temp_dir watch_stable)

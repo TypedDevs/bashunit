@@ -24,8 +24,8 @@ function test_bashunit_when_a_test_passes_verbose_output_option() {
 }
 
 function test_different_verbose_snapshots_matches() {
-  bashunit::todo \
-    "The different snapshots for these tests should also be identical, option to choose snapshot name?"
+  local prefix=tests/acceptance/snapshots/bashunit_pass_test_sh.test_bashunit_when_a_test_passes_verbose_output
+  assert_files_equals "${prefix}_env.snapshot" "${prefix}_option.snapshot"
 }
 
 function test_bashunit_when_a_test_passes_simple_output_env() {
@@ -47,6 +47,6 @@ function test_bashunit_when_a_test_passes_simple_output_option() {
 }
 
 function test_different_simple_snapshots_matches() {
-  bashunit::todo \
-    "The different snapshots for these tests should also be identical, option to choose snapshot name?"
+  local prefix=tests/acceptance/snapshots/bashunit_pass_test_sh.test_bashunit_when_a_test_passes_simple_output
+  assert_files_equals "${prefix}_env.snapshot" "${prefix}_option.snapshot"
 }

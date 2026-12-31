@@ -34,10 +34,8 @@ function test_coverage_normalize_path_returns_absolute_path() {
   local result
   result=$(bashunit::coverage::normalize_path "$temp_file")
 
-  # Result should be an absolute path starting with /
   assert_matches "^/" "$result"
 
-  # Result should contain the actual temp file name
   assert_contains "$(basename "$temp_file")" "$result"
 
   rm -f "$temp_file"
@@ -266,8 +264,6 @@ function test_coverage_is_executable_line_returns_false_for_done_with_append_red
   assert_equals "no" "$result"
 }
 
-# --- bu_ends_with_continuation (#722) ---------------------------------------
-
 function provide_line_ends() {
   bashunit::data_set 1 'echo foo \'
   bashunit::data_set 1 '  some_command --flag \'
@@ -284,8 +280,6 @@ function test_coverage_knows_lines_that_go_on_in_the_next_one() {
   assert_same "$1" "$(printf '%s\n' "$2" |
     "$AWK" "$(bashunit::coverage::awk_rules)"'{ print bu_ends_with_continuation($0) }')"
 }
-
-# --- get_all_line_hits continuation propagation (#722) ----------------------
 
 function test_coverage_get_all_line_hits_propagates_across_continuation_chain() {
   local dir
@@ -329,10 +323,7 @@ function test_coverage_get_all_line_hits_does_not_propagate_without_continuation
   assert_equals "1:1" "$result"
 }
 
-# --- the case-pattern rule (#1055) ------------------------------------------
-
-# A command substitution that closes at end of line used to be read as a case
-# arm, which dropped it from the denominator.
+# The `)` at the end is no case arm.
 function test_a_command_substitution_closing_the_line_is_executable() {
   assert_successful_code "$(bashunit::coverage::is_executable_line 'x=$(foo)' 1 && echo ok)"
 }
@@ -351,8 +342,7 @@ function test_a_process_substitution_closing_the_line_is_executable() {
   assert_successful_code "$(bashunit::coverage::is_executable_line "$line" 1 && echo ok)"
 }
 
-# A real case arm is still a decision, not a statement: branch coverage
-# accounts for it.
+# Branch coverage counts it.
 function test_a_case_arm_is_not_executable() {
   local ec=0
   bashunit::coverage::is_executable_line '  --option)' 1 || ec=$?
@@ -374,7 +364,6 @@ function test_a_case_arm_with_alternatives_is_not_executable() {
   assert_equals "1" "$ec"
 }
 
-# A statement that merely contains a paren and continues is untouched.
 function test_a_statement_after_the_paren_is_executable() {
   local line='printf ")" >&2'
   assert_successful_code "$(bashunit::coverage::is_executable_line "$line" 1 && echo ok)"

@@ -2,9 +2,7 @@
 
 # shellcheck disable=SC2155
 
-# --- load_config_file parser -------------------------------------------------
-# Each test runs the parser in a subshell so exported keys never leak into the
-# suite's environment.
+# The parser runs in a subshell, so its variables do not reach the other tests.
 
 function test_load_config_file_ignores_comments_and_blank_lines() {
   local rc

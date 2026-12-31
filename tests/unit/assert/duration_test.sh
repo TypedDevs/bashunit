@@ -9,9 +9,7 @@ function test_successful_assert_duration_within_fast_command() {
   assert_empty "$(assert_duration "echo hello" 5000)"
 }
 
-# Failure paths mock bashunit::duration::measure_ms: they exercise the
-# threshold comparison and failure message, not the timing itself, so a real
-# `sleep 1` per test only slowed the suite down (#826).
+# A mock of the measurement, because these tests are about the comparison and the message.
 function test_unsuccessful_assert_duration_exceeds_threshold() {
   bashunit::mock bashunit::duration::measure_ms <<<"2000"
 
@@ -83,9 +81,7 @@ function test_unsuccessful_assert_duration_less_than() {
     "$(assert_duration_less_than "fake_slow_command" 100)"
 }
 
-# Keep one success path on a real (short) sleep so measure_ms integration
-# stays covered end-to-end. The last-resort date-seconds clock has 1s
-# resolution and would measure a sub-second sleep as 0ms, so skip there.
+# With a real sleep, to test the measurement too. The clock with full seconds would see 0 ms.
 function test_successful_assert_duration_greater_than() {
   bashunit::clock::now_to_slot >/dev/null 2>&1 || true
   if [ "${_BASHUNIT_CLOCK_NOW_IMPL:-}" = "date-seconds" ]; then

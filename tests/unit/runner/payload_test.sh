@@ -89,8 +89,7 @@ function test_compute_total_assertions_treats_missing_counters_as_zero() {
   assert_same "2" "$_BASHUNIT_RUNNER_TOTAL_OUT"
 }
 
-# Without the digits guard the ##KEY= strips are no-ops on a non-payload result,
-# so the raw text reaches $(( )) and raises a fatal arithmetic syntax error.
+# Such a text must not reach a calculation.
 function test_compute_total_assertions_treats_a_non_payload_result_as_zero() {
   bashunit::runner::compute_total_assertions "bash: line 3: syntax error near unexpected token"
 
@@ -156,11 +155,7 @@ function test_extract_assertion_runtime_output_keeps_the_text_in_front_of_a_fail
   assert_same "Loading${newline}Deploying... ${newline}end" "$actual"
 }
 
-# Regression for #674: caller-named locals must not be silently corrupted by
-# the helpers. With the global-slot return pattern the helper never touches
-# caller-named variables, so a caller can freely use natural names (e.g.
-# `subshell_output`, `test_execution_result`) without any shadowing risk.
-# With --simple, a test that failed after a bashunit::skip was an "S".
+# A test can fail behind a bashunit::skip.
 function test_extract_subshell_type_prefers_a_failure() {
   bashunit::runner::extract_subshell_type $'\x1e[skipped]why [failed]\x1e[incomplete]what'
   assert_same "skipped" "$_BASHUNIT_RUNNER_TYPE_OUT"

@@ -78,10 +78,8 @@ test_bashunit_when_teardown_after_script_with_intermediate_failing_command.sh
   assert_general_error "" "" "$exit_code"
 }
 
-# Under --parallel the hook runs inside the file's worker (#1320), where its own
-# counter dies with the subshell the way #1147 describes. The count reaches the
-# parent through publish_failure. Drop that and the hook error still
-# prints while the run reports "All tests passed", so pin the count here.
+# The hook runs in the worker of the file, whose counters are lost. publish_failure passes the
+# failure on. Without that, the run would print the error and still pass.
 function test_bashunit_when_tear_down_after_script_errors_in_parallel() {
   local test_file=./tests/acceptance/fixtures/test_bashunit_when_teardown_after_script_errors.sh
 

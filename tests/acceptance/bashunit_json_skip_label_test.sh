@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# JSON assertions skip the test when jq is missing, which is the documented
-# behaviour. The skip line named `bashunit::assert_json::require_jq` instead of
-# the test, so on a machine without jq every JSON test rendered under the same
-# internal name and `--show-skipped` said nothing about which tests did not run
-# (#1223).
-#
-# `bashunit::skip` reads the label two frames up -- right for a test calling it
-# directly, two short for a helper reached through an assertion.
+# Without jq, a JSON assertion skips the test. The line has to name the test and not the
+# function of bashunit that skips it.
 
 function set_up_before_script() {
   BASHUNIT_BIN="$(pwd)/bashunit"
@@ -40,8 +34,6 @@ function test_a_skipped_json_test_is_named_after_the_test() {
   assert_not_contains "require jq" "$output"
 }
 
-# Two tests skipped for the same reason must still be told apart -- the failure
-# this guards is both of them rendering as one internal name.
 function test_two_skipped_json_tests_keep_their_own_names() {
   {
     printf '%s\n' '#!/usr/bin/env bash'
@@ -56,7 +48,6 @@ function test_two_skipped_json_tests_keep_their_own_names() {
   assert_contains "Beta case" "$output"
 }
 
-# The documented contract itself: skipped, not failed, and the run still passes.
 function test_a_missing_jq_skips_rather_than_fails() {
   {
     printf '%s\n' '#!/usr/bin/env bash'

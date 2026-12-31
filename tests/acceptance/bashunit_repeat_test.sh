@@ -46,7 +46,6 @@ function test_repeat_reports_the_failing_iteration() {
   assert_contains "iteration 2 of 3" "$output"
 }
 
-# The note was a result of its own: it was missing in the summary, and an "F" too many.
 function test_repeat_names_the_iteration_in_the_failure() {
   export BASHUNIT_REPEAT_FIXTURE_FAIL_ON=2
   local output

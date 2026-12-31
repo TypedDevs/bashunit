@@ -5,7 +5,6 @@ function set_up() {
   export BASHUNIT_SIMPLE_OUTPUT=false
 }
 
-# Test error cases
 function test_bashunit_assert_subcommand_no_function() {
   local output
   local exit_code
@@ -21,8 +20,7 @@ function test_bashunit_assert_subcommand_non_existing_function() {
   assert_command_not_found "" "" "$exit_code"
 }
 
-# args_count was 0, so `${args[-1]}` expanded to a negative subscript: a raw
-# `bad array subscript` on Bash 3.x, and the run still exited 0 (#877).
+# Bash 3 refuses the negative index `${args[-1]}` of an empty array.
 function test_bashunit_assert_subcommand_without_arguments() {
   local output
   local exit_code
@@ -56,9 +54,7 @@ function test_bashunit_assert_subcommand_failure() {
   assert_general_error "" "" "$exit_code"
 }
 
-# Backward compatibility with the deprecated --assert option. These are the only
-# tests that should still use it: everything else exercises `bashunit assert`.
-# The form keeps working and warns; it is removed no earlier than the next major.
+# The deprecated --assert option still works and warns. Only these tests use it.
 function test_bashunit_old_assert_option_still_works() {
   local output
   output=$(./bashunit -a equals "foo" "foo" 2>&1)
@@ -79,9 +75,7 @@ function test_bashunit_old_assert_option_warns_that_it_is_deprecated() {
   assert_contains "bashunit assert" "$warnings"
 }
 
-# The warning names the invocation the user typed, not the canonical spelling
-# of the deprecated form: naming a command they never ran reads like an
-# unrelated warning (#1366).
+# The warning names the option that the user typed, not another spelling of it.
 function test_bashunit_old_assert_option_warns_with_the_short_form_typed() {
   local warnings
   warnings=$(./bashunit -a equals "foo" "foo" 2>&1 >/dev/null)
@@ -110,7 +104,6 @@ function test_bashunit_new_assert_subcommand_does_not_warn() {
   assert_empty "$warnings"
 }
 
-# Test deprecation notice in help
 function test_bashunit_test_help_shows_deprecation() {
   local output
   output=$(./bashunit test --help 2>&1)

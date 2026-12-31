@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
 
-# --- result-line layout contract ---------------------------------------------
-# The "##KEY=value##" subshell result record has two writers:
-# bashunit::state::export_subshell_context (canonical) and, for a test without one,
-# bashunit::runner::capture_failure_to_slot. They live in different files, so a
-# field added to one silently shortens the record the other emits, and the
-# reader (state::decode_counts) then mis-parses timed-out and killed tests.
-# Folding the two writers into one function would put a call on the per-test hot
-# path that #762/#764 deliberately stripped; pinning the layout costs nothing at
-# runtime and fails the moment the copies diverge.
+# Two functions write the result of a test: bashunit::state::export_subshell_context and, for a
+# test that ended without one, bashunit::runner::capture_failure_to_slot. Both need the same
+# fields. One function for both would be a call more for each test.
 
 # Echoes the ordered field keys of a "##KEY=value##..." record, one per line.
 function result_line_field_keys() {

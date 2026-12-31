@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Regression test for https://github.com/TypedDevs/bashunit/issues/529
-# Data providers should work even when set_up_before_script changes directory
-
 function set_up_before_script() {
   cd "$(bashunit::temp_dir)" || return 1
 }

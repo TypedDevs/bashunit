@@ -144,8 +144,7 @@ function bashunit::assert::once_report() {
   local actual=$_BASHUNIT_ASSERT_ONCE_ACTUAL
   [ "$actual" != "$_BASHUNIT_CONSOLE_NO_ACTUAL" ] || condition="but the check failed"
 
-  # With no label of its own, fall back to the innermost failure, which is
-  # exactly what bashunit reports today.
+  # Without a label, the innermost failure is the message.
   if [ -z "$expected" ]; then
     expected=$_BASHUNIT_ASSERT_ONCE_IN_EXPECTED
     condition=$_BASHUNIT_ASSERT_ONCE_IN_CONDITION
@@ -184,8 +183,8 @@ function bashunit::assert::once_reset() {
 ##
 # Declares that the calling custom assertion counts and reports as one
 # assertion, whatever it asserts internally.
-# Arguments: $1 - label shown in the failure block (optional; without it the
-#                 innermost failure message is reported, as it is today),
+# Arguments: $1 - label shown in the failure block (optional, by default the
+#                 innermost failure message),
 #            $2 - actual value shown against that label (optional)
 ##
 function bashunit::assert_once() {

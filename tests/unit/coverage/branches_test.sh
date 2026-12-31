@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2317
 
-# Tests for the branch-point extractor and branch-hit computation.
-# See adrs/adr-007-branch-coverage-mvp.md for the design.
-
 _ORIG_COVERAGE_DATA_FILE=""
 _ORIG_COVERAGE_TRACKED_FILES=""
 _ORIG_COVERAGE_TRACKED_CACHE_FILE=""
@@ -228,8 +225,7 @@ EOF
   local result
   result=$(bashunit::coverage::extract_branches "$fixture")
 
-  # MVP scope: only the explicit then arm is reported. Implicit-else
-  # (synthetic fall-through outcome) is deferred per ADR-007.
+  # There is no arm for the missing `else` (ADR-007).
   assert_contains "2|if|3:3" "$result"
 
   rm -f "$fixture"
@@ -365,11 +361,7 @@ EOF
   rm -f "$fixture"
 }
 
-# --- per-arm execution counts (#1061) ---------------------------------------
-
-# BRDA's fourth field is an execution count to an LCOV consumer, so reporting 1
-# for an arm taken 5,000 times and 1 for one grazed by a single test loses the
-# distinction that makes branch data useful.
+# LCOV has a count for each arm, not only whether it ran.
 function test_an_arm_reports_how_many_times_it_ran() {
   # _arm_taken reads src_lines from the caller's scope: Bash 3.0 cannot pass an
   # array into a function, nor take a compound assignment on a `local`.
@@ -395,9 +387,7 @@ function test_an_arm_never_taken_reports_zero() {
   assert_same "0" "$_BASHUNIT_ARM_TAKEN_OUT"
 }
 
-# Documented rule: the FIRST executable line's count. Entering an arm executes
-# that line once per entry, while a later line can run more often (a loop) or
-# fewer times (an early return).
+# That line runs once per entry. A later one can run more often or less.
 function test_an_arm_counts_its_first_executable_line_not_the_maximum() {
   local -a src_lines
   # shellcheck disable=SC2034  # read from the caller's scope by _arm_taken

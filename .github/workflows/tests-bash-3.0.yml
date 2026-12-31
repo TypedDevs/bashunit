@@ -29,10 +29,8 @@ jobs:
 
       - name: Build Bash 3.0 Docker image
         run: |
-          # Docker Hub answers 502 often enough to have failed this job on an
-          # unrelated PR (#1127); the curl retries inside the build (#1107) do
-          # not help, because the base-image pull happens before them. Three
-          # attempts, backing off, and the last one still fails the job.
+          # Docker Hub is often not reachable, and the base image comes before the downloads that
+          # try again by themselves.
           for attempt in 1 2 3; do
             if docker build -t bashunit-bash3 -f tools/bash-3.0.Dockerfile .; then
               exit 0

@@ -6,15 +6,15 @@
 _BASHUNIT_COVERAGE_CLASS_OUT=""
 _BASHUNIT_COVERAGE_COLOR_OUT=""
 
+# The totals of the last totals_to_slots call. With them, the threshold gate can tell
+# "nothing covered" from "nothing to cover".
+_BASHUNIT_COVERAGE_TOTAL_EXEC_OUT=0
+_BASHUNIT_COVERAGE_TOTAL_HIT_OUT=0
+
 ##
 # Sets _BASHUNIT_COVERAGE_CLASS_OUT to high/medium/low for a percentage.
 # Arguments: $1 - percentage
 ##
-# Executable-line total behind the last get_percentage call, so the threshold
-# gate can tell "nothing covered" from "nothing to cover".
-_BASHUNIT_COVERAGE_TOTAL_EXEC_OUT=0
-_BASHUNIT_COVERAGE_TOTAL_HIT_OUT=0
-
 function bashunit::coverage::class_to_slot() {
   local pct="$1"
   if [ "$pct" -ge "${BASHUNIT_COVERAGE_THRESHOLD_HIGH:-$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_HIGH}" ]; then
@@ -39,7 +39,6 @@ function bashunit::coverage::color_to_slot() {
   esac
 }
 
-# Calculate percentage from hit and executable counts
 function bashunit::coverage::calculate_percentage() {
   local hit="$1"
   local executable="$2"
@@ -81,7 +80,7 @@ function bashunit::coverage::_derive_file_stats() {
 }
 
 
-# Pre-computed file stats cache (avoids redundant per-file reads across reports)
+# The stats of each tracked file, shared by all reports.
 _BASHUNIT_COVERAGE_STATS_EXEC=()
 _BASHUNIT_COVERAGE_STATS_HIT=()
 _BASHUNIT_COVERAGE_STATS_PCT=()
@@ -89,7 +88,7 @@ _BASHUNIT_COVERAGE_STATS_CLASS=()
 _BASHUNIT_COVERAGE_STATS_COUNT=0
 
 
-# Pre-compute stats for all tracked files (call once before reports)
+# Fills the cache. Call it once before the reports.
 function bashunit::coverage::precompute_file_stats() {
   # The report is about the files the user asked for, not only the ones that
   # happened to run.

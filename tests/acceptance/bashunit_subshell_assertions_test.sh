@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # A pipe runs its loop in a subshell, so the counters that an assertion changes there are
-# lost. A failure in it left the test green.
+# lost. Its failure must still count.
 
 function set_up_before_script() {
   BASHUNIT_BIN="$PWD/bashunit"

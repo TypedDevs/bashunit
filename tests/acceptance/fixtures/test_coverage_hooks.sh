@@ -12,6 +12,5 @@ function set_up() {
 }
 
 function test_noop() {
-  # No-op test; coverage should still attribute lines from set_up
   assert_true true
 }

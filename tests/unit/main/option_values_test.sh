@@ -1,17 +1,10 @@
 #!/usr/bin/env bash
 
-# Anti-drift contract: bashunit::main::option_takes_value must know exactly the
-# options cmd_test consumes a value for. `watch` uses it to tell an option's
-# value apart from the path it polls, so an option missing from it silently
-# becomes a watched directory rather than an error.
-#
-# The expected set is derived from cmd_test's own parser instead of being
-# repeated here: an option takes a value when its case arm unconditionally
-# consumes two words, or shifts once in the suite pre-scan.
+# `watch` asks bashunit::main::option_takes_value which argument is a value and which one a
+# path. The list there has to be the one of the parser of cmd_test: an option takes a value
+# when its arm always consumes two words.
 
-# Options whose case arm consumes a value. Two sources, because --suite
-# is resolved by the pre-scan in apply_suites and removed from argv before the
-# main loop sees it.
+# `--suite` is read before the parser, in apply_suites.
 function option_values_expected() {
   {
     awk '/^function bashunit::main::parse_test_([[:alpha:]_]+_option|options)\(\)/,/^}$/' src/main/test.sh
@@ -59,8 +52,7 @@ EOF
   assert_same "" "$missing"
 }
 
-# The other direction, so a removed option does not leave a stale entry that
-# makes watch swallow the path after it.
+# The other way round, or `watch` would take a path for a value.
 function test_the_predicate_lists_nothing_cmd_test_does_not_take_a_value_for() {
   local expected
   expected="$(option_values_expected)"
@@ -69,8 +61,7 @@ function test_the_predicate_lists_nothing_cmd_test_does_not_take_a_value_for() {
   local flag
   while IFS= read -r flag; do
     [ -z "$flag" ] && continue
-    # Matched a whole line at a time: a plain substring test would find `-f`
-    # inside `--filter` and hide a stale short option.
+    # The whole line, because `-f` is also a part of `--filter`.
     case "
 $expected
 " in

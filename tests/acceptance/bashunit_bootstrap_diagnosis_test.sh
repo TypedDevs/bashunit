@@ -3,10 +3,7 @@
 
 set -euo pipefail
 
-# `-e/--env/--boot` reported "cannot read the bootstrap file" for four
-# different causes and it was true of one: a directory *is* readable -- the
-# check that rejects it is -f, not -r -- a missing path is not there at all,
-# and /dev/null is readable but not a regular file (#1262).
+# The message has to name the reason: the file is missing, is a folder, or cannot be read.
 
 BASHUNIT_PATH="$PWD/bashunit"
 
@@ -18,9 +15,6 @@ function tear_down() {
   rm -rf "$TMP_DIR"
 }
 
-# One message covered three different causes, and was true of only one: a
-# directory *is* readable -- the check that rejects it is -f, not -r -- and for
-# a missing path "cannot read" understates "is not there" (#1262).
 function test_a_bootstrap_that_does_not_exist_says_so() {
   pushd "$TMP_DIR" >/dev/null
   printf 'function test_ok() { assert_same 1 1; }\n' >t_test.sh
@@ -122,7 +116,6 @@ function provide_optional_bootstraps() {
   bashunit::data_set "/dev/null"
 }
 
-# Readable, but not a regular file. /dev/null exists everywhere the suite runs.
 function test_a_bootstrap_that_is_not_a_regular_file_says_so() {
   pushd "$TMP_DIR" >/dev/null
   printf 'function test_ok() { assert_same 1 1; }\n' >t_test.sh
@@ -134,8 +127,7 @@ function test_a_bootstrap_that_is_not_a_regular_file_says_so() {
   assert_contains "not a regular file" "$output"
 }
 
-# The remaining case keeps the original wording, which is accurate for it. Root
-# can read a mode-000 file, so ask the kernel rather than assume.
+# root can read every file.
 function test_an_unreadable_bootstrap_still_says_cannot_read() {
   pushd "$TMP_DIR" >/dev/null
   printf 'function test_ok() { assert_same 1 1; }\n' >t_test.sh

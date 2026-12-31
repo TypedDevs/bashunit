@@ -291,7 +291,6 @@ function test_failure_location_when_the_test_calls_its_set_up_itself() {
     in set_up at $file:2" "$output"
 }
 
-# The place was the one of the last test in the file before.
 # @data_provider provide_run_modes
 function test_failure_location_in_the_hooks_of_a_file_and_outside_of_functions() {
   local dir output

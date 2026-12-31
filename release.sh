@@ -4,12 +4,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-# Exit codes
 declare -r EXIT_SUCCESS=0
 declare -r EXIT_VALIDATION_ERROR=1
 declare -r EXIT_EXECUTION_ERROR=2
 
-# Constants
 GITHUB_REPO_PATH="TypedDevs/bashunit"
 GITHUB_REPO_URL="https://github.com/${GITHUB_REPO_PATH}"
 RELEASE_FILES=(
@@ -17,19 +15,16 @@ RELEASE_FILES=(
   "docs/package.json" "docs/package-lock.json" "docs/installation.md" "CHANGELOG.md"
 )
 
-# Helper function for regex matching (Bash 3.0+ compatible)
 function regex_match() {
   [[ $1 =~ $2 ]]
 }
 
-# Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
-# Mode flags
 DRY_RUN=false
 SANDBOX_MODE=false
 FORCE_MODE=false
@@ -37,13 +32,11 @@ VERBOSE_MODE=false
 JSON_OUTPUT=false
 WITH_GH_RELEASE=true
 
-# State tracking
 RELEASE_STATE_DIR=""
 BACKUP_DIR=""
 SANDBOX_DIR=""
 COMPLETED_STEPS=()
 
-# Version tracking
 VERSION=""
 CURRENT_VERSION=""
 
@@ -136,10 +129,6 @@ function release::update_file_pattern() {
   rm -f "$file.bak"
   release::log_success "Updated $description in $file"
 }
-
-#########################
-### PRE-FLIGHT CHECKS ###
-#########################
 
 function release::preflight::check_gh_installed() {
   release::log_verbose "Checking if gh CLI is installed..."
@@ -238,7 +227,6 @@ function release::preflight::check_changelog_unreleased() {
     return 1
   fi
 
-  # Check if there's content between ## Unreleased and next ## [
   local unreleased_content
   unreleased_content=$(awk '/^## Unreleased$/,/^## \[/' CHANGELOG.md | grep -v "^## " | grep -v "^$" | head -1)
   if [[ -z "$unreleased_content" ]]; then
@@ -302,10 +290,6 @@ function release::preflight::check_all() {
   fi
 }
 
-#########################
-### BACKUP & ROLLBACK ###
-#########################
-
 function release::backup::init() {
   RELEASE_STATE_DIR=".release-state"
   BACKUP_DIR="$RELEASE_STATE_DIR/backup-$(date +%Y%m%d-%H%M%S)"
@@ -355,9 +339,7 @@ function release::rollback::restore_files() {
 
 function release::rollback::auto() {
   release::log_error "Release failed. Initiating rollback..."
-  # `if` (not `|| true`) so a failed restore is reported as such: announcing
-  # "Rollback complete" over a restore that never happened sends the operator
-  # away from a half-released working tree.
+  # Without the check, it would say "Rollback complete" when nothing was restored.
   if release::rollback::restore_files; then
     release::log_info "Rollback complete. Files restored to pre-release state."
   else
@@ -368,7 +350,6 @@ function release::rollback::auto() {
 }
 
 function release::rollback::manual() {
-  # Find most recent backup
   if [[ ! -d ".release-state" ]]; then
     release::log_error "No .release-state directory found"
     exit $EXIT_VALIDATION_ERROR
@@ -403,19 +384,13 @@ function release::clear_rollback_trap() {
   trap - ERR
 }
 
-#########################
-###   SANDBOX MODE    ###
-#########################
-
 function release::sandbox::create() {
-  # Use -p for portability (works on both GNU coreutils and BusyBox)
+  # With -p, for GNU and BusyBox.
   SANDBOX_DIR=$(mktemp -d -p /tmp bashunit-release-sandbox.XXXXXX)
   release::log_info "Creating sandbox at: $SANDBOX_DIR"
 
-  # Copy repo content excluding .git, .release-state, node_modules
-  # Try tar pipe first (faster), fallback to cp + rm for portability
-  # Use subshell + || to avoid interfering with caller's shell options
-  # (set +e alone doesn't disable pipefail, which causes failures in strict mode)
+  # With tar, which is faster, or else with cp. In a subshell with `||`, because pipefail can be
+  # on.
   local tar_status=0
   (
     tar --exclude='.git' \
@@ -429,26 +404,20 @@ function release::sandbox::create() {
   if [ "$tar_status" -eq 0 ]; then
     release::log_verbose "Copied project files to sandbox (tar)"
   else
-    # Fallback: traditional cp + rm for maximum portability
-    # Use || true since cp may fail on transient files during parallel execution
+    # A file can disappear while cp runs.
     cp -R . "$SANDBOX_DIR/" 2>/dev/null || true
     rm -rf "$SANDBOX_DIR/.git" "$SANDBOX_DIR/.release-state" \
       "$SANDBOX_DIR/node_modules" "$SANDBOX_DIR/.tasks" "$SANDBOX_DIR/tmp"
     release::log_verbose "Copied project files to sandbox (cp)"
   fi
 
-  # Neither copy method reports a conclusive exit code (the tar pipe silences
-  # its own stderr, and `cp -R` may trip over transient files), so assert the
-  # postcondition explicitly. A sandbox rehearsal on an empty directory would
-  # otherwise "pass" every step it never actually ran.
+  # Neither way reports each error. In an empty folder, every step would seem to work.
   if [ ! -f "$SANDBOX_DIR/bashunit" ]; then
     release::log_error "Failed to copy the project into the sandbox: $SANDBOX_DIR"
     release::log_error "Neither the tar pipe nor the cp fallback produced a usable copy."
     rmdir "$SANDBOX_DIR" 2>/dev/null || true
-    # Default the constant: when release.sh is sourced from a function (the unit
-    # tests do), its top-level `declare -r` is function-local and long gone by
-    # now — a bare `exit $EXIT_EXECUTION_ERROR` would then exit 0 and turn this
-    # fatal error into a silent pass.
+    # With a default, because the constant is a local when a function sources this file, as the
+    # unit tests do, and `exit` without a value could be 0.
     exit "${EXIT_EXECUTION_ERROR:-2}"
   fi
 }
@@ -464,7 +433,6 @@ function release::sandbox::setup_git() {
 }
 
 function release::sandbox::mock_gh() {
-  # Create gh mock function that logs instead of executing
   gh() {
     release::log_sandbox "Would execute: gh $*"
     case "$1" in
@@ -473,12 +441,10 @@ function release::sandbox::mock_gh() {
       return 0
       ;;
     api)
-      # Return empty for contributor lookup
       echo ""
       return 0
       ;;
     auth)
-      # Auth status check - return success in sandbox
       return 0
       ;;
     esac
@@ -488,7 +454,6 @@ function release::sandbox::mock_gh() {
 }
 
 function release::sandbox::mock_git_push() {
-  # Override git push to prevent actual pushes
   ORIGINAL_GIT=$(command -v git)
   export ORIGINAL_GIT
 
@@ -543,19 +508,17 @@ function release::sandbox::run() {
   release::log_warning "SANDBOX MODE - Running in isolated environment"
   release::blank_line
 
-  # Limited pre-flight checks for sandbox (only file checks, not git/gh)
+  # Only the files: the sandbox needs neither git nor gh.
   if ! release::preflight::check_required_files; then
     exit $EXIT_VALIDATION_ERROR
   fi
 
-  # Create and setup sandbox
   release::sandbox::create
   release::sandbox::setup_git
 
   release::log_info "Starting sandbox release simulation..."
   release::blank_line
 
-  # Run release steps in sandbox (cd already done in setup_git)
   release::update_bashunit_version "$VERSION"
   release::update_install_version "$VERSION"
   release::update_action_version "$VERSION"
@@ -572,7 +535,6 @@ function release::sandbox::run() {
   release::sandbox::mock_gh
   release::sandbox::mock_git_push
   release::blank_line
-  # Commit changes (confirmations skipped in sandbox)
   release::log_info "Creating release commit..."
   git add "${RELEASE_FILES[@]}"
   git commit -m "release: $VERSION"
@@ -581,20 +543,17 @@ function release::sandbox::run() {
   git tag -a -m "$VERSION" "$VERSION"
   release::log_success "Created tag $VERSION"
 
-  # Generate release notes
   RELEASE_NOTES_FILE="/tmp/bashunit-release-notes-${VERSION}.md"
   CHECKSUM=$(release::get_checksum)
   release::generate_release_notes "$VERSION" "$CURRENT_VERSION" "$CHECKSUM" >"$RELEASE_NOTES_FILE"
   release::log_success "Generated release notes"
 
-  # Show what would happen with push/gh release
   release::log_sandbox "Would push: git push origin main"
   release::log_sandbox "Would push tag: git push origin $VERSION"
   release::log_sandbox "Would move major tag: git push origin $(release::major_tag "$VERSION") --force"
   release::log_sandbox "Would create GitHub release with assets: bin/bashunit, bin/checksum"
   release::log_sandbox "Would update 'latest' branch"
 
-  # Show results
   release::sandbox::show_results
 
   release::blank_line
@@ -603,7 +562,6 @@ function release::sandbox::run() {
   echo "========================================" >&2
   release::blank_line
 
-  # Go back to original directory before cleanup prompt
   cd "$SCRIPT_DIR"
   release::sandbox::cleanup
 }
@@ -616,9 +574,7 @@ function release::increment_minor() {
 }
 
 ##
-# Floating major tag for a version (e.g. "0.38.0" -> "v0").
-# Consumers of the GitHub Action can pin "@v0" to track the latest
-# release within a major without chasing exact patch tags.
+# The tag of the major version, such as v0 for 0.38.0. Users of the GitHub Action follow it.
 # Arguments: $1 - version (e.g. "0.38.0")
 ##
 function release::major_tag() {
@@ -629,14 +585,10 @@ function release::major_tag() {
 }
 
 ##
-# Create the version tag and (re)point the floating major tag at the release.
+# Creates the tag of the version and moves the one of the major version.
 #
-# Both tags are annotated with an inline message. This is gpgsign-safe: under
-# `tag.gpgsign=true` git signs the annotated tag, and the `-m` message means
-# git never opens an editor (a plain `git tag NAME` would abort with
-# "Please supply the message" in a non-interactive/CI run). The major tag is
-# moved with `-f` and pinned to the dereferenced commit (`^{}`) so it tracks
-# the release commit rather than the version tag object.
+# With -a and -m, because with `tag.gpgsign=true` git would open an editor for the message.
+# `^{}` is the commit, not the tag of the version.
 #
 # Arguments: $1 - new version (e.g. 0.40.0)
 # Outputs: the major tag name (e.g. v0) on stdout
@@ -646,9 +598,7 @@ function release::create_tags() {
   local major_tag
   major_tag=$(release::major_tag "$new_version")
 
-  # Silence git's own stdout ("Updated tag 'v0' (was ...)" when -f replaces an
-  # existing tag) so it cannot leak into this function's stdout, which the
-  # caller captures as the major tag name. Errors still surface on stderr.
+  # Without its stdout, because the caller reads the name of the tag from there.
   git tag -a -m "$new_version" "$new_version" >/dev/null
   git tag -f -a -m "$major_tag" "$major_tag" "${new_version}^{}" >/dev/null
 
@@ -786,10 +736,8 @@ function release::update_changelog() {
     return
   fi
 
-  # Create the new version header
   local new_header="## [$new_version]($compare_url) - $today"
 
-  # Replace "## Unreleased" with new Unreleased + version header
   sed -i.bak "s|^## Unreleased$|## Unreleased\n\n$new_header|" "$file"
   rm -f "$file.bak"
   release::log_success "Updated $file with version $new_version"
@@ -819,8 +767,7 @@ function release::get_checksum() {
 function release::get_contributors() {
   local prev_version=$1
 
-  # Get GitHub handles of commit authors since previous version
-  # Uses HEAD since the new version tag doesn't exist yet
+  # Up to HEAD, because the tag of the new version does not exist yet.
   local logins
   if ! logins=$(gh api --paginate "/repos/${GITHUB_REPO_PATH}/compare/${prev_version}...HEAD?per_page=100" \
     --jq '.commits[].author.login // empty'); then
@@ -835,8 +782,7 @@ function release::generate_release_notes() {
   local prev_version=$2
   local checksum=$3
 
-  # Extract content from the latest version header (first ## [) until the next version header
-  # Transform changelog sections to release format with emojis
+  # The section of the newest version, with the titles of a release on GitHub.
   awk '/^## \[/{if(found) exit; found=1; next} found' CHANGELOG.md |
     sed 's/^### Breaking changes$/## ⚠️ Breaking changes/' |
     sed 's/^### Added$/## ✨ Improvements/' |
@@ -846,7 +792,6 @@ function release::generate_release_notes() {
     sed 's/^### Security$/## 🔒 Security/' |
     sed 's/^### Removed$/## 🗑️ Removed/'
 
-  # Add contributors section
   local contributors
   contributors=$(release::get_contributors "$prev_version")
   if [[ -n "$contributors" ]]; then
@@ -857,7 +802,6 @@ function release::generate_release_notes() {
     done
   fi
 
-  # Append checksum and changelog link
   echo ""
   echo "## Checksum"
   echo "SHA256: \`$checksum\`"
@@ -931,7 +875,6 @@ function release::confirm_action() {
   local prompt=$1
   local response
 
-  # In force mode, auto-confirm all actions
   if [[ "$FORCE_MODE" == true ]]; then
     release::log_info "[FORCE] Auto-confirming: $prompt"
     return 0
@@ -947,15 +890,10 @@ function release::confirm_action() {
   fi
 }
 
-#########################
-###    JSON OUTPUT    ###
-#########################
-
 function release::json::summary() {
   local status=$1
   local steps_json=""
 
-  # Build steps array
   if [[ ${#COMPLETED_STEPS[@]} -gt 0 ]]; then
     steps_json=$(printf '"%s",' "${COMPLETED_STEPS[@]}" | sed 's/,$//')
   fi
@@ -1069,12 +1007,7 @@ function release::print_release_complete() {
   release::blank_line
 }
 
-#########################
-######### MAIN ##########
-#########################
-
 function release::main() {
-  # Parse arguments
   while [[ $# -gt 0 ]]; do
     case $1 in
     --dry-run)
@@ -1122,10 +1055,8 @@ function release::main() {
     esac
   done
 
-  # Get current version
   CURRENT_VERSION=$(release::get_current_version)
 
-  # Auto-increment minor version if not specified
   if [[ -z "$VERSION" ]]; then
     VERSION=$(release::increment_minor "$CURRENT_VERSION")
     release::log_info "No version specified, auto-incrementing minor: $CURRENT_VERSION → $VERSION"
@@ -1136,7 +1067,6 @@ function release::main() {
   release::log_info "Current version: $CURRENT_VERSION"
   release::log_info "New version: $VERSION"
 
-  # Validate new version is greater
   if ! release::version_gt "$VERSION" "$CURRENT_VERSION"; then
     release::error_with_suggestion \
       "New version ($VERSION) must be greater than current version ($CURRENT_VERSION)" \
@@ -1144,7 +1074,6 @@ function release::main() {
     exit $EXIT_VALIDATION_ERROR
   fi
 
-  # Route to appropriate mode
   if [[ "$SANDBOX_MODE" == true ]]; then
     release::sandbox::run
     if [[ "$JSON_OUTPUT" == true ]]; then
@@ -1158,7 +1087,6 @@ function release::main() {
     release::log_warning "DRY-RUN MODE - No files will be modified"
     release::blank_line
   else
-    # Run pre-flight checks for real releases
     if ! release::preflight::check_all; then
       if [[ "$JSON_OUTPUT" == true ]]; then
         release::json::summary "failed"
@@ -1166,13 +1094,11 @@ function release::main() {
       exit $EXIT_VALIDATION_ERROR
     fi
 
-    # Initialize backup/rollback system
     release::backup::init
     release::backup::save_all
     release::setup_rollback_trap
   fi
 
-  # Execute release steps
   release::log_info "Starting release process..."
   release::blank_line
 
@@ -1206,7 +1132,6 @@ function release::main() {
   release::git_commit_and_tag "$VERSION"
   release::state::record_step "git_commit_and_tag"
 
-  # Generate formatted release notes
   RELEASE_NOTES_FILE="/tmp/bashunit-release-notes-${VERSION}.md"
   CHECKSUM=$(release::get_checksum)
 
@@ -1231,7 +1156,6 @@ function release::main() {
   release::update_latest_branch "$VERSION"
   release::state::record_step "update_latest_branch"
 
-  # Cleanup on success
   if [[ "$DRY_RUN" != true ]]; then
     release::clear_rollback_trap
     release::cleanup::state_dir
@@ -1239,13 +1163,12 @@ function release::main() {
 
   release::print_release_complete "$VERSION"
 
-  # Output JSON summary if requested (to stdout)
   if [[ "$JSON_OUTPUT" == true ]]; then
     release::json::summary "success"
   fi
 }
 
-# Only run main when script is executed directly (not sourced)
+# Not when a test sources this file.
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   release::main "$@"
 fi

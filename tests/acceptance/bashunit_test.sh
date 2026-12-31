@@ -5,7 +5,6 @@ function test_bashunit_should_display_version() {
   local fixture
   fixture=$(printf "\e[1m\e[32mbashunit\e[0m - %s" "$BASHUNIT_VERSION")
 
-  bashunit::todo "Add snapshots with regex to assert this test (part of the output changes every version)"
   local output exit_code=0
   output="$(./bashunit --version)" || exit_code=$?
   assert_contains "$fixture" "$output"
@@ -57,10 +56,7 @@ function test_built_binary_docs_should_match_dev_docs() {
     return
   fi
 
-  # The binary is gitignored, so switching branches leaves whatever the last
-  # build produced. Comparing a stale artifact against current docs fails for
-  # a reason that has nothing to do with the change under test, so say what to
-  # do instead (#1117).
+  # Git ignores the binary, so it can be from another branch. Then the comparison says nothing.
   if [ "docs/assertions.md" -nt "$built_bin" ]; then
     bashunit::skip "Built binary is older than docs/assertions.md - run ./build.sh"
     return

@@ -80,9 +80,7 @@ function test_tag_nonexistent_runs_zero_tests() {
   assert_contains "0 total" "$output"
 }
 
-# Tag expressions and file-level tags (#1008). Selection is asserted through
-# --list rather than by parsing run output: it is the same filtering pipeline
-# and the comparison is exact.
+# These tests use --list: it selects in the same way as a run, and the output is exact.
 TAGS_FIXTURE=./tests/acceptance/fixtures/test_bashunit_with_tags.sh
 FILE_TAGS_FIXTURE=./tests/acceptance/fixtures/file_tags_fixture.sh
 
@@ -109,7 +107,6 @@ function test_and_with_negation_expression() {
   assert_same "$TAGS_FIXTURE::test_slow_operation" "$output"
 }
 
-# Back-compat: repeated --tag flags stay OR.
 function test_repeated_tag_flags_still_use_or_logic() {
   local output
   output=$(./bashunit --list --tag fast --tag database "$TAGS_FIXTURE" 2>/dev/null)
@@ -156,8 +153,6 @@ function test_a_malformed_tag_expression_explains_itself() {
   assert_contains "invalid tag expression" "$output"
 }
 
-# The whole point of rejecting it: a malformed expression must not quietly
-# behave like "no filter" and run the entire suite.
 function test_a_malformed_tag_expression_does_not_select_everything() {
   local output
   output=$(./bashunit --list --tag '&&' "$TAGS_FIXTURE" 2>/dev/null) || true
@@ -165,8 +160,6 @@ function test_a_malformed_tag_expression_does_not_select_everything() {
   assert_empty "$output"
 }
 
-# A trailing separator is the case that reads as valid: `slow&&` used to be
-# accepted and silently evaluated as plain `slow`.
 function test_a_trailing_separator_is_rejected_rather_than_narrowed() {
   local output
   output=$(./bashunit --list --tag 'slow&&' "$TAGS_FIXTURE" 2>/dev/null) || true

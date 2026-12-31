@@ -17,8 +17,7 @@ function test_normalize_test_function_name_to_slot_writes_slot() {
 }
 
 function test_normalize_test_function_name_to_slot_does_not_shadow_internal_local() {
-  # Regression: passing a value equal to the helper's own internal local name
-  # ("result") must not corrupt the output (dynamic-scoping trap, see bash-style.md).
+  # A local of the caller with the name of one in the helper must survive the call.
   local result="caller-owned"
 
   bashunit::helper::normalize_test_function_name_to_slot "result"
