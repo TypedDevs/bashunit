@@ -10,19 +10,23 @@ function bashunit::reports::__strip_ansi() {
   printf '%s' "$1" | bashunit::str::edit_bytes $'s/\x1b\\[[0-9;]*[a-zA-Z]//g'
 }
 
-_BASHUNIT_REPORTS_TEST_FAILURE_LINES=()
-_BASHUNIT_REPORTS_TEST_FUNCTIONS=()
-_BASHUNIT_REPORTS_TEST_FILES=()
-_BASHUNIT_REPORTS_TEST_NAMES=()
-_BASHUNIT_REPORTS_TEST_STATUSES=()
-_BASHUNIT_REPORTS_TEST_DURATIONS=()
-_BASHUNIT_REPORTS_TEST_ASSERTIONS=()
-_BASHUNIT_REPORTS_TEST_FAILURES=()
-_BASHUNIT_REPORTS_TEST_LINES=()
-_BASHUNIT_REPORTS_TEST_RETRIES=()
-_BASHUNIT_REPORTS_TEST_OUTPUTS=()
-# Where the values of a failed comparison are, see leave_compared_values.
-_BASHUNIT_REPORTS_TEST_COMPARED=()
+# Empties the arrays with the results, which have one element for each test.
+function bashunit::reports::clear_rows() {
+  _BASHUNIT_REPORTS_TEST_FAILURE_LINES=()
+  _BASHUNIT_REPORTS_TEST_FUNCTIONS=()
+  _BASHUNIT_REPORTS_TEST_FILES=()
+  _BASHUNIT_REPORTS_TEST_NAMES=()
+  _BASHUNIT_REPORTS_TEST_STATUSES=()
+  _BASHUNIT_REPORTS_TEST_DURATIONS=()
+  _BASHUNIT_REPORTS_TEST_ASSERTIONS=()
+  _BASHUNIT_REPORTS_TEST_FAILURES=()
+  _BASHUNIT_REPORTS_TEST_LINES=()
+  _BASHUNIT_REPORTS_TEST_RETRIES=()
+  _BASHUNIT_REPORTS_TEST_OUTPUTS=()
+  # Where the values of a failed comparison are, see leave_compared_values.
+  _BASHUNIT_REPORTS_TEST_COMPARED=()
+}
+bashunit::reports::clear_rows
 
 # The captured output of the test about to be recorded. The runner sets this
 # once per test before the add_test_* dispatch, so the report writers can carry
@@ -234,17 +238,7 @@ function bashunit::reports::load_spooled() {
   # therefore in both places, and replaying it appended a second copy: a failing
   # set_up_before_script was reported as two failed tests where the console
   # summary of the same run said one.
-  _BASHUNIT_REPORTS_TEST_FAILURE_LINES=()
-  _BASHUNIT_REPORTS_TEST_FUNCTIONS=()
-  _BASHUNIT_REPORTS_TEST_FILES=()
-  _BASHUNIT_REPORTS_TEST_NAMES=()
-  _BASHUNIT_REPORTS_TEST_STATUSES=()
-  _BASHUNIT_REPORTS_TEST_DURATIONS=()
-  _BASHUNIT_REPORTS_TEST_ASSERTIONS=()
-  _BASHUNIT_REPORTS_TEST_FAILURES=()
-  _BASHUNIT_REPORTS_TEST_LINES=()
-  _BASHUNIT_REPORTS_TEST_RETRIES=()
-  _BASHUNIT_REPORTS_TEST_OUTPUTS=() _BASHUNIT_REPORTS_TEST_COMPARED=()
+  bashunit::reports::clear_rows
 
   # Without `sort`, such as after a hook that changes PATH, only the order is another one.
   bashunit::dependencies::run sort -o "$REPORTS_OUTPUT_PATH" "$REPORTS_OUTPUT_PATH" 2>/dev/null || true

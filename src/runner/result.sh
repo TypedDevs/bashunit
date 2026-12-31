@@ -34,16 +34,15 @@ function bashunit::runner::parse_result_parallel() {
   printf '%s\n' "$result_line" >"$unique_test_result_file"
 }
 
-# Publish parallel file-hook failures through a dedicated .result record,
-# since counters in the worker subshell cannot reach the parent summary.
-# Use a fixed basename outside per-test ordinals, and write only on failure
-# so zero assertions with exit 0 cannot add a phantom risky test.
-# Arguments are status and an optional result basename.
-function bashunit::runner::publish_file_hook_failure() {
+# Publishes a failure outside of a test body through a .result record of its own,
+# since counters in a parallel worker cannot reach the parent summary. Writes only
+# on failure, so zero assertions with exit 0 cannot add a phantom risky test.
+# Arguments: $1 - status, $2 - name of the record: the ordinal of the test, or the
+#            source of the failure, so that two of them in a file do not overwrite
+#            each other
+function bashunit::runner::publish_failure() {
   local status=$1
-  # Named per source of failure, so a file that both aborts on an annotation and
-  # fails its teardown does not have one payload overwrite the other.
-  local slot=${2:-tear_down_after_script}
+  local slot=$2
 
   [ "$status" -ne 0 ] || return 0
   bashunit::parallel::is_enabled || return 0
@@ -54,8 +53,7 @@ function bashunit::runner::publish_file_hook_failure() {
 
   # Hand-built rather than exported: export_subshell_context would carry the
   # assertion totals this file's own tests already published, and the aggregator
-  # would count every one of them twice. The hook contributes a failed test, no
-  # assertions.
+  # would count every one of them twice. This is a failed test, no assertions.
   local payload="\
 ##ASSERTIONS_FAILED=0\
 ##ASSERTIONS_PASSED=0\
@@ -83,7 +81,7 @@ function bashunit::runner::report_annotation_abort() {
     "$_BASHUNIT_ANNOT_REJECT_FN_OUT")"
   bashunit::reports::add_test_failed \
     "$test_file" "$normalized_fn" 0 0 "$_BASHUNIT_ANNOT_REJECT_MSG_OUT"
-  bashunit::runner::publish_file_hook_failure 1 "annotation_abort"
+  bashunit::runner::publish_failure 1 "annotation_abort"
 }
 
 function bashunit::runner::parse_result_sync() {
@@ -288,7 +286,7 @@ EOF
 function bashunit::runner::report_skipped_test() {
   bashunit::state::add_tests_skipped
   bashunit::reports::add_test_skipped "$1" "$3$_BASHUNIT_TEST_ROW" "$4" "$5" "$7"
-  bashunit::runner::write_skipped_result_output "$1" "$2" "$6"
+  bashunit::runner::write_result_output "$1" "$2" "$_BASHUNIT_TESTS_SKIPPED" "$6" "$SKIPPED_OUTPUT_PATH"
   bashunit::internal_log "Test skipped" "$3"
 }
 
@@ -296,56 +294,17 @@ function bashunit::runner::report_skipped_test() {
 function bashunit::runner::report_incomplete_test() {
   bashunit::state::add_tests_incomplete
   bashunit::reports::add_test_incomplete "$1" "$3$_BASHUNIT_TEST_ROW" "$4" "$5" "$7"
-  bashunit::runner::write_incomplete_result_output "$1" "$2" "$6"
+  bashunit::runner::write_result_output "$1" "$2" "$_BASHUNIT_TESTS_INCOMPLETE" "$6" "$INCOMPLETE_OUTPUT_PATH"
   bashunit::internal_log "Test incomplete" "$3"
 }
 
-function bashunit::runner::write_skipped_result_output() {
-  local test_file=$1
-  local fn_name=$2
-  local output_msg=$3
+# Adds a test to one of the lists that the run prints at its end.
+# Arguments: $1 - test file, $2 - function, $3 - its number in the list, $4 - text,
+#            $5 - the file with the list
+function bashunit::runner::write_result_output() {
+  local line_number test_nr="*"
+  line_number=$(bashunit::helper::get_function_line_number "$2" "$1")
+  bashunit::parallel::is_enabled || test_nr=$3
 
-  local line_number
-  line_number=$(bashunit::helper::get_function_line_number "$fn_name" "$test_file")
-
-  local test_nr="*"
-  if ! bashunit::parallel::is_enabled; then
-    test_nr=$(bashunit::state::get_tests_skipped)
-  fi
-
-  printf '%s) %s:%s\n%s\n' "$test_nr" "$test_file" "$line_number" "$output_msg" >>"$SKIPPED_OUTPUT_PATH"
-}
-
-function bashunit::runner::write_incomplete_result_output() {
-  local test_file=$1
-  local fn_name=$2
-  local output_msg=$3
-
-  local line_number
-  line_number=$(bashunit::helper::get_function_line_number "$fn_name" "$test_file")
-
-  local test_nr="*"
-  if ! bashunit::parallel::is_enabled; then
-    test_nr=$(bashunit::state::get_tests_incomplete)
-  fi
-
-  printf '%s) %s:%s\n%s\n' "$test_nr" "$test_file" "$line_number" "$output_msg" >>"$INCOMPLETE_OUTPUT_PATH"
-}
-
-# Arguments: $1 - test file, $2 - function, $3 - name of the test
-function bashunit::runner::write_risky_result_output() {
-  local test_file=$1
-  local fn_name=$2
-  local name=$3
-
-  local line_number
-  line_number=$(bashunit::helper::get_function_line_number "$fn_name" "$test_file")
-
-  local test_nr="*"
-  if ! bashunit::parallel::is_enabled; then
-    test_nr=$(bashunit::state::get_tests_risky)
-  fi
-
-  printf '%s) %s:%s\n%s⚠ Risky%s: %s\n    Test has no assertions\n' "$test_nr" "$test_file" "$line_number" \
-    "$_BASHUNIT_COLOR_RISKY" "$_BASHUNIT_COLOR_DEFAULT" "$name" >>"$RISKY_OUTPUT_PATH"
+  printf '%s) %s:%s\n%s\n' "$test_nr" "$1" "$line_number" "$4" >>"$5"
 }

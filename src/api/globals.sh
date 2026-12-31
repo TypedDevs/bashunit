@@ -22,46 +22,31 @@ function bashunit::is_command_available() {
   command -v "$1" >/dev/null 2>&1
 }
 
+_BASHUNIT_TEMP_PREFIX_OUT=""
+
 ##
-# Records that the owning test created something under BASHUNIT_TEMP_DIR, so
-# the EXIT trap can decide whether to clean up without reading the directory.
-# A redirect, not a fork. Nothing to mark when neither id is set: the file is
-# then not owned by a test and the trap never looks for it.
-# Arguments: $1 - "<id>_" prefix, possibly empty
+# Writes the "<id>_" prefix of the test that owns a new temporary file into the slot, or
+# that of the script, as in set_up_before_script. Records that the owner created something
+# under BASHUNIT_TEMP_DIR, so the cleanup can decide without reading the directory. A
+# redirect, not a fork. Without an owner there is no prefix and nothing to record: the
+# cleanup never looks for such a file.
 ##
-function bashunit::_mark_temp_owner() {
-  local test_prefix=$1
-  if [ -n "$test_prefix" ]; then
-    : >"$BASHUNIT_TEMP_DIR/${test_prefix}.mark" 2>/dev/null || true
-  fi
+function bashunit::_temp_prefix_to_slot() {
+  local owner=${BASHUNIT_CURRENT_TEST_ID:-${BASHUNIT_CURRENT_SCRIPT_ID:-}}
+  _BASHUNIT_TEMP_PREFIX_OUT=""
+  [ -n "$owner" ] || return 0
+  _BASHUNIT_TEMP_PREFIX_OUT="${owner}_"
+  : >"$BASHUNIT_TEMP_DIR/${owner}_.mark" 2>/dev/null || true
 }
 
 function bashunit::temp_file() {
-  local prefix=${1:-bashunit}
-  local test_prefix=""
-  if [ -n "${BASHUNIT_CURRENT_TEST_ID:-}" ]; then
-    # We're inside a test function - use test ID
-    test_prefix="${BASHUNIT_CURRENT_TEST_ID}_"
-  elif [ -n "${BASHUNIT_CURRENT_SCRIPT_ID:-}" ]; then
-    # We're at script level (e.g., in set_up_before_script) - use script ID
-    test_prefix="${BASHUNIT_CURRENT_SCRIPT_ID}_"
-  fi
-  bashunit::_mark_temp_owner "$test_prefix"
-  "$MKTEMP" "$BASHUNIT_TEMP_DIR/${test_prefix}${prefix}.XXXXXXX"
+  bashunit::_temp_prefix_to_slot
+  "$MKTEMP" "$BASHUNIT_TEMP_DIR/$_BASHUNIT_TEMP_PREFIX_OUT${1:-bashunit}.XXXXXXX"
 }
 
 function bashunit::temp_dir() {
-  local prefix=${1:-bashunit}
-  local test_prefix=""
-  if [ -n "${BASHUNIT_CURRENT_TEST_ID:-}" ]; then
-    # We're inside a test function - use test ID
-    test_prefix="${BASHUNIT_CURRENT_TEST_ID}_"
-  elif [ -n "${BASHUNIT_CURRENT_SCRIPT_ID:-}" ]; then
-    # We're at script level (e.g., in set_up_before_script) - use script ID
-    test_prefix="${BASHUNIT_CURRENT_SCRIPT_ID}_"
-  fi
-  bashunit::_mark_temp_owner "$test_prefix"
-  "$MKTEMP" -d "$BASHUNIT_TEMP_DIR/${test_prefix}${prefix}.XXXXXXX"
+  bashunit::_temp_prefix_to_slot
+  "$MKTEMP" -d "$BASHUNIT_TEMP_DIR/$_BASHUNIT_TEMP_PREFIX_OUT${1:-bashunit}.XXXXXXX"
 }
 
 function bashunit::cleanup_testcase_temp_files() {

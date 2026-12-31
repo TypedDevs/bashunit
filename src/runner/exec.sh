@@ -160,17 +160,8 @@ function bashunit::runner::report_provider_error() {
 
   # Under --parallel the per-file loop is a background subshell, so the counter
   # above dies with it and only .result files reach the aggregate. Without this
-  # the run printed the error and still exited 0. TEST_EXIT_CODE marks the test
-  # failed without inventing a failed assertion -- none ran.
-  if bashunit::parallel::is_enabled; then
-    bashunit::runner::parallel_suite_dir_to_slot
-    local suite_dir=$_BASHUNIT_RUNNER_SUITE_DIR_OUT
-    [ -d "$suite_dir" ] || bashunit::dependencies::run mkdir -p "$suite_dir"
-    local payload="##ASSERTIONS_FAILED=0##ASSERTIONS_PASSED=0##ASSERTIONS_SKIPPED=0"
-    payload="$payload##ASSERTIONS_INCOMPLETE=0##ASSERTIONS_SNAPSHOT=0##TEST_EXIT_CODE=1##"
-    printf '%s\n' "$payload" \
-      >"${suite_dir}/${_BASHUNIT_RUNNER_RESULT_ORDINAL}.result"
-  fi
+  # the run printed the error and still exited 0.
+  bashunit::runner::publish_failure 1 "$_BASHUNIT_RUNNER_RESULT_ORDINAL"
 }
 
 function bashunit::runner::run_test_parallel() {
@@ -734,19 +725,13 @@ function bashunit::runner::stop_active_test() {
   fi
 }
 
-function bashunit::runner::build_timeout_result() {
-  printf '%s' "##ASSERTIONS_FAILED=0##ASSERTIONS_PASSED=0##ASSERTIONS_SKIPPED=0\
-##ASSERTIONS_INCOMPLETE=0##ASSERTIONS_SNAPSHOT=0##TEST_EXIT_CODE=124\
-##TEST_HOOK_FAILURE=##TEST_HOOK_MESSAGE=##TEST_TITLE=##TEST_OUTPUT=##"
-}
-
 # Makes the captured output of a timed-out test end with a result. When its tear_down
 # ended in time, there is one, with the assertions before the timeout.
 function bashunit::runner::require_timeout_result() {
   case "$_BASHUNIT_RUNNER_EXEC_OUT" in
   *'##ASSERTIONS_FAILED='*'##TEST_EXIT_CODE='*'##'*) ;;
   *)
-    _BASHUNIT_RUNNER_EXEC_OUT="$_BASHUNIT_RUNNER_EXEC_OUT"$'\n'"$(bashunit::runner::build_timeout_result)"
+    bashunit::runner::capture_failure_to_slot "$_BASHUNIT_RUNNER_EXEC_OUT" 124
     return 0
     ;;
   esac
@@ -1389,7 +1374,9 @@ function bashunit::runner::report_risky_test() {
     bashunit::console_results::print_risky_test "${label}" "$duration"
   fi
   bashunit::reports::add_test_risky "$test_file" "$label$_BASHUNIT_TEST_ROW" "$duration" "$total_assertions"
-  bashunit::runner::write_risky_result_output "$test_file" "$fn_name" "$label$_BASHUNIT_TEST_ROW"
+  local risky_line="${_BASHUNIT_COLOR_RISKY}⚠ Risky${_BASHUNIT_COLOR_DEFAULT}: $label$_BASHUNIT_TEST_ROW"
+  bashunit::runner::write_result_output "$test_file" "$fn_name" "$_BASHUNIT_TESTS_RISKY" \
+    "$risky_line"$'\n'"    Test has no assertions" "$RISKY_OUTPUT_PATH"
   bashunit::internal_log "Test risky" "$label"
 }
 

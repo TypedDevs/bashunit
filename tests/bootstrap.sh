@@ -97,3 +97,96 @@ function mock_windows_os() {
   bashunit::mock bashunit::check_os::is_alpine mock_false
   bashunit::mock bashunit::check_os::is_macos mock_false
 }
+
+# For unit tests of coverage: turns it off and gives its settings known values.
+function isolate_coverage_state() {
+  _ORIG_COVERAGE_DATA_FILE="$_BASHUNIT_COVERAGE_DATA_FILE"
+  _ORIG_COVERAGE_TRACKED_FILES="$_BASHUNIT_COVERAGE_TRACKED_FILES"
+  _ORIG_COVERAGE_TRACKED_CACHE_FILE="$_BASHUNIT_COVERAGE_TRACKED_CACHE_FILE"
+  _ORIG_COVERAGE="${BASHUNIT_COVERAGE:-}"
+  _ORIG_COVERAGE_PATHS="${BASHUNIT_COVERAGE_PATHS:-}"
+  _ORIG_COVERAGE_EXCLUDE="${BASHUNIT_COVERAGE_EXCLUDE:-}"
+  _ORIG_COVERAGE_REPORT="${BASHUNIT_COVERAGE_REPORT:-}"
+  _ORIG_COVERAGE_MIN="${BASHUNIT_COVERAGE_MIN:-}"
+
+  _BASHUNIT_COVERAGE_DATA_FILE=""
+  _BASHUNIT_COVERAGE_TRACKED_FILES=""
+  _BASHUNIT_COVERAGE_TRACKED_CACHE_FILE=""
+  export BASHUNIT_COVERAGE="false"
+  export BASHUNIT_COVERAGE_PATHS="src/"
+  export BASHUNIT_COVERAGE_EXCLUDE="tests/*,vendor/*,*_test.sh,*Test.sh"
+  export BASHUNIT_COVERAGE_REPORT=""
+  export BASHUNIT_COVERAGE_MIN=""
+}
+
+function restore_coverage_state() {
+  # Clean up any coverage temp files created by tests
+  if [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ] &&
+    [ "$_BASHUNIT_COVERAGE_DATA_FILE" != "$_ORIG_COVERAGE_DATA_FILE" ]; then
+    local coverage_dir
+    coverage_dir=$(dirname "$_BASHUNIT_COVERAGE_DATA_FILE")
+    rm -rf "$coverage_dir" 2>/dev/null || true
+  fi
+
+  _BASHUNIT_COVERAGE_DATA_FILE="$_ORIG_COVERAGE_DATA_FILE"
+  _BASHUNIT_COVERAGE_TRACKED_FILES="$_ORIG_COVERAGE_TRACKED_FILES"
+  _BASHUNIT_COVERAGE_TRACKED_CACHE_FILE="$_ORIG_COVERAGE_TRACKED_CACHE_FILE"
+  if [ -n "$_ORIG_COVERAGE" ]; then
+    export BASHUNIT_COVERAGE="$_ORIG_COVERAGE"
+  else
+    unset BASHUNIT_COVERAGE
+  fi
+  if [ -n "$_ORIG_COVERAGE_PATHS" ]; then
+    export BASHUNIT_COVERAGE_PATHS="$_ORIG_COVERAGE_PATHS"
+  else
+    unset BASHUNIT_COVERAGE_PATHS
+  fi
+  if [ -n "$_ORIG_COVERAGE_EXCLUDE" ]; then
+    export BASHUNIT_COVERAGE_EXCLUDE="$_ORIG_COVERAGE_EXCLUDE"
+  else
+    unset BASHUNIT_COVERAGE_EXCLUDE
+  fi
+  if [ -n "$_ORIG_COVERAGE_REPORT" ]; then
+    export BASHUNIT_COVERAGE_REPORT="$_ORIG_COVERAGE_REPORT"
+  else
+    unset BASHUNIT_COVERAGE_REPORT
+  fi
+  if [ -n "$_ORIG_COVERAGE_MIN" ]; then
+    export BASHUNIT_COVERAGE_MIN="$_ORIG_COVERAGE_MIN"
+  else
+    unset BASHUNIT_COVERAGE_MIN
+  fi
+}
+
+# For unit tests of the reports: no rows, no report, and a file for the output of a writer.
+function isolate_report_state() {
+  bashunit::reports::clear_rows
+  _BASHUNIT_REPORTS_CURRENT_OUTPUT=""
+  _BASHUNIT_TEST_LOCATION=""
+
+  # Unset report env vars by default
+  unset BASHUNIT_LOG_JUNIT
+  unset BASHUNIT_REPORT_HTML
+  unset BASHUNIT_LOG_GHA
+  unset BASHUNIT_REPORT_TAP
+
+  # These tests ask whether a *file* report was configured. Stdout annotations
+  # and the Markdown step summary are two further reasons to collect rows, and
+  # both switch themselves on inside GitHub Actions, so pin them off to keep the
+  # answer independent of the ambient CI environment.
+  export BASHUNIT_GHA_ANNOTATIONS=never
+  unset GITHUB_STEP_SUMMARY
+  unset BASHUNIT_REPORT_MD
+
+  _TEMP_OUTPUT_FILE=$(mktemp)
+}
+
+function restore_report_state() {
+  [[ -n "$_TEMP_OUTPUT_FILE" && -f "$_TEMP_OUTPUT_FILE" ]] && rm -f "$_TEMP_OUTPUT_FILE"
+
+  unset BASHUNIT_LOG_JUNIT
+  unset BASHUNIT_REPORT_HTML
+  unset BASHUNIT_LOG_GHA
+  unset BASHUNIT_GHA_ANNOTATIONS
+  unset BASHUNIT_REPORT_MD
+}

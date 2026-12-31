@@ -41,17 +41,15 @@ function assert_have_been_called_with() {
 
   local expected="$*"
 
-  local variable
-  bashunit::doubles::variable_to_slot "$command"
-  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
-  local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
+  bashunit::spy::params_file_to_slot "$command"
+  local params_file=$_BASHUNIT_SPY_PARAMS_FILE_OUT
 
-  if [ -z "${!file_var-}" ]; then
+  if [ -z "$params_file" ]; then
     bashunit::spy::fail_unregistered "$command"
     return
   fi
 
-  bashunit::spy::read_call_to_slots "${!file_var-}" "$index"
+  bashunit::spy::read_call_to_slots "$params_file" "$index"
   bashunit::spy::decode_raw_to_slot "$_BASHUNIT_SPY_CALL_OUT"
   local raw=$_BASHUNIT_SPY_RAW_OUT
   local total=$_BASHUNIT_SPY_CALL_TOTAL_OUT
@@ -85,17 +83,15 @@ function assert_have_been_called_with_args() {
   bashunit::spy::serialize_args_to_slot "$@"
   local expected=$_BASHUNIT_SPY_SERIALIZED_OUT
 
-  local variable
-  bashunit::doubles::variable_to_slot "$command"
-  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
-  local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
+  bashunit::spy::params_file_to_slot "$command"
+  local params_file=$_BASHUNIT_SPY_PARAMS_FILE_OUT
 
-  if [ -z "${!file_var-}" ]; then
+  if [ -z "$params_file" ]; then
     bashunit::spy::fail_unregistered "$command"
     return
   fi
 
-  bashunit::spy::read_call_to_slots "${!file_var-}"
+  bashunit::spy::read_call_to_slots "$params_file"
   if [ "$_BASHUNIT_SPY_CALL_TOTAL_OUT" -eq 0 ]; then
     bashunit::spy::fail_never_called_with "$command" "${expected//$'\x1f'/ }"
     return
@@ -121,12 +117,10 @@ function assert_have_been_called_with_any() {
   shift
   local expected="$*"
 
-  local variable
-  bashunit::doubles::variable_to_slot "$command"
-  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
-  local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
+  bashunit::spy::params_file_to_slot "$command"
+  local params_file=$_BASHUNIT_SPY_PARAMS_FILE_OUT
 
-  if [ -z "${!file_var-}" ]; then
+  if [ -z "$params_file" ]; then
     bashunit::spy::fail_unregistered "$command"
     return
   fi
@@ -134,7 +128,7 @@ function assert_have_been_called_with_any() {
   local total=0
   local found=false
   local line
-  if [ -f "${!file_var}" ]; then
+  if [ -f "$params_file" ]; then
     while IFS=$'\x1e' read -r line _; do
       total=$((total + 1))
       bashunit::spy::decode_raw_to_slot "$line"
@@ -142,7 +136,7 @@ function assert_have_been_called_with_any() {
         found=true
         break
       fi
-    done <"${!file_var}"
+    done <"$params_file"
   fi
 
   if [ "$total" -eq 0 ]; then
@@ -221,10 +215,8 @@ function assert_have_been_called_nth_with() {
   shift 2
   local expected="$*"
 
-  local variable
-  bashunit::doubles::variable_to_slot "$command"
-  variable=$_BASHUNIT_DOUBLES_VARIABLE_OUT
-  local file_var="_BASHUNIT_SPY_${variable}_PARAMS_FILE"
+  bashunit::spy::params_file_to_slot "$command"
+  local params_file=$_BASHUNIT_SPY_PARAMS_FILE_OUT
 
   bashunit::spy::times_to_slot "$command"
   local times=$_BASHUNIT_SPY_TIMES_OUT
@@ -240,8 +232,8 @@ function assert_have_been_called_nth_with() {
   fi
 
   local line=""
-  if [ -f "${!file_var-}" ]; then
-    line=$(bashunit::dependencies::run sed -n "${nth}p" "${!file_var}" 2>/dev/null || true)
+  if [ -f "$params_file" ]; then
+    line=$(bashunit::dependencies::run sed -n "${nth}p" "$params_file" 2>/dev/null || true)
   fi
 
   local raw

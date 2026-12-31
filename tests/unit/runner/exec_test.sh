@@ -2,14 +2,13 @@
 
 # --- result-line layout contract ---------------------------------------------
 # The "##KEY=value##" subshell result record has two writers:
-# bashunit::state::export_subshell_context (canonical) and the timeout-path copy
-# bashunit::runner::build_timeout_result. They live in different files, so a
+# bashunit::state::export_subshell_context (canonical) and, for a test without one,
+# bashunit::runner::capture_failure_to_slot. They live in different files, so a
 # field added to one silently shortens the record the other emits, and the
-# reader (state::decode_counts) then mis-parses timed-out tests. Folding the two
-# writers into one function
-# would put a call on the per-test hot path that #762/#764 deliberately
-# stripped; pinning the layout costs nothing at runtime and fails the moment
-# the copies diverge.
+# reader (state::decode_counts) then mis-parses timed-out and killed tests.
+# Folding the two writers into one function would put a call on the per-test hot
+# path that #762/#764 deliberately stripped; pinning the layout costs nothing at
+# runtime and fails the moment the copies diverge.
 
 # Echoes the ordered field keys of a "##KEY=value##..." record, one per line.
 function result_line_field_keys() {
@@ -31,8 +30,8 @@ function result_line_field_keys() {
 function test_timeout_result_uses_the_same_field_layout_as_the_state_writer() {
   local canonical
   canonical="$(bashunit::state::export_subshell_context)"
-  local timeout_line
-  timeout_line="$(bashunit::runner::build_timeout_result)"
+  bashunit::runner::capture_failure_to_slot "" 124
+  local timeout_line=$_BASHUNIT_RUNNER_EXEC_OUT
 
   assert_same \
     "$(result_line_field_keys "$canonical")" \
@@ -40,7 +39,8 @@ function test_timeout_result_uses_the_same_field_layout_as_the_state_writer() {
 }
 
 function test_timeout_result_reports_the_conventional_timed_out_exit_code() {
-  bashunit::runner::extract_result_counts "$(bashunit::runner::build_timeout_result)"
+  bashunit::runner::capture_failure_to_slot "" 124
+  bashunit::runner::extract_result_counts "$_BASHUNIT_RUNNER_EXEC_OUT"
 
   assert_same "124" "$_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT"
   assert_same "0" "$_BASHUNIT_STATE_COUNTS_FAILED_OUT"

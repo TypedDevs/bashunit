@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# precompute_file_stats fills the cache every renderer reads, and get_file_stats
+# precompute_file_stats fills the cache every renderer reads, and _compute_file_stats
 # computes one file on demand. They must agree exactly: the cache is what the
 # report shows, and a file the cache missed falls through to the on-demand path
 # mid-report. This pins the two together so the batch path cannot drift (#1088).
@@ -42,13 +42,21 @@ function set_up() {
   bashunit::coverage::invalidate_hits_aggregation
 }
 
+# Prints the stats of a file as "executable:hit:pct:class".
+# Arguments: $1 - the function that fills the slots, $2 - the file
+function _file_stats() {
+  "bashunit::coverage::$1" "$2"
+  echo "$_BASHUNIT_COVERAGE_FILE_STATS_EXEC_OUT:$_BASHUNIT_COVERAGE_FILE_STATS_HIT_OUT:\
+$_BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT:$_BASHUNIT_COVERAGE_FILE_STATS_CLASS_OUT"
+}
+
 function test_the_batch_pass_matches_the_per_file_path_for_every_file() {
   bashunit::coverage::precompute_file_stats
 
+  assert_same 3 "$_BASHUNIT_COVERAGE_STATS_COUNT"
   local file
   for file in "$WORK/plain.sh" "$WORK/cont.sh" "$WORK/cold.sh"; do
-    assert_same "$(bashunit::coverage::get_file_stats "$file")" \
-      "$(bashunit::coverage::get_cached_stats "$file")"
+    assert_same "$(_file_stats _compute_file_stats "$file")" "$(_file_stats cached_stats_to_slots "$file")"
   done
 }
 
@@ -57,13 +65,13 @@ function test_the_batch_pass_carries_a_hit_across_a_line_continuation() {
 
   # `echo "one" \` runs and its continuation counts as run with it, so 2 of the
   # 3 executable lines are hit -- the trailing `echo "three"` never ran.
-  assert_same "3:2:66:medium" "$(bashunit::coverage::get_cached_stats "$WORK/cont.sh")"
+  assert_same "3:2:66:medium" "$(_file_stats cached_stats_to_slots "$WORK/cont.sh")"
 }
 
 function test_a_file_no_test_executed_counts_with_zero_hits() {
   bashunit::coverage::precompute_file_stats
 
-  assert_same "1:0:0:low" "$(bashunit::coverage::get_cached_stats "$WORK/cold.sh")"
+  assert_same "1:0:0:low" "$(_file_stats cached_stats_to_slots "$WORK/cold.sh")"
 }
 
 function test_the_total_percentage_covers_every_tracked_file() {

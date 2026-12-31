@@ -10,6 +10,25 @@ function bashunit::assert_json::require_jq() {
   return 0
 }
 
+_BASHUNIT_ASSERT_JSON_HAS_PATH_OUT=false
+
+# Writes into the slot whether a JSON text has a path, also when its value is null. Fails
+# the assertion and returns 1 for a text or a path that jq cannot read.
+# Arguments: $1 - the path, $2 - the JSON text
+function bashunit::assert_json::_find_path_or_fail() {
+  if ! builtin printf '%s' "$2" | bashunit::dependencies::run jq -e 'true' >/dev/null 2>&1; then
+    bashunit::assert::fail_with "" "$2" "to be valid JSON"
+    return 1
+  fi
+
+  if ! _BASHUNIT_ASSERT_JSON_HAS_PATH_OUT=$(builtin printf '%s' "$2" | bashunit::dependencies::run jq -r \
+    "(path($1)) as \$path | if \$path == [] then true else any(paths; . == \$path) end" \
+    2>/dev/null); then
+    bashunit::assert::fail_with "" "$2" "to use a valid key path" "$1"
+    return 1
+  fi
+}
+
 function assert_json_key_exists() {
   bashunit::assert::should_skip && return 0
   bashunit::assert_json::require_jq || return 0
@@ -38,20 +57,12 @@ function assert_json_key_not_exists() {
   local key="$1"
   local json="$2"
 
-  if ! builtin printf '%s' "$json" | bashunit::dependencies::run jq -e 'true' >/dev/null 2>&1; then
-    bashunit::assert::fail_with "" "${json}" "to be valid JSON"
+  if ! bashunit::assert_json::_find_path_or_fail "$key" "$json"; then
+    bashunit::assert::status_of_failure
     return
   fi
 
-  local exists
-  if ! exists=$(builtin printf '%s' "$json" | bashunit::dependencies::run jq -r \
-    "(path($key)) as \$path | if \$path == [] then true else any(paths; . == \$path) end" \
-    2>/dev/null); then
-    bashunit::assert::fail_with "" "${json}" "to use a valid key path" "${key}"
-    return
-  fi
-
-  if [ "$exists" = true ]; then
+  if [ "$_BASHUNIT_ASSERT_JSON_HAS_PATH_OUT" = true ]; then
     bashunit::assert::fail_with "" "${json}" "to not have key" "${key}"
     return
   fi
@@ -137,19 +148,11 @@ function assert_json_length() {
 
   bashunit::assert_json::require_jq || return 0
 
-  if ! builtin printf '%s' "$json" | bashunit::dependencies::run jq -e 'true' >/dev/null 2>&1; then
-    bashunit::assert::fail_with "" "${json}" "to be valid JSON"
+  if ! bashunit::assert_json::_find_path_or_fail "$key" "$json"; then
+    bashunit::assert::status_of_failure
     return
   fi
-
-  local exists
-  if ! exists=$(builtin printf '%s' "$json" | bashunit::dependencies::run jq -r \
-    "(path($key)) as \$path | if \$path == [] then true else any(paths; . == \$path) end" \
-    2>/dev/null); then
-    bashunit::assert::fail_with "" "${json}" "to use a valid key path" "${key}"
-    return
-  fi
-  if [ "$exists" != true ]; then
+  if [ "$_BASHUNIT_ASSERT_JSON_HAS_PATH_OUT" != true ]; then
     bashunit::assert::fail_with "" "${json}" "to have path" "${key}"
     return
   fi

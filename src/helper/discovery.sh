@@ -98,14 +98,8 @@ function bashunit::helper::name_matches_exclude_filter() {
 
   local IFS=','
   local __bu_excl
-  for __bu_excl in ${BASHUNIT_EXCLUDE_FILTER:-}; do
-    __bu_excl=${__bu_excl#test_}
-    if [ -n "$__bu_excl" ]; then
-      case "$__bu_fn" in ${__bu_prefix}_*${__bu_excl}*) return 0 ;; esac
-    fi
-  done
-
-  for __bu_excl in ${_BASHUNIT_CLI_EXCLUDE_FILTERS[@]+"${_BASHUNIT_CLI_EXCLUDE_FILTERS[@]}"}; do
+  for __bu_excl in ${BASHUNIT_EXCLUDE_FILTER:-} \
+    ${_BASHUNIT_CLI_EXCLUDE_FILTERS[@]+"${_BASHUNIT_CLI_EXCLUDE_FILTERS[@]}"}; do
     __bu_excl=${__bu_excl#test_}
     if [ -n "$__bu_excl" ]; then
       case "$__bu_fn" in ${__bu_prefix}_*${__bu_excl}*) return 0 ;; esac
@@ -172,14 +166,15 @@ function bashunit::helper::find_files_recursive() {
   # When the pattern targets *.sh test files, also match the .bash variant. Both
   # the plain `*test.sh` and the default glob `*[tT]est.sh` end in `.sh`; a case
   # match on either (no grep fork) is enough to decide.
-  local alt_pattern=""
+  local _names
+  _names=(-name "$pattern")
   case "$pattern" in
-  *test.sh | *'[tT]est.sh') alt_pattern="${pattern%.sh}.bash" ;;
+  *test.sh | *'[tT]est.sh') _names=(-name "$pattern" -o -name "${pattern%.sh}.bash") ;;
   esac
 
-  local _has_glob=false
-  case "$path" in *"*"*) _has_glob=true ;; esac
-  if [ "$_has_glob" = true ]; then
+  local _roots
+  case "$path" in
+  *"*"*)
     # Expand the glob into an array WITHOUT `eval`: setting IFS to the empty
     # string disables field splitting, so the unquoted expansion below performs
     # pathname expansion only. `eval "find $path ..."` also word-split on spaces,
@@ -188,27 +183,21 @@ function bashunit::helper::find_files_recursive() {
     # handing the unexpanded pattern to find.
     local _old_ifs=$IFS
     IFS=''
-    local _roots
     # shellcheck disable=SC2206 # pathname expansion is the point; IFS='' blocks splitting
     _roots=($path)
     IFS=$_old_ifs
-    # -H, because a path can be a link to a folder.
-    if [ -n "$alt_pattern" ]; then
-      bashunit::dependencies::run find -H "${_roots[@]}" -type f \( -name "$pattern" -o -name "$alt_pattern" \) |
-        bashunit::dependencies::run sort -u
-    else
-      bashunit::dependencies::run find -H "${_roots[@]}" -type f -name "$pattern" | bashunit::dependencies::run sort -u
+    ;;
+  *)
+    if [ ! -d "$path" ]; then
+      echo "$path"
+      return
     fi
-  elif [ -d "$path" ]; then
-    if [ -n "$alt_pattern" ]; then
-      bashunit::dependencies::run find -H "$path" -type f \( -name "$pattern" -o -name "$alt_pattern" \) |
-        bashunit::dependencies::run sort -u
-    else
-      bashunit::dependencies::run find -H "$path" -type f -name "$pattern" | bashunit::dependencies::run sort -u
-    fi
-  else
-    echo "$path"
-  fi
+    _roots=("$path")
+    ;;
+  esac
+  # -H, because a path can be a link to a folder.
+  bashunit::dependencies::run find -H "${_roots[@]}" -type f \( "${_names[@]}" \) |
+    bashunit::dependencies::run sort -u
 }
 
 _BASHUNIT_HELPER_FILE_COUNT_OUT=0
