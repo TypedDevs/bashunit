@@ -1,25 +1,17 @@
 #!/usr/bin/env bash
 
-# Hot-path result helpers below return their value via a dedicated global slot
-# (`_BASHUNIT_RUNNER_*_OUT`) instead of stdout. This avoids the per-test
-# `$(...)` subshell capture that dominated the result-parsing hot path. Callers
-# invoke the helper and immediately read the slot:
+# The helpers below write into a global slot of their own (`_BASHUNIT_RUNNER_*_OUT`),
+# because a `$(...)` would fork for each test:
 #
 #   bashunit::runner::extract_subshell_type "$subshell_output"
 #   type=$_BASHUNIT_RUNNER_TYPE_OUT
-#
-# A dedicated slot per helper (rather than one shared slot) means nested or
-# adjacent calls cannot clobber each other and callers don't need to copy out
-# before every other helper runs.
 _BASHUNIT_RUNNER_FIELD_OUT=""
 _BASHUNIT_RUNNER_TOTAL_OUT=""
 _BASHUNIT_RUNNER_TYPE_OUT=""
 _BASHUNIT_RUNNER_COUNTS_LINE_OUT=""
 _BASHUNIT_RUNNER_SUBSHELL_OUTPUT_OUT=""
-# Per-suite ordinal for naming a parallel worker's `.result` file. Set by
-# call_test_functions (single-threaded dispatch) just before each backgrounded
-# run_test; the fork inherits the value, so every test in a file gets a unique,
-# collision-free name in its per-suite dir without forking mktemp/mv.
+# The number of a test in its file, which names the `.result` file of a parallel worker.
+# call_test_functions sets it before each fork, so the names are unique without mktemp.
 _BASHUNIT_RUNNER_RESULT_ORDINAL=0
 # Suffix appended to a passed-test line when it only passed after retrying.
 _BASHUNIT_RETRY_NOTE=""

@@ -573,11 +573,8 @@ function bashunit::runner::detect_runtime_error() {
   126) _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT="not executable (exit code 126)" ;;
   esac
 
-  # Under --sandbox the shim recorded the blocked command in a file, so this
-  # holds even mid-test -- the scans above only see the LAST command's exit
-  # code, and a test that redirects stderr hides the message entirely. Without
-  # it, `curl …` followed by a passing assertion is a green test that never
-  # reached the network it believed it did.
+  # Under --sandbox, the shim records a blocked command in a file. The scans above see
+  # neither one in the middle of a test nor a message that the test redirects.
   if bashunit::sandbox::violation_of_test; then
     local blocked=$_BASHUNIT_SANDBOX_COMMAND_OUT
     _BASHUNIT_RUNNER_RUNTIME_ERROR_OUT="Sandbox: '$blocked' is not mocked and"
@@ -607,12 +604,9 @@ function bashunit::runner::detect_attempt_error() {
   _BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT=$display_output
 }
 
-##
-# Maps a process exit code to a human-readable description when it indicates the
-# test was killed by a signal (128 + signal) or timed out. Returns an empty
-# string for ordinary exit codes. Bash 3.0+ compatible.
+# Describes an exit code of a test that a signal killed (128 + signal) or that timed
+# out. Empty for any other code.
 # Arguments: $1 exit code
-##
 function bashunit::runner::classify_kill_signal() {
   local code=$1
 
@@ -663,12 +657,10 @@ function bashunit::runner::render_running_file_header() {
     return
   fi
 
-  # Suppress file headers in failures-only mode
   if bashunit::env::is_failures_only_enabled; then
     return
   fi
 
-  # Suppress file headers in no-progress mode
   if bashunit::env::is_no_progress_enabled; then
     return
   fi
