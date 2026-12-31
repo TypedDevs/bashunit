@@ -61,9 +61,11 @@ function bashunit::rerun::_read_cache() {
   local cache=$1
   _BASHUNIT_RERUN_CACHE_OUT=""
   [ -f "$cache" ] || return 0
-  { _BASHUNIT_RERUN_CACHE_OUT=$(<"$cache"); } 2>/dev/null && return 0
+  # Not $(<file): under `set -e`, Bash 5.2 ends the shell when it cannot open the file, also
+  # in front of `&&`.
+  _BASHUNIT_RERUN_CACHE_OUT=$("$CAT" "$cache" 2>/dev/null) && return 0
   [ -f "$cache" ] || return 0
-  _BASHUNIT_RERUN_CACHE_OUT=$(<"$cache")
+  _BASHUNIT_RERUN_CACHE_OUT=$("$CAT" "$cache")
 }
 
 function bashunit::rerun::persist() {

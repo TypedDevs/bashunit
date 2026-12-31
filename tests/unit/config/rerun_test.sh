@@ -398,7 +398,7 @@ function _while_the_cache_disappears() {
   shift 2
   set -T
   trap 'case "$BASH_COMMAND" in
-    *"\$(<"*"\$cache"*)
+    *"\$CAT\" \"\$cache"*)
       if [ -f "$_RERUN_RACE_FILE" ] && [ ! -e "$_RERUN_RACE_FILE.gone" ]; then
         mv "$_RERUN_RACE_FILE" "$_RERUN_RACE_FILE.gone"
       fi ;;
@@ -445,6 +445,22 @@ function test_load_counts_a_cache_that_disappears_as_empty() {
 
   assert_file_exists "$cache.gone"
   assert_same 0 "$status"
+}
+
+# The options are read under `set -e`, and the caller has to print the error.
+function test_load_returns_when_it_cannot_read_the_cache_under_errexit() {
+  mkdir -p "$BASHUNIT_RERUN_CACHE_DIR"
+  printf 'a_test.sh:test_old\n' >"$BASHUNIT_RERUN_CACHE_DIR/last-failed"
+  chmod 000 "$BASHUNIT_RERUN_CACHE_DIR/last-failed"
+  if [ -r "$BASHUNIT_RERUN_CACHE_DIR/last-failed" ]; then
+    bashunit::skip "this user can read every file"
+    return
+  fi
+
+  assert_same "returned 1" "$(
+    set -e
+    bashunit::rerun::load || echo "returned $?"
+  )"
 }
 
 function test_persist_shows_why_a_cache_cannot_be_read() {
