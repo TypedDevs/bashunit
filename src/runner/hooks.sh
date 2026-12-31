@@ -362,8 +362,9 @@ function bashunit::runner::run_set_up_before_script() {
   bashunit::clock::now_to_slot
   start_time=$_BASHUNIT_CLOCK_NOW_OUT
 
-  # Enable coverage trap to attribute lines executed during set_up_before_script
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then
+    # In a sequential run, it still is the last test.
+    _BASHUNIT_COVERAGE_CURRENT_TEST_FN=""
     bashunit::coverage::enable_trap
   fi
 
@@ -659,8 +660,9 @@ function bashunit::runner::run_tear_down_after_script() {
   bashunit::clock::now_to_slot
   start_time=$_BASHUNIT_CLOCK_NOW_OUT
 
-  # Enable coverage trap to attribute lines executed during tear_down_after_script
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then
+    # In a sequential run, it still is the last test.
+    _BASHUNIT_COVERAGE_CURRENT_TEST_FN=""
     bashunit::coverage::enable_trap
   fi
 
