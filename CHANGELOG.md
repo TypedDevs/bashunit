@@ -83,6 +83,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 - Numbers with leading zeros are decimal, so `--shard 08/09` works, and `--shard 1/012` is `1/12` and no longer `1/10`
 - `bashunit watch` goes on when the bootstrap file cannot be loaded, and runs the tests once it is repaired (#1604)
 - With `--boot <file>`, the file no longer gets the options of bashunit as its arguments, so `${1:-production}` is `production` and not `--boot` (#1604)
+- Without `awk`, `cat`, `grep` or `mktemp`, bashunit names the missing program. It ended with exit code 1 and no message
 - Two runs in the same folder no longer print `.bashunit/last-failed: No such file or directory` now and then
 - `--rerun-failed` says when it cannot read the list of failed tests. It ended with exit code 1 and no message
 - `install.sh` says why a download failed

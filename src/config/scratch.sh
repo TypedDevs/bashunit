@@ -49,6 +49,18 @@ function bashunit::env::secure_temp_root() {
   fi
 }
 
+# Without this check, the first of them that is missing ends bashunit without a word.
+function bashunit::env::require_programs() {
+  local name missing=""
+  for name in cat grep mktemp awk; do
+    builtin type -P "$name" >/dev/null || missing="$missing $name"
+  done
+  [ -n "$missing" ] || return 0
+  printf 'bashunit: cannot find these programs in PATH:%s\n' "$missing" >&2
+  return 1
+}
+
+bashunit::env::require_programs || exit 1
 bashunit::env::default_temp_root
 _BASHUNIT_TEMP_ROOT=$_BASHUNIT_ENV_TEMP_ROOT_OUT
 # Use a unique directory per run to avoid conflicts when bashunit is invoked
