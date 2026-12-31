@@ -387,3 +387,27 @@ function test_snapshot_update_writes_option_values() {
   assert_same "$1" "$(<"$path")"
   assert_empty "$(assert_match_snapshot "$1" "$path")"
 }
+
+# With perl and without, which leaves the work to awk.
+# @data_provider provide_placeholder_matches
+function test_a_placeholder_gives_the_same_result_without_perl() {
+  local status=0
+  bashunit::snapshot::match_with_placeholder "$1" "$2" || status=$?
+  assert_same "$3" "$status"
+
+  bashunit::mock bashunit::dependencies::has_perl false
+  status=0
+  bashunit::snapshot::match_with_placeholder "$1" "$2" || status=$?
+  assert_same "$3" "$status"
+}
+
+function provide_placeholder_matches() {
+  bashunit::data_set "" "a::ignore::b" 1
+  bashunit::data_set "" "::ignore::" 0
+  bashunit::data_set "ab" "a::ignore::b" 0
+  bashunit::data_set $'a\n\nb' "a::ignore::b" 0
+  bashunit::data_set $'\nb' "a::ignore::b" 1
+  bashunit::data_set $'a\n' "a::ignore::b" 1
+  bashunit::data_set $'a\001x\001b' "a::ignore::b" 0
+  bashunit::data_set $'ab\001c' "a::ignore::b" 1
+}

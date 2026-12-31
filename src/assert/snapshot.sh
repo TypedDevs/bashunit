@@ -370,12 +370,13 @@ function bashunit::snapshot::match_with_placeholder() {
   # contains newlines is read as several alternative patterns -- so a multi-line
   # snapshot whose placeholder sits on its own line contributed a bare `.*`,
   # which matches any line of any input. That made an unrelated value pass while
-  # comparing nothing. Setting RS to a byte the input cannot contain gives awk
-  # the whole value as one record, so the anchors and the placeholder behave as
-  # they do under perl.
+  # comparing nothing. With RS set to a byte that is rare in a text, the value is
+  # one record, so the anchors and the placeholder behave as they do under perl.
+  # Compared in END, because an empty value is no record at all.
   printf '%s' "$actual" | REGEX="$regex" bashunit::dependencies::run env LC_ALL=C "$AWK" '
     BEGIN { RS = "\001"; re = ENVIRON["REGEX"] }
-    { exit !($0 ~ re) }
+    { text = text (NR > 1 ? RS : "") $0 }
+    END { exit !(text ~ re) }
   '
 }
 

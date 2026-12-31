@@ -145,10 +145,8 @@ first if you really want the literal value.
 
 ### Requirements
 
-Matching a placeholder needs `perl` or `awk`; one of them is present on essentially any
-system that runs bash. If neither is, the assertion **fails** with a message saying so
-rather than reporting a pass it could not verify. Snapshots without a placeholder are a
-plain string comparison and need neither.
+Matching a placeholder uses `perl` when it is installed and `awk` otherwise, with the same
+result. bashunit does not start without `awk`.
 
 ## Finding unused snapshots
 
