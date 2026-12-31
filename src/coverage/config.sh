@@ -101,7 +101,6 @@ function bashunit::coverage::init() {
   bashunit::coverage::invalidate_hits_aggregation
   bashunit::coverage::reset_lookup_namespace "_BASHUNIT_COVLOOKUP_FILE_"
   _BASHUNIT_COVERAGE_IS_PARALLEL=""
-  _BASHUNIT_COVERAGE_STATS_FILES=()
   _BASHUNIT_COVERAGE_STATS_EXEC=()
   _BASHUNIT_COVERAGE_STATS_HIT=()
   _BASHUNIT_COVERAGE_STATS_PCT=()

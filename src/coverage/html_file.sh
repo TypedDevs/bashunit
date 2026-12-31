@@ -173,15 +173,12 @@ function bashunit::coverage::generate_file_html() {
   class="$_BASHUNIT_COVERAGE_SPLIT_CLASS_OUT"
   local uncovered=$((executable - hit))
 
-  # Pre-load all line hits into indexed array (performance optimization)
-  bashunit::coverage::load_hits_by_line "$file"
+  # In this shell: a $( ) below would aggregate the hits again for every page.
+  bashunit::coverage::ensure_hits_aggregated
 
-  # Pre-load all file lines into indexed array (avoids sed per line)
-  local -a file_lines=()
-  local _fli=0 _fl
+  local total_lines=0 _fl
   while IFS= read -r _fl || [ -n "$_fl" ]; do
-    file_lines[_fli]="$_fl"
-    ((++_fli))
+    total_lines=$((total_lines + 1))
   done <"$file"
 
   # The per-line test list, for the tooltips. It goes to a file because the row
@@ -192,8 +189,6 @@ function bashunit::coverage::generate_file_html() {
     : >"$tests_file"
   fi
 
-  # Count total lines and functions
-  local total_lines="${#file_lines[@]}"
   local non_executable=$((total_lines - executable))
 
   {

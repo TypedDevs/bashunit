@@ -2,34 +2,12 @@
 
 # HTML coverage report: orchestration and shared helpers.
 
-# Escape whole files in one awk pass to avoid a capture and sed per source line.
-# `${text//</&lt;}` cannot do it: since Bash 5.2, `&` means the matched text there,
-# and `\&` writes a backslash on 3.2.
-# Escape & in replacements because it is an awk replacement metacharacter.
-# shellcheck disable=SC2016
-_BASHUNIT_COVERAGE_AWK_HTML_ESCAPE='
-{
-  gsub(/&/, "\\&amp;")
-  gsub(/</, "\\&lt;")
-  gsub(/>/, "\\&gt;")
-  print
-}
-'
-
 # Emit heredoc markup with builtins to avoid a cat fork for each HTML block.
 function bashunit::coverage::emit_block() {
   local _line
   while IFS= read -r _line || [ -n "$_line" ]; do
     printf '%s\n' "$_line" || return 1
   done
-}
-
-##
-# Escapes every line of $1, one line of output per line of input.
-# Arguments: $1 - source file
-##
-function bashunit::coverage::html_escape_file() {
-  env LC_ALL=C "$AWK" "$_BASHUNIT_COVERAGE_AWK_HTML_ESCAPE" "$1"
 }
 
 function bashunit::coverage::report_html() {

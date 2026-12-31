@@ -16,6 +16,11 @@ function fixture_with() { # $@ = lines
   echo "$file"
 }
 
+function escaped_lines() { # $1 = source file
+  bashunit::coverage::html_code_rows "$1" /dev/null |
+    sed -n 's|^ *<td class="code">\(.*\)</td>$|\1|p'
+}
+
 function test_every_line_of_a_file_is_escaped() {
   local file
   file="$(fixture_with \
@@ -35,7 +40,7 @@ if [ "$a" -lt "$b" ]; then
 printf "%s\n" "&lt;tag&gt;"
 &amp;amp; already escaped
 back\slash &lt;tag&gt;
-no specials here' "$(bashunit::coverage::html_escape_file "$file")"
+no specials here' "$(escaped_lines "$file")"
 }
 
 # The three substitutions, spelled out. `<` must become `&lt;` and not `<lt;`,
@@ -45,7 +50,7 @@ function test_the_ampersand_is_not_a_backreference() {
   file="$(fixture_with '<a href="x">A & B</a>' 'x > y')"
 
   assert_same '&lt;a href="x"&gt;A &amp; B&lt;/a&gt;
-x &gt; y' "$(bashunit::coverage::html_escape_file "$file")"
+x &gt; y' "$(escaped_lines "$file")"
 }
 
 # `&` has to be replaced before `<` and `>`, or the `&` of an already-emitted
@@ -54,7 +59,7 @@ function test_the_ampersand_is_replaced_before_the_angle_brackets() {
   local file
   file="$(fixture_with '<x>')"
 
-  assert_same '&lt;x&gt;' "$(bashunit::coverage::html_escape_file "$file")"
+  assert_same '&lt;x&gt;' "$(escaped_lines "$file")"
 }
 
 function test_an_empty_line_stays_an_empty_line() {
@@ -63,5 +68,5 @@ function test_an_empty_line_stays_an_empty_line() {
 
   assert_same 'a
 
-b' "$(bashunit::coverage::html_escape_file "$file")"
+b' "$(escaped_lines "$file")"
 }

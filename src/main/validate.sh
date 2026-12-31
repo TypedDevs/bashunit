@@ -329,7 +329,7 @@ function bashunit::main::validate_config_or_exit() {
     bashunit::main::require_non_negative_int_or_exit \
       "${BASHUNIT_COVERAGE_MIN}" "BASHUNIT_COVERAGE_MIN (--coverage-min)"
   fi
-  # Validate this env-only number before get_coverage_class compares it with -ge.
+  # Validate this env-only number before class_to_slot compares it with -ge.
   bashunit::main::require_non_negative_int_or_exit \
     "${BASHUNIT_COVERAGE_THRESHOLD_LOW:-$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_LOW}" \
     "BASHUNIT_COVERAGE_THRESHOLD_LOW"

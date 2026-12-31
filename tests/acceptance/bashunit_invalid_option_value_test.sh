@@ -72,7 +72,7 @@ function test_bashunit_fails_when_parallel_jobs_env_var_is_not_a_number() {
 }
 
 # BASHUNIT_COVERAGE_THRESHOLD_LOW/HIGH are env-only (no CLI flag) and are
-# compared with `[ -ge ]` in bashunit::coverage::get_coverage_class. A
+# compared with `[ -ge ]` in bashunit::coverage::class_to_slot. A
 # non-integer value used to leak a raw "integer expression expected" shell
 # error into the coverage report and silently mis-bucket every file's
 # high/medium/low class instead of failing fast (#879).
