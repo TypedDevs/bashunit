@@ -2,8 +2,8 @@
 
 # Returns 0 when this Bash supports `wait -n` (Bash 4.3+), 1 otherwise.
 function bashunit::runner::_supports_wait_n() {
-  local major="${BASH_VERSINFO[0]:-0}"
-  local minor="${BASH_VERSINFO[1]:-0}"
+  local major="${BASH_VERSINFO[0]}"
+  local minor="${BASH_VERSINFO[1]}"
   if [ "$major" -gt 4 ]; then
     return 0
   fi

@@ -117,7 +117,7 @@ function bashunit::runner::write_failure_result_output() {
   local test_file=$1
   local fn_name=$2
   local error_msg=$3
-  local raw_output="${4:-}"
+  local raw_output=$4
   local rerun_function=${5-$fn_name}
   local error_location=${6:-}
   local failed_assertions=${7:-}

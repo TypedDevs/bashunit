@@ -35,7 +35,7 @@ _BASHUNIT_SUITE_ARGS_OUT=""
 ##
 function bashunit::suites::_abort() {
   bashunit::main::abort_argument_error "%sError: %s in %s: '%s'.%s\n" \
-    "${_BASHUNIT_COLOR_FAILED:-}" "$2" "$1" "$3" "${_BASHUNIT_COLOR_DEFAULT:-}"
+    "$_BASHUNIT_COLOR_FAILED" "$2" "$1" "$3" "$_BASHUNIT_COLOR_DEFAULT"
 }
 
 ##
@@ -204,5 +204,5 @@ function bashunit::suites::resolve() {
     defined="none defined in .bashunitrc"
   fi
   bashunit::main::abort_argument_error "%sError: unknown suite '%s'. Defined: %s.%s\n" \
-    "${_BASHUNIT_COLOR_FAILED:-}" "$wanted" "$defined" "${_BASHUNIT_COLOR_DEFAULT:-}"
+    "$_BASHUNIT_COLOR_FAILED" "$wanted" "$defined" "$_BASHUNIT_COLOR_DEFAULT"
 }

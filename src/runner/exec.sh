@@ -7,7 +7,7 @@ _BASHUNIT_RUNNER_ORDERED_FNS_OUT=""
 # reproducible orders. Arguments are script path and selected function names.
 function bashunit::runner::order_functions_for_script() {
   local script="$1"
-  local fns="${2:-}"
+  local fns="$2"
   local IFS=$' \t\n'
 
   local -a ordered=()
@@ -281,7 +281,7 @@ function bashunit::runner::call_test_functions() {
   fi
 
   for fn_name in "${functions_to_run[@]+"${functions_to_run[@]}"}"; do
-    if [ "${_BASHUNIT_STOP_REQUESTED:-false}" = true ] ||
+    if [ "$_BASHUNIT_STOP_REQUESTED" = true ] ||
       { bashunit::parallel::is_enabled && bashunit::parallel::must_stop_on_failure; }; then
       break
     fi
@@ -303,7 +303,7 @@ function bashunit::runner::call_test_functions() {
 
     local data provider_row=0
     for data in "${provider_data[@]+"${provider_data[@]}"}"; do
-      if [ "${_BASHUNIT_STOP_REQUESTED:-false}" = true ]; then
+      if [ "$_BASHUNIT_STOP_REQUESTED" = true ]; then
         break
       fi
       provider_row=$((provider_row + 1))
@@ -440,7 +440,7 @@ function bashunit::runner::execute_test_body() {
     bashunit::runner::note_stopped_command
     if [ "$_BASHUNIT_RUNNER_CLEANING_UP" != true ] ||
       { [ ! -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ] &&
-        [ ! -f "${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-}" ]; }; then
+        [ ! -f "$_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE" ]; }; then
       bashunit::runner::end_test 143
     fi' TERM
   if [ -n "$_BASHUNIT_RUNNER_FILE_ERR_TRAP" ]; then
@@ -508,7 +508,7 @@ function bashunit::runner::read_output() {
 # Waiting on a background body lets the runner handle signals before that body returns.
 function bashunit::runner::run_without_timeout() {
   _BASHUNIT_RUNNER_EXEC_OUT=""
-  local out_file="$_BASHUNIT_RUN_OUTPUT_DIR/sequential-test-output_${_BASHUNIT_REPORTS_FILE_ORDINAL:-0}"
+  local out_file="$_BASHUNIT_RUN_OUTPUT_DIR/sequential-test-output_$_BASHUNIT_REPORTS_FILE_ORDINAL"
   if [ ! -d "$_BASHUNIT_RUN_OUTPUT_DIR" ] && ! bashunit::env::ensure_run_output_dir; then
     bashunit::runner::capture_failure_to_slot 'Failed to capture test output: run directory is unavailable.'
     return 1
@@ -722,11 +722,11 @@ function bashunit::runner::stop_test_processes() {
 }
 
 function bashunit::runner::stop_active_test() {
-  if [ -n "${_BASHUNIT_RUNNER_ACTIVE_TEST_PID:-}" ]; then
+  if [ -n "$_BASHUNIT_RUNNER_ACTIVE_TEST_PID" ]; then
     bashunit::runner::stop_test_processes "$_BASHUNIT_RUNNER_ACTIVE_TEST_KIND" "$_BASHUNIT_RUNNER_ACTIVE_TEST_PID"
     _BASHUNIT_RUNNER_ACTIVE_TEST_PID=""
   fi
-  if [ -n "${_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID:-}" ]; then
+  if [ -n "$_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID" ]; then
     bashunit::runner::process_tree_to_slot "$_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID" || true
     bashunit::runner::signal_test_processes KILL tree "$_BASHUNIT_RUNNER_PROCESS_TREE_OUT"
     bashunit::runner::wait_in_handler "$_BASHUNIT_RUNNER_ACTIVE_WATCHDOG_PID"
@@ -1131,7 +1131,7 @@ _BASHUNIT_RUNNER_ATTEMPT_SEQ=0
 # The counter tells the attempts of one shell apart, the ordinals the shells.
 function bashunit::runner::name_failure_marker() {
   _BASHUNIT_RUNNER_ATTEMPT_SEQ=$((_BASHUNIT_RUNNER_ATTEMPT_SEQ + 1))
-  local slot="${_BASHUNIT_RUNNER_FILE_SLOT}_${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}_$_BASHUNIT_RUNNER_ATTEMPT_SEQ"
+  local slot="${_BASHUNIT_RUNNER_FILE_SLOT}_${_BASHUNIT_RUNNER_RESULT_ORDINAL}_$_BASHUNIT_RUNNER_ATTEMPT_SEQ"
   _BASHUNIT_STATE_FAILURE_MARKER="$_BASHUNIT_RUN_OUTPUT_DIR/failed_$slot"
 }
 

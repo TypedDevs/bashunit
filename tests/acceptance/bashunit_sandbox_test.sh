@@ -184,3 +184,16 @@ function test_each_parallel_test_has_its_own_violation_file() {
 
   assert_same 2 "$(printf '%s\n' "$names" | sort -u | grep -c violation)"
 }
+
+function test_a_sandbox_that_cannot_be_created_stops_the_run() {
+  local env_file output status=0
+  env_file="$(bashunit::temp_file env)"
+  # shellcheck disable=SC2016 # for the bootstrap file
+  echo ': >"$_BASHUNIT_RUN_OUTPUT_DIR/sandbox"' >"$env_file"
+
+  output=$(NO_COLOR=1 ./bashunit --no-parallel --env "$env_file" --sandbox "$FIXTURE" 2>&1) || status=$?
+
+  assert_same 1 "$status"
+  assert_contains "Error: cannot create the folder of the sandbox" "$output"
+  assert_not_contains "Passed" "$output"
+}

@@ -483,3 +483,20 @@ function test_built_binary_defines_no_bashunit_function_more_than_twice() {
 
   assert_empty "$over_defined"
 }
+
+function test_build_process_file_fails_on_a_source_that_does_not_exist() {
+  local dir
+  dir=$(bashunit::temp_dir)
+  printf '#!/usr/bin/env bash\nsource "$BASHUNIT_ROOT_DIR/src/gone.sh"\n' >"$dir/mod.sh"
+
+  local output status=0
+  output=$(cd "$ROOT_DIR" && bash -c '
+    source ./build.sh
+    BASHUNIT_ROOT_DIR="$1"
+    cd "$1" || exit 1
+    build::process_file mod.sh out.tmp
+  ' _ "$dir" 2>&1) || status=$?
+
+  assert_same 1 "$status"
+  assert_contains "mod.sh sources a file that does not exist: $dir/src/gone.sh" "$output"
+}

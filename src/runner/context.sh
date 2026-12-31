@@ -18,7 +18,7 @@ function bashunit::runner::restore_workdir() {
   fi
 
   printf "%sError: cannot restore the working directory '%s'. Aborting run.%s\n" \
-    "${_BASHUNIT_COLOR_FAILED:-}" "$target" "${_BASHUNIT_COLOR_DEFAULT:-}" >&2
+    "$_BASHUNIT_COLOR_FAILED" "$target" "$_BASHUNIT_COLOR_DEFAULT" >&2
   exit 1
 }
 
@@ -98,8 +98,8 @@ function bashunit::runner::export_test_identity() {
   local test_file=$1
   local fn_name=$2
   bashunit::helper::generate_id "$fn_name"
-  local file_ordinal=${_BASHUNIT_REPORTS_FILE_ORDINAL:-0}
-  local test_ordinal=${_BASHUNIT_RUNNER_RESULT_ORDINAL:-0}
+  local file_ordinal=$_BASHUNIT_REPORTS_FILE_ORDINAL
+  local test_ordinal=$_BASHUNIT_RUNNER_RESULT_ORDINAL
   export BASHUNIT_CURRENT_TEST_ID="${_BASHUNIT_HELPER_ID_OUT}_${file_ordinal}_${test_ordinal}"
   bashunit::runner::set_location_of "$fn_name" "$test_file"
   export _BASHUNIT_TEST_LOCATION

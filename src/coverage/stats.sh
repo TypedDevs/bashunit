@@ -278,7 +278,7 @@ function bashunit::coverage::check_threshold() {
 
   if [ "$pct" -lt "$BASHUNIT_COVERAGE_MIN" ]; then
     local message
-    if [ "${_BASHUNIT_COVERAGE_TOTAL_EXEC_OUT:-0}" -eq 0 ]; then
+    if [ "$_BASHUNIT_COVERAGE_TOTAL_EXEC_OUT" -eq 0 ]; then
       # No executable source is a path/configuration failure, so an empty run must
       # not satisfy the coverage threshold or be described as measured low coverage.
       message=$(printf "%sCoverage gate failed: no executable lines were tracked%s\n%s" \

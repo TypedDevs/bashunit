@@ -6,7 +6,7 @@ _BASHUNIT_RUNNER_STOPPED_COMMAND=""
 
 # Runs in the TERM trap of the test.
 function bashunit::runner::note_stopped_command() {
-  local file=${_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE:-}
+  local file=$_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE
   if [ -f "$file" ] && [ ! -s "$file" ]; then
     bashunit::runner::write_stopped_command "$file"
   fi

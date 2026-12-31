@@ -176,3 +176,15 @@ function test_coverage_get_all_line_hits_counts_per_line() {
 
   assert_equals "5:3" "$result"
 }
+
+function test_an_error_of_the_aggregation_is_shown() {
+  BASHUNIT_COVERAGE="true"
+  bashunit::coverage::init
+  # One name in the file system, and longer than one can be.
+  local path
+  path="/$(printf 'folder/%.0s' {1..60})file.sh"
+  echo "$path:1" >"$_BASHUNIT_COVERAGE_DATA_FILE"
+  bashunit::coverage::invalidate_hits_aggregation
+
+  assert_not_empty "$(bashunit::coverage::ensure_hits_aggregated 2>&1)"
+}

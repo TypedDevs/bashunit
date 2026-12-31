@@ -133,7 +133,7 @@ function bashunit::snapshot::collect_unused() {
   done
 
   local used=""
-  if [ -f "${SNAPSHOT_USED_OUTPUT_PATH:-}" ]; then
+  if [ -f "$SNAPSHOT_USED_OUTPUT_PATH" ]; then
     local used_path
     while IFS= read -r used_path; do
       [ -z "$used_path" ] && continue
@@ -226,7 +226,7 @@ function bashunit::snapshot::report_unused() {
 # Arguments: $@ - the test files of this run
 ##
 function bashunit::snapshot::prune_unused() {
-  if [ "${_BASHUNIT_TESTS_FAILED:-0}" -gt 0 ]; then
+  if [ "$_BASHUNIT_TESTS_FAILED" -gt 0 ]; then
     printf "\n%sSnapshots were not pruned: the run has failing tests, so a%s\n" \
       "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
     printf "%ssnapshot may be unresolved rather than unused.%s\n" \
@@ -282,7 +282,7 @@ function bashunit::snapshot::assert() {
   # gate this identically.
   if bashunit::env::is_snapshot_report_unused_enabled ||
     bashunit::env::is_snapshot_prune_enabled; then
-    printf '%s\n' "$snapshot_file" >>"${SNAPSHOT_USED_OUTPUT_PATH:-/dev/null}" 2>/dev/null || true
+    printf '%s\n' "$snapshot_file" >>"$SNAPSHOT_USED_OUTPUT_PATH" 2>/dev/null || true
   fi
 
   bashunit::assert::should_skip && return 0
@@ -420,7 +420,7 @@ function bashunit::snapshot::update() {
   case "$snapshot" in
   *"$placeholder"*)
     printf "%sNot updating %s: it contains the placeholder '%s'.%s\n" \
-      "${_BASHUNIT_COLOR_SKIPPED:-}" "$path" "$placeholder" "${_BASHUNIT_COLOR_DEFAULT:-}" >&2
+      "$_BASHUNIT_COLOR_SKIPPED" "$path" "$placeholder" "$_BASHUNIT_COLOR_DEFAULT" >&2
     return 1
     ;;
   esac

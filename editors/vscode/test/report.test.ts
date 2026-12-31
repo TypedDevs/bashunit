@@ -63,6 +63,7 @@ test('names what is wrong with a report', () => {
   const old = '{"summary": {}, "tests": []}'
   assert.throws(() => parseReport(old), /needs bashunit 0\.54\.0 or newer, see https:.*#updating/)
   assert.throws(() => parseReport('[]'), /The report is no object/)
+  assert.throws(() => parseReport('{"outcome": "passed"}'), /no list of tests/)
   assert.throws(() => parseReport(report(row({ status: 'lost' }))), /unknown status 'lost'/)
   assert.throws(() => parseReport(report({ status: 'passed' })), /no file or name/)
 })

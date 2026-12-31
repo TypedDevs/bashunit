@@ -50,7 +50,7 @@ dated=$(grep -o '<lastmod>' "$sitemap" | wc -l | tr -d ' ')
 
 future=$(grep -o '<lastmod>[^<]*</lastmod>' "$sitemap" \
   | sed 's|<lastmod>||; s|</lastmod>||' | cut -c1-10 | sort -u \
-  | awk -v today="$(date -u +%Y-%m-%d)" '$0 > today' || true)
+  | awk -v today="$(date -u +%Y-%m-%d)" '$0 > today')
 [ -z "$future" ] || fail "lastmod in the future: $(echo "$future" | tr '\n' ' ')"
 
 if [ ! -f "$robots" ]; then

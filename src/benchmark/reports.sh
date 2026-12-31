@@ -59,7 +59,7 @@ EOF
 ##
 function bashunit::benchmark::_verdict() {
   local index=$1
-  local threshold="${_BASHUNIT_BENCH_MAX_MILLIS[$index]:-}"
+  local threshold="${_BASHUNIT_BENCH_MAX_MILLIS[$index]}"
   [ -n "$threshold" ] || return 0
 
   if bashunit::math::is_le "${_BASHUNIT_BENCH_AVERAGES[$index]:-0}" "$threshold"; then
@@ -109,13 +109,13 @@ function bashunit::benchmark::report_json() {
     local total=${#_BASHUNIT_BENCH_NAMES[@]}
     local i sep name label file durations threshold verdict
     for i in $(bashunit::benchmark::_indexes); do
-      name="${_BASHUNIT_BENCH_NAMES[$i]:-}"
+      name="${_BASHUNIT_BENCH_NAMES[$i]}"
       bashunit::helper::normalize_test_function_name_to_slot "$name"
       label=$_BASHUNIT_HELPER_NORMALIZED_OUT
-      file="${_BASHUNIT_BENCH_FILES[$i]:-}"
-      durations="${_BASHUNIT_BENCH_DURATIONS[$i]:-}"
+      file="${_BASHUNIT_BENCH_FILES[$i]}"
+      durations="${_BASHUNIT_BENCH_DURATIONS[$i]}"
       bashunit::benchmark::stats_to_slots "$durations"
-      threshold="${_BASHUNIT_BENCH_MAX_MILLIS[$i]:-}"
+      threshold="${_BASHUNIT_BENCH_MAX_MILLIS[$i]}"
       verdict=$(bashunit::benchmark::_verdict "$i")
       sep=","
       [ "$i" -eq "$((total - 1))" ] && sep=""
@@ -124,8 +124,8 @@ function bashunit::benchmark::report_json() {
       printf '      "file": "%s",\n' "$(bashunit::reports::__json_escape "$file")"
       printf '      "function": "%s",\n' "$(bashunit::reports::__json_escape "$name")"
       printf '      "name": "%s",\n' "$(bashunit::reports::__json_escape "$label")"
-      printf '      "revs": %s,\n' "${_BASHUNIT_BENCH_REVS[$i]:-0}"
-      printf '      "its": %s,\n' "${_BASHUNIT_BENCH_ITS[$i]:-0}"
+      printf '      "revs": %s,\n' "${_BASHUNIT_BENCH_REVS[$i]}"
+      printf '      "its": %s,\n' "${_BASHUNIT_BENCH_ITS[$i]}"
       printf '      "iterations_ms": [%s],\n' "$(bashunit::benchmark::_iterations_json "$durations")"
       printf '      "average_ms": %s,\n' "${_BASHUNIT_BENCH_AVERAGES[$i]:-0}"
       printf '      "min_ms": %s,\n' "${_BASHUNIT_BENCH_STATS_MIN_OUT:-0}"
@@ -171,23 +171,23 @@ function bashunit::benchmark::report_junit() {
 
     local name label file seconds threshold
     for i in $(bashunit::benchmark::_indexes); do
-      name="${_BASHUNIT_BENCH_NAMES[$i]:-}"
+      name="${_BASHUNIT_BENCH_NAMES[$i]}"
       bashunit::helper::normalize_test_function_name_to_slot "$name"
       bashunit::reports::__xml_escape_to_slot "$_BASHUNIT_HELPER_NORMALIZED_OUT"
       label=$_BASHUNIT_REPORTS_XML_ESCAPE_OUT
-      bashunit::reports::__xml_escape_to_slot "${_BASHUNIT_BENCH_FILES[$i]:-}"
+      bashunit::reports::__xml_escape_to_slot "${_BASHUNIT_BENCH_FILES[$i]}"
       file=$_BASHUNIT_REPORTS_XML_ESCAPE_OUT
       bashunit::reports::__junit_classname "$file"
       bashunit::reports::__ms_to_s "${_BASHUNIT_BENCH_AVERAGES[$i]:-0}"
       seconds=$_BASHUNIT_REPORTS_MS_TO_S_OUT
-      threshold="${_BASHUNIT_BENCH_MAX_MILLIS[$i]:-}"
+      threshold="${_BASHUNIT_BENCH_MAX_MILLIS[$i]}"
 
       printf '    <testcase classname="%s" name="%s" file="%s" time="%s">\n' \
         "$_BASHUNIT_REPORTS_CLASSNAME_OUT" "$label" "$file" "$seconds"
       if [ "$(bashunit::benchmark::_verdict "$i")" = "false" ]; then
         printf '      <failure message="%s" type="PerformanceRegression">%s</failure>\n' \
           "average ${_BASHUNIT_BENCH_AVERAGES[$i]:-0}ms exceeds @max_ms ${threshold}" \
-          "revs=${_BASHUNIT_BENCH_REVS[$i]:-0} its=${_BASHUNIT_BENCH_ITS[$i]:-0}"
+          "revs=${_BASHUNIT_BENCH_REVS[$i]} its=${_BASHUNIT_BENCH_ITS[$i]}"
       fi
       printf '    </testcase>\n'
     done

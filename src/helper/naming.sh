@@ -44,16 +44,16 @@ function bashunit::helper::normalize_test_function_name_to_slot() {
 
   # Read the reserved-namespace state globals directly (the accessors just echo
   # them) to avoid a nested subshell fork on this per-test hot path.
-  local custom_title="${_BASHUNIT_TEST_TITLE:-}"
+  local custom_title="$_BASHUNIT_TEST_TITLE"
   if [ -n "$custom_title" ]; then
     _BASHUNIT_HELPER_NORMALIZED_OUT=$custom_title
     return
   fi
 
-  if [ -z "${interpolated_fn_name-}" ]; then
+  if [ -z "$interpolated_fn_name" ]; then
     case "${original_fn_name}" in
     *"::"*)
-      local state_interpolated_fn_name="${_BASHUNIT_CURRENT_TEST_INTERPOLATED_NAME:-}"
+      local state_interpolated_fn_name="$_BASHUNIT_CURRENT_TEST_INTERPOLATED_NAME"
 
       if [ -n "$state_interpolated_fn_name" ]; then
         interpolated_fn_name="$state_interpolated_fn_name"
@@ -62,7 +62,7 @@ function bashunit::helper::normalize_test_function_name_to_slot() {
     esac
   fi
 
-  if [ -n "${interpolated_fn_name-}" ]; then
+  if [ -n "$interpolated_fn_name" ]; then
     original_fn_name="$interpolated_fn_name"
   fi
 

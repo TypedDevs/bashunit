@@ -96,7 +96,7 @@ if [ "${BASHUNIT_SKIP_ENV_FILE:-false}" != "true" ]; then
     # Restore non-empty caller BASHUNIT_* values that the file blanked.
     # A non-empty .env entry takes precedence over the caller.
     _bashunit_env_preserved=""
-    for _bashunit_env_name in $(compgen -v BASHUNIT_ 2>/dev/null || true); do
+    for _bashunit_env_name in $(compgen -v BASHUNIT_); do
       eval "_bashunit_env_value=\${$_bashunit_env_name}"
       if [ -n "$_bashunit_env_value" ]; then
         _bashunit_env_preserved="$_bashunit_env_preserved $_bashunit_env_name"

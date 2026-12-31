@@ -29,7 +29,7 @@ function bashunit::runner::list_load_failure() {
 ##
 function bashunit::runner::list_functions() {
   local script="$1"
-  local fns="${2:-}"
+  local fns="$2"
   local IFS=$' \t\n'
 
   bashunit::runner::order_functions_for_script "$script" "$fns"

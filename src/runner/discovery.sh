@@ -16,9 +16,9 @@ function bashunit::runner::add_worker_stderr() {
 function bashunit::runner::replay_worker_stderr() {
   local i=0
   while [ "$i" -lt "$worker_stderr_count" ]; do
-    if [ -s "${worker_stderr_paths[i]:-}" ]; then
+    if [ -s "${worker_stderr_paths[i]}" ]; then
       bashunit::console_results::print_worker_stderr \
-        "${worker_stderr_owners[i]:-}" "${worker_stderr_paths[i]:-}"
+        "${worker_stderr_owners[i]}" "${worker_stderr_paths[i]}"
     fi
     i=$((i + 1))
   done
@@ -92,8 +92,8 @@ function bashunit::runner::report_unmatched_selections() {
 
 function bashunit::runner::load_test_files() {
   local filter=$1
-  local tag_filter="${2:-}"
-  local exclude_tag_filter="${3:-}"
+  local tag_filter=$2
+  local exclude_tag_filter=$3
   bashunit::runner::begin_selection "$filter" "$tag_filter" "$exclude_tag_filter"
   shift 3
   local IFS=$' \t\n'
@@ -121,7 +121,7 @@ function bashunit::runner::load_test_files() {
 
   local test_file source_err_file source_status
   for test_file in "${files[@]+"${files[@]}"}"; do
-    if [ "${_BASHUNIT_STOP_REQUESTED:-false}" = true ]; then
+    if [ "$_BASHUNIT_STOP_REQUESTED" = true ]; then
       break
     fi
     if [ ! -f "$test_file" ]; then
@@ -434,7 +434,7 @@ function bashunit::runner::run_test_file() {
     # failing set_up stopped firing, so a broken hook passed on bash 5.
     bashunit::runner::call_test_functions "$test_file" "$_cached_fns"
     file_status=$?
-    if [ "${_BASHUNIT_STOP_REQUESTED:-false}" = true ]; then
+    if [ "$_BASHUNIT_STOP_REQUESTED" = true ]; then
       bashunit::runner::run_pending_file_teardown
     else
       bashunit::runner::run_tear_down_after_script "$test_file"

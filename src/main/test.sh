@@ -26,7 +26,7 @@ function bashunit::main::apply_suites() {
     --suite)
       if [ -z "${2:-}" ]; then
         bashunit::main::abort_argument_error "%sError: --suite requires a name.%s\n" \
-          "${_BASHUNIT_COLOR_FAILED:-}" "${_BASHUNIT_COLOR_DEFAULT:-}"
+          "$_BASHUNIT_COLOR_FAILED" "$_BASHUNIT_COLOR_DEFAULT"
       fi
       has_suite=true
       suite_names[${#suite_names[@]}]="$2"
@@ -774,7 +774,10 @@ function bashunit::main::select_rerun_paths() {
   if [ -n "$assert_fn" ] || ! bashunit::rerun::is_enabled; then
     return 0
   fi
-  bashunit::rerun::load
+  if ! bashunit::rerun::load; then
+    bashunit::main::abort_argument_error "%sError: cannot read the failed tests of the last run: '%s'.%s\n" \
+      "$_BASHUNIT_COLOR_FAILED" "$(bashunit::rerun::cache_file)" "$_BASHUNIT_COLOR_DEFAULT"
+  fi
   [ -z "$exact_id" ] || return 0
 
   local notice="No previously failing tests recorded; running the full suite."

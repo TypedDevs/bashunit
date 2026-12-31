@@ -11,11 +11,7 @@ function bashunit::coverage::emit_block() {
 }
 
 function bashunit::coverage::report_html() {
-  local output_dir="${1:-coverage/html}"
-
-  if [ -z "$output_dir" ]; then
-    return 0
-  fi
+  local output_dir=$1
 
   mkdir -p "$output_dir/files" || return 1
 

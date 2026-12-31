@@ -25,13 +25,13 @@ export interface Report {
 /** Reads the report of `--report-json`. Throws when the text is no such report. */
 export function parseReport(text: string): Report {
   const document = record(JSON.parse(text), 'The report')
-  const tests = document.tests ?? []
+  const { outcome, tests } = document
   // Version 0.53.0 and older do not write it.
-  if (typeof document.outcome !== 'string') {
+  if (typeof outcome !== 'string') {
     throw new Error('The extension needs bashunit 0.54.0 or newer, see https://bashunit.com/installation#updating.')
   }
   if (!Array.isArray(tests)) throw new Error('The report has no list of tests.')
-  return { outcome: document.outcome, rows: tests.map(parseRow) }
+  return { outcome, rows: tests.map(parseRow) }
 }
 
 function parseRow(value: unknown): Row {

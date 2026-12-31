@@ -75,7 +75,7 @@ function bashunit::doc::custom_fns_to_slot() {
   local count=0
   local fn
 
-  for fn in $(compgen -A function assert_ 2>/dev/null); do
+  for fn in $(compgen -A function assert_); do
     case "
 $known
 " in

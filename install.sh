@@ -76,6 +76,17 @@ function verify_checksum() {
   echo "> Checksum verified ($actual)" >&2
 }
 
+# Prints an error, and below it what the failed program said.
+function report_failure() {
+  local error=$1
+  local reason=$2
+  echo "Error: $error" >&2
+  if [ -n "$reason" ]; then
+    echo "Reason:" >&2
+    printf '%s\n' "$reason" | sed 's/^/  /' >&2
+  fi
+}
+
 function build_and_install_beta() {
   echo "> Downloading non-stable version: 'beta'"
 
@@ -86,8 +97,9 @@ function build_and_install_beta() {
 
   # Explicit guard even under set -e: a failed clone must never cascade into
   # `cd` failing and build.sh executing in the caller's directory (#840).
-  if ! git clone --depth 1 --no-tags "$BASHUNIT_GIT_REPO" temp_bashunit 2>/dev/null; then
-    echo "Error: failed to clone $BASHUNIT_GIT_REPO" >&2
+  local reason
+  if ! reason=$(git clone --quiet --depth 1 --no-tags "$BASHUNIT_GIT_REPO" temp_bashunit 2>&1); then
+    report_failure "failed to clone $BASHUNIT_GIT_REPO" "$reason"
     rm -rf temp_bashunit
     exit 1
   fi
@@ -122,13 +134,13 @@ function install() {
   fi
 
   local url="$BASHUNIT_GIT_REPO/releases/download/$TAG/bashunit"
-  local download_file download_status=0
+  local download_file download_status=0 reason=""
   download_file=$(mktemp './bashunit.download.XXXXXX')
   if command -v curl >/dev/null 2>&1; then
-    curl -fL --retry 3 --retry-delay 2 -o "$download_file" "$url" 2>/dev/null || download_status=$?
+    reason=$(curl -fsSL --retry 3 --retry-delay 2 -o "$download_file" "$url" 2>&1) || download_status=$?
   elif command -v wget >/dev/null 2>&1; then
     wget --tries=3 -O "$download_file" "$url" 2>/dev/null ||
-      wget -O "$download_file" "$url" 2>/dev/null || download_status=$?
+      reason=$(wget -O "$download_file" "$url" 2>&1) || download_status=$?
   else
     echo "Cannot download bashunit: curl or wget not found." >&2
     rm -f "$download_file"
@@ -137,7 +149,7 @@ function install() {
 
   if [ "$download_status" -ne 0 ] || [ ! -s "$download_file" ]; then
     rm -f "$download_file"
-    echo "Error: failed to download bashunit '$TAG' from $url" >&2
+    report_failure "failed to download bashunit '$TAG' from $url" "$reason"
     exit 1
   fi
 
@@ -208,11 +220,11 @@ BASHUNIT_GIT_REPO="https://github.com/TypedDevs/bashunit"
 TAG="$LATEST_BASHUNIT_VERSION"
 
 # Validate the destination before touching the network. curl writes the binary
-# into this directory with its stderr silenced, so the download check further
-# down owned every failure: an unwritable target reported "failed to download",
-# which sends the reader to their network or the version when the fix is a
-# writable path. A path that is a regular file leaked a raw `rm: Not a
-# directory` with no mention of bashunit at all (#1197).
+# into this directory, so the download check further down owned every failure: an
+# unwritable target reported "failed to download", which sends the reader to
+# their network or the version when the fix is a writable path. A path that is a
+# regular file leaked a raw `rm: Not a directory` with no mention of bashunit at
+# all (#1197).
 if [ -e "$DIR" ] && [ ! -d "$DIR" ]; then
   echo "Error: '$DIR' exists and is not a directory." >&2
   echo "Choose another destination by passing it as an argument, or remove that file." >&2

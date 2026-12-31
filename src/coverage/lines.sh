@@ -618,7 +618,7 @@ _BASHUNIT_COVERAGE_HITS_FILE_OUT=""
 ##
 function bashunit::coverage::hits_file_for() {
   _BASHUNIT_COVERAGE_HITS_FILE_OUT=""
-  [ -n "${_BASHUNIT_COVERAGE_DATA_FILE:-}" ] || return 0
+  [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ] || return 0
 
   local dir="${_BASHUNIT_COVERAGE_DATA_FILE%/*}/hits"
   local name="${1//[^a-zA-Z0-9]/_}"
@@ -638,7 +638,7 @@ function bashunit::coverage::write_batch_manifest() {
   _BASHUNIT_COVERAGE_MANIFEST_OUT=""
 
   local data_dir="${_BASHUNIT_COVERAGE_DATA_FILE%/*}"
-  { [ -n "${_BASHUNIT_COVERAGE_DATA_FILE:-}" ] && [ -d "$data_dir" ]; } || return 1
+  { [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ] && [ -d "$data_dir" ]; } || return 1
 
   bashunit::coverage::ensure_hits_aggregated
 
@@ -678,12 +678,12 @@ function bashunit::coverage::ensure_hits_aggregated() {
   fi
   _BASHUNIT_COVERAGE_HITS_AGGREGATED=true
 
-  [ -n "${_BASHUNIT_COVERAGE_DATA_FILE:-}" ] || return 0
+  [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ] || return 0
   [ -f "$_BASHUNIT_COVERAGE_DATA_FILE" ] || return 0
 
   local dir="${_BASHUNIT_COVERAGE_DATA_FILE%/*}/hits"
-  rm -rf "$dir" 2>/dev/null || true
-  mkdir -p "$dir" 2>/dev/null || return 0
+  rm -rf "$dir"
+  mkdir -p "$dir" || return 0
 
   # The record is "<path>:<line>", and a path may itself contain a colon, so the
   # split is on the LAST one. Each block is written sorted by line number, which
@@ -715,7 +715,7 @@ function bashunit::coverage::ensure_hits_aggregated() {
         close(dir "/" name)
       }
     }
-  ' "$_BASHUNIT_COVERAGE_DATA_FILE" 2>/dev/null || true
+  ' "$_BASHUNIT_COVERAGE_DATA_FILE" || true
 }
 
 #
@@ -884,7 +884,7 @@ function bashunit::coverage::load_hits_by_line() {
 function bashunit::coverage::get_all_line_tests() {
   local file="$1"
 
-  if [ ! -f "${_BASHUNIT_COVERAGE_TEST_HITS_FILE:-}" ]; then
+  if [ ! -f "$_BASHUNIT_COVERAGE_TEST_HITS_FILE" ]; then
     return
   fi
 

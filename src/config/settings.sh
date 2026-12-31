@@ -330,7 +330,7 @@ function bashunit::env::should_print_gha_annotations() {
   always) return 0 ;;
   esac
 
-  [ "${_BASHUNIT_IS_OUTERMOST_RUN:-true}" = true ] &&
+  [ "$_BASHUNIT_IS_OUTERMOST_RUN" = true ] &&
     [ "${GITHUB_ACTIONS:-}" = "true" ] &&
     ! bashunit::env::is_machine_output_enabled
 }
@@ -344,7 +344,7 @@ function bashunit::env::should_print_gha_annotations() {
 function bashunit::env::should_append_step_summary() {
   [ -n "${GITHUB_STEP_SUMMARY:-}" ] || return 1
 
-  [ "${_BASHUNIT_IS_OUTERMOST_RUN:-true}" = true ]
+  [ "$_BASHUNIT_IS_OUTERMOST_RUN" = true ]
 }
 
 function bashunit::env::is_fail_on_flaky_enabled() {
