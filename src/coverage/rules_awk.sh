@@ -59,7 +59,7 @@ function bu_is_executable(line,   tmp, stripped, trimmed, first, rest, cp_before
 
   # Case arms: something, then `)`, then end of line or a comment. The `)` only
   # closes an arm when no `(` opened earlier on the line, so `x=$(foo)`,
-  # `((i++))` and `cmd <(sub)` stay statements (#1055).
+  # `((i++))` and `cmd <(sub)` stay statements.
   if (index(trimmed, ")") > 0) {
     cp_before = trimmed
     sub(/\).*$/, "", cp_before)
