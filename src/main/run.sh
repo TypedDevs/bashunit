@@ -54,7 +54,7 @@ function bashunit::main::collect_test_files() {
       [ -z "$_line" ] && continue
       _BASHUNIT_MAIN_TEST_FILES[_BASHUNIT_MAIN_TEST_FILES_COUNT]="$_line"
       _BASHUNIT_MAIN_TEST_FILES_COUNT=$((_BASHUNIT_MAIN_TEST_FILES_COUNT + 1))
-    done < <(bashunit::helper::load_test_files "$filter" "$@")
+    done < <(bashunit::helper::load_test_files "$@")
   fi
 
   bashunit::internal_log "exec_tests" "filter:$filter" "files:${_BASHUNIT_MAIN_TEST_FILES[*]:-}"
@@ -395,7 +395,7 @@ function bashunit::main::exec_benchmarks() {
     [ -z "$_line" ] && continue
     bench_files[bench_files_count]="$_line"
     bench_files_count=$((bench_files_count + 1))
-  done < <(bashunit::helper::load_bench_files "$filter" "$@")
+  done < <(bashunit::helper::load_bench_files "$@")
 
   bashunit::internal_log "exec_benchmarks" "filter:$filter" "files:${bench_files[*]:-}"
 

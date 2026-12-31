@@ -154,7 +154,6 @@ EOF
   bashunit::coverage::precompute_file_stats
 
   assert_equals "1" "$_BASHUNIT_COVERAGE_STATS_COUNT"
-  assert_equals "$temp_file" "${_BASHUNIT_COVERAGE_STATS_FILES[0]}"
   assert_equals "2" "${_BASHUNIT_COVERAGE_STATS_EXEC[0]}"
 
   rm -f "$temp_file"
@@ -248,64 +247,57 @@ EOF
 
 # === Coverage class tests ===
 
-function test_coverage_get_coverage_class_returns_high() {
-  local result
+function test_coverage_class_returns_high() {
   export BASHUNIT_COVERAGE_THRESHOLD_HIGH=80
   export BASHUNIT_COVERAGE_THRESHOLD_LOW=50
-  result=$(bashunit::coverage::get_coverage_class 85)
-  assert_equals "high" "$result"
+  bashunit::coverage::class_to_slot 85
+  assert_equals "high" "$_BASHUNIT_COVERAGE_CLASS_OUT"
 }
 
-function test_coverage_get_coverage_class_returns_medium() {
-  local result
+function test_coverage_class_returns_medium() {
   export BASHUNIT_COVERAGE_THRESHOLD_HIGH=80
   export BASHUNIT_COVERAGE_THRESHOLD_LOW=50
-  result=$(bashunit::coverage::get_coverage_class 65)
-  assert_equals "medium" "$result"
+  bashunit::coverage::class_to_slot 65
+  assert_equals "medium" "$_BASHUNIT_COVERAGE_CLASS_OUT"
 }
 
-function test_coverage_get_coverage_class_returns_low() {
-  local result
+function test_coverage_class_returns_low() {
   export BASHUNIT_COVERAGE_THRESHOLD_HIGH=80
   export BASHUNIT_COVERAGE_THRESHOLD_LOW=50
-  result=$(bashunit::coverage::get_coverage_class 30)
-  assert_equals "low" "$result"
+  bashunit::coverage::class_to_slot 30
+  assert_equals "low" "$_BASHUNIT_COVERAGE_CLASS_OUT"
 }
 
-function test_coverage_get_coverage_class_boundary_high() {
-  local result
+function test_coverage_class_boundary_high() {
   export BASHUNIT_COVERAGE_THRESHOLD_HIGH=80
   export BASHUNIT_COVERAGE_THRESHOLD_LOW=50
-  result=$(bashunit::coverage::get_coverage_class 80)
-  assert_equals "high" "$result"
+  bashunit::coverage::class_to_slot 80
+  assert_equals "high" "$_BASHUNIT_COVERAGE_CLASS_OUT"
 }
 
-function test_coverage_get_coverage_class_boundary_low() {
-  local result
+function test_coverage_class_boundary_low() {
   export BASHUNIT_COVERAGE_THRESHOLD_HIGH=80
   export BASHUNIT_COVERAGE_THRESHOLD_LOW=50
-  result=$(bashunit::coverage::get_coverage_class 50)
-  assert_equals "medium" "$result"
+  bashunit::coverage::class_to_slot 50
+  assert_equals "medium" "$_BASHUNIT_COVERAGE_CLASS_OUT"
 }
 
 # _BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_HIGH/_LOW (env.sh) are the single source
 # of truth for the threshold defaults. When the BASHUNIT_COVERAGE_THRESHOLD_*
-# env vars are unset, get_coverage_class must fall back to those same globals
+# env vars are unset, class_to_slot must fall back to those same globals
 # rather than an independently hardcoded number, so the two never drift apart.
-function test_coverage_get_coverage_class_falls_back_to_the_default_high_threshold_when_unset() {
-  local result
+function test_coverage_class_falls_back_to_the_default_high_threshold_when_unset() {
   unset BASHUNIT_COVERAGE_THRESHOLD_HIGH
   unset BASHUNIT_COVERAGE_THRESHOLD_LOW
-  result=$(bashunit::coverage::get_coverage_class "$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_HIGH")
-  assert_equals "high" "$result"
+  bashunit::coverage::class_to_slot "$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_HIGH"
+  assert_equals "high" "$_BASHUNIT_COVERAGE_CLASS_OUT"
 }
 
-function test_coverage_get_coverage_class_falls_back_to_the_default_low_threshold_when_unset() {
-  local result
+function test_coverage_class_falls_back_to_the_default_low_threshold_when_unset() {
   unset BASHUNIT_COVERAGE_THRESHOLD_HIGH
   unset BASHUNIT_COVERAGE_THRESHOLD_LOW
-  result=$(bashunit::coverage::get_coverage_class "$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_LOW")
-  assert_equals "medium" "$result"
+  bashunit::coverage::class_to_slot "$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_LOW"
+  assert_equals "medium" "$_BASHUNIT_COVERAGE_CLASS_OUT"
 }
 
 # === Percentage calculation tests ===

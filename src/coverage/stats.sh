@@ -39,13 +39,6 @@ function bashunit::coverage::color_to_slot() {
   esac
 }
 
-# Echoing wrappers remain available, while hot-path callers read slots to
-# avoid subshells for percentage and class.
-function bashunit::coverage::get_coverage_class() {
-  bashunit::coverage::class_to_slot "$1"
-  echo "$_BASHUNIT_COVERAGE_CLASS_OUT"
-}
-
 # Calculate percentage from hit and executable counts
 function bashunit::coverage::calculate_percentage() {
   local hit="$1"
@@ -99,7 +92,6 @@ ${_BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT}:${_BASHUNIT_COVERAGE_FILE_STATS_CLASS_O
 
 
 # Pre-computed file stats cache (avoids redundant per-file reads across reports)
-_BASHUNIT_COVERAGE_STATS_FILES=()
 _BASHUNIT_COVERAGE_STATS_EXEC=()
 _BASHUNIT_COVERAGE_STATS_HIT=()
 _BASHUNIT_COVERAGE_STATS_PCT=()
@@ -113,7 +105,6 @@ function bashunit::coverage::precompute_file_stats() {
   # happened to run.
   bashunit::coverage::seed_tracked_files
 
-  _BASHUNIT_COVERAGE_STATS_FILES=()
   _BASHUNIT_COVERAGE_STATS_EXEC=()
   _BASHUNIT_COVERAGE_STATS_HIT=()
   _BASHUNIT_COVERAGE_STATS_PCT=()
@@ -141,7 +132,6 @@ function bashunit::coverage::_record_file_stats() {
   bashunit::coverage::_derive_file_stats "$2" "$3"
 
   local idx="$_BASHUNIT_COVERAGE_STATS_COUNT"
-  _BASHUNIT_COVERAGE_STATS_FILES[idx]="$file"
   _BASHUNIT_COVERAGE_STATS_EXEC[idx]="$_BASHUNIT_COVERAGE_FILE_STATS_EXEC_OUT"
   _BASHUNIT_COVERAGE_STATS_HIT[idx]="$_BASHUNIT_COVERAGE_FILE_STATS_HIT_OUT"
   _BASHUNIT_COVERAGE_STATS_PCT[idx]="$_BASHUNIT_COVERAGE_FILE_STATS_PCT_OUT"

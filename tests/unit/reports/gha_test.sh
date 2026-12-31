@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# shellcheck disable=SC2034,SC2329 # Mock functions are invoked indirectly
+# shellcheck disable=SC2034 # The writers read these variables
 
 function set_up_before_script() {
   _TEMP_OUTPUT_FILE=""
@@ -50,20 +50,9 @@ function tear_down() {
   unset BASHUNIT_REPORT_MD
 }
 
-# Mock functions for report generation tests
-function _mock_state_functions() {
-  function bashunit::state::get_tests_passed() { echo "5"; }
-  function bashunit::state::get_tests_skipped() { echo "1"; }
-  function bashunit::state::get_tests_incomplete() { echo "2"; }
-  function bashunit::state::get_tests_snapshot() { echo "1"; }
-  function bashunit::state::get_tests_failed() { echo "1"; }
-  function bashunit::clock::total_runtime_in_milliseconds() { echo "1234"; }
-}
-
 # === GitHub Actions log generation tests ===
 
 function test_generate_gha_log_emits_error_for_failed_test() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_fail" "100" "1" "failed" "expected 1 got 2"
@@ -78,7 +67,6 @@ function test_generate_gha_log_emits_error_for_failed_test() {
 }
 
 function test_generate_gha_log_emits_warning_for_risky_test() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_risky" "10" "0" "risky"
@@ -93,7 +81,6 @@ function test_generate_gha_log_emits_warning_for_risky_test() {
 }
 
 function test_generate_gha_log_emits_notice_for_incomplete_test() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_incomplete" "0" "0" "incomplete"
@@ -107,7 +94,6 @@ function test_generate_gha_log_emits_notice_for_incomplete_test() {
 }
 
 function test_generate_gha_log_skips_passed_test() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_ok" "100" "1" "passed"
@@ -120,7 +106,6 @@ function test_generate_gha_log_skips_passed_test() {
 }
 
 function test_generate_gha_log_skips_skipped_test() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_skip" "0" "0" "skipped"
@@ -133,7 +118,6 @@ function test_generate_gha_log_skips_skipped_test() {
 }
 
 function test_generate_gha_log_includes_line_when_location_known() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
   _BASHUNIT_TEST_LOCATION="tests/foo_test.sh:42"
 
@@ -147,7 +131,6 @@ function test_generate_gha_log_includes_line_when_location_known() {
 }
 
 function test_print_gha_annotations_failed_only_to_stdout() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_ok" "100" "1" "passed"
@@ -167,7 +150,6 @@ function test_print_gha_annotations_failed_only_to_stdout() {
 # `//` as the anchor-to-end form, so the replacement was appended and the text
 # left unencoded (#1121).
 function test_gha_annotation_percent_encodes_a_percent_sign() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   bashunit::reports::add_test "tests/foo_test.sh" "test_bad" "100" "1" "failed" \
@@ -181,7 +163,6 @@ function test_gha_annotation_percent_encodes_a_percent_sign() {
 }
 
 function test_generate_gha_log_encodes_newlines_in_message() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   local msg
@@ -198,7 +179,6 @@ line two' "$content"
 }
 
 function test_generate_gha_log_strips_ansi_color_codes() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="gha.log"
 
   local msg
@@ -214,7 +194,6 @@ function test_generate_gha_log_strips_ansi_color_codes() {
 }
 
 function test_gha_annotates_a_flaky_test_as_a_warning() {
-  _mock_state_functions
   BASHUNIT_LOG_GHA="log-gha.txt"
 
   bashunit::reports::add_test "test.sh" "test_flaky" "10" "1" "flaky" "boom" "2"

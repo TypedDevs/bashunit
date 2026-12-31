@@ -12,35 +12,6 @@ STATIC_ANALYSIS_CHECKER := $(shell command -v shellcheck 2> /dev/null)
 LINTER_CHECKER := $(shell command -v editorconfig-checker 2> /dev/null)
 GIT_DIR = $(shell git rev-parse --git-dir 2> /dev/null)
 
-OS:=
-ifeq ($(OS),Windows_NT)
-	OS +=WIN32
-	ifeq ($(PROCESSOR_ARCHITECTURE),AMD64)
-		OS +=_AMD64
-	endif
-	ifeq ($(PROCESSOR_ARCHITECTURE),x86)
-		OS +=_IA32
-	endif
-else
-	UNAME_S := $(shell uname -s)
-	ifeq ($(UNAME_S),Linux)
-		OS+=LINUX
-	endif
-	ifeq ($(UNAME_S),Darwin)
-		OS+=OSX
-	endif
-		UNAME_P := $(shell uname -p)
-	ifeq ($(UNAME_P),x86_64)
-		OS +=_AMD64
-	endif
-		ifneq ($(filter %86,$(UNAME_P)),)
-			OS+=_IA32
-		endif
-	ifneq ($(filter arm%,$(UNAME_P)),)
-		OS+=_ARM
-	endif
-endif
-
 help:
 	@echo ""
 	@echo "Usage: make [command]"

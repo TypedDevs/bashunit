@@ -38,13 +38,12 @@ function bashunit::runner::parse_result_parallel() {
 # since counters in the worker subshell cannot reach the parent summary.
 # Use a fixed basename outside per-test ordinals, and write only on failure
 # so zero assertions with exit 0 cannot add a phantom risky test.
-# Arguments are status, file and an optional result basename.
+# Arguments are status and an optional result basename.
 function bashunit::runner::publish_file_hook_failure() {
   local status=$1
-  local test_file=$2
   # Named per source of failure, so a file that both aborts on an annotation and
   # fails its teardown does not have one payload overwrite the other.
-  local slot=${3:-tear_down_after_script}
+  local slot=${2:-tear_down_after_script}
 
   [ "$status" -ne 0 ] || return 0
   bashunit::parallel::is_enabled || return 0
@@ -84,7 +83,7 @@ function bashunit::runner::report_annotation_abort() {
     "$_BASHUNIT_ANNOT_REJECT_FN_OUT")"
   bashunit::reports::add_test_failed \
     "$test_file" "$normalized_fn" 0 0 "$_BASHUNIT_ANNOT_REJECT_MSG_OUT"
-  bashunit::runner::publish_file_hook_failure 1 "$test_file" "annotation_abort"
+  bashunit::runner::publish_file_hook_failure 1 "annotation_abort"
 }
 
 function bashunit::runner::parse_result_sync() {
