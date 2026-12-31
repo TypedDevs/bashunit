@@ -136,6 +136,51 @@ function test_bench_cleans_up_when_an_annotation_is_malformed() {
   assert_file_not_exists "$marker"
 }
 
+function test_bench_reports_a_benchmark_that_fails() {
+  local dir ec=0 output
+  dir="$(bashunit::temp_dir)"
+  {
+    printf 'function bench_missing_command() { no_such_command; }\n'
+    printf 'function bench_fine() { :; }\n'
+    # It fails in the second run only.
+    printf '# @revs=3\nfunction bench_later() {\n  echo x >>"%s/runs"\n' "$dir"
+    printf '  [ "$(grep -c x "%s/runs")" -ne 2 ] || return 7\n}\n' "$dir"
+  } >"$dir/a_bench.sh"
+
+  output=$(./bashunit bench --report-json "$dir/r.json" --report-junit "$dir/r.xml" "$dir/a_bench.sh" 2>&1) || ec=$?
+  output=$(printf '%s\n' "$output" | strip_ansi)
+
+  assert_same 1 "$ec"
+  assert_contains "✗ Error: Bench missing command" "$output"
+  assert_contains "The benchmark failed with exit code 127" "$output"
+  assert_contains "at $dir/a_bench.sh:1" "$output"
+  assert_contains "The benchmark failed with exit code 7" "$output"
+  assert_contains "2 benchmark(s) failed" "$output"
+  assert_contains "bench_missing_command: exit code 127
+bench_later: exit code 7" "$output"
+  assert_same 2 "$(grep -c x "$dir/runs")"
+
+  assert_file_contains "$dir/r.xml" 'name="benchmarks" tests="3" failures="2"'
+  assert_file_contains "$dir/r.xml" '<failure message="failed with exit code 127" type="BenchmarkFailure"'
+  assert_file_contains "$dir/r.json" '"function": "bench_fine"'
+  assert_file_contains "$dir/r.json" '"exit_code": 7'
+  # A failed benchmark has no measurements.
+  assert_same 1 "$(grep -c median_ms "$dir/r.json")"
+  assert_contains "bench_missing_command" "$(sed -n '/"failed"/,$p' "$dir/r.json")"
+}
+
+function test_bench_fails_when_every_benchmark_fails() {
+  local dir ec=0 output
+  dir="$(bashunit::temp_dir)"
+  printf 'function bench_only_one() { return 3; }\n' >"$dir/a_bench.sh"
+
+  output=$(./bashunit bench "$dir/a_bench.sh" 2>&1) || ec=$?
+
+  assert_same 1 "$ec"
+  assert_contains "The benchmark failed with exit code 3" "$output"
+  assert_not_contains "No benchmarks found" "$output"
+}
+
 function test_bench_fails_when_a_file_cannot_be_sourced() {
   local dir
   dir="$(bashunit::temp_dir bench_source_fail)"

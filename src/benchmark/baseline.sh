@@ -161,8 +161,10 @@ function bashunit::benchmark::baseline_compare() {
       k=$((k + 1))
     done
     if [ "$found" = false ]; then
+      local state=removed
+      if bashunit::benchmark::has_failed "$baseline_name"; then state=failed; fi
       printf '%-40s %12s %12s %10s\n' "$baseline_name" \
-        "${_BASHUNIT_BASELINE_MEDIANS[$j]}" "-" "removed"
+        "${_BASHUNIT_BASELINE_MEDIANS[$j]}" "-" "$state"
     fi
     j=$((j + 1))
   done

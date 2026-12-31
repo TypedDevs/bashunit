@@ -100,6 +100,17 @@ function provide_unusable_tolerances() {
   bashunit::data_set -5
 }
 
+function test_a_benchmark_that_fails_is_not_removed_from_the_baseline_table() {
+  write_baseline 10000
+  printf 'function bench_one() { return 3; }\n' >"$FIXTURE"
+
+  local ec=0 output
+  output=$(NO_COLOR=1 ./bashunit bench --baseline "$BASELINE" "$FIXTURE" 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_matches "bench_one +10000[.0-9]* +- +failed" "$output"
+}
+
 function test_a_benchmark_missing_from_the_baseline_is_new_not_a_failure() {
   write_baseline 10000
   cat >>"$FIXTURE" <<'BENCH'

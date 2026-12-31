@@ -122,7 +122,7 @@ function bashunit::runner::call_bench_functions() {
     bashunit::runner::render_running_file_header "$script"
   fi
 
-  local fn_name
+  local fn_name bench_function_status
   for fn_name in "${functions_to_run[@]+"${functions_to_run[@]}"}"; do
     # Capture separately so a malformed annotation aborts the run: the exit
     # status of a $(...) inside `read <<<` is otherwise discarded.
@@ -130,6 +130,12 @@ function bashunit::runner::call_bench_functions() {
     parsed_annotations=$(bashunit::benchmark::parse_annotations "$fn_name" "$script") || return 1
     read -r revs its max_ms <<<"$parsed_annotations"
     bashunit::benchmark::run_function "$fn_name" "$revs" "$its" "$max_ms" "$script"
+    bench_function_status=$?
+    if [ "$bench_function_status" -ne 0 ]; then
+      bashunit::benchmark::add_failure "$fn_name" "$script" "$bench_function_status"
+      bashunit::runner::record_file_hook_failure "$fn_name" "$script" "" "$bench_function_status" false \
+        "The benchmark failed with exit code $bench_function_status"
+    fi
     unset -v fn_name
   done
 

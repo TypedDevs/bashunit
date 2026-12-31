@@ -13,6 +13,37 @@ _BASHUNIT_BENCH_MAX_MILLIS=()
 _BASHUNIT_BENCH_FILES=()
 _BASHUNIT_BENCH_DURATIONS=()
 
+# The benchmarks that failed have no measurements, so they have a list of their own.
+_BASHUNIT_BENCH_FAILED_NAMES=()
+_BASHUNIT_BENCH_FAILED_FILES=()
+_BASHUNIT_BENCH_FAILED_CODES=()
+
+# Arguments: $1 - function, $2 - bench file, $3 - exit code
+function bashunit::benchmark::add_failure() {
+  local count=${#_BASHUNIT_BENCH_FAILED_NAMES[@]}
+  _BASHUNIT_BENCH_FAILED_NAMES[count]=$1
+  _BASHUNIT_BENCH_FAILED_FILES[count]=$2
+  _BASHUNIT_BENCH_FAILED_CODES[count]=$3
+}
+
+function bashunit::benchmark::has_failed() {
+  local name
+  for name in "${_BASHUNIT_BENCH_FAILED_NAMES[@]+"${_BASHUNIT_BENCH_FAILED_NAMES[@]}"}"; do
+    [ "$name" != "$1" ] || return 0
+  done
+  return 1
+}
+
+function bashunit::benchmark::print_failures() {
+  local total=${#_BASHUNIT_BENCH_FAILED_NAMES[@]} i
+  [ "$total" -gt 0 ] || return 0
+
+  printf "\n%s%s%s\n" "$_BASHUNIT_COLOR_FAILED" " $total benchmark(s) failed " "$_BASHUNIT_COLOR_DEFAULT"
+  for ((i = 0; i < total; i++)); do
+    printf '%s: exit code %s\n' "${_BASHUNIT_BENCH_FAILED_NAMES[i]}" "${_BASHUNIT_BENCH_FAILED_CODES[i]}"
+  done
+}
+
 ##
 # Arguments: $1 - function, $2 - revs, $3 - its, $4 - average ms,
 #            $5 - @max_ms threshold (may be empty), $6 - bench file,
