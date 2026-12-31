@@ -254,11 +254,11 @@ The status column indicates threshold results:
 |--------|---------|
 | (empty) | No threshold set |
 | `≤ N` | Average time is at or below `@max_ms` threshold (pass) |
-| `> N` | Average time exceeds `@max_ms` threshold (fail) |
+| `> N` | Average time exceeds `@max_ms` threshold, so the run exits with `1` |
 
 ## Setting Thresholds
 
-Use `@max_ms` to fail benchmarks that exceed a time limit:
+Use `@max_ms` to fail benchmarks that exceed a time limit. The run then **exits non-zero**:
 
 ::: code-group
 ```bash [Example]

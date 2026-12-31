@@ -169,6 +169,25 @@ bench_later: exit code 7" "$output"
   assert_contains "bench_missing_command" "$(sed -n '/"failed"/,$p' "$dir/r.json")"
 }
 
+function test_bench_fails_when_a_benchmark_is_above_its_max_ms() {
+  local dir ec=0 output
+  dir="$(bashunit::temp_dir)"
+  {
+    printf '# @max_ms=1\nfunction bench_slow() { sleep 0.05; }\n'
+    printf '# @max_ms=60000\nfunction bench_fast() { :; }\n'
+    printf 'function bench_free() { :; }\n'
+  } >"$dir/a_bench.sh"
+
+  output=$(./bashunit bench "$dir/a_bench.sh" 2>&1) || ec=$?
+  assert_same 1 "$ec"
+  assert_contains " 1 benchmark(s) above @max_ms " "$output"
+
+  ec=0
+  output=$(./bashunit bench --filter fast "$dir/a_bench.sh" 2>&1) || ec=$?
+  assert_same 0 "$ec"
+  assert_not_contains "above @max_ms" "$output"
+}
+
 function test_bench_fails_when_every_benchmark_fails() {
   local dir ec=0 output
   dir="$(bashunit::temp_dir)"

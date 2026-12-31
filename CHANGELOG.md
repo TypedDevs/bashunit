@@ -18,6 +18,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 - A benchmark that returns another status than 0, for example because a command does not exist, fails the run and is not measured. The reports have it as well: `failed` in JSON, `<failure>` in JUnit XML
 - The assertions about a spy fail when the test deleted the file with its calls. `assert_not_called` passed
 - On a system without `perl`, an empty value no longer matches every snapshot with a placeholder. `assert_match_snapshot ""` passed for `a::ignore::b`
+- A benchmark whose average is above its `@max_ms` ends the run with exit code 1, as the docs say. It was only red in the table
 - For benchmarks, `@revs=0`, `@its=0`, `@revs=1e3` and `@max_ms=9.9.9` are an error. They measured nothing, or something else
 - `--coverage-diff` and `--changed` with a ref that has no common commit with `HEAD`, as in a shallow clone, are an error. Nothing counted as changed, so the coverage was 100% and hardly any test ran
 - A double from `set_up_before_script`, or from the top level of a test file, ends with the file, as the docs say. It stayed active in the files behind it. For doubles in all files, use a [bootstrap file](https://bashunit.com/configuration#bootstrap) (#1595)

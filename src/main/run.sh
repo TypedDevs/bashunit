@@ -437,6 +437,7 @@ function bashunit::main::exec_benchmarks() {
 
   bashunit::benchmark::print_results
   bashunit::benchmark::print_failures
+  bashunit::benchmark::check_thresholds || _BASHUNIT_MAIN_EXIT_CODE=1
 
   # After the table, so a writer failure cannot swallow the results a human
   # was going to read anyway.

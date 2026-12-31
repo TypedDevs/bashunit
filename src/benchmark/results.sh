@@ -44,6 +44,21 @@ function bashunit::benchmark::print_failures() {
   done
 }
 
+# Returns 1, and says how many, when the average of a benchmark is above its @max_ms.
+function bashunit::benchmark::check_thresholds() {
+  local total=${#_BASHUNIT_BENCH_NAMES[@]} above=0 i
+  for ((i = 0; i < total; i++)); do
+    if [ -n "${_BASHUNIT_BENCH_MAX_MILLIS[i]}" ] &&
+      ! bashunit::math::is_le "${_BASHUNIT_BENCH_AVERAGES[i]}" "${_BASHUNIT_BENCH_MAX_MILLIS[i]}"; then
+      above=$((above + 1))
+    fi
+  done
+  [ "$above" -gt 0 ] || return 0
+
+  printf "\n%s%s%s\n" "$_BASHUNIT_COLOR_FAILED" " $above benchmark(s) above @max_ms " "$_BASHUNIT_COLOR_DEFAULT"
+  return 1
+}
+
 ##
 # Arguments: $1 - function, $2 - revs, $3 - its, $4 - average ms,
 #            $5 - @max_ms threshold (may be empty), $6 - bench file,
