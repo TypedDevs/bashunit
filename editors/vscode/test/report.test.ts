@@ -9,7 +9,21 @@ import {
   type Failure
 } from '../src/report.ts'
 
-const row = (fields: object): object => ({
+/** A test as bashunit writes it. */
+interface WrittenRow {
+  id?: string
+  file: string
+  name: string
+  status: string
+  duration_ms: number
+  retries: number
+  message: string
+  failure_location: { file: string; line: number } | null
+  expected?: string
+  actual?: string
+}
+
+const row = (fields: Partial<WrittenRow>): WrittenRow => ({
   id: 'tests/a_test.sh::test_a',
   file: 'tests/a_test.sh',
   name: 'A',
@@ -20,7 +34,7 @@ const row = (fields: object): object => ({
   failure_location: null,
   ...fields
 })
-const report = (...tests: object[]): string => JSON.stringify({ outcome: 'passed', summary: {}, tests })
+const report = (...tests: Partial<WrittenRow>[]): string => JSON.stringify({ outcome: 'passed', summary: {}, tests })
 
 test('reads the rows of a report', () => {
   const failure = {
@@ -85,11 +99,12 @@ test('reads the name of the function in an id', () => {
 })
 
 /** What went wrong in a test that the tree calls "A". */
-const failures = (message: string[], fields: object = {}): Failure[] => {
-  const failed = row({ status: 'failed', message: message.join('\n'), failure_location: { line: 12 }, ...fields })
+const failures = (message: string[], fields: Partial<WrittenRow> = {}): Failure[] => {
+  const location = { file: 'tests/a_test.sh', line: 12 }
+  const failed = row({ status: 'failed', message: message.join('\n'), failure_location: location, ...fields })
   return failuresOf(parseReport(report(failed)).rows[0], 'A')
 }
-const textOf = (message: string[], fields?: object): string => failures(message, fields)[0].text
+const textOf = (message: string[], fields?: Partial<WrittenRow>): string => failures(message, fields)[0].text
 
 test('the first line of a failure says what went wrong', () => {
   const heading = '✗ Failed: A'
@@ -160,7 +175,7 @@ test('each failure of a test has its own line', () => {
 })
 
 test('version 0.54.0 has the text of an error only, and the values of the assertion before it', () => {
-  const all = (message: string, values: object) =>
+  const all = (message: string, values: Partial<WrittenRow>) =>
     failures([message], values).map(({ text, line, expected, actual }) => [text, line, expected, actual])
   assert.deepEqual(all('a: not found (tests/a_test.sh:12)', { expected: '1', actual: '2\n3' }), [
     ['a: not found', 12, undefined, undefined],

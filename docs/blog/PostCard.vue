@@ -34,7 +34,7 @@ interface Post {
     date: string,
     title: string,
     description: string,
-    coverUrl: string,
+    coverUrl?: string,
     coverAlt: string,
   }
 }

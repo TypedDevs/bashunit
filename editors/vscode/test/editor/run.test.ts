@@ -5,10 +5,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as vscode from 'vscode'
 import type { Api } from '../../src/extension.ts'
+import { parseReport } from '../../src/report.ts'
 import { Runner } from '../../src/runner.ts'
 
 interface Outcome {
-  state: string
+  state: 'passed' | 'failed' | 'errored' | 'skipped'
   messages: vscode.TestMessage[]
 }
 
@@ -20,30 +21,48 @@ let output = ''
 /** Runs items and records what the extension reports about each function and each file. */
 async function outcomesOf(include: vscode.TestItem[] | undefined): Promise<Map<string, Outcome>> {
   const outcomes = new Map<string, Outcome>()
-  const record = (state: string) => (item: vscode.TestItem, reason?: unknown) => {
+  type Reason = vscode.TestMessage | readonly vscode.TestMessage[] | number
+  const record = (state: Outcome['state']) => (item: vscode.TestItem, reason?: Reason) => {
     const messages = [reason].flat().filter((entry) => entry instanceof vscode.TestMessage)
     outcomes.set(item.parent ? `${item.parent.label}::${item.id}` : item.label, { state, messages })
   }
   const createTestRun = api.controller.createTestRun
   output = ''
-  api.controller.createTestRun = () =>
-    ({
-      started() {},
-      appendOutput(text: string) {
-        output += text
-      },
-      end() {},
-      passed: record('passed'),
-      failed: record('failed'),
-      errored: record('errored'),
-      skipped: record('skipped')
-    }) as unknown as vscode.TestRun
+  api.controller.createTestRun = () => ({
+    name: undefined,
+    token: NO_TOKEN,
+    isPersisted: false,
+    onDidDispose: new vscode.EventEmitter<void>().event,
+    enqueued() {},
+    started() {},
+    addCoverage() {},
+    appendOutput(text) {
+      output += text
+    },
+    end() {},
+    passed: record('passed'),
+    failed: record('failed'),
+    errored: record('errored'),
+    skipped: record('skipped')
+  })
   try {
     await api.runner.run(new vscode.TestRunRequest(include), NO_TOKEN)
   } finally {
     api.controller.createTestRun = createTestRun
   }
   return outcomes
+}
+
+function outcomeOf(outcomes: Map<string, Outcome>, id: string): Outcome {
+  const outcome = outcomes.get(id)
+  assert.ok(outcome, `no outcome for ${id}`)
+  return outcome
+}
+
+function workspaceUri(): vscode.Uri {
+  const folder = vscode.workspace.workspaceFolders?.[0]
+  assert.ok(folder, 'no workspace folder')
+  return folder.uri
 }
 
 async function waitFor(condition: () => boolean): Promise<void> {
@@ -84,13 +103,14 @@ suite('The Test Explorer', () => {
   test('has the same results as the command line', async () => {
     const outcomes = await outcomesOf([item('tests/results_test.sh')])
 
-    const cwd = vscode.workspace.workspaceFolders![0].uri.fsPath
-    const bashunit = join(cwd, vscode.workspace.getConfiguration('bashunit').get<string>('path')!)
+    const cwd = workspaceUri().fsPath
+    const bashunit = join(cwd, vscode.workspace.getConfiguration('bashunit').get('path', ''))
     const report = await new Promise<string>((resolve) => {
       execFile(bashunit, ['--output', 'json', 'tests/results_test.sh'], { cwd }, (_, output) => resolve(output))
     })
     const expected = new Map<string, string>()
-    for (const row of JSON.parse(report).tests) {
+    for (const row of parseReport(report).rows) {
+      assert.ok(row.id, `no id for ${row.name}`)
       const id = row.id.replace('test_math%3A%3Aadds', 'test_math::adds')
       if (expected.get(id) !== 'failed') expected.set(id, row.status)
     }
@@ -101,15 +121,15 @@ suite('The Test Explorer', () => {
   test('shows both values of a comparison at the line of the failure', async () => {
     const outcomes = await outcomesOf([item('tests/results_test.sh')])
 
-    const [message] = outcomes.get('tests/results_test.sh::test_values_differ')!.messages
+    const [message] = outcomeOf(outcomes, 'tests/results_test.sh::test_values_differ').messages
     assert.equal(message.expectedOutput, 'expected value')
     assert.equal(message.actualOutput, 'actual value')
     assert.equal(message.location?.range.start.line, 7)
     assert.equal(message.message, "Expected 'expected value' but got 'actual value'")
-    const [text] = outcomes.get('tests/results_test.sh::test_texts_differ')!.messages
+    const [text] = outcomeOf(outcomes, 'tests/results_test.sh::test_texts_differ').messages
     assert.equal(text.expectedOutput, 'one\ntwo\nthree')
     assert.equal(text.actualOutput, 'one\n2\nthree')
-    const [error] = outcomes.get('tests/results_test.sh::test_has_a_shell_error')!.messages
+    const [error] = outcomeOf(outcomes, 'tests/results_test.sh::test_has_a_shell_error').messages
     assert.match(String(error.message), /no_such_command_of_the_extension: command not found/)
   })
 
@@ -123,7 +143,7 @@ suite('The Test Explorer', () => {
       [...outcomes.keys()],
       ['tests/results_test.sh::test_passes', 'tests/results_test.sh::test_with_rows']
     )
-    const [row, ...others] = outcomes.get('tests/results_test.sh::test_with_rows')!.messages
+    const [row, ...others] = outcomeOf(outcomes, 'tests/results_test.sh::test_with_rows').messages
     assert.equal(row.message, "('3') Expected '2' but got '3'")
     assert.equal(others.length, 0)
   })
@@ -131,7 +151,7 @@ suite('The Test Explorer', () => {
   test('gives each test behind a failed hook its reason', async () => {
     const outcomes = await outcomesOf([item('tests/hook_test.sh')])
 
-    const outcome = outcomes.get('tests/hook_test.sh::test_behind_a_failed_hook')!
+    const outcome = outcomeOf(outcomes, 'tests/hook_test.sh::test_behind_a_failed_hook')
     assert.equal(outcome.state, 'errored')
     assert.match(String(outcome.messages[0].message), /no database/)
   })
@@ -139,8 +159,8 @@ suite('The Test Explorer', () => {
   test('shows a failed teardown at the file, when its tests passed', async () => {
     const outcomes = await outcomesOf([item('tests/teardown_test.sh')])
 
-    assert.equal(outcomes.get('tests/teardown_test.sh::test_before_the_teardown')!.state, 'passed')
-    const outcome = outcomes.get('tests/teardown_test.sh')!
+    assert.equal(outcomeOf(outcomes, 'tests/teardown_test.sh::test_before_the_teardown').state, 'passed')
+    const outcome = outcomeOf(outcomes, 'tests/teardown_test.sh')
     assert.equal(outcome.state, 'errored')
     assert.match(String(outcome.messages[0].message), /tear_down_after_script/)
   })
@@ -148,18 +168,19 @@ suite('The Test Explorer', () => {
   test('skips a function that the file defines on another system only', async () => {
     const outcomes = await outcomesOf([item('tests/system_test.sh')])
 
-    assert.equal(outcomes.get('tests/system_test.sh::test_on_every_system')!.state, 'passed')
-    assert.equal(outcomes.get('tests/system_test.sh::test_on_another_system')!.state, 'skipped')
+    assert.equal(outcomeOf(outcomes, 'tests/system_test.sh::test_on_every_system').state, 'passed')
+    assert.equal(outcomeOf(outcomes, 'tests/system_test.sh::test_on_another_system').state, 'skipped')
   })
 
   test('runs nothing for a test that is not saved yet', async () => {
     const file = item('tests/teardown_test.sh')
-    api.tree.update(file.uri!, 'function test_new() { assert_same 1 1; }')
+    assert.ok(file.uri)
+    api.tree.update(file.uri, 'function test_new() { assert_same 1 1; }')
 
     const outcomes = await outcomesOf([item('tests/teardown_test.sh', 'test_new')])
 
     assert.deepEqual([...outcomes.keys()], ['tests/teardown_test.sh::test_new'])
-    const outcome = outcomes.get('tests/teardown_test.sh::test_new')!
+    const outcome = outcomeOf(outcomes, 'tests/teardown_test.sh::test_new')
     assert.equal(outcome.state, 'errored')
     assert.match(String(outcome.messages[0].message), /Save the file/)
   })
@@ -171,7 +192,7 @@ suite('The Test Explorer', () => {
     try {
       const outcomes = await outcomesOf([item('tests/results_test.sh', 'test_passes')])
 
-      assert.equal(outcomes.get('tests/results_test.sh::test_passes')!.state, 'errored')
+      assert.equal(outcomeOf(outcomes, 'tests/results_test.sh::test_passes').state, 'errored')
       assert.match(output, /^Cannot find '.*no\/such\/bashunit'\. Install bashunit \(https:/)
     } finally {
       await settings.update('path', path)
@@ -181,7 +202,7 @@ suite('The Test Explorer', () => {
   test('lists no file outside of the workspace', () => {
     const size = api.controller.items.size
     api.tree.update(vscode.Uri.file('/tmp/outside_test.sh'), 'function test_a() { :; }')
-    const inPackage = vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, 'node_modules/a/a_test.sh')
+    const inPackage = vscode.Uri.joinPath(workspaceUri(), 'node_modules/a/a_test.sh')
     api.tree.update(inPackage, 'function test_a() { :; }')
     assert.equal(api.controller.items.size, size)
   })
