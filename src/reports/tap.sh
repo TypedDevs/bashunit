@@ -69,6 +69,7 @@ function bashunit::reports::__print_tap_text() {
 
 # Prints the result of one test: "ok" when it passed, "not ok" and why when it failed.
 # Arguments: $1 - its index in the arrays of the reports
+# Returns 1 when it could not be written. With echo, because of the printf of Bash 3.0.
 function bashunit::reports::print_tap_result() {
   local name=${_BASHUNIT_REPORTS_TEST_NAMES[$1]} reason=${_BASHUNIT_REPORTS_TEST_FAILURES[$1]}
   local directive=""
@@ -79,8 +80,8 @@ function bashunit::reports::print_tap_result() {
     printf 'not ok %d - %s\n  ---\n' "$(($1 + 1))" "$_BASHUNIT_REPORTS_TAP_NAME_OUT"
     bashunit::reports::__print_tap_text message "$reason" "$name"
     bashunit::reports::__print_tap_text output "${_BASHUNIT_REPORTS_TEST_OUTPUTS[$1]}"
-    printf '  ...\n'
-    return 0
+    echo "  ..."
+    return
     ;;
   skipped) directive=" # SKIP${reason:+ $reason}" ;;
   risky) directive=" # SKIP risky (no assertions)" ;;
@@ -89,7 +90,7 @@ function bashunit::reports::print_tap_result() {
   # result that needs attention without failing the run.
   flaky) directive=" # TODO flaky (retried ${_BASHUNIT_REPORTS_TEST_RETRIES[$1]}/${BASHUNIT_RETRY:-0})" ;;
   esac
-  printf 'ok %d - %s%s\n' "$(($1 + 1))" "$_BASHUNIT_REPORTS_TAP_NAME_OUT" "${directive//$'\n'/ }"
+  echo "ok $(($1 + 1)) - $_BASHUNIT_REPORTS_TAP_NAME_OUT${directive//$'\n'/ }"
 }
 
 # Arguments: $1 - output file
@@ -106,7 +107,7 @@ function bashunit::reports::print_report_tap() {
   printf 'TAP version 13\n'
   echo "1..$total" || status=1
   for ((i = 0; i < total; i++)); do
-    bashunit::reports::print_tap_result "$i"
+    bashunit::reports::print_tap_result "$i" || status=1
   done
   return "$status"
 }

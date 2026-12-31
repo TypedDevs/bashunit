@@ -74,7 +74,7 @@ function bashunit::reports::print_report_md() {
 
 # The failed tests: name, place and message.
 function bashunit::reports::__md_failures() {
-  local i any=false
+  local i any=false write_status=0
   for i in "${!_BASHUNIT_REPORTS_TEST_NAMES[@]}"; do
     case "${_BASHUNIT_REPORTS_TEST_STATUSES[$i]}" in
     failed) ;;
@@ -111,8 +111,9 @@ function bashunit::reports::__md_failures() {
     printf '%s\n' "$fence"
     printf '%s\n' "$message"
     printf '%s\n' "$fence"
-    echo ""
+    echo "" || write_status=1
   done
+  return "$write_status"
 }
 
 function bashunit::reports::__md_coverage() {
