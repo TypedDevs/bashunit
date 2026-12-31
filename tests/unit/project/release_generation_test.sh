@@ -188,3 +188,18 @@ function test_generate_release_notes_excludes_older_version_content() {
   # Should NOT include content from older versions (0.29.0)
   assert_not_contains "Previous feature" "$result"
 }
+
+function test_get_contributors_leaves_out_the_error_of_github() {
+  function refuse_credentials() {
+    echo '{"message": "Bad credentials"}'
+    return 1
+  }
+  bashunit::mock gh refuse_credentials
+
+  local names warning
+  names=$(release::get_contributors 0.1.0 2>/dev/null)
+  warning=$(release::get_contributors 0.1.0 2>&1 >/dev/null)
+
+  assert_empty "$names"
+  assert_contains "Cannot read the contributors from GitHub" "$warning"
+}

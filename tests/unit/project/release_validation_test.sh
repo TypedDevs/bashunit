@@ -210,3 +210,13 @@ function test_preflight_rejects_another_shfmt_than_the_one_for_npm() {
 function test_the_workflow_that_builds_for_npm_names_its_shfmt() {
   assert_matches '^[0-9]+\.[0-9]+\.[0-9]+$' "$(release::pinned_shfmt_version)"
 }
+
+function test_release_preflight_refuses_a_git_state_that_it_cannot_read() {
+  bashunit::mock git 128
+
+  local status=0 output
+  output=$(release::preflight::check_git_clean 2>&1) || status=$?
+
+  assert_same 1 "$status"
+  assert_contains "Cannot read the state of the git working directory" "$output"
+}

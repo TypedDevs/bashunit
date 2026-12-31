@@ -123,11 +123,12 @@ function build::process_file() {
       sourced_file="$(dirname "$file")/${sourced_file#./}"
     fi
 
-    # Recursively process the sourced file if it exists
-    if [[ -f "$sourced_file" ]]; then
-      build::process_file "$sourced_file" "$temp"
+    if [[ ! -f "$sourced_file" ]]; then
+      echo "❌ $marker sources a file that does not exist: $sourced_file" >&2
+      exit 1
     fi
-  done < <(grep '^source ' "$file" || true)
+    build::process_file "$sourced_file" "$temp"
+  done < <(grep '^source ' "$file")
 }
 
 # The embed list is derived from the entrypoint's own source order: a single

@@ -168,7 +168,12 @@ function release::preflight::check_gh_auth() {
 
 function release::preflight::check_git_clean() {
   release::log_verbose "Checking git working directory..."
-  if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
+  local changes
+  if ! changes=$(git status --porcelain); then
+    release::log_error "Cannot read the state of the git working directory"
+    return 1
+  fi
+  if [[ -n "$changes" ]]; then
     release::error_with_suggestion \
       "Working directory has uncommitted changes" \
       "Commit or stash changes first: git stash"
@@ -181,7 +186,7 @@ function release::preflight::check_git_clean() {
 function release::preflight::check_branch_main() {
   release::log_verbose "Checking current branch..."
   local current_branch
-  current_branch=$(git branch --show-current 2>/dev/null)
+  current_branch=$(git branch --show-current)
   if [[ "$current_branch" != "main" ]]; then
     release::error_with_suggestion \
       "Not on main branch (currently on: $current_branch)" \
@@ -371,7 +376,7 @@ function release::rollback::manual() {
   fi
 
   local latest_backup
-  latest_backup=$(find .release-state -maxdepth 1 -type d -name 'backup-*' 2>/dev/null | sort -r | head -1)
+  latest_backup=$(find .release-state -maxdepth 1 -type d -name 'backup-*' | sort -r | head -1)
 
   if [[ -z "$latest_backup" ]]; then
     release::log_error "No backup found in .release-state"
@@ -817,8 +822,13 @@ function release::get_contributors() {
 
   # Get GitHub handles of commit authors since previous version
   # Uses HEAD since the new version tag doesn't exist yet
-  gh api --paginate "/repos/${GITHUB_REPO_PATH}/compare/${prev_version}...HEAD?per_page=100" \
-    --jq '.commits[].author.login // empty' 2>/dev/null | sort -u | grep -v '^$' || true
+  local logins
+  if ! logins=$(gh api --paginate "/repos/${GITHUB_REPO_PATH}/compare/${prev_version}...HEAD?per_page=100" \
+    --jq '.commits[].author.login // empty'); then
+    release::log_warning "Cannot read the contributors from GitHub, so the release notes name none"
+    return 0
+  fi
+  printf '%s\n' "$logins" | sort -u | grep -v '^$' || true
 }
 
 function release::generate_release_notes() {
