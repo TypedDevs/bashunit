@@ -99,6 +99,64 @@ function test_bashunit_fails_when_coverage_threshold_low_env_var_is_not_a_number
   assert_contains "BASHUNIT_COVERAGE_THRESHOLD_LOW" "$output"
 }
 
+# @data_provider provide_number_options
+function test_bashunit_fails_when_a_number_is_too_large() {
+  local ec=0 output
+  output=$(run_bashunit "$1" 99999999999999999999 "$TEST_FILE" 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "($1) must be a non-negative integer up to $2, got '99999999999999999999'." "$output"
+}
+
+function provide_number_options() {
+  bashunit::data_set --jobs 999999999
+  bashunit::data_set --retry 999999999
+  bashunit::data_set --repeat 999999999
+  bashunit::data_set --test-timeout 999999999
+  bashunit::data_set --coverage-min 999999999
+  bashunit::data_set --seed 9223372036854775807
+}
+
+function test_bashunit_reads_leading_zeros_as_decimal() {
+  local ec=0 output
+  output=$(run_bashunit --jobs 08 --retry 08 --repeat 01 --test-timeout 09 --seed 08 "$TEST_FILE" 2>&1) || ec=$?
+
+  assert_successful_code "" "" "$ec"
+  assert_contains "8" "$(printf '%s\n' "$output" | grep "Randomized with seed")"
+  assert_contains "All tests passed" "$output"
+}
+
+function test_bashunit_accepts_a_time_in_nanoseconds_as_the_seed() {
+  assert_contains "1798709812123456789" "$(run_bashunit --seed 1798709812123456789 "$TEST_FILE" 2>&1)"
+}
+
+# @data_provider provide_unusable_profile_counts
+function test_bashunit_fails_when_the_profile_count_is_unusable() {
+  local ec=0 output
+  output=$(BASHUNIT_PROFILE_COUNT=$1 run_bashunit --profile "$TEST_FILE" 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "Error: BASHUNIT_PROFILE_COUNT must be $2, got '$1'." "$output"
+}
+
+function provide_unusable_profile_counts() {
+  bashunit::data_set abc "a non-negative integer"
+  bashunit::data_set 0 "at least 1"
+}
+
+function test_bashunit_checks_the_numbers_from_the_default_bootstrap_file() {
+  local dir ec=0 output bin="$PWD/bashunit"
+  dir="$(bashunit::temp_dir)"
+  mkdir "$dir/tests"
+  printf 'BASHUNIT_RETRY=abc\n' >"$dir/tests/bootstrap.sh"
+  printf 'function test_with_bootstrap() { assert_same 1 1; }\n' >"$dir/tests/a_test.sh"
+
+  output=$(cd "$dir" && "$bin" tests 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "BASHUNIT_RETRY (--retry) must be a non-negative integer, got 'abc'." "$output"
+}
+
 function test_bashunit_still_accepts_valid_option_values() {
   local ec=0
   local output

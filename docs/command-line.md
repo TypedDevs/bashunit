@@ -1841,7 +1841,9 @@ Without this, `--parralel` ran the suite **sequentially** and still exited `0`, 
 ### Invalid values
 
 `--jobs`, `--retry`, `--test-timeout`, `--coverage-min` and `--seed` require a
-non-negative integer; `--repeat` requires an integer of at least `1`; `--output` accepts
+non-negative integer; `--repeat` requires an integer of at least `1`. The largest number
+is `999999999`, and `9223372036854775807` for `--seed`. Leading zeros do not matter, so
+`08` is `8`. `--output` accepts
 only `text`, `tap`, `json` and `junit`; `--shard` requires `<index>/<total>`;
 and `--gha-annotations`, `--order-by` and
 `--list-format` accept only their listed modes:
@@ -1854,7 +1856,8 @@ Error: BASHUNIT_PARALLEL_JOBS (--jobs) must be a non-negative integer, got 'abc'
 ```
 
 The same check applies to the equivalent `BASHUNIT_*` environment variables, including
-the env-only `BASHUNIT_COVERAGE_THRESHOLD_LOW` / `BASHUNIT_COVERAGE_THRESHOLD_HIGH`.
+the env-only `BASHUNIT_COVERAGE_THRESHOLD_LOW`, `BASHUNIT_COVERAGE_THRESHOLD_HIGH` and
+`BASHUNIT_PROFILE_COUNT`.
 
 ### Unusable paths
 

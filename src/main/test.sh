@@ -122,6 +122,8 @@ function bashunit::main::cmd_test() {
   bashunit::main::select_rerun_paths
   _BASHUNIT_TEST_ARGUMENT_ERRORS=false
   bashunit::main::load_bootstrap
+  # It can change the settings.
+  bashunit::main::validate_number_settings_or_exit
   bashunit::main::dispatch_test_run
 }
 

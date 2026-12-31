@@ -28,13 +28,7 @@ function bashunit::main::cmd_bench() {
     --baseline-tolerance)
       BASHUNIT_BENCH_BASELINE_TOLERANCE="$2"
       export -n BASHUNIT_BENCH_BASELINE_TOLERANCE
-      case "$BASHUNIT_BENCH_BASELINE_TOLERANCE" in
-      '' | *[!0-9.]*)
-        printf "%sError: --baseline-tolerance expects a percentage, got '%s'.%s\n" \
-          "${_BASHUNIT_COLOR_FAILED}" "$2" "${_BASHUNIT_COLOR_DEFAULT}" >&2
-        exit 1
-        ;;
-      esac
+      bashunit::main::require_baseline_tolerance_or_exit "$2"
       shift
       ;;
     --baseline-update)
@@ -109,6 +103,7 @@ function bashunit::main::cmd_bench() {
   done
 
   # Checked after parsing so the matching environment variables are covered.
+  bashunit::main::require_baseline_tolerance_or_exit "${BASHUNIT_BENCH_BASELINE_TOLERANCE:-10}"
   # require_writable_path_or_exit, not the creatable variant: these writers do
   # not mkdir their directory, and the creatable check rejects a target that
   # already exists (its ancestor walk stops on the file itself).

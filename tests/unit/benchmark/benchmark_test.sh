@@ -315,6 +315,58 @@ function test_parse_annotations_rejects_a_malformed_max_ms() {
   assert_contains "@max_ms" "$output"
 }
 
+# @data_provider provide_unusable_markers
+function test_parse_annotations_rejects_a_number_that_it_cannot_use() {
+  local fixture ec=0 output
+  fixture="$(bashunit::temp_dir)/unusable_bench.sh"
+  printf '# %s\nfunction bench_x() { :; }\n' "$1" >"$fixture"
+
+  output=$(bashunit::benchmark::parse_annotations bench_x "$fixture" 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "$1" "$output"
+}
+
+function provide_unusable_markers() {
+  bashunit::data_set "@revs=0"
+  bashunit::data_set "@its=0"
+  bashunit::data_set "@iterations=00"
+  bashunit::data_set "@revs=1.5"
+  bashunit::data_set "@revolutions=1e3"
+  bashunit::data_set "@its=99999999999999999999"
+  bashunit::data_set "@max_ms=9.9.9"
+  bashunit::data_set "@max_ms=1e3"
+  bashunit::data_set "@revs=1_000"
+  bashunit::data_set "@revs=1,000"
+  bashunit::data_set "@revs=10k"
+  bashunit::data_set "@its=2-3"
+  bashunit::data_set "@max_ms=1,5"
+}
+
+# @data_provider provide_markers_in_a_sentence
+function test_parse_annotations_ignores_punctuation_behind_a_number() {
+  local fixture
+  fixture="$(bashunit::temp_dir)/sentence_bench.sh"
+  printf '# %b\nfunction bench_x() { :; }\n' "$1" >"$fixture"
+
+  assert_same "10 2 50" "$(bashunit::benchmark::parse_annotations bench_x "$fixture")"
+}
+
+function provide_markers_in_a_sentence() {
+  bashunit::data_set "@revs=10, @its=2, @max_ms=50."
+  bashunit::data_set "@revs=10,@its=2,@max_ms=50ms"
+  bashunit::data_set "(@max_ms=50; @its=2; @revs=10)"
+  bashunit::data_set "@revs=10 @its=2 @max_ms=50\\r"
+}
+
+function test_parse_annotations_reads_leading_zeros_as_decimal() {
+  local fixture
+  fixture="$(bashunit::temp_dir)/zeros_bench.sh"
+  printf '# @revs=010 @its=08\nfunction bench_x() { :; }\n' >"$fixture"
+
+  assert_same "10 8" "$(bashunit::benchmark::parse_annotations bench_x "$fixture")"
+}
+
 function test_parse_annotations_accepts_a_function_with_no_annotation_at_all() {
   local fixture ec=0
   fixture="$(bashunit::temp_dir)/plain_bench.sh"

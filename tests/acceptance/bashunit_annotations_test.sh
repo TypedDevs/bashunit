@@ -131,6 +131,34 @@ function test_a_malformed_retry_fails_the_run() {
   assert_contains "@retry" "$output"
 }
 
+function test_an_annotation_with_a_number_that_is_too_large_fails_the_run() {
+  local dir ec=0 output
+  dir="$(bashunit::temp_dir)"
+  printf '# @timeout 99999999999999999999\nfunction test_large_timeout() { assert_true true; }\n' >"$dir/a_test.sh"
+  printf '# @retry 1000000000\nfunction test_large_retry() { assert_true true; }\n' >"$dir/b_test.sh"
+
+  output=$(run_bashunit "$dir/a_test.sh" 2>&1) || ec=$?
+  assert_general_error "" "" "$ec"
+  assert_contains "@timeout '99999999999999999999'" "$output"
+  assert_contains "is not a non-negative integer up to 999999999." "$output"
+
+  ec=0
+  output=$(run_bashunit "$dir/b_test.sh" 2>&1) || ec=$?
+  assert_general_error "" "" "$ec"
+  assert_contains "@retry '1000000000'" "$output"
+}
+
+function test_an_annotation_reads_leading_zeros_as_decimal() {
+  local dir
+  dir="$(bashunit::temp_dir)"
+  printf '# @timeout 09\n# @retry 08\nfunction test_zeros() { echo run >>"%s"; assert_true false; }\n' \
+    "$dir/runs" >"$dir/a_test.sh"
+
+  run_bashunit "$dir/a_test.sh" >/dev/null 2>&1 || true
+
+  assert_same 9 "$(grep -c run "$dir/runs")"
+}
+
 # The annotation scan rides on the provider-map pass, so it must not add an awk
 # fork per file (#773 budget, guarded by bashunit_run_forks_test.sh).
 function test_annotations_combine_with_tags() {

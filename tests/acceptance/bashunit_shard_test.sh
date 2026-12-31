@@ -32,6 +32,39 @@ function test_shards_are_disjoint_and_cover_the_whole_suite() {
   assert_same "a b c d" "$union"
 }
 
+function test_shard_reads_leading_zeros_as_decimal() {
+  assert_same "b d" "$(shard_run --shard 02/002)"
+  assert_same "a" "$(shard_run --shard 1/012)"
+  assert_same "b d" "$(BASHUNIT_SHARD_INDEX=02 BASHUNIT_SHARD_TOTAL=02 shard_run)"
+}
+
+function test_shard_accepts_eight_and_nine_with_leading_zeros() {
+  assert_same "" "$(shard_run --shard 08/09)"
+  # shellcheck disable=SC2086
+  assert_contains "0 tests" "$(run_bashunit --list --shard 08/09 $FILES 2>&1)"
+}
+
+function test_shard_names_the_value_that_it_rejects() {
+  # shellcheck disable=SC2086
+  assert_contains "1 <= index <= total (e.g. 1/4), got '1/99999999999999999999'." \
+    "$(run_bashunit --shard 1/99999999999999999999 $FILES 2>&1)"
+}
+
+# @data_provider provide_half_shards
+function test_shard_env_rejects_one_half_alone() {
+  local ec=0 output
+  # shellcheck disable=SC2086
+  output=$(BASHUNIT_SHARD_INDEX=$1 BASHUNIT_SHARD_TOTAL=$2 run_bashunit --list $FILES 2>&1) || ec=$?
+
+  assert_general_error "" "" "$ec"
+  assert_contains "BASHUNIT_SHARD_INDEX and BASHUNIT_SHARD_TOTAL need each other, got '$1' and '$2'." "$output"
+}
+
+function provide_half_shards() {
+  bashunit::data_set 2 ""
+  bashunit::data_set "" 4
+}
+
 function test_shard_rejects_index_greater_than_total() {
   # shellcheck disable=SC2086
   assert_general_error \

@@ -159,3 +159,65 @@ function test_shuffle_actually_reorders_for_a_known_seed() {
 
   assert_not_equals "$original" "$shuffled"
 }
+
+# @data_provider provide_counts
+function test_count_has_no_leading_zeros() {
+  bashunit::math::count_to_slot "$1"
+
+  assert_same "$2" "$_BASHUNIT_MATH_COUNT_OUT"
+}
+
+function provide_counts() {
+  bashunit::data_set 0 0
+  bashunit::data_set 000 0
+  bashunit::data_set 08 8
+  bashunit::data_set 012 12
+  bashunit::data_set 100 100
+  bashunit::data_set 999999999 999999999
+  bashunit::data_set 00000000000000000000000000012 12
+}
+
+# @data_provider provide_no_counts
+function test_no_count() {
+  local status=0
+  bashunit::math::count_to_slot "$1" "${2:-}" || status=$?
+
+  assert_same 1 "$status"
+}
+
+function provide_no_counts() {
+  bashunit::data_set ""
+  bashunit::data_set abc
+  bashunit::data_set -1
+  bashunit::data_set 1.5
+  bashunit::data_set " 1"
+  bashunit::data_set 1000000000
+  bashunit::data_set 99999999999999999999
+  bashunit::data_set 9223372036854775808 9223372036854775807
+}
+
+function test_count_up_to_another_maximum() {
+  bashunit::math::count_to_slot 1798709812123456789 9223372036854775807
+
+  assert_same 1798709812123456789 "$_BASHUNIT_MATH_COUNT_OUT"
+}
+
+# @data_provider provide_decimals_without_a_sign
+function test_decimal_without_a_sign() {
+  local status=0
+  bashunit::math::is_unsigned_decimal "$1" || status=$?
+
+  assert_same "$2" "$status"
+}
+
+function provide_decimals_without_a_sign() {
+  bashunit::data_set 10 0
+  bashunit::data_set 1.5 0
+  bashunit::data_set .5 0
+  bashunit::data_set 5. 0
+  bashunit::data_set "" 1
+  bashunit::data_set . 1
+  bashunit::data_set 9.9.9 1
+  bashunit::data_set abc 1
+  bashunit::data_set -1 1
+}

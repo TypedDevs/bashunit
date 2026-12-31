@@ -60,17 +60,48 @@ function bashunit::main::abort_unknown_option() {
     "${_BASHUNIT_COLOR_FAILED}" "$1" "$end" "$2" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
+# The largest number that Bash can calculate with. A seed can be a time in nanoseconds.
+_BASHUNIT_MAIN_MAX_SEED=9223372036854775807
+
 ##
-# Exits non-zero unless the value is a non-negative integer.
-# Arguments: $1 - value, $2 - the setting name to quote in the error
+# Exits non-zero unless the value is a non-negative integer up to the maximum.
+# Leaves it in _BASHUNIT_MATH_COUNT_OUT.
+# Arguments: $1 - value, $2 - the setting name to quote in the error, $3 - maximum (optional)
 ##
 function bashunit::main::require_non_negative_int_or_exit() {
+  local max=${3:-$_BASHUNIT_MATH_MAX_COUNT} limit=""
+  if bashunit::math::count_to_slot "$1" "$max"; then
+    return 0
+  fi
   case "$1" in
-  '' | *[!0-9]*)
-    bashunit::main::abort_argument_error "%sError: %s must be a non-negative integer, got '%s'.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "$2" "$1" "${_BASHUNIT_COLOR_DEFAULT}"
-    ;;
+  '' | *[!0-9]*) ;;
+  *) limit=" up to $max" ;;
   esac
+  bashunit::main::abort_argument_error "%sError: %s must be a non-negative integer%s, got '%s'.%s\n" \
+    "${_BASHUNIT_COLOR_FAILED}" "$2" "$limit" "$1" "${_BASHUNIT_COLOR_DEFAULT}"
+}
+
+# Validates a number setting and removes its leading zeros. An empty one keeps its default.
+# Arguments: $1 - variable, $2 - its option (optional), $3 - minimum (default: 0),
+#            $4 - maximum (optional)
+function bashunit::main::normalize_number_setting_or_exit() {
+  local value=${!1:-} name="$1${2:+ ($2)}" min=${3:-0}
+  [ -n "$value" ] || return 0
+  bashunit::main::require_non_negative_int_or_exit "$value" "$name" "${4:-}"
+  if [ "$_BASHUNIT_MATH_COUNT_OUT" -lt "$min" ]; then
+    bashunit::main::abort_argument_error "%sError: %s must be at least %s, got '%s'.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$name" "$min" "$value" "${_BASHUNIT_COLOR_DEFAULT}"
+  fi
+  eval "$1=\$_BASHUNIT_MATH_COUNT_OUT"
+}
+
+# Arguments: $1 - value
+function bashunit::main::require_baseline_tolerance_or_exit() {
+  if ! bashunit::math::is_unsigned_decimal "$1"; then
+    bashunit::main::abort_argument_error \
+      "%sError: BASHUNIT_BENCH_BASELINE_TOLERANCE (--baseline-tolerance) must be a percentage such as 10 or 2.5, \
+got '%s'.%s\n" "${_BASHUNIT_COLOR_FAILED}" "$1" "${_BASHUNIT_COLOR_DEFAULT}"
+  fi
 }
 
 # Report missing filenames separately from unwritable destinations, since a
@@ -305,56 +336,40 @@ function bashunit::main::require_creatable_path_or_exit() {
     "${_BASHUNIT_COLOR_FAILED}" "$2" "$path" "${_BASHUNIT_COLOR_DEFAULT}"
 }
 
+function bashunit::main::validate_number_settings_or_exit() {
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_PARALLEL_JOBS --jobs
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_RETRY --retry
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_TEST_TIMEOUT --test-timeout
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_REPEAT --repeat 1
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_COVERAGE_MIN --coverage-min
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_COVERAGE_THRESHOLD_LOW
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_COVERAGE_THRESHOLD_HIGH
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_PROFILE_COUNT "" 1
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_SEED --seed 0 "$_BASHUNIT_MAIN_MAX_SEED"
+
+  # Direct shard settings bypass --shard parsing.
+  if ! bashunit::env::is_shard_enabled; then
+    if [ -n "${BASHUNIT_SHARD_INDEX:-}${BASHUNIT_SHARD_TOTAL:-}" ]; then
+      bashunit::main::abort_argument_error \
+        "%sError: BASHUNIT_SHARD_INDEX and BASHUNIT_SHARD_TOTAL need each other, got '%s' and '%s'.%s\n" \
+        "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_SHARD_INDEX:-}" "${BASHUNIT_SHARD_TOTAL:-}" \
+        "${_BASHUNIT_COLOR_DEFAULT}"
+    fi
+    return 0
+  fi
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_SHARD_INDEX
+  bashunit::main::normalize_number_setting_or_exit BASHUNIT_SHARD_TOTAL
+  if [ "$BASHUNIT_SHARD_INDEX" -lt 1 ] || [ "$BASHUNIT_SHARD_INDEX" -gt "$BASHUNIT_SHARD_TOTAL" ]; then
+    bashunit::main::abort_argument_error \
+      "%sError: BASHUNIT_SHARD_INDEX/BASHUNIT_SHARD_TOTAL must satisfy 1 <= index <= total, got '%s/%s'.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$BASHUNIT_SHARD_INDEX" "$BASHUNIT_SHARD_TOTAL" "${_BASHUNIT_COLOR_DEFAULT}"
+  fi
+}
+
 # Validate after flag parsing to cover both CLI values and environment-only
 # settings. Reject invalid numbers before comparisons or worker polling.
 function bashunit::main::validate_config_or_exit() {
-  if [ "${BASHUNIT_PARALLEL_JOBS:-0}" != "0" ]; then
-    bashunit::main::require_non_negative_int_or_exit \
-      "${BASHUNIT_PARALLEL_JOBS}" "BASHUNIT_PARALLEL_JOBS (--jobs)"
-  fi
-  bashunit::main::require_non_negative_int_or_exit \
-    "${BASHUNIT_RETRY:-0}" "BASHUNIT_RETRY (--retry)"
-  bashunit::main::require_non_negative_int_or_exit \
-    "${BASHUNIT_TEST_TIMEOUT:-0}" "BASHUNIT_TEST_TIMEOUT (--test-timeout)"
-  bashunit::main::require_non_negative_int_or_exit \
-    "${BASHUNIT_REPEAT:-1}" "BASHUNIT_REPEAT (--repeat)"
-  # 0 passes the non-negative check but means "run nothing", which would be a
-  # silent no-op rather than the usage error it is.
-  if [ "${BASHUNIT_REPEAT:-1}" -lt 1 ]; then
-    bashunit::main::abort_argument_error "%sError: BASHUNIT_REPEAT (--repeat) must be at least 1, got '%s'.%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${BASHUNIT_REPEAT}" "${_BASHUNIT_COLOR_DEFAULT}"
-  fi
-  # Empty is the documented "no minimum" default, so only a set value is checked.
-  if [ -n "${BASHUNIT_COVERAGE_MIN:-}" ]; then
-    bashunit::main::require_non_negative_int_or_exit \
-      "${BASHUNIT_COVERAGE_MIN}" "BASHUNIT_COVERAGE_MIN (--coverage-min)"
-  fi
-  # Validate this env-only number before class_to_slot compares it with -ge.
-  bashunit::main::require_non_negative_int_or_exit \
-    "${BASHUNIT_COVERAGE_THRESHOLD_LOW:-$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_LOW}" \
-    "BASHUNIT_COVERAGE_THRESHOLD_LOW"
-  bashunit::main::require_non_negative_int_or_exit \
-    "${BASHUNIT_COVERAGE_THRESHOLD_HIGH:-$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_HIGH}" \
-    "BASHUNIT_COVERAGE_THRESHOLD_HIGH"
-
-  if [ -n "${BASHUNIT_SEED:-}" ]; then
-    bashunit::main::require_non_negative_int_or_exit "${BASHUNIT_SEED}" "BASHUNIT_SEED (--seed)"
-  fi
-
-  # Direct shard settings bypass --shard parsing. Validate numeric bounds here
-  # before arithmetic can divide by zero or silently produce an empty shard.
-  if bashunit::env::is_shard_enabled; then
-    bashunit::main::require_non_negative_int_or_exit \
-      "${BASHUNIT_SHARD_INDEX}" "BASHUNIT_SHARD_INDEX"
-    bashunit::main::require_non_negative_int_or_exit \
-      "${BASHUNIT_SHARD_TOTAL}" "BASHUNIT_SHARD_TOTAL"
-    if [ "$BASHUNIT_SHARD_TOTAL" -lt 1 ] || [ "$BASHUNIT_SHARD_INDEX" -lt 1 ] ||
-      [ "$BASHUNIT_SHARD_INDEX" -gt "$BASHUNIT_SHARD_TOTAL" ]; then
-      bashunit::main::abort_argument_error \
-        "%sError: BASHUNIT_SHARD_INDEX/BASHUNIT_SHARD_TOTAL must satisfy 1 <= index <= total.%s\n" \
-        "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}"
-    fi
-  fi
+  bashunit::main::validate_number_settings_or_exit
 
   # Reject invalid git context or refs before an error becomes an empty selection.
   if bashunit::env::is_changed_enabled; then
@@ -533,14 +548,13 @@ function bashunit::main::set_shard_or_exit() {
     total=""
     ;;
   esac
-  case "$index" in '' | *[!0-9]*) index="" ;; esac
-  case "$total" in '' | *[!0-9]*) total="" ;; esac
+  if bashunit::math::count_to_slot "$index"; then index=$_BASHUNIT_MATH_COUNT_OUT; else index=0; fi
+  if bashunit::math::count_to_slot "$total"; then total=$_BASHUNIT_MATH_COUNT_OUT; else total=0; fi
 
-  if [ -z "$index" ] || [ -z "$total" ] ||
-    [ "$total" -lt 1 ] || [ "$index" -lt 1 ] || [ "$index" -gt "$total" ]; then
+  if [ "$index" -lt 1 ] || [ "$index" -gt "$total" ]; then
     bashunit::main::abort_argument_error \
-      "%sError: --shard must be <index>/<total> with 1 <= index <= total (e.g. 1/4).%s\n" \
-      "${_BASHUNIT_COLOR_FAILED}" "${_BASHUNIT_COLOR_DEFAULT}"
+      "%sError: --shard must be <index>/<total> with 1 <= index <= total (e.g. 1/4), got '%s'.%s\n" \
+      "${_BASHUNIT_COLOR_FAILED}" "$spec" "${_BASHUNIT_COLOR_DEFAULT}"
   fi
 
   BASHUNIT_SHARD_INDEX="$index"

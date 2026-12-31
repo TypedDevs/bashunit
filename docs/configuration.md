@@ -412,7 +412,7 @@ Similar as using `--changed` option on the [command line](/command-line#changed)
 > `BASHUNIT_SHARD_INDEX=<i>` and `BASHUNIT_SHARD_TOTAL=<n>`
 
 Run shard `i` of `n` to split the suite across runners. Both are empty (disabled) by
-default, and sharding needs both.
+default, and one without the other is an error.
 
 Similar as using `--shard` option on the [command line](/command-line#shard).
 
@@ -928,7 +928,8 @@ BASHUNIT_FAIL_ON_RISKY=true
 Report the slowest tests after a run. `false` by default; `BASHUNIT_PROFILE_COUNT` defaults to `10`.
 
 When enabled, each test's duration is recorded and the slowest ones are printed at the end,
-sorted from slowest to fastest. `BASHUNIT_PROFILE_COUNT` limits how many are shown.
+sorted from slowest to fastest. `BASHUNIT_PROFILE_COUNT` limits how many are shown, and has
+to be at least `1`.
 
 Similar as using `--profile` option on the [command line](/command-line#profile).
 

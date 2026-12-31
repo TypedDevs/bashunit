@@ -78,6 +78,28 @@ function test_the_tolerance_is_overridable() {
   assert_successful_code "" "" "$ec"
 }
 
+# @data_provider provide_unusable_tolerances
+function test_an_unusable_tolerance_fails_the_run() {
+  write_baseline 10000
+  local expected="(--baseline-tolerance) must be a percentage such as 10 or 2.5, got '$1'."
+
+  local ec=0 output
+  output=$(./bashunit bench --baseline "$BASELINE" --baseline-tolerance "$1" "$FIXTURE" 2>&1) || ec=$?
+  assert_general_error "" "" "$ec"
+  assert_contains "$expected" "$output"
+
+  ec=0
+  output=$(BASHUNIT_BENCH_BASELINE_TOLERANCE=$1 ./bashunit bench --baseline "$BASELINE" "$FIXTURE" 2>&1) || ec=$?
+  assert_general_error "" "" "$ec"
+  assert_contains "$expected" "$output"
+}
+
+function provide_unusable_tolerances() {
+  bashunit::data_set abc
+  bashunit::data_set 1.2.3
+  bashunit::data_set -5
+}
+
 function test_a_benchmark_missing_from_the_baseline_is_new_not_a_failure() {
   write_baseline 10000
   cat >>"$FIXTURE" <<'BENCH'

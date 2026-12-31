@@ -81,17 +81,6 @@ function bashunit::helper::annotations_for_function() {
   _BASHUNIT_ANNOT_REASON_OUT="${_BASHUNIT_ANNOT_MAP_REASONS[index]}"
 }
 
-##
-# Whether a value is a non-negative integer.
-# Arguments: $1 - value
-##
-function bashunit::helper::_annotations_is_count() {
-  case "$1" in
-  '' | *[!0-9]*) return 1 ;;
-  esac
-  return 0
-}
-
 # Reject invalid annotations instead of silently running different settings.
 # Return failure to the caller so the file's teardown runs before aborting.
 # Argument is the scanned script.
@@ -105,15 +94,21 @@ function bashunit::helper::annotations_validate() {
     fn="${_BASHUNIT_ANNOT_MAP_FNS[i]}"
 
     value="${_BASHUNIT_ANNOT_MAP_TIMEOUTS[i]}"
-    if [ -n "$value" ] && ! bashunit::helper::_annotations_is_count "$value"; then
-      bashunit::helper::_annotations_reject "$script" "$fn" "timeout" "$value"
-      return 1
+    if [ -n "$value" ]; then
+      if ! bashunit::math::count_to_slot "$value"; then
+        bashunit::helper::_annotations_reject "$script" "$fn" "timeout" "$value"
+        return 1
+      fi
+      _BASHUNIT_ANNOT_MAP_TIMEOUTS[i]=$_BASHUNIT_MATH_COUNT_OUT
     fi
 
     value="${_BASHUNIT_ANNOT_MAP_RETRIES[i]}"
-    if [ -n "$value" ] && ! bashunit::helper::_annotations_is_count "$value"; then
-      bashunit::helper::_annotations_reject "$script" "$fn" "retry" "$value"
-      return 1
+    if [ -n "$value" ]; then
+      if ! bashunit::math::count_to_slot "$value"; then
+        bashunit::helper::_annotations_reject "$script" "$fn" "retry" "$value"
+        return 1
+      fi
+      _BASHUNIT_ANNOT_MAP_RETRIES[i]=$_BASHUNIT_MATH_COUNT_OUT
     fi
 
     i=$((i + 1))
@@ -131,7 +126,9 @@ _BASHUNIT_ANNOT_REJECT_MSG_OUT=""
 ##
 function bashunit::helper::_annotations_reject() {
   _BASHUNIT_ANNOT_REJECT_FN_OUT=$2
-  _BASHUNIT_ANNOT_REJECT_MSG_OUT="@$3 '$4' above $2 in $1 is not a non-negative integer."
+  local limit=""
+  case "$4" in *[!0-9]*) ;; *) limit=" up to $_BASHUNIT_MATH_MAX_COUNT" ;; esac
+  _BASHUNIT_ANNOT_REJECT_MSG_OUT="@$3 '$4' above $2 in $1 is not a non-negative integer$limit."
   printf "%sError: %s%s\n" \
     "${_BASHUNIT_COLOR_FAILED}" "$_BASHUNIT_ANNOT_REJECT_MSG_OUT" \
     "${_BASHUNIT_COLOR_DEFAULT}" >&2

@@ -34,6 +34,9 @@ Control benchmark behavior with comment annotations placed before the function:
 | `@its=N` | Number of iterations (separate processes) | 1 |
 | `@max_ms=N` | Maximum allowed average time in milliseconds (decimals allowed, e.g. `1.5`) | - |
 
+`@revs` and `@its` need a whole number of at least `1`. Any other value, such as `@its=0` or
+`@revs=1e3`, ends the run with an error.
+
 ::: code-group
 ```bash [Basic benchmark]
 # @revs=1000 @its=5
