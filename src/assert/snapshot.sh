@@ -191,12 +191,40 @@ function bashunit::snapshot::collect_unused() {
   _BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT="$total"
 }
 
+_BASHUNIT_SNAPSHOT_USED_HEADER="used snapshots:"
+
+# Starts the list of used snapshots. A list without this first line got lost and began again.
+function bashunit::snapshot::start_used_list() {
+  if bashunit::env::is_snapshot_report_unused_enabled || bashunit::env::is_snapshot_prune_enabled; then
+    printf '%s\n' "$_BASHUNIT_SNAPSHOT_USED_HEADER" >"$SNAPSHOT_USED_OUTPUT_PATH"
+  fi
+}
+
+# Arguments: $1 - snapshot path
+function bashunit::snapshot::note_used() {
+  # In a group, because the shell reports a failed redirect itself.
+  { printf '%s\n' "$1" >>"$SNAPSHOT_USED_OUTPUT_PATH"; } 2>/dev/null ||
+    bashunit::dependencies::run rm -f "$SNAPSHOT_USED_OUTPUT_PATH"
+}
+
+function bashunit::snapshot::is_used_list_complete() {
+  local header=""
+  { IFS= read -r header <"$SNAPSHOT_USED_OUTPUT_PATH"; } 2>/dev/null || return 1
+  [ "$header" = "$_BASHUNIT_SNAPSHOT_USED_HEADER" ]
+}
+
 # Lists the snapshot files that no test resolved this run, and says so.
 # Reports only: a snapshot deleted by mistake is re-recorded on the next run and
 # never fails again, so an unasked-for cleanup could quietly turn a real
 # assertion into one that asserts nothing. --snapshot-prune is that cleanup,
 # asked for.
 function bashunit::snapshot::report_unused() {
+  if ! bashunit::snapshot::is_used_list_complete; then
+    printf "\n%sUnused snapshots are not known: the list of the used ones got lost during the run.%s\n" \
+      "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
+    return
+  fi
+
   bashunit::snapshot::collect_unused "$@" || return 0
 
   if [ "$_BASHUNIT_SNAPSHOT_UNUSED_COUNT_OUT" -eq 0 ]; then
@@ -215,9 +243,9 @@ function bashunit::snapshot::report_unused() {
 ##
 # Deletes the snapshot files no test resolved, printing each path as it goes.
 #
-# Refuses on a failing run: a test that never reached its assertion did not
-# resolve its snapshot either, so "unused" there means "not run". The full-run
-# rule is enforced earlier, in the parser, so this is never reached for a
+# Refuses on a run with failed, skipped or incomplete tests: a test that never
+# reached its assertion did not resolve its snapshot either, so "unused" there
+# means "not run". The full-run rule is enforced earlier, in the parser, so this is never reached for a
 # --filter/--shard/--changed run.
 #
 # Only paths the collector produced are removed, one file at a time, each one
@@ -230,6 +258,20 @@ function bashunit::snapshot::prune_unused() {
     printf "\n%sSnapshots were not pruned: the run has failing tests, so a%s\n" \
       "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
     printf "%ssnapshot may be unresolved rather than unused.%s\n" \
+      "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
+    return
+  fi
+
+  if [ "$_BASHUNIT_TESTS_SKIPPED" -gt 0 ] || [ "$_BASHUNIT_TESTS_INCOMPLETE" -gt 0 ]; then
+    printf "\n%sSnapshots were not pruned: the run has skipped or incomplete tests, so a%s\n" \
+      "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
+    printf "%ssnapshot may be unresolved rather than unused.%s\n" \
+      "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
+    return
+  fi
+
+  if ! bashunit::snapshot::is_used_list_complete; then
+    printf "\n%sSnapshots were not pruned: the list of the used ones got lost during the run.%s\n" \
       "${_BASHUNIT_COLOR_SKIPPED}" "${_BASHUNIT_COLOR_DEFAULT}"
     return
   fi
@@ -282,7 +324,7 @@ function bashunit::snapshot::assert() {
   # gate this identically.
   if bashunit::env::is_snapshot_report_unused_enabled ||
     bashunit::env::is_snapshot_prune_enabled; then
-    printf '%s\n' "$snapshot_file" >>"$SNAPSHOT_USED_OUTPUT_PATH" 2>/dev/null || true
+    bashunit::snapshot::note_used "$snapshot_file"
   fi
 
   bashunit::assert::should_skip && return 0

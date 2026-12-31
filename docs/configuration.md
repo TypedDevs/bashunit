@@ -491,7 +491,7 @@ Similar as using `--snapshot-report-unused` option on the [command line](/comman
 > `BASHUNIT_SNAPSHOT_PRUNE=true|false`
 
 Delete the snapshot files no test resolved. `false` by default. Full runs only,
-and never on a run with failures.
+and never on a run with failed, skipped or incomplete tests.
 
 Similar as using `--snapshot-prune` option on the [command line](/command-line#snapshot-prune).
 

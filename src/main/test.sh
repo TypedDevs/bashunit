@@ -756,6 +756,8 @@ function bashunit::main::require_full_run_for_snapshots() {
     [ -n "$filter" ] && _partial_flag="--filter"
     [ "${#_BASHUNIT_SELECTION_PATHS[@]}" -gt 0 ] && _partial_flag="a path with a test name or line"
     [ -n "$exact_id" ] && _partial_flag="--id"
+    [ -n "${BASHUNIT_EXCLUDE_FILTER:-}" ] || [ "$_bashunit_cli_exclude_filter_count" -gt 0 ] &&
+      _partial_flag="--exclude-filter"
     [ -n "$tag_filter" ] && _partial_flag="--tag"
     [ -n "$exclude_tag_filter" ] && _partial_flag="--exclude-tag"
     [ -n "${BASHUNIT_SHARD_INDEX:-}" ] && _partial_flag="--shard"

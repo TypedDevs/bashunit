@@ -140,6 +140,85 @@ TEST
   assert_contains "failing" "$output"
 }
 
+# @data_provider provide_lost_lists
+function test_prune_deletes_nothing_when_the_list_of_used_snapshots_got_lost() {
+  # The name puts it between the two others in a sequential run.
+  printf '\nfunction test_snapshot_b_loses_the_list() { %s; assert_true true; }\n' "$2" >>"$WORKDIR/snap.sh"
+
+  local output
+  output=$(run_prune "$1")
+
+  assert_file_exists "$ALPHA"
+  assert_file_exists "$BETA"
+  assert_file_exists "$ORPHAN"
+  assert_contains "Snapshots were not pruned: the list of the used ones got lost" "$output"
+}
+
+function provide_lost_lists() {
+  local mode
+  for mode in --no-parallel --parallel; do
+    bashunit::data_set "$mode" 'rm -rf "$_BASHUNIT_RUN_OUTPUT_DIR"'
+    bashunit::data_set "$mode" 'rm -f "$SNAPSHOT_USED_OUTPUT_PATH"'
+  done
+}
+
+function test_prune_deletes_nothing_when_a_used_snapshot_could_not_be_recorded() {
+  bashunit::skip_if "bashunit::check_os::is_windows" "Git Bash has no limit for the size of a file"
+  # As on a full disk: this subshell cannot write to a file.
+  {
+    printf 'function test_snapshot_deleted() {\n'
+    printf '  (trap "" XFSZ; ulimit -f 0; assert_match_snapshot "left behind") || true\n'
+    printf '  assert_true true\n}\n'
+  } >>"$WORKDIR/snap.sh"
+
+  local output
+  output=$(run_prune)
+
+  assert_file_exists "$ORPHAN"
+  assert_contains "Snapshots were not pruned: the list of the used ones got lost" "$output"
+}
+
+function test_the_report_names_no_unused_snapshots_when_the_list_got_lost() {
+  printf '\nfunction test_snapshot_b_loses_the_report() { rm -f "$SNAPSHOT_USED_OUTPUT_PATH"; assert_true true; }\n' \
+    >>"$WORKDIR/snap.sh"
+
+  local output
+  output=$(cd "$WORKDIR" && "$BASHUNIT_BIN" --no-parallel --skip-env-file --snapshot-report-unused snap.sh 2>&1) || true
+
+  assert_contains "Unused snapshots are not known: the list of the used ones got lost" "$output"
+  assert_not_contains "snap_sh.test_snapshot_alpha.snapshot" "$output"
+}
+
+# @data_provider provide_tests_that_stop_early
+function test_prune_deletes_nothing_when_a_test_did_not_reach_its_snapshot() {
+  printf '\nfunction test_snapshot_deleted() { %s && return; assert_match_snapshot x; }\n' "$1" >>"$WORKDIR/snap.sh"
+
+  local output
+  output=$(run_prune)
+
+  assert_file_exists "$ORPHAN"
+  assert_contains "Snapshots were not pruned: the run has skipped or incomplete tests" "$output"
+}
+
+function provide_tests_that_stop_early() {
+  bashunit::data_set "bashunit::skip"
+  bashunit::data_set "bashunit::todo"
+}
+
+function test_prune_refuses_to_run_with_an_exclude_filter() {
+  local ec=0 output
+  output=$(cd "$WORKDIR" &&
+    "$BASHUNIT_BIN" --skip-env-file --snapshot-prune --exclude-filter alpha snap.sh 2>&1) || ec=$?
+  assert_general_error "" "" "$ec"
+  assert_contains "--snapshot-prune needs a full run; --exclude-filter only runs a subset." "$output"
+
+  ec=0
+  output=$(cd "$WORKDIR" &&
+    BASHUNIT_EXCLUDE_FILTER=alpha "$BASHUNIT_BIN" --skip-env-file --snapshot-prune snap.sh 2>&1) || ec=$?
+  assert_general_error "" "" "$ec"
+  assert_file_exists "$ALPHA"
+}
+
 function test_prune_refuses_to_run_with_filter() {
   local ec=0
   local output

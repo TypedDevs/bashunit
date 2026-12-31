@@ -142,6 +142,8 @@ function bashunit::main::prepare_run() {
     bashunit::parallel::init
   fi
 
+  bashunit::snapshot::start_used_list
+
   # Builds the allowed-command directory once, in this shell: every test
   # subshell (and every --parallel worker) inherits its path.
   bashunit::sandbox::prepare

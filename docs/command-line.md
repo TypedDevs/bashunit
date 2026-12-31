@@ -1010,7 +1010,7 @@ The report only considers snapshots belonging to the test files the run
 discovered, so running a single file or directory reports only that scope
 instead of everything else in the same `snapshots/` directory. A run that
 executes a *subset of the tests* in those files would still be misleading, so
-the flag is refused alongside `--filter`, `--tag`, `--exclude-tag`, `--shard`,
+the flag is refused alongside `--filter`, `--exclude-filter`, `--tag`, `--exclude-tag`, `--shard`,
 `--rerun-failed` and `--changed`.
 
 When no test files are selected, the run skips the unused snapshot report.
@@ -1020,9 +1020,9 @@ When no test files are selected, the run skips the unused snapshot report.
 > `bashunit test --snapshot-prune`
 
 Deletes exactly what the report above lists, printing every path it removes.
-It refuses the same partial runs, and additionally deletes nothing when the run
-has failures: a test that stopped at an earlier assertion never resolved its
-snapshot either, so "unused" there can mean "not run".
+It refuses the same partial runs, and additionally deletes nothing when a test
+failed, was skipped or is incomplete: a test that stopped before the assertion never
+resolved its snapshot either, so "unused" there can mean "not run".
 
 When no test files are selected, pruning skips all snapshots and prints why.
 
