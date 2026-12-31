@@ -190,6 +190,7 @@ function test_generate_release_notes_excludes_older_version_content() {
 }
 
 function test_get_contributors_leaves_out_the_error_of_github() {
+  # shellcheck disable=SC2329
   function refuse_credentials() {
     echo '{"message": "Bad credentials"}'
     return 1
