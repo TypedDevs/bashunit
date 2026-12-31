@@ -72,6 +72,37 @@ function test_a_bootstrap_setting_that_does_not_exist_is_in_the_json_output() {
   assert_contains '"outcome":"invalid_arguments"' "$output"
 }
 
+# Another tool can use a name without the prefix for something else.
+function test_the_setting_without_the_prefix_does_not_need_to_exist() {
+  pushd "$TMP_DIR" >/dev/null
+  printf 'function test_ok() { assert_same 1 1; }\n' >t_test.sh
+
+  local ec=0
+  BOOTSTRAP=other-tool "$BASHUNIT_PATH" t_test.sh >/dev/null 2>&1 || ec=$?
+  BASHUNIT_BOOTSTRAP="" BOOTSTRAP=other-tool "$BASHUNIT_PATH" t_test.sh >/dev/null 2>&1 || ec=$?
+  popd >/dev/null
+
+  assert_same 0 "$ec"
+}
+
+# The nested run inherits the relative path, but not the folder.
+function test_a_nested_run_in_another_folder_ignores_the_bootstrap_of_the_outer_run() {
+  mkdir -p "$TMP_DIR/outer" "$TMP_DIR/other"
+  printf 'BASHUNIT_BOOTSTRAP=boot.sh\n' >"$TMP_DIR/outer/.bashunitrc"
+  : >"$TMP_DIR/outer/boot.sh"
+  printf 'function test_inner() { assert_same 1 1; }\n' >"$TMP_DIR/other/t_test.sh"
+  {
+    printf 'function test_outer() {\n  cd "%s"\n' "$TMP_DIR/other"
+    printf '  assert_successful_code "$("%s" t_test.sh)"\n' "$BASHUNIT_PATH"
+    printf '  assert_contains "typo.sh" "$(BASHUNIT_BOOTSTRAP=typo.sh "%s" t_test.sh 2>&1)"\n}\n' "$BASHUNIT_PATH"
+  } >"$TMP_DIR/outer/t_test.sh"
+
+  local ec=0
+  (cd "$TMP_DIR/outer" && "$BASHUNIT_PATH" t_test.sh) >/dev/null 2>&1 || ec=$?
+
+  assert_same 0 "$ec"
+}
+
 # @data_provider provide_optional_bootstraps
 function test_the_default_bootstrap_does_not_need_to_exist() {
   pushd "$TMP_DIR" >/dev/null
@@ -87,6 +118,8 @@ function test_the_default_bootstrap_does_not_need_to_exist() {
 function provide_optional_bootstraps() {
   bashunit::data_set ""
   bashunit::data_set "tests/bootstrap.sh"
+  # The way to run without the default file.
+  bashunit::data_set "/dev/null"
 }
 
 # Readable, but not a regular file. /dev/null exists everywhere the suite runs.

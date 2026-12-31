@@ -139,11 +139,15 @@ PROFILE_COUNT TEST_TIMEOUT"
 # two cases are indistinguishable. Pure bash: a `compgen -v` capture would cost
 # a fork on the cold-start path, which is budgeted.
 _bashunit_deprecated_in_use=""
+# With those that a prefixed name without a value lets through.
+_BASHUNIT_UNPREFIXED_IN_USE=" "
 for _bashunit_alias in $_BASHUNIT_DEPRECATED_ALIASES; do
-  eval "_bashunit_alias_prefixed=\${BASHUNIT_$_bashunit_alias+set}"
-  [ -n "$_bashunit_alias_prefixed" ] && continue
   eval "_bashunit_alias_value=\${$_bashunit_alias:-}"
-  [ -n "$_bashunit_alias_value" ] &&
+  eval "_bashunit_alias_prefixed=\${BASHUNIT_$_bashunit_alias:-}"
+  [ -n "$_bashunit_alias_value" ] && [ -z "$_bashunit_alias_prefixed" ] || continue
+  _BASHUNIT_UNPREFIXED_IN_USE="$_BASHUNIT_UNPREFIXED_IN_USE$_bashunit_alias "
+  eval "_bashunit_alias_prefixed=\${BASHUNIT_$_bashunit_alias+set}"
+  [ -n "$_bashunit_alias_prefixed" ] ||
     _bashunit_deprecated_in_use="$_bashunit_deprecated_in_use $_bashunit_alias"
 done
 unset _bashunit_alias _bashunit_alias_prefixed _bashunit_alias_value

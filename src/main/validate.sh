@@ -154,11 +154,24 @@ function bashunit::main::report_unreadable_bootstrap() {
   bashunit::main::abort_argument_error '%s\n' "$diagnostic"
 }
 
-# Only the default bootstrap file may be missing.
+# Only the default bootstrap file may be missing, and one from the name BOOTSTRAP, which other
+# tools use as well.
 function bashunit::main::require_bootstrap_setting_or_exit() {
   local file=${BASHUNIT_BOOTSTRAP:-}
-  if [ -z "$file" ] || { [ -f "$file" ] && [ -r "$file" ]; } ||
-    { [ "$file" = "$_BASHUNIT_DEFAULT_BOOTSTRAP" ] && [ ! -e "$file" ]; }; then
+  case "$_BASHUNIT_UNPREFIXED_IN_USE" in
+  *" BOOTSTRAP "*) [ "$file" != "${BOOTSTRAP:-}" ] || return 0 ;;
+  esac
+  # /dev/null is the way to run without the default file.
+  if [ -z "$file" ] || [ "$file" = /dev/null ]; then
+    return 0
+  fi
+  if [ -f "$file" ] && [ -r "$file" ]; then
+    # A nested run in another folder inherits a relative path from .env or .bashunitrc.
+    export _BASHUNIT_BOOTSTRAP_OF_OUTER_RUN=$file
+    return 0
+  fi
+  if [ ! -e "$file" ] && { [ "$file" = "$_BASHUNIT_DEFAULT_BOOTSTRAP" ] ||
+    [ "$file" = "${_BASHUNIT_BOOTSTRAP_OF_OUTER_RUN:-}" ]; }; then
     return 0
   fi
   bashunit::main::report_unreadable_bootstrap "$file" "$file" BASHUNIT_BOOTSTRAP
