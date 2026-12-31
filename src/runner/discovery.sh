@@ -366,22 +366,9 @@ function bashunit::runner::run_test_file() {
   bashunit::runner::run_set_up_before_script "$test_file"
   local setup_before_script_status=$?
   if [ $setup_before_script_status -ne 0 ]; then
-    # Count the test functions that couldn't run due to set_up_before_script
-    # failure and add them as failed (minus 1 since the hook failure already
-    # counts as 1). Use this file's own function list — scanning the cached
-    # ALL-functions set would also count fns left over from earlier files
-    # and inflate the totals.
-    if [ -n "$functions_for_script" ]; then
-      # Bash 3.0 compatible: separate declaration and assignment for arrays
-      local functions_to_run
-      # shellcheck disable=SC2206
-      functions_to_run=($functions_for_script)
-      local additional_failures=$((${#functions_to_run[@]} - 1))
-      local i
-      for ((i = 0; i < additional_failures; i++)); do
-        bashunit::state::add_tests_failed
-      done
-    fi
+    # This file's own function list: the cached ALL-functions set would also count
+    # fns left over from earlier files and inflate the totals.
+    bashunit::runner::fail_unrun_functions "$functions_for_script"
     # Setup may have acquired resources before it failed. Pair every setup
     # invocation with teardown, as the per-test lifecycle already does.
     bashunit::runner::run_tear_down_after_script "$test_file"

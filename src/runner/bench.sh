@@ -52,21 +52,8 @@ function bashunit::runner::load_bench_files() {
     bashunit::runner::run_set_up_before_script "$bench_file"
     local setup_before_script_status=$?
     if [ $setup_before_script_status -ne 0 ]; then
-      # Count the bench functions that couldn't run due to set_up_before_script failure
-      # and add them as failed (minus 1 since the hook failure already counts as 1)
-      local filtered_functions
-      filtered_functions=$(bashunit::helper::get_functions_to_run "bench" "$filter" "$_BASHUNIT_CACHED_ALL_FUNCTIONS")
-      if [ -n "$filtered_functions" ]; then
-        # Bash 3.0 compatible: separate declaration and assignment for arrays
-        local functions_to_run
-        # shellcheck disable=SC2206
-        functions_to_run=($filtered_functions)
-        local additional_failures=$((${#functions_to_run[@]} - 1))
-        local i
-        for ((i = 0; i < additional_failures; i++)); do
-          bashunit::state::add_tests_failed
-        done
-      fi
+      bashunit::runner::fail_unrun_functions \
+        "$(bashunit::helper::get_functions_to_run "bench" "$filter" "$_BASHUNIT_CACHED_ALL_FUNCTIONS")"
       # Setup may have acquired resources before it failed. Pair every setup
       # invocation with teardown, as the per-test lifecycle already does.
       bashunit::runner::run_tear_down_after_script "$bench_file"
