@@ -52,6 +52,32 @@ function test_every_report_fails_and_not_only_the_first() {
   assert_same "{" "${output%%$'\n'*}"
 }
 
+# Only one row says that the hook failed, but each test counts as failed.
+function test_a_failed_file_hook_does_not_look_like_a_lost_test() {
+  {
+    printf 'function set_up_before_script() { return 3; }\n'
+    printf 'function test_unrun_one() { :; }\nfunction test_unrun_two() { :; }\nfunction test_unrun_three() { :; }\n'
+  } >"$DIR/a_test.sh"
+  printf 'function test_in_another_file() { assert_true true; }\n' >"$DIR/b_test.sh"
+
+  local output
+  output=$(run_bashunit --parallel --report-junit "$DIR/out/junit" "$DIR/a_test.sh" "$DIR/b_test.sh" 2>&1) || true
+
+  assert_contains "3 failed" "$output"
+  assert_not_contains "got lost" "$output"
+}
+
+function test_a_lost_test_is_noticed_next_to_a_failed_file_hook() {
+  {
+    printf 'function set_up_before_script() { return 3; }\n'
+    printf 'function test_unrun_a() { :; }\nfunction test_unrun_b() { :; }\n'
+  } >"$DIR/b_test.sh"
+  write_test_file_around 'rm -f "${REPORTS_OUTPUT_PATH:?}"*.record'
+
+  assert_contains "got lost" \
+    "$(run_bashunit --parallel --report-junit "$DIR/out/junit" "$DIR/b_test.sh" "$DIR/a_test.sh" 2>&1 || true)"
+}
+
 # Arguments: $1 - what the test in the middle does
 function write_test_file_around() {
   {

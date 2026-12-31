@@ -388,7 +388,10 @@ function bashunit::runner::run_set_up_before_script() {
 function bashunit::runner::fail_unrun_functions() {
   local IFS=$' \t\n' fn counted=false
   for fn in $1; do
-    [ "$counted" = false ] || bashunit::state::add_tests_failed
+    if [ "$counted" = true ]; then
+      bashunit::state::add_tests_failed
+      _BASHUNIT_REPORTS_TESTS_WITHOUT_ROW=$((_BASHUNIT_REPORTS_TESTS_WITHOUT_ROW + 1))
+    fi
     counted=true
   done
 }

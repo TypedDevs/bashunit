@@ -201,6 +201,8 @@ function bashunit::reports::add_test() {
 }
 
 _BASHUNIT_REPORTS_INCOMPLETE=false
+# The failed tests that have no row of their own, because the hook of their file failed.
+_BASHUNIT_REPORTS_TESTS_WITHOUT_ROW=0
 
 # Notes whether a report that the user asked for has fewer tests than the run. The rows of a
 # parallel run are in its scratch folder, which a test can delete.
@@ -213,6 +215,7 @@ function bashunit::reports::check_complete() {
 
   local total=$((_BASHUNIT_TESTS_PASSED + _BASHUNIT_TESTS_FAILED + _BASHUNIT_TESTS_SKIPPED))
   total=$((total + _BASHUNIT_TESTS_INCOMPLETE + _BASHUNIT_TESTS_SNAPSHOT + _BASHUNIT_TESTS_RISKY))
+  total=$((total - _BASHUNIT_REPORTS_TESTS_WITHOUT_ROW))
   [ "${#_BASHUNIT_REPORTS_TEST_NAMES[@]}" -lt "$total" ] || return 0
 
   _BASHUNIT_REPORTS_INCOMPLETE=true
