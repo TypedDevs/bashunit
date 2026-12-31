@@ -21,7 +21,10 @@ Module paths are under `src/` unless stated otherwise. Verify the current caller
 | `runner/exec.sh` | `run_test`, the capture-subshell body, retry, timeout watchdog, per-file dispatch, `order_functions_for_script` (the run order a seed produces) |
 | `runner/list.sh` | `--list`/`--dry-run`: emits selected tests instead of running them; hooks in after all filtering, before any hook |
 | `runner/sandbox.sh` | `--sandbox`: fails a test that reaches an unmocked external command (ADR-012) |
+| `runner/timeout.sh` | which command and line a test was at when its time ran out or a failed command ended it |
 | `runner/discovery.sh` | `load_test_files` (the per-file loop), `functions_for_script` |
+| `runner/loading.sh` | errors outside of functions while a test or bench file loads; the ERR trap of the file |
+| `runner/lookalikes.sh` | names such as `testLogin` or `setUp` that look like a test or a hook but never run |
 | `runner/bench.sh` | benchmark file loop and bench function dispatch |
 | `helper/index.sh` | aggregator only, sources the `src/helper/` module below |
 | `helper/naming.sh` | resolving and normalising test-function and variable names |
@@ -35,6 +38,7 @@ Module paths are under `src/` unless stated otherwise. Verify the current caller
 | `state/duplicates.sh` | duplicate test-function detection state |
 | `state/context.sh` | per-test output buffer, exit code, title, hook failure, and the per-test reset |
 | `state/payload.sh` | the encoded per-test result payload and the base64 capability probe |
+| `state/subshells.sh` | assertion results from subshells of a test or a hook, passed on through a file |
 | `state/parallel.sh` | aggregating per-test result files after a `--parallel` run |
 | `config/index.sh` | aggregator only, sources the `src/config/` module below |
 | `config/env.sh` | all `BASHUNIT_*` defaults, `.env` and `.bashunitrc` loading; executes at source time |
@@ -57,6 +61,7 @@ Module paths are under `src/` unless stated otherwise. Verify the current caller
 | `util/index.sh` | aggregator only, sources the `src/util/` module below |
 | `util/clock.sh` | time impl selection (EPOCHREALTIME > date > perl > …), return-slot reads |
 | `util/str.sh` / `util/math.sh` | pure-bash string and arithmetic helpers |
+| `util/suggest.sh` | "did you mean" for names, options and paths; starts processes, so for error paths only |
 | `api/index.sh` | aggregator only, sources the `src/api/` module below |
 | `api/globals.sh` | `temp_file`/`temp_dir`/`current_dir`/`data_set` |
 | `api/skip_todo.sh` / `api/test_title.sh` | `skip`/`todo` markers; `set_test_title` |
@@ -76,10 +81,12 @@ Module paths are under `src/` unless stated otherwise. Verify the current caller
 | `coverage/report_text.sh` / `report_lcov.sh` / `report_html.sh` | the three renderers |
 | `coverage/report_cobertura.sh` | the Cobertura XML renderer |
 | `coverage/rules_awk.sh` | the line classifier as awk source; `coverage/lines.sh` stays the reference implementation |
+| `coverage/substitutions_awk.sh` | finds the source lines of commands in a `$( )` or `<( )` with several lines |
 | `coverage/diff.sh` | diff coverage: restricts the report to lines changed against a base ref |
 | `coverage/html_index.sh` / `html_file.sh` | HTML page emitters; the only two files exempt from `max_line_length` |
 | `reports/index.sh` | aggregator only, sources the `src/reports/` module below |
 | `reports/collect.sh` | the shared per-test result arrays every writer reads, and the API the runner fills them through |
+| `reports/encoding.sh` | replaces bytes that are not UTF-8, for every report |
 | `reports/{junit,html,tap,json,markdown,gha}.sh` | the report writers: JUnit, HTML, TAP, JSON, the Markdown run summary, GitHub Actions annotations |
 | `system/index.sh` | aggregator only, sources the `src/system/` module below |
 | `system/check_os.sh` / `system/dependencies.sh` | one-fork OS detect; `command -v` probes (builtins, not forks) |
