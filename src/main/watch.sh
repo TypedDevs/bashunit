@@ -76,7 +76,3 @@ function bashunit::main::watch_loop() {
     sleep 1
   done
 }
-
-#############################
-# Test execution
-#############################

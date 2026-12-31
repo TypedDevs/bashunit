@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 
-# The Markdown summary targets the pull request page rather than a machine, so
-# these cases assert what a reader would see, end to end.
-#
-# GITHUB_STEP_SUMMARY is inherited by every child process, so a nested run would
-# append its own fixtures' results to the parent's job page. Clearing the
-# outermost-run claim marker is how a test says "pretend I am the top-level run".
+# GITHUB_STEP_SUMMARY is in the environment of each child, so only the outermost run writes to
+# it. A test clears _BASHUNIT_GHA_ANNOTATIONS_CLAIMED to be the outermost one.
 
 function set_up_before_script() {
   FIXTURE="./tests/acceptance/fixtures/test_bashunit_when_log_junit.sh"
@@ -76,7 +72,6 @@ function test_an_explicit_path_wins_over_the_step_summary() {
   assert_empty "$(cat "$summary")"
 }
 
-# A nested run must not append its own results to the parent's job page.
 function test_a_nested_run_leaves_the_step_summary_alone() {
   local summary="$REPORT_DIR/step.md"
   : >"$summary"
@@ -93,9 +88,7 @@ function test_the_report_is_populated_under_parallel() {
   assert_contains "## Failures" "$(cat "$REPORT_DIR/summary.md")"
 }
 
-# The summary's percentage is the console report's percentage. It used to be
-# read before the hit records were finalized and, under --parallel, before the
-# workers' data was aggregated, which reported 0% for a covered run.
+# The percentage has to be read after the records of all workers are together.
 function test_the_coverage_percentage_matches_the_console_report() {
   local output
   output=$(run_bashunit --parallel --no-color --coverage \
@@ -118,12 +111,8 @@ function test_the_slowest_tests_appear_only_with_profile() {
   assert_contains "## Slowest tests" "$(cat "$REPORT_DIR/profiled.md")"
 }
 
-# The failure block is a fenced code block, and the message goes in unescaped
-# because a fence renders its contents literally -- but only while the fence is
-# longer than any run of backticks inside it. A hook that printed a bare ``` cut
-# the block short: the text after it rendered as prose and the trailing fence
-# opened a new, unterminated block, swallowing every later section. This report
-# is appended to $GITHUB_STEP_SUMMARY, so that is the job page.
+# A failure is in a fenced code block. The fence has to be longer than each run of backticks in
+# the message, or the block ends there.
 function test_a_backtick_fence_in_a_message_does_not_break_the_code_block() {
   local dir
   dir="$(bashunit::temp_dir md_fence)"
@@ -138,10 +127,8 @@ function test_a_backtick_fence_in_a_message_does_not_break_the_code_block() {
   run_bashunit --no-parallel --no-color \
     --report-md "$dir/summary.md" "$dir/fence_test.sh" >/dev/null 2>&1 || true
 
-  # The delimiter is the LONGEST backtick-only line: a shorter run inside the
-  # message is content, not a delimiter. Counting every backtick-only line would
-  # call the fixed document broken, since the message keeps its own ``` line.
-  # An odd number of delimiters means a block was left open.
+  # The longest line of backticks is the fence, and shorter ones belong to the message. With an
+  # odd number of fences, a block is still open.
   local delimiters
   delimiters="$(awk '
     /^`+$/ { if (length($0) > max) { max = length($0); n = 0 }

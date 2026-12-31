@@ -36,7 +36,6 @@ function bashunit::skip::__mark_with_label() {
 # A Bash 3.0 function cannot return on its caller's behalf, but the test body
 # runs inside the capture subshell (bashunit::runner::execute_test_body), and
 # end_test writes the assertion counters and the captured output before it exits.
-# This is what `bashunit::skip && return` did by hand at every call site.
 #
 # Called from inside a test's own `$(...)`, it ends that subshell only, as any
 # exit would.

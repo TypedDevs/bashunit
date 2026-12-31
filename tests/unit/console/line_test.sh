@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 
-# --- print_line ---------------------------------------------------------------
-
 # Bash writes each line of a text on its own, so the failures of two workers could mix.
 function test_a_failure_of_a_parallel_run_is_printed_in_one_piece() {
   assert_same "640 lines, 0 in the wrong place" "$(_print_failures_of_four_workers | _check_lines)"

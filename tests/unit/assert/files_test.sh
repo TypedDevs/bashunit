@@ -83,7 +83,6 @@ function test_unsuccessful_assert_is_file_empty() {
     "$(assert_is_file_empty "$a_file")"
 }
 
-# A typo in the path would make them pass otherwise.
 # @data_provider provide_assertions_about_a_file
 function test_a_path_without_a_file_fails() {
   local dir
@@ -117,7 +116,7 @@ function test_the_output_of_a_command_is_a_file_for_the_content_assertions() {
   assert_file_not_contains /dev/stdin "other" <<<"some text"
 }
 
-# grep takes each line of a text as one of its own, so one of them was enough.
+# grep takes each line of a text as one of its own, so one of them would be enough.
 function test_a_text_with_several_lines_is_in_the_file_as_a_whole() {
   local file
   file="$(bashunit::temp_file)"
@@ -262,14 +261,12 @@ function test_fails_assert_file_contains() {
     "$(assert_file_contains "$file" "non-existing-str")"
 }
 
-# A pattern that starts with a dash is a pattern, not an option. grep read it
-# as one and failed the assertion with "grep: invalid option" (#1108).
+# Not an option of grep.
 function test_assert_file_contains_accepts_a_pattern_starting_with_a_dash() {
   local file
   file="$(bashunit::temp_file dash_pattern)"
   printf 'ssh -o BatchMode=yes host uptime\n' >"$file"
 
-  # A passing assertion prints nothing; the bug printed grep's usage text.
   assert_empty "$(assert_file_contains "$file" "-o BatchMode=yes" 2>&1)"
 }
 
@@ -281,9 +278,7 @@ function test_assert_file_not_contains_accepts_a_pattern_starting_with_a_dash() 
   assert_empty "$(assert_file_not_contains "$file" "-o BatchMode=yes" 2>&1)"
 }
 
-# The needle is a literal string in both directions: assert_file_contains says
-# so with `grep -F`, and its negative counterpart has to agree or `a.c` matches
-# `abc` only when you assert the absence (#1108).
+# The text is no pattern: `a.c` is not in `abc`.
 function test_assert_file_not_contains_treats_the_needle_as_a_literal() {
   local file
   file="$(bashunit::temp_file literal_needle)"
@@ -363,9 +358,7 @@ function test_unsuccessful_assert_file_permissions_when_file_does_not_exist() {
     "$(assert_file_permissions "644" "$file")"
 }
 
-# Symlinks are invisible to every other filesystem assertion: -f and -e follow
-# the link, so a link and its target look identical, and a dangling link reads
-# as "does not exist" -- the same as a path that was never created.
+# The other assertions follow a link, so they see the file behind it, or nothing.
 function symlink_fixture_dir() {
   bashunit::temp_dir
 }
@@ -380,7 +373,6 @@ function test_successful_assert_is_symlink() {
   assert_empty "$(assert_is_symlink "$dir/link")"
 }
 
-# The case nothing covers today: a link whose target is gone is still a link.
 function test_successful_assert_is_symlink_when_the_target_is_missing() {
   bashunit::skip_on windows "Git Bash does not create real symlinks"
   local dir
@@ -462,10 +454,6 @@ function test_unsuccessful_assert_symlink_to_on_a_regular_file() {
       "$dir/plain" "to be a symlink, but it is not")" \
     "$(assert_symlink_to "$dir/whatever" "$dir/plain")"
 }
-
-# Files had no readable/writable/executable checks and no not-empty, so a test
-# of a generated script fell back to `assert_true test -x`, losing the message
-# that is the reason these assertions exist (#1024).
 
 function file_perm_fixture() { # $1 = basename, $2 = mode, $3 = content
   local file="$(bashunit::temp_dir)/$1"
@@ -606,8 +594,6 @@ function test_successful_assert_is_file_not_empty() {
   assert_empty "$(assert_is_file_not_empty "$file")"
 }
 
-# A file holding a single newline is not empty: `[ -s ]` agrees, and a test
-# asserting "the report was written" should not care that it is one line.
 function test_assert_is_file_not_empty_accepts_a_single_newline() {
   local file
   file="$(file_perm_fixture newline_only 644 "
@@ -626,8 +612,6 @@ function test_unsuccessful_assert_is_file_not_empty() {
     "$(assert_is_file_not_empty "$file")"
 }
 
-# Consistent with every filesystem assertion but the assert_is_symlink family
-# (#981): the check follows through to the target.
 function test_the_new_file_assertions_follow_a_symlink_to_its_target() {
   bashunit::skip_on windows "Git Bash does not create real symlinks"
   local dir target link
@@ -646,8 +630,7 @@ function test_the_new_file_assertions_follow_a_symlink_to_its_target() {
 function test_the_new_file_assertions_report_a_missing_argument_as_a_usage_error() {
   local output
   local ec=0
-  # `|| ec=$?`: the assertion returns 2, and under --strict a bare assignment
-  # from a failing command substitution ends the test.
+  # With `||`, because the assertion returns 2, which ends the test under --strict.
   output="$(assert_is_file_executable 2>&1)" || ec=$?
 
   assert_equals "2" "$ec"

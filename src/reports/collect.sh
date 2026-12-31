@@ -2,10 +2,8 @@
 
 # Collected per-test results: the shared arrays every report writer reads, and the API the runner calls to fill them.
 
-# Strips ANSI CSI escape sequences (color codes, cursor moves, erase-line, ...)
-# from $1. Shared by every writer's own escape/encode function below as their
-# first step, so the definition of "what is an ANSI escape sequence" for
-# report output lives in exactly one place instead of one regex per format.
+# Strips ANSI CSI escape sequences (colors, cursor moves, erase-line, ...) from $1.
+# The one definition for all report formats.
 function bashunit::reports::__strip_ansi() {
   printf '%s' "$1" | bashunit::str::edit_bytes $'s/\x1b\\[[0-9;]*[a-zA-Z]//g'
 }
@@ -251,16 +249,8 @@ function bashunit::reports::load_spooled() {
   bashunit::parallel::is_enabled || return 0
   [ -f "$REPORTS_OUTPUT_PATH" ] || return 0
 
-  # The spool is the complete record of a parallel run, so it replaces the
-  # arrays rather than appending to them.
-  #
-  # A worker's own arrays die with it, so for a worker's row appending would be
-  # right. But a file-level hook failure is recorded by the PARENT -- see
-  # runner/hooks.sh record_file_hook_failure -- and add_test fills the arrays
-  # for every caller while spooling only under --parallel. That row was
-  # therefore in both places, and replaying it appended a second copy: a failing
-  # set_up_before_script was reported as two failed tests where the console
-  # summary of the same run said one.
+  # Replaces the arrays instead of appending to them. The parent has recorded the
+  # failures of file hooks itself, and the spool has them as well.
   bashunit::reports::clear_rows
 
   # Without `sort`, such as after a hook that changes PATH, only the order is another one.

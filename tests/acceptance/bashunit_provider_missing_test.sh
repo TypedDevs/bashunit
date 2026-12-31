@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# A @data_provider that names a function which is not defined -- a typo, or a
-# provider that moved -- yielded no data sets, so the runner's per-data-set loop
-# body never ran and the test disappeared from the run entirely. The summary
-# then said "No tests found", diagnosing a missing *test* when what was missing
-# was the *provider*, and the name of the annotation was never printed (#1145).
+# Without a row, a test would disappear from the run. The message has to name the provider.
 
 function run_fixture() { # $1 = file contents
   local fixture
@@ -45,8 +41,6 @@ function test_undefined_code() { assert_same "a" "$1"; }' >"$fixture"
   assert_general_error "" "" "$code"
 }
 
-# A provider that is defined but yields nothing drops the test the same way,
-# and is the harder one to spot: the name resolves, so nothing looks wrong.
 function test_a_data_provider_that_yields_no_data_says_so() {
   local actual
   actual="$(run_fixture 'function provider_empty() { :; }
@@ -57,10 +51,7 @@ function test_empty() { assert_same "a" "$1"; }')"
   assert_not_contains "No tests found" "$actual"
 }
 
-# Under --parallel the whole per-file loop runs in a background subshell, so a
-# counter incremented there dies with it and only .result files reach the
-# aggregate. A run that printed the error and still exited 0 is the worst shape
-# this bug can take: CI goes green with the reason on screen.
+# A worker's counters are lost when it ends, so the failure needs a .result file.
 function test_the_failure_survives_parallel_aggregation() {
   local fixture
   fixture="$(bashunit::temp_file provider_missing_parallel).sh"
@@ -78,8 +69,6 @@ function test_broken() { assert_same "a" "$1"; }' >"$fixture"
   assert_contains "1 failed" "$(printf '%s' "$actual" | strip_ansi)"
 }
 
-# The working path must stay untouched: a provider with data still runs once
-# per data set and reports nothing extra.
 function test_a_working_data_provider_is_unaffected() {
   local actual
   actual="$(run_fixture 'function provider_ok() { echo "a"; echo "a"; }

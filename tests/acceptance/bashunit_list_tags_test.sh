@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# `--list-tags` answers "which tags exist here?". Tags live only inside `# @tag`
-# comments and nothing listed them: `--list --list-format json` reports the tags
-# of the tests it *selected*, which is empty exactly when a mistyped --tag left
-# you looking for the right name (#1265).
+# `--list-tags` names the tags of the selected files.
 #
-# The fixtures deliberately do not end in *test.sh — anything that does under
-# tests/ is picked up by the real suite — so every run below passes explicit
-# file paths rather than the fixture directory.
+# The names of the fixtures do not end in *test.sh, so the real suite does not run them.
 
 FIXTURES_PATH="./tests/acceptance/fixtures/list"
 ALPHA="$FIXTURES_PATH/alpha.sh"

@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2317
 
-# Tag expressions: AND (&&) and negation (!) inside a single --tag value.
-# Repeated --tag flags arrive here comma-joined and keep OR semantics between
-# them, so existing usage is unchanged (#1008).
-
 function matches() { # $1 fn tags, $2 include, $3 exclude
   local exit_code=0
   bashunit::helper::function_matches_tags "$1" "${2:-}" "${3:-}" || exit_code=$?
@@ -55,7 +51,6 @@ function test_or_between_expressions() {
   assert_same "0" "$(matches "api" 'db&&slow,api')"
 }
 
-# --exclude-tag is a separate flag and keeps winning over any include match.
 function test_exclude_still_wins_over_an_expression_match() {
   assert_same "1" "$(matches "slow,db" "slow&&db" "db")"
 }

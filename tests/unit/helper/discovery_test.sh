@@ -3,7 +3,7 @@
 # shellcheck disable=SC2329
 
 function test_get_functions_to_run_no_filter_should_return_all_functions() {
-  # Bash 3.0 compatible: separate declaration and assignment
+  # Bash 3.0 cannot do both on one line.
   local functions
   functions=("prefix_function1" "prefix_function2" "other_function" "prefix_function3")
 
@@ -211,11 +211,8 @@ function test_filters_strip_only_a_leading_test_prefix() {
 }
 
 function helpers_test::find_total_in_subshell() {
-  # "bashunit::helper::find_total_tests" needs the "data_set" function, so we have to source globals.sh first.
-  # Paths are cwd-relative (repo root), not the inherited $BASHUNIT_ROOT_DIR: under
-  # `build.sh --verify` the running binary's root dir has no src/ (#834). The helper module's
-  # index resolves its own children through $BASHUNIT_ROOT_DIR, so the subshell repoints that
-  # at the repo root it is already reading src/ from.
+  # find_total_tests needs data_set from globals.sh. The path starts at the root of the repo,
+  # because $BASHUNIT_ROOT_DIR is the folder of the built file under `build.sh --verify`.
   _BASHUNIT_RUN_OUTPUT_DIR="$(bashunit::temp_dir)" bash -c 'BASHUNIT_ROOT_DIR="$PWD" && export BASHUNIT_ROOT_DIR
 source src/system/bash.sh; source src/system/dependencies.sh; source src/api/globals.sh
 source "$1"; shift; bashunit::helper::find_total_tests "$@"' \
@@ -280,14 +277,7 @@ function test_find_total_tests_with_filter() {
   assert_same "3" "$(helpers_test::find_total_in_subshell "with_provider" "$file1" "$file2")"
 }
 
-# Counting used to source every file a second time, just to run `compgen -A
-# function` in a subshell -- 671ms over this repo's 240 files, before a single
-# test ran, and it re-ran every data provider on the way (#1347). A file whose
-# functions the provider scan can already see is counted from that scan.
-# The duplicate guard used to be a substring match, so a name that another
-# already-selected name starts with read as a duplicate and the whole file
-# selected nothing. Only definition order exposes it: `compgen` is sorted, so a
-# prefix always came first there (#1347).
+# test_alpha is the start of the other name, and no second function with it.
 function test_get_functions_to_run_does_not_call_a_prefix_a_duplicate() {
   local actual
   actual="$(bashunit::helper::get_functions_to_run "test" "" \
@@ -322,8 +312,7 @@ function test_find_total_tests_does_not_source_a_static_file() {
   assert_file_not_exists "$marker"
 }
 
-# A provider's row count is only knowable by running it, so those files keep
-# the sourcing path.
+# Only running a provider tells how many rows it has.
 function test_find_total_tests_sources_a_file_with_a_provider() {
   local dir
   dir="$(bashunit::temp_dir)"
@@ -343,9 +332,7 @@ function test_find_total_tests_sources_a_file_with_a_provider() {
   assert_file_exists "$marker"
 }
 
-# A static scan cannot see a function `eval`, a nested `source` or a
-# conditional definition creates, and a header that disagrees with the run is
-# worse than a slow one. Those files fall back to sourcing.
+# The scan of the text cannot see these functions.
 function test_find_total_tests_sources_a_file_that_defines_functions_dynamically() {
   local dir
   dir="$(bashunit::temp_dir)"
@@ -467,10 +454,6 @@ function test_get_function_line_number_preserves_caller_extdebug() {
   assert_same "on" "$state"
 }
 
-# --exclude-filter: the name-based counterpart of --exclude-tag (#1009).
-# The value is read from BASHUNIT_EXCLUDE_FILTER so that the header count and
-# the runner apply the same selection without threading a new argument through
-# every call site.
 _ORIG_EXCLUDE_FILTER=""
 
 function _with_exclude_filter() { # $1 exclude value, $2.. get_functions_to_run args
@@ -483,7 +466,6 @@ function _with_exclude_filter() { # $1 exclude value, $2.. get_functions_to_run 
 }
 
 function test_exclude_filter_removes_matching_functions() {
-  # Bash 3.0 compatible: separate declaration and assignment
   local functions
   functions=("prefix_alpha" "prefix_beta" "prefix_gamma")
 
@@ -492,7 +474,6 @@ function test_exclude_filter_removes_matching_functions() {
 }
 
 function test_exclude_filter_keeps_everything_when_nothing_matches() {
-  # Bash 3.0 compatible: separate declaration and assignment
   local functions
   functions=("prefix_alpha" "prefix_beta")
 
@@ -501,7 +482,6 @@ function test_exclude_filter_keeps_everything_when_nothing_matches() {
 }
 
 function test_exclude_filter_is_or_across_comma_separated_values() {
-  # Bash 3.0 compatible: separate declaration and assignment
   local functions
   functions=("prefix_alpha" "prefix_beta" "prefix_gamma")
 
@@ -510,7 +490,6 @@ function test_exclude_filter_is_or_across_comma_separated_values() {
 }
 
 function test_exclude_filter_wins_over_the_include_filter() {
-  # Bash 3.0 compatible: separate declaration and assignment
   local functions
   functions=("prefix_user_list" "prefix_user_admin")
 
@@ -519,7 +498,6 @@ function test_exclude_filter_wins_over_the_include_filter() {
 }
 
 function test_exclude_filter_can_empty_the_selection() {
-  # Bash 3.0 compatible: separate declaration and assignment
   local functions
   functions=("prefix_alpha")
 
@@ -529,7 +507,6 @@ function test_exclude_filter_can_empty_the_selection() {
 
 # Symmetry with --filter, which strips a leading test_ from the value.
 function test_exclude_filter_tolerates_a_test_prefix_in_the_value() {
-  # Bash 3.0 compatible: separate declaration and assignment
   local functions
   functions=("test_alpha" "test_beta")
 
@@ -538,7 +515,6 @@ function test_exclude_filter_tolerates_a_test_prefix_in_the_value() {
 }
 
 function test_no_exclude_filter_keeps_previous_behaviour() {
-  # Bash 3.0 compatible: separate declaration and assignment
   local functions
   functions=("prefix_alpha" "prefix_beta")
 

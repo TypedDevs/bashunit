@@ -1,16 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Regression guard for the HTML report.
-#
-# Every source line it prints has to be HTML-escaped, and that escaping used to
-# be a command substitution plus a `sed` PER LINE: about 22,000 processes for
-# this repo and 58.7s of report (#1096). It is one awk pass per file now.
-#
-# The budget is expressed as "does not grow with the number of source lines",
-# the same property tests/acceptance/bashunit_coverage_forks_test.sh pins for
-# the classifier, because that is what was fixed and it needs no retuning when
-# an unrelated `sed` appears elsewhere.
+# The report escapes the source in one awk pass per file. The test compares two sizes
+# instead of a fixed number, so a new sed elsewhere does not break it.
 
 # Writes a fixture pair into $1: a test file plus a source file of $2 body units,
 # each unit holding characters the escaper has to rewrite.
@@ -72,15 +64,13 @@ function test_the_html_report_does_not_fork_sed_per_source_line() {
   local real_sed
   real_sed="$(command -v sed)"
 
-  # Canonicalise: bashunit::temp_dir can yield a doubled slash and
-  # BASHUNIT_COVERAGE_PATHS is prefix-matched against canonicalised paths, so a
-  # mismatch would track nothing and the census would measure an empty run.
+  # The path can have a double slash, because TMPDIR ends in one. Then it does not match the
+  # paths of the coverage, nothing is tracked, and the test measures an empty run.
   local small_dir large_dir
   small_dir="$(cd "$(bashunit::temp_dir)" && pwd)"
   large_dir="$(cd "$(bashunit::temp_dir)" && pwd)"
 
-  # 3 lines per unit: the large fixture has ~120 more lines to escape, which
-  # used to cost one sed each.
+  # The large file has about 120 lines more.
   _html_fixture "$small_dir" 2
   _html_fixture "$large_dir" 42
 

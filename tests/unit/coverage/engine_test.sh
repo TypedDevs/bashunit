@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2317
 
-# Engine selection for the hybrid coverage tracer (ADR-009).
-# The support probe is overridden per test so the selection matrix is pinned
-# on every host, independent of the Bash the suite happens to run under.
+# The check for xtrace is a double, so the tests do not depend on the Bash that runs them.
 
 _ORIG_COVERAGE_ENGINE=""
 _ORIG_VERBOSE=""
@@ -91,8 +89,6 @@ function test_xtrace_support_probe_matches_the_running_bash() {
   assert_equals "$expected" "$actual"
 }
 
-# On macOS's system Bash 3.2 an explicit BASHUNIT_COVERAGE_ENGINE=xtrace used to
-# be accepted and ignored, with nothing said about it (#1005).
 function test_an_explicit_xtrace_request_is_a_downgrade_when_unsupported() {
   _pretend_xtrace_unsupported
   BASHUNIT_COVERAGE_ENGINE="xtrace"

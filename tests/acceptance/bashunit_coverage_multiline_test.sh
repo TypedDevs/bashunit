@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# A statement that ran counts as covered on every line it spans, whichever way
-# it spans them. #722 established that for a backslash chain; an array literal,
-# a multi-line string and a heredoc are the same statement over several lines
-# and used to cost one uncovered line each (#1338).
-#
-# End to end rather than at the reader, because the defect depended on where the
-# DEBUG trap put the hit: Bash 3.2 reports an array assignment on its closing
-# `)` -- a line the classifier calls non-executable, so the hit was dropped
-# outright -- and Bash 5.x reports its opening line. Only a real run exercises
-# whichever of the two this machine does.
+# A statement that ran counts as covered on each of its lines. A complete run, because the
+# line that Bash reports depends on its version: for an array, 3.2 names the last line and
+# 5.x the first one.
 
 function set_up_before_script() {
   ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -106,8 +99,7 @@ function test_every_line_of_a_multi_line_statement_that_ran_is_covered() {
   assert_not_contains "Uncovered Lines" "$output"
 }
 
-# The same numbers have to come out of the LCOV writer, which reaches them
-# through the batch awk pass rather than the Bash reader.
+# The LCOV writer counts in awk, and the terminal report in Bash.
 function test_the_lcov_report_agrees_with_the_terminal_report() {
   local dir
   dir="$(bashunit::temp_dir)"
@@ -121,8 +113,7 @@ function test_the_lcov_report_agrees_with_the_terminal_report() {
   assert_file_contains "$dir/lcov.info" "LH:16"
 }
 
-# A span nothing ran still counts against the file: the fix credits statements
-# that executed, it does not remove lines from the denominator.
+# A statement that never ran stays uncovered on all of its lines.
 function test_a_multi_line_statement_that_never_ran_stays_uncovered() {
   local dir
   dir="$(bashunit::temp_dir)"

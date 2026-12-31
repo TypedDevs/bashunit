@@ -3,12 +3,9 @@
 # `--list` / `--dry-run`: report which tests a run would execute, without
 # executing any of them.
 #
-# The listing hooks into load_test_files *after* every selection step (file
-# shuffle, --filter, definition-line ordering, --tag/--exclude-tag,
-# --rerun-failed, --shard) and *before* render_running_file_header and
-# set_up_before_script, so a listed run has no side effects beyond sourcing the
-# test files. Ordering comes from runner::order_functions_for_script, the same
-# helper the runner uses, so the two cannot disagree about what a seed means.
+# load_test_files calls this after every selection step and before any hook, so the only
+# side effect is that the test files are sourced. The order comes from
+# runner::order_functions_for_script, as in a run.
 
 # JSON items are buffered because the document wraps them; text is streamed.
 _BASHUNIT_LIST_JSON_ITEMS=""
@@ -34,10 +31,8 @@ function bashunit::runner::list_functions() {
 
   bashunit::runner::order_functions_for_script "$script" "$fns"
 
-  # --list-tags wants only the names, and gets them from the same scan: the map
-  # builder accumulates every tag it sees into _BASHUNIT_SEEN_TAGS. No
-  # test ids are emitted, so the answer can be piped straight into another
-  # command.
+  # The scan for the map below collects the names in _BASHUNIT_SEEN_TAGS. No test ids,
+  # so the output can go into another command.
   if bashunit::env::is_list_tags_enabled; then
     bashunit::helper::build_tags_map "$script"
     return 0
@@ -70,10 +65,8 @@ function bashunit::runner::list_functions() {
     tags="$_BASHUNIT_TAGS_OUT"
 
     tags_json=""
-    # Tags are comma-separated because a tag may contain spaces (`# @tag needs a
-    # db`), the same split every other consumer uses (src/helper/tags.sh:137).
-    # IFS is restored right after the split: the helpers called below run under
-    # the caller's dynamic scope and must not see a comma-only IFS.
+    # On commas only, because a tag can have spaces, see bashunit::helper::_tags_contain.
+    # The functions below see this IFS through dynamic scope, so it is set back at once.
     local old_ifs="$IFS"
     IFS=','
     local -a tag_list=()
@@ -103,18 +96,13 @@ function bashunit::runner::list_functions() {
   done
 }
 
-##
-# Emits the tags every scanned file carried, one per line and sorted, and
-# nothing else -- not even the count on stderr, which would be noise in
-# `--list-tags | while read`. The names are already deduplicated by the map
-# builder; `sort -u` keeps that true whatever accumulates them.
-##
+# Prints the tags of all files, one per line and sorted. Nothing else, also not on
+# stderr, for `--list-tags | while read`.
 function bashunit::runner::list_render_tags() {
   [ -z "$_BASHUNIT_SEEN_TAGS" ] && return 0
 
   local tag
-  # Comma separated because a tag may contain spaces (`# @tag needs a db`), the
-  # same split every other consumer uses (src/helper/tags.sh:137).
+  # A tag can have spaces.
   local old_ifs="$IFS"
   IFS=','
   for tag in $_BASHUNIT_SEEN_TAGS; do

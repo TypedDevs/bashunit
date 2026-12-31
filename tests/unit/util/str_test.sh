@@ -26,8 +26,7 @@ function test_strip_ansi_to_slot_removes_color_codes() {
 }
 
 function test_strip_ansi_to_slot_does_not_shadow_caller_input_local() {
-  # Regression: passing a value equal to the helper's own internal local name
-  # must round-trip unchanged (dynamic-scoping trap, see bash-style.md).
+  # A local of the caller with the name of one in the helper must survive the call.
   local input="caller-owned"
 
   bashunit::str::strip_ansi_to_slot "input"
@@ -53,7 +52,6 @@ function test_strip_ansi_empty_input() {
 }
 
 function test_strip_ansi_glob_chars_are_unchanged() {
-  # Glob metacharacters must not trigger the control-char slow path
   assert_same "a*b?c[d]" "$(_stripped "a*b?c[d]")"
 }
 
@@ -62,10 +60,7 @@ function test_strip_ansi_percent_is_unchanged() {
 }
 
 function test_strip_ansi_keeps_a_literal_backslash_escape() {
-  # A literal backslash sends input through the slow path, which used to run
-  # `echo -e` and expand "\t" into a tab that sed then stripped -- so
-  # assert_equals could not tell `a\tb` from a real tab, nor `C:\` from `C:\\`
-  # (#1108). Normalizing ANSI and control bytes must not rewrite the text.
+  # A backslash is no escape.
   assert_same "col1\\tcol2" "$(_stripped "col1\\tcol2")"
 }
 
@@ -131,8 +126,7 @@ function test_rpad_custom_width_padding_text_too_long_and_special_chars() {
 }
 
 function test_rpad_does_not_exit_under_set_e() {
-  # ((i++)) when i=0 evaluates to 0 (falsy) causing exit code 1;
-  # under set -e this silently terminates the function (#618)
+  # `((i++))` returns 1 when the variable is 0, which ends a function under set -e.
   local actual
   actual=$(
     set -e
@@ -158,8 +152,7 @@ function test_strip_ansi_to_slot_removes_erase_codes_and_control_chars() {
 }
 
 function test_strip_ansi_to_slot_long_input_matches_short_path() {
-  # Inputs beyond the pure-bash size guard take the sed path; both paths must
-  # produce identical output for the same (repeated) colored payload.
+  # Long texts go through sed, and short ones do not.
   local unit="\033[31mred\033[0m plain "
   local long_input=""
   local short_expected=""
@@ -176,13 +169,6 @@ function test_strip_ansi_to_slot_long_input_matches_short_path() {
   assert_same "$short_expected" "$_BASHUNIT_STR_STRIPPED_OUT"
 }
 
-# --- the version-gated lpad helper ----------------------------------------
-#
-# The first gated helper in the tree (#1352). A gate may change speed and must
-# never change what comes out, so these check both halves: that the running
-# shell got the body its tier says it should, and that the body agrees with the
-# `printf` it replaced over every shape the callers use.
-
 function test_the_bash_31_flag_matches_the_running_shell() {
   local expected=0
   if [ "${BASH_VERSINFO[0]:-0}" -gt 3 ]; then
@@ -194,10 +180,7 @@ function test_the_bash_31_flag_matches_the_running_shell() {
   assert_same "$expected" "$_BASHUNIT_BASH_GE_31"
 }
 
-# A gate that silently always falls back would pass every equivalence test
-# while delivering none of the speed, so the selected body is asserted too.
-# Introspected with `type`, not `declare -f`: real Bash 3.0 refuses a `::` name
-# there.
+# With `type`, because `declare -f` of Bash 3.0 refuses a name with `::`.
 function test_lpad_selects_the_body_its_tier_calls_for() {
   local body
   body="$(type bashunit::str::lpad_to_slot 2>/dev/null)"
@@ -232,7 +215,6 @@ function test_lpad_right_aligns_within_the_field() {
   assert_same "   ab" "$_BASHUNIT_STR_LPAD_OUT"
 }
 
-# A value longer than the field is printed whole, the way printf does it.
 function test_lpad_does_not_truncate_a_value_wider_than_the_field() {
   bashunit::str::lpad_to_slot 2 "abcdef"
 

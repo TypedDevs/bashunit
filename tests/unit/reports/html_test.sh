@@ -10,7 +10,6 @@ function tear_down() {
   restore_report_state
 }
 
-# Mock functions for report generation tests
 function _mock_state_functions() {
   function bashunit::state::get_tests_passed() { echo "5"; }
   function bashunit::state::get_tests_skipped() { echo "1"; }
@@ -19,8 +18,6 @@ function _mock_state_functions() {
   function bashunit::state::get_tests_failed() { echo "1"; }
   function bashunit::clock::total_runtime_in_milliseconds() { echo "1234"; }
 }
-
-# === HTML report generation tests ===
 
 function test_generate_report_html_creates_valid_html_structure() {
   _mock_state_functions

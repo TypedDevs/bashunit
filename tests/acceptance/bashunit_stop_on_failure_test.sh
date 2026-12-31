@@ -131,8 +131,7 @@ function test_bashunit_stop_on_failure_runs_tear_down_after_script() {
   assert_file_not_exists "$marker"
 }
 
-# A hook that fails while the run is halting still has to report itself, and must
-# not turn the halt into a different exit code (#1321).
+# A hook that fails while the run stops still says so, and does not change the exit code.
 function test_bashunit_stop_on_failure_reports_a_failing_tear_down_after_script() {
   local dir fixture
   dir="$(bashunit::temp_dir stop_on_failure_teardown_error)"

@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
 
-# `bashunit bench` printed a table and threw it away: nothing to store as a CI
-# artifact, nothing to chart, nothing for a later run to compare against.
-
 # The tests only read the reports, so each format runs once.
 function set_up_before_script() {
   FIXTURE_DIR="$(bashunit::temp_dir)"
@@ -107,11 +104,7 @@ function test_an_unwritable_report_path_fails_fast() {
   assert_contains "cannot be written" "$output"
 }
 
-# A directory satisfies both `-e` and `-w`, so it passed the writability check
-# and the run continued to the writer, which failed with a raw bash message
-# naming a bashunit source file -- and the run still exited 0. A CI job
-# publishing that report would find no file and nothing red to explain it
-# (#1177).
+# A folder is there and writable, and still no path for a report.
 function test_a_report_path_that_is_a_directory_fails_fast() {
   local dir
   dir="$(bashunit::temp_dir)"

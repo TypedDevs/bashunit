@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2317
 
-# Diff coverage: restrict the report to lines changed against a base ref
-# (#1032). The question a PR actually asks is "are the lines I touched
-# covered", which a whole-file percentage cannot answer.
-
 function _diff_repo() {
   local repo
   repo="$(bashunit::temp_dir diff_cov_repo)"

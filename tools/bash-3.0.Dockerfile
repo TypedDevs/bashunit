@@ -10,9 +10,7 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /tmp
-# ftp.gnu.org times out often enough to have failed two unrelated PRs
-# in one afternoon (curl exit 28). Retry, and fall back to a GNU
-# mirror before giving up, so a red tick means the code is red.
+# ftp.gnu.org is often not reachable, so try again, and then take a mirror.
 RUN (curl -fsSL --retry 5 --retry-delay 3 --retry-connrefused --connect-timeout 20 \
           -o bash-3.0.tar.gz https://ftp.gnu.org/gnu/bash/bash-3.0.tar.gz \
       || curl -fsSL --retry 5 --retry-delay 3 --retry-connrefused --connect-timeout 20 \

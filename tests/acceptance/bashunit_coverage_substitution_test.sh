@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Bash does not number the lines of a $( ... ) with several lines from where it stands. So
-# the lines in it counted as not covered, and as many behind the statement as covered.
+# Bash does not number the lines of a $( ... ) with several lines from where it stands. The
+# report has to put each of them in its place.
 
 function set_up_before_script() {
   ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

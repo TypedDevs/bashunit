@@ -33,9 +33,7 @@ function test_generate_report_tap_ok_for_passed_test() {
   assert_contains "ok 1 - test_one" "$(cat "$_TEMP_OUTPUT_FILE")"
 }
 
-# TAP reads an unescaped `#` as the start of a directive, so a passing test
-# named "check # SKIP me" was reported as skipped and disappeared from the
-# count on any dashboard consuming the file (#1119).
+# In TAP, a "#" starts a directive, so this test would count as skipped.
 function test_generate_report_tap_escapes_a_hash_in_the_test_name() {
   BASHUNIT_REPORT_TAP="report.tap"
 
@@ -45,8 +43,6 @@ function test_generate_report_tap_escapes_a_hash_in_the_test_name() {
   assert_contains 'ok 1 - check \# SKIP me' "$(cat "$_TEMP_OUTPUT_FILE")"
 }
 
-# A directive bashunit itself emits comes after the description and must stay
-# readable as one.
 function test_generate_report_tap_keeps_its_own_skip_directive_unescaped() {
   BASHUNIT_REPORT_TAP="report.tap"
 

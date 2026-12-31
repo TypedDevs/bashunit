@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
-# JUnit XML report writer. One <testsuite> per test file, because that is the
-# unit Jenkins, GitLab, Azure and dorny/test-reporter group results by; a flat
-# suite collapsed every run into one undifferentiated bucket.
+# JUnit XML report writer. One <testsuite> per test file, because Jenkins, GitLab,
+# Azure and dorny/test-reporter group the results by suite.
 
 _BASHUNIT_REPORTS_XML_ESCAPE_OUT=""
 

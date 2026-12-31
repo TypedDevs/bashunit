@@ -1,22 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Regression guards for #836. A failing set_up_before_script used to produce
-# three different outcomes depending on the shape of the hook's last statement
-# and the bash version: visible failure (ERR-trap path), silently ignored
-# (&&-guard on bash 3.2, real hook status was discarded), or silent failures
-# with an off-by-one count (bash >= 4, where the ERR trap fired a second time
-# in execute_file_hook's own scope and returned before the failure was
-# recorded). One defined behavior now: every test in the file is marked failed
-# with an attributed message, counts stay consistent, and the suite continues.
+# Bash reports a hook that fails in different ways, depending on its version and on the
+# last command. In each case, all tests of the file fail with a message, and the run goes on.
 
 FIXTURES="tests/acceptance/fixtures/hook_failure"
 
 function test_hook_failure_is_attributed_and_suite_continues() {
   local output
   local exit_code=0
-  # --detailed: a parent running --simple still exports it (#837), and simple
-  # mode would drop the attributed progress lines this test greps for.
+  # --detailed, because the outer run can export --simple, which has no such lines.
   output=$(./bashunit --no-parallel --detailed --skip-env-file \
     "$FIXTURES/plain_hook.sh" "$FIXTURES/guard_hook.sh" "$FIXTURES/later.sh" 2>&1) || exit_code=$?
 
@@ -44,10 +37,8 @@ function test_hook_failure_counts_match_in_parallel() {
 # Writes a throwaway test file whose hook $1 runs $2 (a failing assertion) and
 # echoes its path.
 #
-# The file is assembled with printf, not a heredoc, on purpose: bashunit's own
-# duplicate-test-function scan reads *this* file as text, and a literal
-# `function test_...() {` line sitting inside a heredoc here would be counted as
-# a test function defined twice in this file.
+# With printf, because the check for duplicate tests reads this file as text and would take
+# a function in a heredoc for one of its own.
 function _write_failing_hook_fixture() {
   local hook="$1"
   local hook_body="$2"

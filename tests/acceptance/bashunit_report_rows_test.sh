@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# All rows of a data provider had the same name in the reports, and GitLab for example
-# only shows the first of several tests with one name.
+# GitLab, for example, only shows the first of several tests with one name.
 
 function set_up() {
   DIR="$(bashunit::temp_dir)"

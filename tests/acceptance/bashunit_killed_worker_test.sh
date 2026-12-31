@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The system kills a process when memory runs out. A worker of a parallel run that
-# ended like this took its tests with it, and the run was green.
+# The system kills a process when memory runs out. The tests of such a worker must not get
+# lost in a green run.
 
 function set_up() {
   DIR="$(bashunit::temp_dir)"

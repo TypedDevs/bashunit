@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Pins set_shard_or_exit's validation, which guards --shard's slice arithmetic
-# against off-by-one specs. It exits the shell on invalid input, so every call
-# runs inside a subshell.
+# In a subshell, because set_shard_or_exit exits for a wrong value.
 
 function _shard_status() {
   (

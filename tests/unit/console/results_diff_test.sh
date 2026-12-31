@@ -68,8 +68,8 @@ function test_render_diff_ignores_a_configured_external_diff() {
     bashunit::skip "git not available" && return
   fi
   export BASHUNIT_NO_COLOR=true
-  # An external differ (difftastic in #912) replaces git's own output, so without
-  # --no-ext-diff the rendered diff is whatever it prints -- here nothing at all.
+  # An external tool replaces the output of git, unless --no-ext-diff is there. This one prints
+  # nothing.
   export GIT_EXTERNAL_DIFF=true
   local a b
   a=$(bashunit::temp_file diff_a)

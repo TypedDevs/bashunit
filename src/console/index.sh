@@ -4,9 +4,7 @@
 # for the reason recorded in adrs/adr-011-source-layout-and-build-pipeline.md.
 #
 # colors.sh first: it defines the _BASHUNIT_COLOR_* palette everything else
-# renders with. The former results.sh is now six files, sourced leaves first:
-# line/duration/diff have no console_results callees; test_line, deferred and
-# summary build on them.
+# renders with. test_line, deferred and summary build on line, duration and diff.
 source "$BASHUNIT_ROOT_DIR/src/console/colors.sh"
 source "$BASHUNIT_ROOT_DIR/src/console/header.sh"
 source "$BASHUNIT_ROOT_DIR/src/console/line.sh"

@@ -5,8 +5,6 @@ function set_up_before_script() {
   TEST_FILE="tests/acceptance/fixtures/tests_path/a_test.sh"
 }
 
-# An unmatched option used to fall through to the test-path list, so the run
-# continued with the flag silently ignored and still exited 0 (#871).
 function test_bashunit_fails_when_given_an_unknown_option() {
   local ec=0
   local output

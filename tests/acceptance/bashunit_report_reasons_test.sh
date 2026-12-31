@@ -56,7 +56,6 @@ function test_the_json_report_has_the_reasons() {
   assert_file_contains "$DIR/report.json" '"message": "on this system"'
 }
 
-# The output of a test had the text of the failure once more, or the progress characters.
 # @data_provider provide_modes
 function test_the_reports_keep_the_output_apart_from_the_result() {
   local detail

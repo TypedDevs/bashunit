@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 
-# Tests for tools/coverage_percent.sh: extract a single rounded coverage
-# percentage from an LCOV report by summing the per-section LH/LF records.
-
-# cwd-relative (repo root), not $BASHUNIT_ROOT_DIR: under `build.sh --verify`
-# the running binary's root dir has no tools/ (#834).
+# From the root of the repo and not from $BASHUNIT_ROOT_DIR, which is the folder of the built
+# file under `build.sh --verify`.
 COVERAGE_PERCENT_SCRIPT="tools/coverage_percent.sh"
 
 function test_coverage_percent_sums_lh_over_lf() {

@@ -43,10 +43,7 @@ function test_bashunit_when_tear_down_after_script_sources_nonexistent_file() {
   assert_general_error "" "" "$exit_code"
 }
 
-# A file that fails to source without writing anything to stderr used to report
-# only "Failed to source 'x' (exit N)", which cannot distinguish a truncated
-# file from one whose last command simply returned non-zero -- the difference
-# that matters when it only happens on loaded CI (#1137).
+# Without a message, the size tells a file that was cut off from one whose last command failed.
 function test_a_silent_source_failure_reports_the_file_size() {
   local fixture
   fixture="$(bashunit::temp_file silent_source).sh"
@@ -81,8 +78,7 @@ function _script_temp_file_of_failed_source() {
   cat "$leak_record"
 }
 
-# Everything above the failure has already run, so the file may own script temp
-# files. This path skipped the sweep and they survived the run (#1325).
+# What stands above the failure has already run, so the file can have temporary files.
 function test_a_source_failure_sweeps_the_files_script_temp_files() {
   local leaked
   leaked="$(_script_temp_file_of_failed_source --no-parallel)"
@@ -92,9 +88,7 @@ function test_a_source_failure_sweeps_the_files_script_temp_files() {
   assert_file_not_exists "$leaked"
 }
 
-# --list dispatches no worker, so the end-of-run loop that sweeps every id under
-# --parallel is skipped. The sweep here is therefore unconditional, not behind
-# the is_enabled guard the other paths out of the loop use (#1325).
+# --list has no workers, so the end of the run does not delete the files of --parallel.
 function test_a_source_failure_sweeps_its_temp_files_under_parallel_list() {
   local leaked
   leaked="$(_script_temp_file_of_failed_source --parallel --list)"

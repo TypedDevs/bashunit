@@ -1,18 +1,14 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2317
 
-# Anti-drift contract: the static completion scripts under completions/ must
-# stay in sync with the flags parsed by the test subcommand in src/main/test.sh,
-# the subcommand list in the bashunit entrypoint, and the public assertions.
+# The completion scripts have to know the options of src/main/, the subcommands of the entry
+# point and the public assertions.
 
 BASH_COMPLETION_FILE="completions/bashunit.bash"
 ZSH_COMPLETION_FILE="completions/_bashunit"
 
-# Flags accepted by cmd_test, straight from the option-parsing case arms.
-#
-# Two sources, because --suite and --list-suites are resolved by the pre-scan
-# in apply_suites and removed from argv before the test option parsers run. An arm with
-# an optional value also has the form `--name=*`.
+# The options of cmd_test, from its parser. `--suite` and `--list-suites` are read before it, in
+# apply_suites. An option with an optional value also has the form `--name=*`.
 function completions_expected_test_flags() {
   {
     awk '/^function bashunit::main::parse_test_([[:alpha:]_]+_option|options)\(\)/,/^}$/' src/main/test.sh
@@ -24,9 +20,7 @@ function completions_expected_test_flags() {
     LC_ALL=C sort -u
 }
 
-# Flags accepted by cmd_doc, straight from its option-parsing case arms. The
-# zsh script advertises every flag from one _arguments block, so its expected
-# set is the union of the test and doc flags.
+# The options of cmd_doc. The zsh script has one list for both.
 function completions_expected_doc_flags() {
   awk '/^function bashunit::main::cmd_doc\(\)/,/^}$/' src/main/subcommands.sh |
     grep -E '^[[:space:]]+--?[a-zA-Z][a-zA-Z0-9-]*( \| --?[a-zA-Z][a-zA-Z0-9-]*)*\)' |
@@ -39,7 +33,6 @@ function completions_expected_assert_functions() {
     sed 's/^function //' | LC_ALL=C sort -u
 }
 
-# Flags advertised by the bash completion script (single source variable).
 function completions_bash_flags() {
   (
     # shellcheck source=/dev/null
@@ -48,16 +41,9 @@ function completions_bash_flags() {
   )
 }
 
-# Flags advertised by the zsh completion script: strip [descriptions], then
-# collect every -x/--long token.
-#
-# The '(-p --parallel)' exclusion groups are stripped as well, and that is the
-# whole point rather than tidiness. A zsh spec names each flag twice --
-# '(-p --parallel)'{-p,--parallel}'[...]' -- once to say "these are mutually
-# exclusive" and once to actually offer them. Reading both halves meant deleting
-# a flag from the offered {..} token left it visible in the exclusion group, so
-# this contract stayed green while zsh had quietly stopped completing the flag.
-# Only the offered forms count.
+# The options of the zsh script. Each one is there twice, as in
+# '(-p --parallel)'{-p,--parallel}'[...]'. Only the second place offers it, so the first one is
+# left out.
 function completions_zsh_flags() {
   # Each punctuation char maps to a space (char-by-char); the repeated spaces are intentional.
   # shellcheck disable=SC2020
@@ -149,8 +135,7 @@ function test_bash_completion_assert_functions_match_src() {
   assert_same "$expected" "$actual"
 }
 
-# Every name in tools/cli-flags.tsv, the table the completion scripts are
-# generated from. Column 2 holds the space-separated names of one flag.
+# The names in the table that the scripts are made from.
 function completions_table_flags() {
   awk -F '\t' '!/^#/ && NF { print $2 }' tools/cli-flags.tsv | tr ' ' '\n' | grep -v '^$' |
     LC_ALL=C sort -u

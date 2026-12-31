@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The classifier scans a failing test's captured output for shell-error phrases.
-# That output also carries bashunit's own rendering, so a failure message -- or
-# a test that legitimately quotes a diagnostic -- used to be misread as a
-# runtime error and reported twice, as Failed and as Error, for one cause.
+# The words of an error of the shell can also be in the message of a failure, or in what a
+# test prints on purpose. That is no error.
 function test_quoting_a_diagnostic_is_not_a_runtime_error() {
   local fixture=tests/acceptance/fixtures/runtime_error/quotes_a_diagnostic.sh
   local output exit_code=0
@@ -16,10 +14,7 @@ function test_quoting_a_diagnostic_is_not_a_runtime_error() {
   assert_not_contains "✗ Error: Quotes a shell diagnostic as data" "$output"
 }
 
-# The regression guard: a test that really does hit a shell error must still be
-# classified as one.
-#
-# Pinned to LC_ALL=C, because it quotes the English message of Bash.
+# LC_ALL=C, because it quotes the English message of Bash.
 function test_a_real_shell_error_is_still_reported() {
   local fixture=tests/acceptance/fixtures/runtime_error/real_error.sh
   local output exit_code=0
@@ -31,11 +26,8 @@ function test_a_real_shell_error_is_still_reported() {
   assert_contains "command not found" "$output"
 }
 
-# A test can fail an assertion *and* hit a shell error. The reported error must
-# be the diagnostic alone: extracting it from the whole capture stripped to the
-# first ": " anywhere, which landed inside bashunit's own "✗ Failed: <name>"
-# rendering, so the error read as the failure text with the diagnostic glued on
-# ("...but got 'b' at file:2file: line 8: nope: command not found").
+# With a failed assertion and an error in one test, the message of the error is only its own
+# line.
 function test_an_assertion_failure_does_not_leak_into_the_error_message() {
   local fixture=tests/acceptance/fixtures/runtime_error/fails_and_errors.sh
   local output exit_code=0

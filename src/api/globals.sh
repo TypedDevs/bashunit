@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# This file provides a set of global functions to developers.
+# Helpers for test files.
 
 function bashunit::current_dir() {
   bashunit::dependencies::run dirname "${BASH_SOURCE[1]}"
@@ -25,11 +25,10 @@ function bashunit::is_command_available() {
 _BASHUNIT_TEMP_PREFIX_OUT=""
 
 ##
-# Writes the "<id>_" prefix of the test that owns a new temporary file into the slot, or
-# that of the script, as in set_up_before_script. Records that the owner created something
-# under BASHUNIT_TEMP_DIR, so the cleanup can decide without reading the directory. A
-# redirect, not a fork. Without an owner there is no prefix and nothing to record: the
-# cleanup never looks for such a file.
+# Writes the "<id>_" prefix of a new temporary file into the slot: the id of the test, or of
+# the script, as in set_up_before_script. Marks that this owner has files in
+# BASHUNIT_TEMP_DIR, so the cleanup does not have to read the directory.
+# Without an owner, there is no prefix, and no cleanup looks for the file.
 ##
 function bashunit::_temp_prefix_to_slot() {
   local owner=${BASHUNIT_CURRENT_TEST_ID:-${BASHUNIT_CURRENT_SCRIPT_ID:-}}
@@ -52,23 +51,16 @@ function bashunit::temp_dir() {
 function bashunit::cleanup_testcase_temp_files() {
   bashunit::internal_log "cleanup_testcase_temp_files"
   if [ -n "${BASHUNIT_CURRENT_TEST_ID:-}" ]; then
-    # The per-test marker avoids reading the folder for a test without files.
-    # temp_file/temp_dir write it with the same <id>_ prefix, so cleanup removes
-    # it too.
+    # No marker, no files. It has the same prefix, so the cleanup removes it too.
     if [ ! -e "$BASHUNIT_TEMP_DIR/${BASHUNIT_CURRENT_TEST_ID}_.mark" ]; then
       return 0
     fi
-    # Probe the glob in pure bash first: most tests create no temp file, so
-    # skipping the rm avoids a fork per test. A non-matching glob either
-    # stays literal (nullglob off) or yields an empty array (nullglob on);
-    # ${matches[0]:-} handles both under set -u, and [ -e ] is false in each
-    # case. temp_file runs in a $(...) subshell, so a global flag could not
-    # reach this trap; checking the filesystem is the only reliable signal.
-    # Declare and assign separately: bash 3.0 does not expand a compound array
-    # assignment attached to `local`, it stores the literal "(glob)" instead.
+    # Without a match, the pattern stays as it is, or the array is empty with nullglob on.
+    # `${matches[0]:-}` covers both under set -u.
+    # Not in one line with `local`: Bash 3.0 would store the text "(pattern)".
     local matches
     matches=("$BASHUNIT_TEMP_DIR/${BASHUNIT_CURRENT_TEST_ID}"_*)
-    # The skip path must return success under set -e.
+    # With `if`, because the last status must be 0 under set -e.
     if [ -e "${matches[0]:-}" ]; then
       bashunit::dependencies::run rm -rf "${matches[@]}"
     fi
@@ -78,8 +70,6 @@ function bashunit::cleanup_testcase_temp_files() {
 function bashunit::cleanup_script_temp_files() {
   bashunit::internal_log "cleanup_script_temp_files"
   if [ -n "${BASHUNIT_CURRENT_SCRIPT_ID:-}" ]; then
-    # The marker means script-level hooks created temporary files. Its absence
-    # lets files without temporary output skip the rm fork.
     if [ ! -e "$BASHUNIT_TEMP_DIR/${BASHUNIT_CURRENT_SCRIPT_ID}_.mark" ]; then
       return 0
     fi
@@ -88,8 +78,8 @@ function bashunit::cleanup_script_temp_files() {
 }
 
 function bashunit::print_line() {
-  local length="${1:-70}" # Default to 70 if not passed
-  local char="${2:--}"    # Default to '-' if not passed
+  local length="${1:-70}"
+  local char="${2:--}"
   printf '%*s\n' "$length" '' | bashunit::dependencies::run tr ' ' "$char"
 }
 
@@ -100,6 +90,6 @@ function bashunit::data_set() {
     bashunit::str::print_quoted "$arg"
     separator=" "
   done
-  # Sentinel empty string at end
+  # An empty value ends the row, see parse_data_provider_args.
   printf " ''\n"
 }

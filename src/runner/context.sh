@@ -4,10 +4,8 @@
 # Returns to the directory bashunit was started from, undoing any `cd` a test
 # file performed in `set_up_before_script`.
 #
-# A failure here is not recoverable: every later test file is discovered and
-# sourced through a path relative to this directory, so silently staying put
-# would drop the remaining files from the run without a single error. Abort
-# loudly instead.
+# A failure ends the run: the paths of the test files are relative to this
+# directory, so the remaining ones would be left out without an error.
 #
 # Arguments: $1 (optional) directory to restore, defaults to BASHUNIT_WORKING_DIR
 ##
@@ -127,13 +125,9 @@ function bashunit::runner::function_location_to_slot() {
   esac
 }
 
-##
-# Resolves "<test_file>:<line>" for a test function and writes it into the
-# global _BASHUNIT_TEST_LOCATION, using `declare -F` under `extdebug` to read
-# the definition line. Falls back to just the file path when the line cannot be
-# determined. Bash 3.0+ compatible. Writes a global slot (no extra subshell).
+# Writes "<test_file>:<line>" of a test function into _BASHUNIT_TEST_LOCATION, or only
+# the path when nobody knows the line.
 # Arguments: $1 test file, $2 function name
-##
 function bashunit::runner::resolve_test_location() {
   local test_file=$1
   local fn_name=$2

@@ -1,21 +1,9 @@
 #!/usr/bin/env bash
 
-# The version is written in five places, and `release.sh` bumps all of them
-# together (update_install_version, update_action_version,
-# update_package_json_version, update_docs_action_tag, plus BASHUNIT_VERSION in
-# the entrypoint).
-#
-# Those updaters are tested against mock files, which proves the functions work,
-# not that the repo's own copies currently agree. They can drift from a
-# release that failed partway, a hand-edit, or a merge resolved the wrong way,
-# and each copy fails differently and quietly:
-#
-#   action.yml     every `TypedDevs/bashunit@v0` user installs an old binary
-#   install.sh     the documented curl-installer pins the wrong release
-#   package.json   npm publishes under a version that is not this code
-#   the docs       new projects follow the tag of an old major version
-#
-# None of that shows up in a test run, so check it here.
+# The version stands in several files, and `release.sh` changes all of them. They can still
+# differ after a release that stopped, an edit by hand or a merge, and nothing else notices it:
+# action.yml and install.sh install an old version, package.json has a wrong one on npm, and the
+# docs name an old tag.
 
 function set_up_before_script() {
   ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -23,8 +11,7 @@ function set_up_before_script() {
     head -1 | "$GREP" -oE '[0-9]+\.[0-9]+\.[0-9]+')
 }
 
-# Guards the guard: if this extraction ever stops matching, every assertion
-# below would compare "" against "" and pass while checking nothing.
+# Without a version, the other tests would compare two empty texts.
 function test_the_entrypoint_version_was_actually_found() {
   assert_matches "^[0-9]+\.[0-9]+\.[0-9]+$" "$EXPECTED"
 }

@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 
 # shellcheck disable=SC2329 # Test functions are invoked indirectly by bashunit
-############################
-# bashunit::watch::is_available
-############################
 
 function test_is_available_returns_inotifywait_when_present() {
   bashunit::mock bashunit::watch::_command_exists mock_true
@@ -27,10 +24,7 @@ function test_is_available_returns_polling_when_no_tool_found() {
   assert_equals "polling" "$(bashunit::watch::is_available)"
 }
 
-############################
-# bashunit::watch::run — polling fallback (no inotifywait/fswatch)
-# run() loops forever, so mock wait_for_change to exit and break the loop.
-############################
+# run() loops for ever, so wait_for_change is a double that exits.
 
 function test_run_falls_back_to_polling_when_no_tool() {
   bashunit::mock bashunit::watch::is_available echo "polling"
@@ -54,10 +48,6 @@ function test_run_polling_notice_keeps_install_hints() {
   assert_contains "inotify-tools" "$output"
   assert_contains "fswatch" "$output"
 }
-
-############################
-# bashunit::watch::wait_for_change — tool dispatch
-############################
 
 function test_wait_for_change_calls_inotifywait_on_linux() {
   bashunit::spy inotifywait
@@ -89,8 +79,6 @@ function test_wait_for_change_does_nothing_for_unknown_tool() {
   assert_not_called fswatch
 }
 
-# bashunit::main::cmd_watch — filter passthrough
-
 function test_cmd_watch_forwards_filter_after_path() {
   bashunit::mock bashunit::watch::run echo
 
@@ -121,10 +109,7 @@ function test_cmd_watch_defaults_path_to_dot() {
   assert_contains "--filter my_test" "$output"
 }
 
-# Only `-f/--filter` used to be known as taking a value, so every other
-# option's value fell through to the positional branch and became the path
-# being watched. `bashunit watch --tag slow tests/` polled a directory named
-# `slow`; when the value happened to name a real one it polled that silently.
+# The value of an option is no path to watch.
 function test_cmd_watch_does_not_take_an_option_value_as_the_path() {
   bashunit::mock bashunit::watch::run echo
 
@@ -143,7 +128,6 @@ function test_cmd_watch_forwards_every_value_taking_option_with_its_value() {
   assert_same "tests/ --jobs 4 --output tap" "$output"
 }
 
-# A flag that takes no value must still not swallow the path after it.
 function test_cmd_watch_keeps_a_valueless_flag_from_eating_the_path() {
   bashunit::mock bashunit::watch::run echo
 

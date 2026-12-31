@@ -28,8 +28,6 @@ function test_failures_only_suppresses_passed_tests_in_simple_mode() {
 
   output=$(run_bashunit --no-parallel --simple --failures-only "$test_file" 2>&1)
 
-  # Should NOT contain dots for passed tests (dots appear before summary)
-  # The output should only have the summary line, not progress dots
   assert_not_contains "...." "$output"
   assert_contains "Tests:" "$output"
 }
@@ -40,7 +38,6 @@ function test_failures_only_shows_correct_counts_in_summary() {
 
   output=$(run_bashunit --no-parallel --failures-only "$test_file" 2>&1)
 
-  # Summary should show passed count even though output was suppressed
   assert_contains "4 passed" "$output"
   assert_contains "4 total" "$output"
 }
