@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 
-# The report picks a class and a colour once per file and once per function. It
-# used to do that in a subshell, which cost more than every other thing the text
-# report did: 168ms of 253ms at 128 files (#1092). The slots below make the same
-# decision without the fork.
+# The class and the color come through slots, because a subshell for each file is slow.
 
 function set_up() {
   # shellcheck disable=SC2034  # read by the class helpers under test

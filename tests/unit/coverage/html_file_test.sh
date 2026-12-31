@@ -66,7 +66,6 @@ EOF
   local count
   count=$(grep -c "test_one</span>" "$out_html" || true)
 
-  # Tooltip should list test_one exactly once despite multiple records
   assert_equals "1" "$count"
 
   rm -f "$temp_file" "$out_html"

@@ -1,17 +1,11 @@
 #!/usr/bin/env bash
 
-# precompute_file_stats fills the cache every renderer reads, and _compute_file_stats
-# computes one file on demand. They must agree exactly: the cache is what the
-# report shows, and a file the cache missed falls through to the on-demand path
-# mid-report. This pins the two together so the batch path cannot drift (#1088).
+# All files at once and a single one are counted by different code, which has to agree.
 
 function set_up() {
   WORK="$(bashunit::temp_dir)/precompute"
   mkdir -p "$WORK"
-  # The tracked list collapses a doubled slash and the hit blocks are named
-  # after the recorded path, so the fixture has to record the same spelling the
-  # tracked list holds -- `/tmp//bashunit` would key its blocks differently and
-  # read back as zero hits.
+  # Without a double slash, because the name of a hit block comes from the path as it is written.
   local slash="/"
   WORK="${WORK//\/\//$slash}"
 
@@ -23,8 +17,7 @@ function set_up() {
   # Never executed at all.
   printf 'function cold() {\n  echo "never"\n}\n' >"$WORK/cold.sh"
 
-  # The paths have to be in place before init: it is what decides the tracked
-  # set the report is about.
+  # init reads them.
   # shellcheck disable=SC2034  # read by coverage::init and the seeding
   BASHUNIT_COVERAGE_PATHS="$WORK"
   # shellcheck disable=SC2034  # read by coverage::init and the seeding

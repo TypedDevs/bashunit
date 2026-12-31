@@ -22,7 +22,6 @@ function test_coverage_check_threshold_fails_when_below_minimum() {
   BASHUNIT_COVERAGE_MIN="80"
   bashunit::coverage::init
 
-  # Create a tracked file with some executable lines but no hits
   local temp_file
   temp_file=$(mktemp)
   cat >"$temp_file" <<'EOF'
@@ -33,7 +32,6 @@ EOF
 
   echo "$temp_file" >"$_BASHUNIT_COVERAGE_TRACKED_FILES"
 
-  # Capture only the exit code, suppress output
   local result
   if bashunit::coverage::check_threshold >/dev/null 2>&1; then
     result="passed"
@@ -50,7 +48,6 @@ function test_coverage_cached_stats_to_slots_computes_a_file_that_is_not_cached(
   BASHUNIT_COVERAGE="true"
   bashunit::coverage::init
 
-  # Create a test file with known content
   local temp_file
   temp_file=$(mktemp)
   cat >"$temp_file" <<'EOF'
@@ -69,9 +66,7 @@ EOF
   rm -f "$temp_file"
 }
 
-# BASHUNIT_COVERAGE_PATHS stays empty across precompute: it seeds the tracked
-# list from that variable now (#1053), and this asserts on exactly the one file
-# the test wrote. The test subshell dies with the value, so nothing restores it.
+# Without coverage paths, because precompute would add their files to the list.
 function test_coverage_precompute_file_stats_populates_cache() {
   BASHUNIT_COVERAGE="true"
   BASHUNIT_COVERAGE_PATHS=""
@@ -94,8 +89,6 @@ EOF
 
   rm -f "$temp_file"
 }
-
-# === Coverage class tests ===
 
 function test_coverage_class_returns_high() {
   export BASHUNIT_COVERAGE_THRESHOLD_HIGH=80
@@ -132,10 +125,7 @@ function test_coverage_class_boundary_low() {
   assert_equals "medium" "$_BASHUNIT_COVERAGE_CLASS_OUT"
 }
 
-# _BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_HIGH/_LOW (env.sh) are the single source
-# of truth for the threshold defaults. When the BASHUNIT_COVERAGE_THRESHOLD_*
-# env vars are unset, class_to_slot must fall back to those same globals
-# rather than an independently hardcoded number, so the two never drift apart.
+# Both read the same two globals.
 function test_coverage_class_falls_back_to_the_default_high_threshold_when_unset() {
   unset BASHUNIT_COVERAGE_THRESHOLD_HIGH
   unset BASHUNIT_COVERAGE_THRESHOLD_LOW
@@ -149,8 +139,6 @@ function test_coverage_class_falls_back_to_the_default_low_threshold_when_unset(
   bashunit::coverage::class_to_slot "$_BASHUNIT_DEFAULT_COVERAGE_THRESHOLD_LOW"
   assert_equals "medium" "$_BASHUNIT_COVERAGE_CLASS_OUT"
 }
-
-# === Percentage calculation tests ===
 
 function test_coverage_calculate_percentage_basic() {
   local result

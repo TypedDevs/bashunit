@@ -1,14 +1,6 @@
 #!/usr/bin/env bash
 
-# Hits recorded inside a subshell used to vanish. The trap engine collected
-# them into a shell variable and only wrote it out every 100 records, so
-# everything a short-lived `$( )` recorded died with that subshell: on Bash 5 a
-# run of tests/unit/assert/basic_test.sh reported 196 of 236 real hits, while
-# Bash 3.2 reported all of them -- the same project measured differently per
-# Bash version (#1101).
-#
-# These pin the property directly rather than through the DEBUG trap, so they
-# behave the same on every supported Bash.
+# A hit is written at once, because what a subshell keeps in a variable is lost when it ends.
 
 function set_up() {
   # shellcheck disable=SC2034  # read by coverage::init
@@ -45,7 +37,6 @@ function test_a_hit_recorded_inside_a_command_substitution_survives_it() {
   assert_contains "$source_file:11" "$(data_file_content)"
 }
 
-# Fewer records than the old buffer limit, so this failed for the same reason.
 function test_a_handful_of_hits_reaches_disk_without_a_flush() {
   local source_file="/some/path/handful.sh"
 

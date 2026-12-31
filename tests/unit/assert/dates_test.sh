@@ -136,8 +136,6 @@ function test_unsuccessful_assert_date_within_delta() {
     "$(assert_date_within_delta "1700000000" "1700000020" "5")"
 }
 
-# ISO 8601 auto-detection tests
-
 function test_successful_assert_date_equals_with_iso_dates() {
   assert_empty "$(assert_date_equals "2023-06-15" "2023-06-15")"
 }
@@ -168,8 +166,6 @@ function test_successful_assert_date_within_delta_with_iso_datetime() {
     "$(assert_date_within_delta "2023-11-14T12:00:00" "2023-11-14T12:00:05" "10")"
 }
 
-# Space-separated datetime format tests
-
 function test_successful_assert_date_equals_with_space_separated_datetime() {
   assert_empty "$(assert_date_equals "2023-11-14 12:00:00" "2023-11-14 12:00:00")"
 }
@@ -190,30 +186,16 @@ function test_successful_assert_date_equals_epoch_vs_space_separated() {
   assert_empty "$(assert_date_equals "$epoch" "2023-11-14 12:00:00")"
 }
 
-# UTC Z suffix test
-
 function test_successful_assert_date_equals_with_utc_z_suffix() {
   assert_empty "$(assert_date_equals "2023-11-14T14:00:00+0200" "2023-11-14T12:00:00Z")"
 }
-
-# Timezone offset tests
 
 function test_successful_assert_date_equals_with_tz_offset() {
   assert_empty "$(assert_date_equals "2023-11-14T12:00:00+0100" "2023-11-14T12:00:00+0100")"
 }
 
-# Unparseable input tests
-#
-# bashunit::date::to_epoch signals an unparseable date with `return 1`, echoing
-# the raw input back. Every assert_date_* used to capture only the echoed value
-# and ignore that return code, so the raw string flowed on into an unguarded
-# integer comparison (assert_date_equals/_before/_after/_within_range) or
-# `$(( ))` arithmetic (assert_date_within_delta). Depending on the exact
-# garbage, that either crashed with a raw "integer expression expected" shell
-# error (a hyphenated string) or silently coerced to 0 and produced a wrong
-# answer with no error at all (a plain word, or two equal garbage/empty
-# strings comparing "equal" to each other). Each assertion must instead fail
-# cleanly, the same way any other invalid input does.
+# A date that nobody can read fails the assertion. In a calculation, it would be an error of
+# the shell or count as 0, and two of them would be equal.
 
 function test_assert_date_equals_fails_cleanly_on_unparseable_expected() {
   assert_same\
@@ -264,7 +246,7 @@ function test_assert_date_within_delta_does_not_silently_pass_two_empty_strings(
     "$(assert_date_within_delta "" "" "5")"
 }
 
-# The date of macOS and the one of BusyBox count on: 2023-02-30 was March 2.
+# The date of macOS and the one of BusyBox count on, so 2023-02-30 would be March 2.
 # @data_provider provide_dates_that_do_not_exist
 function test_a_date_that_does_not_exist_is_not_valid() {
   assert_assertion_fails assert_date_equals "$1" "$1"

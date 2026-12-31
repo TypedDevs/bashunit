@@ -32,8 +32,6 @@ function test_reports_is_enabled_true_when_a_report_is_configured() {
   assert_same "enabled" "$state"
 }
 
-# === No-report-output short circuit ===
-
 function test_add_test_skips_tracking_without_report_output() {
   local before after
 
@@ -233,8 +231,6 @@ function test_parallel_spool_skips_incomplete_records_and_sidecars() {
   assert_file_contains "$dir/warnings" "incomplete report field $incomplete.output"
 }
 
-# === Wrapper function tests ===
-
 function test_add_test_snapshot_sets_snapshot_status() {
   BASHUNIT_LOG_JUNIT="report.xml"
 
@@ -275,8 +271,6 @@ function test_add_test_failed_sets_failed_status() {
   assert_same "failed" "${_BASHUNIT_REPORTS_TEST_STATUSES[0]}"
   assert_same "some error" "${_BASHUNIT_REPORTS_TEST_FAILURES[0]}"
 }
-
-# === Core add_test tests ===
 
 function test_add_test_tracks_when_junit_enabled() {
   BASHUNIT_LOG_JUNIT="report.xml"

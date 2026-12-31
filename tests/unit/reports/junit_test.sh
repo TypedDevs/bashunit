@@ -10,8 +10,6 @@ function tear_down() {
   restore_report_state
 }
 
-# === JUnit XML generation tests ===
-
 function test_generate_junit_xml_creates_valid_xml_header() {
   BASHUNIT_LOG_JUNIT="report.xml"
 
@@ -35,8 +33,7 @@ function test_generate_junit_xml_includes_testsuite_attributes() {
   local content
   content=$(cat "$_TEMP_OUTPUT_FILE")
 
-  # One suite per test file; the counts derive from the recorded rows, not the
-  # global state counters (#1016).
+  # The numbers come from the rows, not from the counters of the run.
   assert_contains '<testsuite name="test.sh" tests="1" failures="0" skipped="0" errors="0"' "$content"
   assert_contains '<testsuites name="bashunit" tests="1" failures="0" skipped="0" errors="0"' "$content"
   assert_contains 'time="0.100"' "$content"
@@ -122,7 +119,6 @@ function test_generate_junit_xml_failure_element_with_xml_escaping() {
   local content
   content=$(cat "$_TEMP_OUTPUT_FILE")
 
-  # Verify XML escaping is applied
   assert_contains 'Expected &quot;value1&quot; &amp; &quot;value2&quot; to be &gt; other</failure>' "$content"
 }
 

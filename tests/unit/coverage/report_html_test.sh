@@ -67,7 +67,6 @@ EOF
 
   bashunit::coverage::report_html "$out_dir" >/dev/null
 
-  # Per-file HTML page exists under files/
   local file_pages
   file_pages=$(find "$out_dir/files/" -maxdepth 1 -type f -name '*.html' | wc -l | tr -d ' ')
   assert_equals "1" "$file_pages"

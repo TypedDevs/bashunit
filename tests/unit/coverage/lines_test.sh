@@ -90,8 +90,6 @@ EOF
   rm -f "$temp_file"
 }
 
-# === Line hits tests ===
-
 function test_coverage_get_all_line_hits_counts_per_line() {
   BASHUNIT_COVERAGE="true"
   bashunit::coverage::init

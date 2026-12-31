@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 
-# Changed-line extraction behind --coverage-diff (#1032). Mirrors the three
-# sources git_changed_files merges (commit range, working tree, untracked), but
-# reports line numbers rather than paths.
-
 function _lines_repo() {
   local repo
   repo="$(bashunit::temp_dir changed_lines_repo)"
@@ -48,8 +44,7 @@ function test_changed_lines_reports_added_lines_at_the_end() {
   assert_same "6" "$(cd "$repo" && bashunit::helper::git_changed_lines base lib.sh)"
 }
 
-# BSD awk stops at a byte that is invalid in the current locale. No changed line
-# was reported then, so a --coverage-diff gate passed on 0/0.
+# BSD awk stops at a byte that is invalid in the current locale.
 function test_changed_lines_are_read_past_a_byte_outside_the_locale() {
   local repo
   repo="$(_lines_repo)"

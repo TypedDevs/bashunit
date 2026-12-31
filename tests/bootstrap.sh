@@ -120,7 +120,6 @@ function isolate_coverage_state() {
 }
 
 function restore_coverage_state() {
-  # Clean up any coverage temp files created by tests
   if [ -n "$_BASHUNIT_COVERAGE_DATA_FILE" ] &&
     [ "$_BASHUNIT_COVERAGE_DATA_FILE" != "$_ORIG_COVERAGE_DATA_FILE" ]; then
     local coverage_dir
@@ -164,16 +163,12 @@ function isolate_report_state() {
   _BASHUNIT_REPORTS_CURRENT_OUTPUT=""
   _BASHUNIT_TEST_LOCATION=""
 
-  # Unset report env vars by default
   unset BASHUNIT_LOG_JUNIT
   unset BASHUNIT_REPORT_HTML
   unset BASHUNIT_LOG_GHA
   unset BASHUNIT_REPORT_TAP
 
-  # These tests ask whether a *file* report was configured. Stdout annotations
-  # and the Markdown step summary are two further reasons to collect rows, and
-  # both switch themselves on inside GitHub Actions, so pin them off to keep the
-  # answer independent of the ambient CI environment.
+  # These are two more reasons to collect rows, and GitHub Actions switches them on.
   export BASHUNIT_GHA_ANNOTATIONS=never
   unset GITHUB_STEP_SUMMARY
   unset BASHUNIT_REPORT_MD

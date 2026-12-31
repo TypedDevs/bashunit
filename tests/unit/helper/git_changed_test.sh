@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
 
-# Builds a throwaway repo with two committed test files and a `base` branch on
-# that first commit, so a diff against `base` has something to report. A branch
-# rather than a tag: a global tag.forceSignAnnotated or tag.annotate makes a
-# bare `git tag` abort with "no tag message?" on the contributor's machine.
-# The default branch is set explicitly because init.defaultBranch varies across
-# the git versions CI runs.
+# Builds a repo with two committed test files and a `base` branch on the first commit. No tag,
+# because the settings of a user can ask for a signature or a message. The name of the main
+# branch is given, because git versions differ.
 function _changed_repo() {
   local repo
   repo="$(bashunit::temp_dir changed_repo)"
@@ -122,8 +119,7 @@ function test_git_filter_changed_is_empty_when_no_candidate_changed() {
     "$(cd "$repo" && bashunit::helper::git_filter_changed base ./base_test.sh ./other_test.sh)"
 }
 
-# `cmd; echo $?` would abort the command substitution under --strict before the
-# echo ran, so the outcome is turned into text by an explicit if.
+# With `if`, because under --strict a command that fails would end the subshell first.
 function _outcome_of() {
   if "$@"; then echo "yes"; else echo "no"; fi
 }

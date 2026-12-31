@@ -30,9 +30,8 @@ function test_globals_current_filename() {
   assert_same "globals_test.sh" "$(bashunit::current_filename)"
 }
 
-# Indirection keeps the observed caller frame inside this file: called directly
-# from a test, caller_filename reports the framework's own source layout, which
-# differs between a repo checkout (./src) and the built single-file binary (#834).
+# Calls it from this file. Directly from a test, the caller would be a file of bashunit, which
+# has another name in the built version.
 function globals_test::call_caller_filename() {
   bashunit::caller_filename
 }
