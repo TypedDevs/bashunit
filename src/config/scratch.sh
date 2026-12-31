@@ -375,6 +375,8 @@ function bashunit::env::recover_from_file_code() {
   fi
 }
 
+# Whether the handler of a signal is ending this run.
+_BASHUNIT_RUN_INTERRUPTED=false
 _BASHUNIT_ENV_EXIT_DEPTH=0
 
 # Runs "$@" for an EXIT trap, but only in the shell that called own_exit_trap. Bash
@@ -416,7 +418,7 @@ function bashunit::env::fail_ended_run() {
     eval "$_BASHUNIT_AFTER_FILE_TEARDOWN"
   fi
   # A teardown after a signal ends here, before the handler has stopped the rest.
-  if [ -f "$_BASHUNIT_RUN_OUTPUT_DIR/interrupted" ]; then
+  if [ "$_BASHUNIT_RUN_INTERRUPTED" = true ]; then
     bashunit::runner::stop_test_processes tree "$(jobs -pr)"
     pkill -P $$
   fi

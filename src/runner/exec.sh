@@ -674,6 +674,7 @@ PROCESSES
 
 function bashunit::runner::stop_test_processes() {
   local kind="$1" roots="$2" target_pids="$2" pid watchdog_pid cleanup_pending=false
+  local exit_depth=$_BASHUNIT_ENV_EXIT_DEPTH
   local IFS=$' \t\n'
   [ -n "$roots" ] || return 0
   # A run that is over has deleted it.
@@ -685,6 +686,9 @@ function bashunit::runner::stop_test_processes() {
     bashunit::runner::process_tree_to_slot "$roots" || true
     target_pids="$_BASHUNIT_RUNNER_PROCESS_TREE_OUT"
   fi
+  # Killed right after its start, the watchdog would run the EXIT trap of this shell on
+  # Bash 3.0 and delete the scratch folder.
+  _BASHUNIT_ENV_EXIT_DEPTH=none
   set -m
   (
     local watchdog_target_pids="$target_pids"
@@ -698,6 +702,7 @@ function bashunit::runner::stop_test_processes() {
   ) </dev/null >/dev/null 2>&1 &
   watchdog_pid=$!
   set +m
+  _BASHUNIT_ENV_EXIT_DEPTH=$exit_depth
   bashunit::runner::signal_test_processes TERM "$kind" "$target_pids"
   for pid in $roots; do
     bashunit::runner::wait_in_handler "$pid"

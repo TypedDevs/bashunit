@@ -499,8 +499,10 @@ function bashunit::runner::run_pending_file_teardown() {
 # and a second Ctrl-C ends this shell at once.
 function bashunit::runner::run_interrupted_file_teardown() {
   [ -n "$_BASHUNIT_FILE_TEARDOWN_PENDING" ] || return 0
-  local started guard_pid
+  local started guard_pid exit_depth=$_BASHUNIT_ENV_EXIT_DEPTH
   started=$(jobs -pr)
+  # As in stop_test_processes.
+  _BASHUNIT_ENV_EXIT_DEPTH=none
   # Its own process group keeps Ctrl-C away from the guard.
   set -m
   (
@@ -510,6 +512,7 @@ function bashunit::runner::run_interrupted_file_teardown() {
   ) </dev/null >/dev/null 2>&1 &
   guard_pid=$!
   set +m
+  _BASHUNIT_ENV_EXIT_DEPTH=$exit_depth
   # A `wait` in the hook is not for the guard.
   disown "$guard_pid" 2>/dev/null || true
   # Not `|| true`: the hook would go on after a command that fails.

@@ -482,6 +482,7 @@ function bashunit::main::cleanup() {
   if bashunit::runner::defer_until_file_teardown_ends "bashunit::main::cleanup $signal"; then
     return 0
   fi
+  _BASHUNIT_RUN_INTERRUPTED=true
   # In a file hook, this runs with its redirects and with an ERR trap that would
   # return from here before the exit below.
   bashunit::env::recover_from_file_code || true

@@ -76,6 +76,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 #### Signals and cleanup
 
 - When a signal such as Ctrl-C stops a parallel run, `tear_down_after_script` runs once and to its end (#1606)
+- After Ctrl-C, no server stays behind on Bash 3.0, or when a test deleted the temporary files of the run, and `tear_down_after_script` calls `exit`
 - After Ctrl-C, a server that ignores the signal is stopped also when `tear_down_after_script` calls `exit` (#1597)
 - A run deletes all its temporary files, also after Ctrl-C, and a late signal no longer prints that the scratch directory disappeared (#1597, #1606)
 
