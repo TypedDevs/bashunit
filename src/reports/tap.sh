@@ -11,10 +11,8 @@ function bashunit::reports::__tap_name_to_slot() {
   text="${text//$'\r'/ }"
   text="${text//$'\n'/ }"
   text="${text//\\/\\\\}"
-  # `[#]`, not `#`: Bash 3.0 reads the `#` right after `//` as the
-  # anchor-to-start syntax with an empty pattern and prepends the replacement
-  # instead of substituting. A bracket expression means the same thing to every
-  # supported Bash -- verified on 3.0, 3.2, 4.4 and 5.
+  # `[#]`, because Bash 3.0 takes a `#` behind `//` for the start of the text and replaces
+  # nothing.
   _BASHUNIT_REPORTS_TAP_NAME_OUT="${text//[#]/\\#}"
 }
 

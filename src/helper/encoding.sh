@@ -5,7 +5,7 @@
 function bashunit::helper::encode_base64() {
   local value="$1"
 
-  # Handle empty string specially - base64 of "" is "", which gets lost in line parsing
+  # base64 of an empty text is empty, and would get lost when a line is read.
   if [ -z "$value" ]; then
     printf '%s' "$_BASHUNIT_BASE64_EMPTY_SENTINEL"
     return
@@ -24,7 +24,6 @@ function bashunit::helper::encode_base64() {
 function bashunit::helper::decode_base64() {
   local value="$1"
 
-  # Empty input decodes to empty; short-circuit to skip the base64 fork.
   if [ -z "$value" ] || [ "$value" = "$_BASHUNIT_BASE64_EMPTY_SENTINEL" ]; then
     printf ''
     return
@@ -38,14 +37,12 @@ function bashunit::helper::decode_base64() {
 }
 
 
-# Writes a sanitized, process-unique id into _BASHUNIT_HELPER_ID_OUT.
-# Return-slot form so the per-test caller avoids a $(...) capture fork.
+# Writes a process-unique id into _BASHUNIT_HELPER_ID_OUT.
 # Arguments: $1 basename
 _BASHUNIT_HELPER_ID_OUT=""
 function bashunit::helper::generate_id() {
   local basename="$1"
-  # Inline normalize_variable_name + random_str to avoid two forks per call.
-  # generate_id is called once per test and per file load.
+  # Not through the helpers, because this runs for each test.
   local sanitized="${basename//[^a-zA-Z0-9_]/_}"
   case "${sanitized:0:1}" in
   [a-zA-Z_]) ;;

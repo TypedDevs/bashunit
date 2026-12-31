@@ -13,7 +13,6 @@ function bashunit::main::cmd_bench() {
   BASHUNIT_BENCH_MODE=true
   export -n BASHUNIT_BENCH_MODE
 
-  # Parse bench-specific options
   while [ $# -gt 0 ]; do
     case "$1" in
     -f | --filter)
@@ -55,19 +54,16 @@ function bashunit::main::cmd_bench() {
       export -n BASHUNIT_SIMPLE_OUTPUT
       ;;
     -e | --env | --boot)
-      # Support: --env "bootstrap.sh arg1 arg2"
       local boot_file="${2%% *}"
       local boot_args="${2#* }"
       if [ "$boot_args" != "$2" ]; then
         BASHUNIT_BOOTSTRAP_ARGS="$boot_args"
         export -n BASHUNIT_BOOTSTRAP_ARGS
       fi
-      # Validate the bootstrap before sourcing so missing files fail clearly.
       if [ ! -f "$boot_file" ] || [ ! -r "$boot_file" ]; then
         bashunit::main::report_unreadable_bootstrap "$boot_file" "$2"
       fi
-      # Export all variables from the env file so they're available in subshells
-      # (e.g., process substitution used in load_test_files)
+      # Exported for the subshells that load the files.
       bashunit::main::run_bootstrap "$boot_file" allexport
       shift
       ;;
@@ -104,11 +100,9 @@ function bashunit::main::cmd_bench() {
 
   bashunit::main::validate_bench_config_or_exit
 
-  # Expand positional arguments
   if [ "$raw_args_count" -gt 0 ]; then
     local arg file files
     for arg in "${raw_args[@]+"${raw_args[@]}"}"; do
-      # Match test's distinction between a missing path and an empty selection.
       bashunit::main::require_existing_path_or_exit "$arg"
       # No `< <(...)`, for the reason in expand_test_paths.
       files=$(bashunit::helper::find_files_recursive "$arg" '*[bB]ench.sh') || true
@@ -125,7 +119,7 @@ function bashunit::main::cmd_bench() {
 
   set +euo pipefail
 
-  # Bash 3.0 compatible: only pass args if we have files
+  # Bash 3.0 calls an empty "${args[@]}" unbound.
   if [ "$args_count" -gt 0 ]; then
     bashunit::main::exec_benchmarks "$filter" "${args[@]}"
   else

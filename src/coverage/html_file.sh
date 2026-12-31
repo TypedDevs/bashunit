@@ -388,7 +388,6 @@ EOF
   </div>
 EOF
 
-    # Extract functions and generate summary table
     local functions_data
     functions_data=$(bashunit::coverage::html_function_rows "$file")
 
@@ -408,12 +407,11 @@ EOF
       local fn_entry
       while IFS= read -r fn_entry; do
         [ -z "$fn_entry" ] && continue
-        # name|start|end|executable|hit, all five from the one awk pass above.
+        # name|start|end|executable|hit
         local fn_name fn_start fn_executable fn_hit rest
         fn_name="${fn_entry%%|*}"
         rest="${fn_entry#*|}"
         fn_start="${rest%%|*}"
-        # The end line is only the awk pass's business now, so skip past it.
         rest="${rest#*|}"
         rest="${rest#*|}"
         fn_executable="${rest%%|*}"

@@ -15,7 +15,7 @@ function bashunit::runner::load_bench_files() {
     unset BASHUNIT_CURRENT_TEST_ID
     bashunit::helper::generate_id "${bench_file}"
     export BASHUNIT_CURRENT_SCRIPT_ID="$_BASHUNIT_HELPER_ID_OUT"
-    # Reject sourcing errors so a partially parsed benchmark file cannot pass.
+    # An error can leave out a part of the file.
     local source_err_file source_err source_status
     source_err_file="$_BASHUNIT_RUN_OUTPUT_DIR/bench_source_err"
     : >"$source_err_file" 2>/dev/null || source_err_file=/dev/null
@@ -27,8 +27,7 @@ function bashunit::runner::load_bench_files() {
     { source "$bench_file" 2>"$source_err_file" >&"$_BASHUNIT_ENV_FILE_CODE_STDOUT"; } >&2
     bashunit::runner::finish_loading_file $? "$source_err_file"
     source_status=$_BASHUNIT_RUNNER_SOURCE_STATUS_OUT
-    # Reset the loop's shell-mode invariant; a bench file may set -euo at top
-    # level and sourcing runs that in this shell (see the test loop).
+    # As in load_test_files.
     set +euo pipefail
 
     source_err=""
@@ -46,7 +45,6 @@ function bashunit::runner::load_bench_files() {
       bashunit::runner::restore_workdir
       continue
     fi
-    # Update function cache after sourcing new bench file (compgen is a builtin)
     _BASHUNIT_CACHED_ALL_FUNCTIONS=$(compgen -A function bench_ || true)
     # Call hook directly (not with `if !`) to preserve errexit behavior inside the hook
     bashunit::runner::run_set_up_before_script "$bench_file"
@@ -54,8 +52,7 @@ function bashunit::runner::load_bench_files() {
     if [ $setup_before_script_status -ne 0 ]; then
       bashunit::runner::fail_unrun_functions \
         "$(bashunit::helper::get_functions_to_run "bench" "$filter" "$_BASHUNIT_CACHED_ALL_FUNCTIONS")"
-      # Setup may have acquired resources before it failed. Pair every setup
-      # invocation with teardown, as the per-test lifecycle already does.
+      # The setup can have made something before it failed.
       bashunit::runner::run_tear_down_after_script "$bench_file"
       bashunit::runner::clean_file_hooks_and_doubles
       bashunit::cleanup_script_temp_files
@@ -74,8 +71,7 @@ function bashunit::runner::load_bench_files() {
     bashunit::runner::clean_file_hooks_and_doubles
     bashunit::cleanup_script_temp_files
     bashunit::runner::restore_workdir
-    # Invalid annotations abort after file teardown, before settings could measure
-    # a different benchmark than requested.
+    # Behind the teardown of the file.
     if [ "$bench_status" -ne 0 ]; then
       exit "$bench_status"
     fi
@@ -88,7 +84,6 @@ function bashunit::runner::call_bench_functions() {
   local IFS=$' \t\n'
   local prefix="bench"
 
-  # Use cached function names for better performance
   local filtered_functions
   filtered_functions=$(bashunit::helper::get_functions_to_run \
     "$prefix" "$filter" "$_BASHUNIT_CACHED_ALL_FUNCTIONS")
@@ -111,8 +106,7 @@ function bashunit::runner::call_bench_functions() {
 
   local fn_name bench_function_status
   for fn_name in "${functions_to_run[@]+"${functions_to_run[@]}"}"; do
-    # Capture separately so a malformed annotation aborts the run: the exit
-    # status of a $(...) inside `read <<<` is otherwise discarded.
+    # On a line of its own, or the status would be lost.
     local parsed_annotations
     parsed_annotations=$(bashunit::benchmark::parse_annotations "$fn_name" "$script") || return 1
     read -r revs its max_ms <<<"$parsed_annotations"

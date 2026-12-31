@@ -106,8 +106,7 @@ got '%s'.%s\n" "${_BASHUNIT_COLOR_FAILED}" "$1" "${_BASHUNIT_COLOR_DEFAULT}"
   fi
 }
 
-# Report missing filenames separately from unwritable destinations, since a
-# directory suggests an omitted filename rather than a permissions problem.
+# A folder as the path of a report mostly means that the file name is missing.
 # Arguments are the path and setting name.
 function bashunit::main::report_path_is_a_directory() {
   bashunit::main::abort_argument_error "%sError: %s is a directory, not a file: '%s'.%s\n" \
@@ -123,8 +122,7 @@ function bashunit::main::report_unreadable_bootstrap() {
   local boot_file=$1
   local raw=$2
 
-  # Distinguish missing paths, directories and unreadable files so the error
-  # identifies the required correction.
+  # Each reason has its own message.
   local diagnostic
   diagnostic=$(
     if [ ! -e "$boot_file" ]; then
@@ -134,8 +132,7 @@ function bashunit::main::report_unreadable_bootstrap() {
       printf "%sError: the bootstrap path is a directory, not a file: '%s'.%s\n" \
         "$_BASHUNIT_COLOR_FAILED" "$boot_file" "$_BASHUNIT_COLOR_DEFAULT"
     elif [ ! -f "$boot_file" ]; then
-      # Readable, but not a regular file -- /dev/null and friends. The caller
-      # rejects on -f, so say that rather than blame permissions.
+      # Such as a pipe or a terminal.
       printf "%sError: the bootstrap path is not a regular file: '%s'.%s\n" \
         "$_BASHUNIT_COLOR_FAILED" "$boot_file" "$_BASHUNIT_COLOR_DEFAULT"
     else
@@ -180,22 +177,19 @@ function bashunit::main::require_bootstrap_setting_or_exit() {
 }
 
 
-# Shared by test and bench to reject missing positional paths. Existing paths
-# with no matching tests remain valid empty selections.
-# Run after argv expansion because validate_config_or_exit runs before these
-# positional arguments exist. Argument is the path as typed.
+# Refuses a path that does not exist. One without tests is a valid empty run. Not in
+# validate_config_or_exit, which runs before the paths are known.
+# Argument is the path as typed.
 function bashunit::main::require_existing_path_or_exit() {
   local path=$1
 
-  # A `*` is exempt: nullglob is off, so a pattern the shell could not expand
-  # arrives literally, and matching nothing is an empty selection.
-  # find_files_recursive decides glob-ness on `*` alone; use the same test here
-  # or the two disagree about what a path even is.
+  # With a `*`, it is a pattern without a match, which gives an empty run. The same test as in
+  # find_files_recursive.
   case "$path" in
   *"*"*) return 0 ;;
   esac
 
-  # -e, not -f: a directory is a valid argument, and a broken symlink is not.
+  # -e, because a folder is fine too.
   [ -e "$path" ] && return 0
 
   local closest end="." subcommands=""
@@ -213,21 +207,11 @@ function bashunit::main::require_existing_path_or_exit() {
 }
 
 
-##
-# Whether a `test` option consumes the argument after it as its value.
-#
-# `watch` is the caller: it has to tell an option's value apart from the path it
-# polls, and knowing only `-f/--filter` meant every other value landed in the
-# positional branch -- `watch --tag slow tests/` polled a directory named
-# `slow`, and silently polled the wrong one whenever the value named a real
-# directory.
-#
-# Kept in step with cmd_test's parser by tests/unit/main/option_values_test.sh,
-# which derives the list from that parser rather than repeating it.
+# Whether an option of `test` takes the next argument as its value. `watch` has to tell it from
+# a path. tests/unit/main/option_values_test.sh compares the list with the parser.
 #
 # Arguments: $1 - the option as typed
 # Returns: 0 when it takes a value, 1 otherwise
-##
 function bashunit::main::option_takes_value() {
   case "$1" in
   -a | --assert | -e | --env | --boot | -f | --filter | --id | --exclude-filter | \
@@ -291,8 +275,8 @@ function bashunit::main::split_option_values() {
   done
 }
 
-# Reject report paths naming shell scripts, since an omitted destination can
-# consume the next test path and overwrite it. Arguments are path and setting.
+# Refuses a shell script as the path of a report. Without a value, the option takes the next
+# argument, and the report would overwrite a test. Arguments are path and setting.
 function bashunit::main::refuse_shell_script_or_exit() {
   # Drop an inline filter (`a_test.sh::test_name`, `a_test.sh:12`) first.
   local script=${1%%::*}
@@ -321,7 +305,7 @@ function bashunit::main::require_writable_path_or_exit() {
   [ "$parent" = "$1" ] && parent="."
   [ -z "$parent" ] && parent="/"
 
-  # A directory passes -e and -w but cannot be a report file.
+  # A folder is there and writable as well.
   if [ -d "$path" ]; then
     bashunit::main::report_path_is_a_directory "$path" "$2"
   fi
@@ -399,7 +383,7 @@ function bashunit::main::validate_number_settings_or_exit() {
   bashunit::main::normalize_number_setting_or_exit BASHUNIT_PROFILE_COUNT "" 1
   bashunit::main::normalize_number_setting_or_exit BASHUNIT_SEED --seed 0 "$_BASHUNIT_MAIN_MAX_SEED"
 
-  # Direct shard settings bypass --shard parsing.
+  # These can also come without --shard.
   if ! bashunit::env::is_shard_enabled; then
     if [ -n "${BASHUNIT_SHARD_INDEX:-}${BASHUNIT_SHARD_TOTAL:-}" ]; then
       bashunit::main::abort_argument_error \
@@ -430,7 +414,7 @@ On a shallow clone, fetch more of the history (git fetch --unshallow).%s\n" \
 }
 
 function bashunit::main::validate_git_refs_or_exit() {
-  # Reject invalid git context or refs before an error becomes an empty selection.
+  # Without this check, nothing would count as changed.
   if bashunit::env::is_changed_enabled; then
     if ! bashunit::helper::git_is_repo; then
       bashunit::main::abort_argument_error "%sError: --changed needs a git work tree; '%s' is not inside one.%s\n" \
@@ -445,10 +429,8 @@ function bashunit::main::validate_git_refs_or_exit() {
     bashunit::main::require_common_commit_or_exit --changed "$_changed_ref"
   fi
 
-  # --coverage-diff needs a repository and a resolvable ref. Left unchecked, a
-  # shallow CI clone (where the base ref is simply absent) would report every
-  # file as "no changed lines" and pass a diff threshold while measuring
-  # nothing — a silent false pass, not a missing feature.
+  # A shallow clone in CI does not have the ref. Then no line would count as changed, and the
+  # coverage be 100%.
   if [ -n "${BASHUNIT_COVERAGE_DIFF:-}" ]; then
     if ! bashunit::dependencies::has_git; then
       bashunit::main::abort_argument_error "%sError: --coverage-diff needs git, which was not found.%s\n" \
@@ -469,8 +451,7 @@ On a shallow clone, fetch it first (git fetch --depth=... origin %s).%s\n" \
   fi
 }
 
-# Validate after flag parsing to cover both CLI values and environment-only
-# settings. Reject invalid numbers before comparisons or worker polling.
+# Behind the options, so that settings from the environment are checked too.
 function bashunit::main::validate_config_or_exit() {
   bashunit::main::validate_boolean_settings_or_exit
   bashunit::main::validate_number_settings_or_exit
@@ -486,8 +467,7 @@ function bashunit::main::validate_config_or_exit() {
     fi
   done
 
-  # Writers create missing directories, but fail before tests if the first
-  # existing ancestor cannot be written.
+  # The writer creates the folder, so only the first one that exists has to be writable.
   if [ -n "${BASHUNIT_COVERAGE_REPORT_COBERTURA:-}" ]; then
     bashunit::main::require_creatable_path_or_exit \
       "$BASHUNIT_COVERAGE_REPORT_COBERTURA" "BASHUNIT_COVERAGE_REPORT_COBERTURA"
@@ -504,7 +484,7 @@ function bashunit::main::validate_config_or_exit() {
     fi
   fi
 
-  # Reject unknown renderer names so typos cannot select a default silently.
+  # Below, each name has to be a known one. With a typo, the default would be used in silence.
   case "${BASHUNIT_OUTPUT_FORMAT:-}" in
   '' | text | tap | json | junit) ;;
   *)
@@ -514,8 +494,7 @@ function bashunit::main::validate_config_or_exit() {
     ;;
   esac
 
-  # A typo'd allowlist silently narrows the sandbox instead of widening it, so
-  # the shape is checked here rather than discovered as a blocked command.
+  # With a typo, the tests could not find a command and nobody would know why.
   case "${BASHUNIT_SANDBOX_ALLOW:-}" in
   '') ;;
   *[!A-Za-z0-9_.+,-]*)
@@ -525,8 +504,6 @@ function bashunit::main::validate_config_or_exit() {
     ;;
   esac
 
-  # Same shape as --output above: an unrecognised mode would otherwise fall back
-  # to auto and look like it was honoured.
   case "${BASHUNIT_GHA_ANNOTATIONS:-auto}" in
   auto | always | never) ;;
   *)
@@ -536,8 +513,6 @@ function bashunit::main::validate_config_or_exit() {
     ;;
   esac
 
-  # Same shape as --output above: an unrecognised mode would otherwise leave the
-  # suite in definition order and look like it was honoured.
   case "${BASHUNIT_ORDER_BY:-defined}" in
   defined | defects | random) ;;
   *)
@@ -547,8 +522,6 @@ function bashunit::main::validate_config_or_exit() {
     ;;
   esac
 
-  # Same shape as --output above: an unrecognised name would otherwise fall
-  # through to the default renderer and look like it worked.
   case "${BASHUNIT_LIST_FORMAT:-}" in
   text | json) ;;
   *)
@@ -584,9 +557,7 @@ function bashunit::main::require_valid_tag_expression_or_exit() {
   for expression in $value; do
     local rest="$expression"
     local term more=true
-    # Mirrors bashunit::helper::tag_expression_matches: one term per iteration,
-    # stopping after the last, so `a&&` produces an empty final term instead of
-    # ending the loop early and looking valid.
+    # As in bashunit::helper::tag_expression_matches: `a&&` ends with an empty term.
     while [ "$more" = true ]; do
       case "$rest" in
       *"&&"*)

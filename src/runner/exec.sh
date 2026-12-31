@@ -33,8 +33,7 @@ function bashunit::runner::order_functions_for_script() {
     _fn_seed=$(((_base + _crc) & 2147483647))
     local -a _shuffled_fns=()
     local _sfn
-    # Here-string, not `< <(…)`: the same per-file descriptor leak documented in
-    # helper/provider.sh applies here whenever --random-order is used.
+    # No `< <(...)`, which leaves a descriptor open for each file on Bash 3.
     while IFS= read -r _sfn; do
       [ -n "$_sfn" ] && _shuffled_fns[${#_shuffled_fns[@]}]=$_sfn
     done <<<"$(printf '%s\n' "${ordered[@]+"${ordered[@]}"}" | bashunit::math::shuffle "$_fn_seed")"
@@ -104,15 +103,13 @@ function bashunit::runner::read_provider_rows() {
   elif [ -z "$reason" ]; then
     [ -z "$errors" ] || printf '%s\n' "$errors" >&2
     bashunit::helper::split_provider_rows "$(<"$rows_file")"
-    # No data sets means that no test runs, so it would leave the run without a trace
-    # and the summary would blame a missing test rather than the provider.
+    # Without a row, no test runs, so this must not go unnoticed.
     [ "$provider_data_count" -eq 0 ] || return 0
     bashunit::runner::unusable_provider_to_slot "$provider"
     reason=$_BASHUNIT_RUNNER_UNUSABLE_PROVIDER_OUT
   fi
 
-  # Claim an ordinal the same way the dispatch branches do, so the .result
-  # file the reporter writes cannot collide with a worker's.
+  # A number of its own, as for a test, so that no worker has the same .result file.
   _test_ordinal=$((_test_ordinal + 1))
   _BASHUNIT_RUNNER_RESULT_ORDINAL=$_test_ordinal
   bashunit::runner::report_provider_error "$1" "$2" "$reason" "$location" "$output"
@@ -121,8 +118,7 @@ function bashunit::runner::read_provider_rows() {
 
 _BASHUNIT_RUNNER_UNUSABLE_PROVIDER_OUT=""
 
-# Says why a provider has no data. Both cases drop the test, and the difference is
-# exactly what tells a typo apart from a provider that returned nothing.
+# Says why a provider has no data: it does not exist, or it printed nothing.
 # Arguments: $1 - provider
 function bashunit::runner::unusable_provider_to_slot() {
   if bashunit::helper::is_function "$1"; then
@@ -158,9 +154,7 @@ function bashunit::runner::report_provider_error() {
   bashunit::runner::write_failure_result_output "$test_file" "$fn_name" "$_BASHUNIT_CONSOLE_ERROR_OUT" \
     "$other_output" "$fn_name" "${location:-unknown}"
 
-  # Under --parallel the per-file loop is a background subshell, so the counter
-  # above dies with it and only .result files reach the aggregate. Without this
-  # the run printed the error and still exited 0.
+  # In a parallel run, the counters of this shell are lost. Only a .result file counts.
   bashunit::runner::publish_failure 1 "$_BASHUNIT_RUNNER_RESULT_ORDINAL"
 }
 
@@ -201,13 +195,8 @@ function bashunit::runner::report_killed_test_workers() {
   done
 }
 
-##
-# Runs the given test functions of a script (sequentially, or one background
-# worker per test under --parallel).
-# Arguments: $1 script path, $2 space-separated test function names, already
-# filter/tag/rerun-filtered by load_test_files (never empty: the caller skips
-# the file when no function survives filtering).
-##
+# Runs the test functions of a file, in a parallel run with one worker for each.
+# Arguments: $1 script path, $2 space-separated test function names, never empty
 function bashunit::runner::call_test_functions() {
   local script="$1"
   local cached_functions="${2:-}"
@@ -226,28 +215,20 @@ function bashunit::runner::call_test_functions() {
     return
   fi
 
-  # The duplicate check runs in load_test_files, before this function is
-  # dispatched: under --parallel this body is a background subshell, so state
-  # set here never reaches the summary.
+  # In a parallel run, this is a subshell, and what it sets does not reach the summary.
 
   local -a provider_data=()
   local provider_data_count=0
   local -a parsed_data=()
   local parsed_data_count=0
   local provider_arg_file=""
-  # Monotonic within this file, including tests executed synchronously.
   local _test_ordinal=0
 
-  # Scan the file once; per-test provider lookups below are pure-bash.
-  # The same pass also detects the no-parallel-tests opt-out and the
-  # per-test @timeout/@retry/@skip annotations.
+  # Reads the providers, the annotations and the option against parallel tests, once per file.
   bashunit::helper::build_provider_map "$script"
-  # Before anything runs: a value the runner cannot honour would otherwise run
-  # a different test than the annotation asked for. Reported up to the caller,
-  # which owns the file's teardown, rather than exited from here.
+  # Before the first test. The caller still runs the teardown of the file.
   if ! bashunit::helper::annotations_validate "$script"; then
-    # Recorded here rather than by the caller, which only has the exit status:
-    # this frame still holds the offending function and the reason.
+    # Here, because the caller only gets the status.
     bashunit::runner::report_annotation_abort "$script" "${functions_to_run[*]}"
     return 1
   fi
@@ -257,15 +238,12 @@ function bashunit::runner::call_test_functions() {
     in_workers=true
   fi
 
-  # Reset before the first dispatch below: the worker's signal handler group-kills
-  # every pid recorded here, and a pid left over from the previous file may belong
-  # to something else by now.
+  # The signal handler of the worker kills the groups in this list. A number from the last file
+  # can belong to another process by now.
   _BASHUNIT_WORKER_TEST_PIDS=""
   _BASHUNIT_WORKER_TEST_FNS=()
 
-  # Pre-create the file's result dir before spawning test workers: they all
-  # publish into it, and checking `[ -d ]` inside a worker races its siblings
-  # (every worker would still pay the mkdir fork).
+  # Before the workers start, or each of them would run mkdir.
   if [ "$in_workers" = true ]; then
     bashunit::runner::parallel_suite_dir_to_slot
     bashunit::dependencies::run mkdir -p "$_BASHUNIT_RUNNER_SUITE_DIR_OUT" 2>/dev/null || true
@@ -313,7 +291,7 @@ function bashunit::runner::call_test_functions() {
           transport_error="argument storage could not be created"
       fi
       local line
-      # The parser's eval must stay in a subshell so expansions cannot change runner state.
+      # In a subshell, because the row can have code.
       if [ -z "$transport_error" ]; then
         # Bash 3 does not invert a compound command's redirect failure with `!`.
         if (bashunit::runner::parse_data_provider_args "$data" nul) >"$provider_arg_file"; then
@@ -357,7 +335,6 @@ function bashunit::runner::call_test_functions() {
     unset -v fn_name
   done
 
-  # Wait for all parallel tests within this file to complete
   if [ "$in_workers" = true ]; then
     wait
     bashunit::runner::report_killed_test_workers "$script"
@@ -390,25 +367,17 @@ _BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE=""
 # `# @timeout` annotation overrides it.
 _BASHUNIT_RUNNER_TIMEOUT_SECS=0
 
-##
-# Runs a single test inside the capture subshell: sets up the EXIT trap that
-# encodes assertion counts/exit code, runs set_up, applies the shell mode and
-# finally invokes the test function. Meant to be called from a subshell (either
-# the `$(...)` capture or a backgrounded job), so its `set`/`trap`/`exit` calls
-# stay isolated. Emits the test stdout (with stderr merged) followed by the
-# encoded context from cleanup_on_exit.
+# Runs a test in the subshell of the caller: set_up, the shell mode and the test function. The
+# EXIT trap runs tear_down and prints the result behind the output of the test.
 # Arguments: $1 function name, $@ test args
-##
 function bashunit::runner::execute_test_body() {
   _BASHUNIT_TEST_FAILURE_LINE="" _BASHUNIT_TEST_SKIP_REASON="" _BASHUNIT_TEST_TODO_REASON=""
   _BASHUNIT_ASSERT_USAGE_MARKED=false
   local fn_name=$1
   shift
 
-  # Save subshell stdout to FD 5 so the EXIT trap can restore it.
-  # When set -e kills the subshell during a redirected block in
-  # execute_test_hook, the redirect leaks into the EXIT trap,
-  # causing export_subshell_context output to be lost.
+  # Descriptor 5 is the output of the test. When a hook ends the shell, its redirect still holds
+  # in the EXIT trap, and the result would be lost.
   exec 5>&1
   _BASHUNIT_STATE_OUTPUT="test"
   # Mark cleanup entry with the exit status before a delayed TERM can run. On Bash 3.0 and
@@ -423,9 +392,8 @@ function bashunit::runner::execute_test_body() {
   # shellcheck disable=SC2154 # assigned inside the trap body, read by cleanup_on_exit (runner/hooks.sh)
   trap 'for exit_code in "$? $BASH_COMMAND"; do _BASHUNIT_RUNNER_CLEANING_UP=true; break; done
     bashunit::env::on_own_exit bashunit::runner::cleanup_on_exit "$exit_code"' EXIT
-  # TERM must end the test like any other end, so timed-out tests run teardown.
-  # Use 143 for SIGTERM. The watchdog's subsequent group SIGKILL still bounds
-  # teardown time, since a stuck hook cannot outlive the timeout grace.
+  # SIGTERM ends the test like anything else, so tear_down runs after a timeout too. The watchdog
+  # kills the group if that takes too long.
   # On Bash 3, only the first words of the trap still see the command that was running.
   trap 'for _BASHUNIT_RUNNER_STOPPED_COMMAND in "$BASH_COMMAND"; do break; done
     bashunit::runner::note_stopped_command
@@ -445,28 +413,23 @@ function bashunit::runner::execute_test_body() {
     bashunit::dependencies::remember_path
   fi
 
-  # Enable coverage tracking early to include set_up/tear_down hooks
+  # Before set_up, which counts as well.
   if [ "${_BASHUNIT_COVERAGE_ON:-0}" = 1 ]; then
     bashunit::coverage::enable_trap
   fi
 
-  # `# @skip` is applied here rather than by filtering the function out earlier:
-  # inside the capture subshell the skip is reported, counted and carried into
-  # the reports by the same path bashunit::skip uses, and not even set_up runs.
-  # It must precede _BASHUNIT_SETUP_COMPLETED=false: cleanup_on_exit reads that
-  # flag as "the subshell died inside set_up" and would report a hook failure.
-  # The same goes for a file that set_up_before_script skipped.
+  # Here, so that a skipped test is reported like one with bashunit::skip, and without set_up.
+  # Before _BASHUNIT_SETUP_COMPLETED=false, which would make it a failed hook.
   if bashunit::runner::is_skipped "$fn_name"; then
     bashunit::helper::normalize_test_function_name_to_slot "$fn_name"
     bashunit::skip::__mark_with_label "$_BASHUNIT_HELPER_NORMALIZED_OUT" "$_BASHUNIT_RUNNER_SKIP_REASON_OUT"
     exit 0
   fi
 
-  # From here on the test may only reach what it mocked or the run allowed.
-  # Placed before set_up so a hook cannot smuggle a real command in either.
+  # Before set_up, which must not call blocked commands either.
   bashunit::sandbox::activate
 
-  # Run set_up and capture exit code without || to preserve errexit behavior
+  # Without `||`, which turns errexit off in the hook.
   _BASHUNIT_SETUP_COMPLETED=false
 
   local setup_exit_code=0
@@ -479,8 +442,6 @@ function bashunit::runner::execute_test_body() {
 
   bashunit::runner::set_shell_mode
 
-  # 2>&1: Redirects the std-error (FD 2) to the std-output (FD 1).
-  # points to the original std-output.
   "$fn_name" "$@" 2>&1
   bashunit::runner::end_test $?
 }
@@ -756,20 +717,14 @@ function bashunit::runner::signal() {
   builtin kill "$@" 2>/dev/null
 }
 
-##
-# Runs the test body with a watchdog that kills it after BASHUNIT_TEST_TIMEOUT
-# seconds. The body runs as a backgrounded job in its own process group (set -m)
-# so the watchdog can SIGTERM/SIGKILL the whole tree — a hanging test usually
-# blocks in a child process, which signalling the subshell alone cannot reach.
+# Runs a test with a watchdog that ends it after BASHUNIT_TEST_TIMEOUT seconds. The test has a
+# process group of its own, because it usually hangs in a child process.
 # Writes the captured result to _BASHUNIT_RUNNER_EXEC_OUT and "true"/"false" to
-# _BASHUNIT_RUNNER_TIMED_OUT. Bash 3.0+ compatible (validated on Bash 3.2).
+# _BASHUNIT_RUNNER_TIMED_OUT.
 # Arguments: $1 function name, $@ test args
-##
 function bashunit::runner::run_with_timeout() {
   local fn_name=$1
   shift
-  # Resolved per test by run_test: the annotation may raise, lower or disable
-  # the run-wide value.
   local secs=$_BASHUNIT_RUNNER_TIMEOUT_SECS
 
   _BASHUNIT_RUNNER_TIMED_OUT="false"
@@ -781,29 +736,20 @@ function bashunit::runner::run_with_timeout() {
   local out_file="$_BASHUNIT_STATE_FAILURE_MARKER.out"
   local _BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE="$_BASHUNIT_STATE_FAILURE_MARKER.timeout"
 
-  # Both jobs run in their own process group (set -m) so each can be killed as a
-  # whole tree. The body MUST run in an explicit ( ) subshell: a backgrounded { }
-  # group does not run its EXIT trap on normal completion, which would drop the
-  # encoded assertion context.
+  # With set -m, each job has a group of its own. The test needs ( ), because a { } in the
+  # background does not run its EXIT trap, and the result would be lost.
   set -m
   _BASHUNIT_RUNNER_ACTIVE_TEST_KIND=group
   (bashunit::runner::execute_test_body "$fn_name" "$@") >"$out_file" 2>&1 &
   local test_pid=$!
   _BASHUNIT_RUNNER_ACTIVE_TEST_PID=$test_pid
   (
-    # A watchdog may outlive its parent or a SIGKILLed run. Close inherited stdout
-    # duplicates FD 3 and FD 5 permanently, including outer runs' descriptors,
-    # so orphaned sleep cannot hold the caller's output pipe open until timeout.
-    # Per-command redirects save copies on FDs >=10 that children inherit. exec
-    # closes them without those restoration copies.
+    # A watchdog that is left behind must not hold the output of the caller open. With exec, because
+    # a redirect for one command keeps copies on descriptors from 10 up, which children inherit.
     exec 3>&- 5>&-
-    # Wait in steps rather than one `sleep $secs`, giving up as soon as there is
-    # nothing left to police. A watchdog can outlive its parent -- the group kill
-    # below "intermittently misses", per the note there, and a killed run never
-    # reaches that kill at all -- and one that stays armed sleeps out the budget
-    # and then signals a process GROUP by a pid the kernel is free to have handed
-    # to something else by then. `$$` is the runner's pid even in here, so the
-    # two checks read as "is my run still going, and is the test still running?".
+    # In steps, and only while the run and the test are there. A watchdog can be left behind, and
+    # at the end of its time the number of the test can belong to another process. `$$` is the run,
+    # also in this subshell.
     waited=0
     while [ "$waited" -lt "$secs" ]; do
       bashunit::runner::signal -0 "$$" || exit 0
@@ -811,20 +757,14 @@ function bashunit::runner::run_with_timeout() {
       "$_BASHUNIT_SLEEP" 1
       waited=$((waited + 1))
     done
-    # Only a still-running test can have timed out. Without this guard a watchdog
-    # that outlived a missed teardown (see below) would mark an already-finished
-    # fast test as timed out.
+    # A test that has ended did not time out.
     bashunit::runner::signal -0 "$test_pid" || exit 0
-    # Cancellation must leave the watchdog alive once cleanup needs its KILL bound.
+    # The watchdog has to stay from here on, to kill the test when the run is stopped as well.
     trap '' TERM
     : >"$_BASHUNIT_RUNNER_TIMEOUT_MARKER_FILE"
     bashunit::runner::signal -TERM -"$test_pid"
-    # Poll for the body to go instead of sleeping a flat window. The TERM has to
-    # kill whatever the body blocked on, wake bash, reach the EXIT trap and run
-    # tear_down; a flat 0.3s was a scheduling hiccup, not a grace, and on a
-    # loaded machine the body had not reached tear_down when the SIGKILL landed.
-    # Bounded at 2s so a hook that hangs cannot outlive the run, and the common
-    # case leaves as soon as the body is reaped -- sooner than the old sleep.
+    # Waits for the end of the test, which still has to run its tear_down. At most two seconds,
+    # because the hook can hang as well.
     grace_ticks=0
     while [ "$grace_ticks" -lt 20 ]; do
       bashunit::runner::signal -0 "$test_pid" || break
@@ -840,11 +780,8 @@ function bashunit::runner::run_with_timeout() {
   wait "$test_pid" 2>/dev/null
   local status=$?
   _BASHUNIT_RUNNER_ACTIVE_TEST_PID=""
-  # Stop the watchdog by its pid AND its group. `set -m` does not reliably make a
-  # backgrounded subshell a group leader in a non-interactive shell, so the
-  # group-only kill intermittently misses, letting the watchdog sleep its full
-  # timeout and fire against a test that already passed. The direct-pid signal is
-  # always deliverable; the group signal also reaps the `sleep` child.
+  # By its number and its group: set -m does not always give a job a group in a shell without a
+  # terminal. The group also has the `sleep`. One that is missed would end a later test.
   bashunit::runner::signal -TERM "$watchdog_pid"
   bashunit::runner::signal -TERM -"$watchdog_pid"
   wait "$watchdog_pid" 2>/dev/null
@@ -905,15 +842,12 @@ function bashunit::runner::run_test() {
   local attempt_display_output=$_BASHUNIT_RUNNER_ATTEMPT_DISPLAY_OUT
   start_time=$_BASHUNIT_RUNNER_ATTEMPT_START_OUT
 
-  # The retry count and the detected error live in this shell, not in the test
-  # subshell that built the payload, so they are appended here. Every decoder
-  # matches its key greedily and stops at the next `##`, which makes a trailing
-  # field additive-safe; without them --parallel could see neither.
+  # Only this shell knows the number of retries and the error, and the main shell only gets the
+  # result. The readers search for each name, so a field more does no harm.
   local has_runtime_error=0
   [ -z "$attempt_runtime_error" ] || has_runtime_error=1
   test_execution_result="$test_execution_result##TEST_RETRIES=$retries_used##TEST_RUNTIME_ERROR=$has_runtime_error##"
 
-  # Closes FD 3, which was used temporarily to hold the original stdout.
   exec 3>&-
 
   local duration=0
@@ -948,13 +882,10 @@ function bashunit::runner::run_test() {
     fi
   fi
 
-  # Reuse the final attempt's values from run_test_attempts instead of
-  # recomputing and forking detect_runtime_error a second time.
   local runtime_output=$attempt_display_output
   local runtime_error=$attempt_runtime_error
 
-  # Retain the test's captured output for the report writers (JUnit
-  # <system-out>): add_test consumes it in whichever status branch fires below.
+  # For the reports, see add_test.
   local _BASHUNIT_REPORTS_CURRENT_FUNCTION="$fn_name" _BASHUNIT_REPORTS_CURRENT_COMPARED=$_BASHUNIT_STATE_FAILURE_MARKER
   bashunit::runner::extract_encoded_field "$test_execution_result" TEST_FAILURE_LINE
   local _BASHUNIT_REPORTS_CURRENT_FAILURE_LINE=$_BASHUNIT_RUNNER_FIELD_OUT
@@ -1057,8 +988,7 @@ function bashunit::runner::hook_failure_to_slots() {
   _BASHUNIT_RUNNER_HOOK_MESSAGE_OUT=$_BASHUNIT_RUNNER_TEXT_OUT
 }
 
-# A failed assertion explains a non-zero body exit and must not also become
-# an execution error. An independently detected runtime error still wins.
+# After a failed assertion, the status of the test says nothing new. An error of the shell does.
 # Arguments: $1 - runtime error, $2 - exit code, $3 - whether the test timed out
 function bashunit::runner::has_test_error() {
   [ -z "$1" ] || return 0
@@ -1076,9 +1006,7 @@ _BASHUNIT_RUNNER_MEASURE_DURATION_OUT=false
 function bashunit::runner::prepare_test_limits() {
   local fn_name=$1
 
-  # Per-test annotations override the run-wide flags in both directions: a test
-  # may be stricter than --test-timeout, and `@timeout 0` opts out of it while
-  # the rest of the suite keeps it.
+  # An annotation wins over the option, also when it allows more time. `@timeout 0` has no limit.
   bashunit::helper::annotations_for_function "$fn_name"
   if bashunit::env::is_test_timeout_enabled; then
     _BASHUNIT_RUNNER_TIMEOUT_SECS=${BASHUNIT_TEST_TIMEOUT:-0}
@@ -1089,8 +1017,7 @@ function bashunit::runner::prepare_test_limits() {
     _BASHUNIT_RUNNER_TIMEOUT_SECS=$_BASHUNIT_ANNOT_TIMEOUT_OUT
   fi
 
-  # Names this test's violation file before the body forks, so the shims and
-  # the check after the run agree on where it is.
+  # Before the test starts, because both shells need the name.
   bashunit::sandbox::begin_test
 
   bashunit::env::resolve_retry_count
@@ -1143,14 +1070,10 @@ function bashunit::runner::run_test_attempts() {
   local retries_used=0
   local iteration=0
   local failed_iteration=0
-  # Retry wraps ONLY execution: a failed attempt is judged from its encoded
-  # result without committing, so the parse/report/counter path below still runs
-  # exactly once (on the final attempt) and nothing is double-counted. Each fork
-  # in --parallel retries itself before writing its single .result file.
-  # --repeat is the OUTER loop and --retry the inner one: an iteration gets its
-  # full retry budget before the next iteration starts. Iterating stops at the
-  # first failure, since the test is already going to be reported failed and the
-  # remaining iterations cannot change that.
+  # Only the result of the last attempt counts, so a test is reported once. A worker does its
+  # retries itself.
+  # Each iteration of --repeat has all retries of --retry, and the first one that fails is the
+  # last.
   while [ "$iteration" -lt "$repeat_max" ]; do
     iteration=$((iteration + 1))
     retries_used=0
@@ -1179,9 +1102,8 @@ function bashunit::runner::run_test_attempts() {
       local attempt_runtime_output="${test_execution_result%'##ASSERTIONS_FAILED='*}"
       bashunit::runner::result_to_slot "$test_execution_result" "$attempt_runtime_output"
       test_execution_result=$_BASHUNIT_RUNNER_RESULT_OUT
-      # Counts first: detect_runtime_error consults the exit code when the output
-      # text is translated and matches nothing. extract_result_counts is a pure
-      # read, so moving it ahead commits nothing.
+      # The counts first, because detect_runtime_error needs the exit code for an error in another
+      # language.
       bashunit::runner::extract_result_counts "$test_execution_result"
       bashunit::runner::detect_attempt_error "$test_execution_result" "$attempt_runtime_output" \
         "$_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT"
@@ -1189,8 +1111,7 @@ function bashunit::runner::run_test_attempts() {
       local attempt_display_output=$_BASHUNIT_RUNNER_RUNTIME_OUTPUT_OUT
       # An error did not end a timed-out test, so it stays in the output.
       [ "$timed_out" != true ] || attempt_runtime_error="" attempt_display_output=$attempt_runtime_output
-      # Mirror the commit-phase failure test exactly (runtime error, non-zero exit,
-      # or a failed assertion); snapshot/incomplete/skipped/risky are not failures.
+      # The same rule as for the report below.
       if [ -z "$attempt_runtime_error" ] &&
         [ "$_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT" -eq 0 ] &&
         [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -eq 0 ]; then
@@ -1206,8 +1127,7 @@ function bashunit::runner::run_test_attempts() {
       retries_used=$((retries_used + 1))
     done
 
-    # The inner loop only exits with a failure once the retries are exhausted,
-    # so reaching here with one means this iteration is the verdict.
+    # A failure here is left after all retries.
     if [ -n "$attempt_runtime_error" ] ||
       [ "$_BASHUNIT_STATE_COUNTS_EXIT_CODE_OUT" -ne 0 ] ||
       [ "$_BASHUNIT_STATE_COUNTS_FAILED_OUT" -ne 0 ]; then
@@ -1397,19 +1317,16 @@ function bashunit::runner::report_passed_test() {
   local retry_max=$6
   local first_failure=$7
 
-  # A test that only passed after retrying is annotated so flakiness stays visible.
   _BASHUNIT_RETRY_NOTE=""
   if [ "$retries_used" -gt 0 ]; then
     _BASHUNIT_RETRY_NOTE=" (retry $retries_used/$retry_max)"
   fi
-  # In failures-only mode, suppress successful test output
   if ! bashunit::env::is_failures_only_enabled; then
     bashunit::console_results::print_successful_test "$label$_BASHUNIT_TEST_ROW" "$duration"
   fi
   _BASHUNIT_RETRY_NOTE=""
   bashunit::state::add_tests_passed
-  # Flaky is a facet of passed, never a replacement for it: the test did pass, so
-  # the exit code only changes under --fail-on-flaky.
+  # A flaky test has passed. Only --fail-on-flaky changes the exit code.
   if [ "$retries_used" -gt 0 ]; then
     bashunit::state::add_tests_flaky
     bashunit::reports::add_test_flaky "$test_file" "$label$_BASHUNIT_TEST_ROW" "$duration" \
