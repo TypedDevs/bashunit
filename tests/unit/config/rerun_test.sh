@@ -381,6 +381,14 @@ function test_full_run_does_not_clear_history_without_successful_execution() {
   assert_same 'deleted_test.sh:test_old' "$(cat "$BASHUNIT_RERUN_CACHE_DIR/last-failed")"
 }
 
+# On Bash 3.0, BASH_COMMAND is the command of the trap itself.
+function _trap_knows_the_next_command() {
+  case "$(trap 'printf "%s\n" "$BASH_COMMAND"' DEBUG; : the next command)" in
+  *"the next command"*) return 0 ;;
+  esac
+  return 1
+}
+
 # Another run in the same folder replaces the cache between the check for the file and the
 # read. On a folder that Docker shares, it is gone for a moment. The trap runs right before
 # the command that reads.
@@ -402,6 +410,7 @@ function _while_the_cache_disappears() {
 }
 
 function test_persist_counts_a_cache_that_disappears_as_empty() {
+  bashunit::skip_unless _trap_knows_the_next_command "a trap of this Bash does not know the next command"
   local cache="$BASHUNIT_RERUN_CACHE_DIR/last-failed"
   mkdir -p "$BASHUNIT_RERUN_CACHE_DIR"
   printf 'a_test.sh:test_old\n' >"$cache"
@@ -414,6 +423,7 @@ function test_persist_counts_a_cache_that_disappears_as_empty() {
 }
 
 function test_persist_keeps_the_entries_of_a_cache_that_is_back() {
+  bashunit::skip_unless _trap_knows_the_next_command "a trap of this Bash does not know the next command"
   local cache="$BASHUNIT_RERUN_CACHE_DIR/last-failed"
   mkdir -p "$BASHUNIT_RERUN_CACHE_DIR"
   printf 'a_test.sh:test_old\n' >"$cache"
@@ -426,6 +436,7 @@ function test_persist_keeps_the_entries_of_a_cache_that_is_back() {
 }
 
 function test_load_counts_a_cache_that_disappears_as_empty() {
+  bashunit::skip_unless _trap_knows_the_next_command "a trap of this Bash does not know the next command"
   local cache="$BASHUNIT_RERUN_CACHE_DIR/last-failed" status=0
   mkdir -p "$BASHUNIT_RERUN_CACHE_DIR"
   printf 'a_test.sh:test_old\n' >"$cache"
