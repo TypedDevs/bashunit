@@ -12,7 +12,7 @@ function set_up() {
   # Plain: three executable lines, one comment, one blank.
   printf 'function plain() {\n  local a=1\n\n  # note\n  echo "$a"\n}\n' >"$WORK/plain.sh"
   # A statement continued over two lines: the hit on the first must carry to
-  # the second, which is the rule the batch pass has to reproduce (#722).
+  # the second, which is the rule the batch pass has to reproduce.
   printf 'function cont() {\n  echo "one" \\\n    "two"\n  echo "three"\n}\n' >"$WORK/cont.sh"
   # Never executed at all.
   printf 'function cold() {\n  echo "never"\n}\n' >"$WORK/cold.sh"

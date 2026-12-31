@@ -135,7 +135,7 @@ function test_the_rule_sets_agree_on_the_quirk_cases() {
     printf '%s\n' 'name() {'
     printf '%s\n' '((i++))'
     # The scanner's own quirks: an array literal spans, a substitution does not,
-    # and a quote is only a quote where the shell reads one (#1338).
+    # and a quote is only a quote where the shell reads one.
     printf '%s\n' 'arr=('
     printf '%s\n' '  "one"'
     printf '%s\n' ')'
