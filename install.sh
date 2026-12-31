@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Fail fast: no step after a failed download/clone/build/copy may run, and the
-# success message must be unreachable on any failure path (#840).
+# Nothing may run after a step that failed, and least of all the message at the end.
 set -eu
 # Bash 3.0 reports a failing command as a success while pipefail is on.
 case "${BASH_VERSION:-}" in
@@ -8,7 +7,6 @@ case "${BASH_VERSION:-}" in
 *) set -o pipefail ;;
 esac
 
-# Helper function for regex matching (Bash 3.0+ compatible)
 function regex_match() {
   [[ $1 =~ $2 ]]
 }
@@ -51,8 +49,7 @@ function verify_checksum() {
     return
   fi
 
-  # `|| true`: a failed download must reach the cannot_verify fallback below,
-  # not die on set -e / pipefail.
+  # With `|| true`, because cannot_verify handles a failed download.
   local expected
   if command -v curl >/dev/null 2>&1; then
     expected=$(curl -fsSL --retry 3 --retry-delay 2 "$checksum_url" 2>/dev/null | awk '{print $1}') || true
@@ -95,8 +92,7 @@ function build_and_install_beta() {
     exit 1
   fi
 
-  # Explicit guard even under set -e: a failed clone must never cascade into
-  # `cd` failing and build.sh executing in the caller's directory (#840).
+  # After a failed clone, `cd` would fail too and build.sh run in the folder of the caller.
   local reason
   if ! reason=$(git clone --quiet --depth 1 --no-tags "$BASHUNIT_GIT_REPO" temp_bashunit 2>&1); then
     report_failure "failed to clone $BASHUNIT_GIT_REPO" "$reason"
@@ -115,8 +111,7 @@ function build_and_install_beta() {
     "$(date +'%Y-%m-%d')" \
     "$latest_commit")
 
-  # Portable in-place edit: BSD sed treats the argument after -i as a backup
-  # suffix, so `sed -i -e` leaves a stray `bashunit-e` file behind.
+  # Without -i, which needs another form for BSD and GNU sed.
   sed -e 's/BASHUNIT_VERSION=".*"/BASHUNIT_VERSION="'"$beta_version"'"/g' \
     temp_bashunit/bin/bashunit >temp_bashunit/bin/bashunit.tmp
   mv temp_bashunit/bin/bashunit.tmp temp_bashunit/bin/bashunit
@@ -163,17 +158,11 @@ function install() {
   fi
 }
 
-#########################
-######### MAIN ##########
-#########################
-
-# Defaults
 DIR="lib"
 VERSION="latest"
 LATEST_BASHUNIT_VERSION="0.54.0"
 
-# Checksum verification is on by default. Track whether the user set it
-# explicitly so we can be strict on opt-in and lenient on the default.
+# On by default. An installation without a way to check only fails when the user asked for it.
 if [ -n "${BASHUNIT_VERIFY_CHECKSUM+x}" ]; then
   VERIFY_CHECKSUM_EXPLICIT="true"
 else
@@ -196,7 +185,6 @@ for argument in "$@"; do
   fi
 done
 
-# Parse arguments flexibly
 if [[ $# -eq 1 ]]; then
   if is_version "$1"; then
     VERSION="$1"
@@ -219,12 +207,7 @@ fi
 BASHUNIT_GIT_REPO="https://github.com/TypedDevs/bashunit"
 TAG="$LATEST_BASHUNIT_VERSION"
 
-# Validate the destination before touching the network. curl writes the binary
-# into this directory, so the download check further down owned every failure: an
-# unwritable target reported "failed to download", which sends the reader to
-# their network or the version when the fix is a writable path. A path that is a
-# regular file leaked a raw `rm: Not a directory` with no mention of bashunit at
-# all (#1197).
+# Before the download, whose error would point to the network or the version.
 if [ -e "$DIR" ] && [ ! -d "$DIR" ]; then
   echo "Error: '$DIR' exists and is not a directory." >&2
   echo "Choose another destination by passing it as an argument, or remove that file." >&2
