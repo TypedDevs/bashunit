@@ -126,3 +126,36 @@ paths = tests/c'
   assert_same "dup
 other" "$(bashunit::suites::names)"
 }
+
+# @data_provider provide_suite_values
+function test_a_comment_behind_a_value_does_not_count() {
+  load_rc "[suite:unit]
+filter =$(printf '%b' "$1")"
+
+  bashunit::suites::resolve "unit"
+
+  assert_same $'--filter\n'"$2" "$_BASHUNIT_SUITE_ARGS_OUT"
+}
+
+function provide_suite_values() {
+  bashunit::data_set ' login  # the slow ones' 'login'
+  bashunit::data_set ' login \t\r' 'login'
+  bashunit::data_set ' "log in"  # quoted' 'log in'
+  bashunit::data_set ' "a # b"' 'a # b'
+  bashunit::data_set " 'a # b' # quoted" 'a # b'
+  bashunit::data_set ' issue#12' 'issue#12'
+  bashunit::data_set '#12' '#12'
+  bashunit::data_set ' # nothing' ''
+}
+
+function test_a_comment_behind_a_flag_or_the_paths_does_not_count() {
+  load_rc '[suite:unit]
+paths = tests/unit tests/functional   # fast
+parallel = true # four at a time
+strict = false # later'
+
+  bashunit::suites::resolve "unit"
+
+  assert_same "tests/unit tests/functional" "$_BASHUNIT_SUITE_PATHS_OUT"
+  assert_same "--parallel" "$_BASHUNIT_SUITE_ARGS_OUT"
+}

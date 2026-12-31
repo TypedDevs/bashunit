@@ -106,8 +106,8 @@ function bashunit::suites::load() {
     key=${line%%=*}
     val=${line#*=}
     key=${key%"${key##*[![:space:]]}"}
-    val=${val#"${val%%[![:space:]]*}"}
-    val=${val%"${val##*[![:space:]]}"}
+    bashunit::env::trim_setting_to_slot "$val"
+    val=$_BASHUNIT_ENV_SETTING_OUT
     case "$val" in
     \"*\") val=${val#\"} val=${val%\"} ;;
     \'*\') val=${val#\'} val=${val%\'} ;;

@@ -156,6 +156,8 @@ Inside a section:
 - `= true` means the bare flag, `= false` leaves it out, anything else is the
   option's value. A value may contain spaces (`report-md = a report.md`) but
   not newlines.
+- A comment behind a value is ignored: `parallel = true  # faster`. Write a value that has
+  a space and a `#` in quotes, as in `filter = "bug # 12"`.
 
 Precedence is the same chain as everywhere else, with suites sitting between
 the command line and the global config: **CLI flags → suite settings → global

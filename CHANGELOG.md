@@ -83,6 +83,7 @@ bashunit reports more failures that it used to hide, so a suite that passed with
 #### Command line
 
 - In `.bashunitrc`, a comment, spaces or a Windows line end behind the value of a `BASHUNIT_` setting no longer switch it off
+- In a `[suite:...]` section of `.bashunitrc`, a comment behind a value is ignored. It became part of the value
 - `BASHUNIT_PARALLEL_JOBS=auto` works like `--jobs auto`, also in `.env` and `.bashunitrc`. It was an error, although `.env.example` names it
 - Numbers with leading zeros are decimal, so `--shard 08/09` works, and `--shard 1/012` is `1/12` and no longer `1/10`
 - `bashunit watch` goes on when the bootstrap file cannot be loaded, and runs the tests once it is repaired (#1604)

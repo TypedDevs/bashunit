@@ -9,10 +9,13 @@ esac
 
 _BASHUNIT_ENV_SETTING_OUT=""
 
-# Removes what a shell ignores behind a value in .env: spaces, a carriage return and a comment.
+# Removes the spaces around a value, and what a shell ignores behind one in .env: a carriage
+# return and a comment. Keeps the quotes.
 # Arguments: $1 - the text behind the "="
 function bashunit::env::trim_setting_to_slot() {
-  local text=$1 quoted=""
+  local text=${1#"${1%%[![:space:]]*}"} quoted=""
+  # A "#" right behind the "=" belongs to the value.
+  case "$text" in \#*) [ "$text" = "$1" ] || text="" ;; esac
   case "$text" in
   \"*\"*) quoted=${text#\"} quoted=${quoted%%\"*} quoted=\"$quoted\" ;;
   \'*\'*) quoted=${text#\'} quoted=${quoted%%\'*} quoted=\'$quoted\' ;;
