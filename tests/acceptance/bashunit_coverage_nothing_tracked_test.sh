@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# A coverage run that tracked no executable line at all reports "Coverage 0% is
-# below minimum N%", which reads as "your tests cover nothing" when the actual
-# cause is usually that nothing was *found* to cover -- a mistyped
-# --coverage-paths, a directory that holds no shell files, or sources that are
-# all comments. The number is accurate and the diagnosis is wrong, which is the
-# expensive kind of message (#1171).
+# Without a line to cover, 0% has another reason, such as a typo in --coverage-paths. The
+# message has to say so.
 
 function set_up_before_script() {
   ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -38,8 +34,7 @@ function test_a_path_that_tracks_nothing_says_so_rather_than_blaming_coverage() 
   assert_contains "coverage-paths" "$output"
 }
 
-# The gate must still fail: a misconfigured run passing an 80% requirement
-# silently is worse than either message.
+# The run still fails, because it measured nothing.
 function test_a_run_that_tracks_nothing_still_fails_the_minimum() {
   local dir
   dir="$(bashunit::temp_dir)"
@@ -52,8 +47,6 @@ function test_a_run_that_tracks_nothing_still_fails_the_minimum() {
   assert_general_error "" "" "$code"
 }
 
-# A real path with real uncovered lines keeps the percentage message: that one
-# is accurate and is what the flag exists to report.
 function test_genuinely_uncovered_code_still_reports_the_percentage() {
   local dir
   dir="$(bashunit::temp_dir)"

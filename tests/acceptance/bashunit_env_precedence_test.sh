@@ -1,18 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The configuration precedence ladder is six levels deep and every level is a
-# claim in docs/configuration.md that nothing executed. The two files are read
-# by different code -- `.env` is sourced with a preservation pass for values the
-# file blanks, the `--env`/`--boot` file is a plain `source` under allexport --
-# so the levels can drift apart without either side erroring.
+# The order of precedence in docs/configuration.md. `.env` and the `--env` file are read by
+# different code: only `.env` keeps a value of the caller when its own one is empty. In
+# the `--env` file, an empty boolean is `false` and not the default.
 #
-# The blanking rule is the one that was documented wrong: an empty entry in the
-# `--env` file assigns the empty string, which for a boolean is not the default
-# but `false` (#1217).
-#
-# BASHUNIT_SHOW_HEADER (default true) is the probe for the file/environment
-# levels; BASHUNIT_SIMPLE_OUTPUT for the two that need a real CLI flag.
+# BASHUNIT_SHOW_HEADER is the setting for the files and the environment, and
+# BASHUNIT_SIMPLE_OUTPUT the one for the levels with a flag.
 
 function set_up_before_script() {
   BASHUNIT_BIN="$(pwd)/bashunit"
@@ -24,15 +18,8 @@ function set_up() {
     >"$WORKDIR/t_test.sh"
 }
 
-# Says "shown" or "hidden" for the run header. Every call is a fresh process, so
-# the ambient value is passed in rather than exported here.
-#
-# The "unset" case has to unset it *in the subshell* rather than just not
-# setting it: CI runs `cp .env.example .env`, and `.env` is sourced under
-# allexport, so the outer run exports BASHUNIT_SHOW_HEADER to every child. An
-# inherited value outranks `.bashunitrc` -- correctly, per the ladder -- which
-# made the `.bashunitrc` case fail on Linux and the two `--skip-env-file` and
-# `--env` cases pass for the wrong reason.
+# Says "shown" or "hidden" for the run header. The subshell unsets the variable first: CI
+# has an `.env`, which exports it to each child, and it wins over `.bashunitrc`.
 function _header() { # $1 = ambient BASHUNIT_SHOW_HEADER ("" for unset), $@ = extra args
   local ambient="$1"
   shift
@@ -104,10 +91,8 @@ function test_the_env_flag_file_beats_the_environment() {
   assert_same "hidden" "$(_header "true" --env custom.env)"
 }
 
-# The documented difference from .env, stated in terms of what is observable:
-# the entry overrides, and an empty value is not the default. With the default
-# being `true`, a wipe-to-default would show the header; an empty string does
-# not equal "true", so it hides it.
+# An empty value overrides here and is not the default, which is `true`. So the header is
+# hidden.
 function test_an_empty_entry_in_the_env_flag_file_is_not_the_default() {
   printf '%s\n' 'BASHUNIT_SHOW_HEADER=' >"$WORKDIR/custom.env"
 

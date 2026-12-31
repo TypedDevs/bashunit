@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
 
-# Named suites in .bashunitrc: a project with several tiers of tests had to
-# keep the paths and their flags in a Makefile.
-
 function set_up() {
   BIN="$PWD/bashunit"
   # The outer run exports it; clear it so the project's own config decides.
@@ -85,8 +82,6 @@ function test_list_suites_prints_the_names_and_exits_zero() {
   assert_contains "all" "$output"
 }
 
-# Documented precedence: an explicit path replaces the suite's paths, the same
-# way an explicit flag replaces a suite option.
 function test_an_explicit_path_replaces_the_suite_paths() {
   local output
   output=$(run_in_project --suite unit tests/acceptance)

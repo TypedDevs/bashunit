@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# bashunit writes a test's result when the shell of the test ends. These tests end
-# it in a way that used to lose the result, and with it a failed assertion.
+# bashunit writes a test's result when the shell of the test ends. These tests end it in
+# another way, and a failed assertion must still count.
 
 function set_up() {
   DIR="$(bashunit::temp_dir)"

@@ -5,7 +5,6 @@ function set_up() {
   export BASHUNIT_SIMPLE_OUTPUT=false
 }
 
-# Test basic assert subcommand functionality
 function test_bashunit_assert_subcommand_equals() {
   ./bashunit assert equals "foo" "foo"
   assert_successful_code
@@ -26,7 +25,6 @@ function test_bashunit_assert_subcommand_without_prefix() {
   assert_successful_code
 }
 
-# Test help functionality
 function test_bashunit_assert_subcommand_help_short() {
   local output exit_code=0
   output=$(./bashunit assert -h 2>&1) || exit_code=$?
@@ -45,7 +43,6 @@ function test_bashunit_assert_subcommand_help_long() {
   assert_successful_code "" "" "$exit_code"
 }
 
-# Test assert subcommand is in main help
 function test_bashunit_main_help_includes_assert() {
   local output
   output=$(./bashunit --help 2>&1)
@@ -59,11 +56,8 @@ function test_multi_assert_help_shows_multi_syntax() {
   assert_contains "Multiple assertions on command output" "$output"
 }
 
-# assert_exec runs the command with `eval "$cmd" >out 2>err` and reads $? on the
-# next line. Under --strict the runner enables set -e, so a command that exits
-# non-zero aborts the test function there and the assertion never runs: the one
-# assertion whose job is checking an exit code could not check a failing one
-# (#1207). Success cases were unaffected, which is why it went unnoticed.
+# The command fails, and strict mode must not end the test before the assertion reads
+# the status.
 function test_assert_exec_can_assert_a_nonzero_exit_under_strict() {
   local dir
   dir="$(bashunit::temp_dir)"

@@ -6,7 +6,6 @@ function test_bashunit_no_color_flag_disables_colors() {
   local output
   output=$(./bashunit --no-parallel --skip-env-file --env "$TEST_ENV_FILE" "$test_file" --no-color --simple)
 
-  # ANSI escape codes start with \x1b[ (ESC[) - should not be present
   assert_not_contains $'\e[' "$output"
 }
 
@@ -15,7 +14,6 @@ function test_bashunit_no_color_env_var_disables_colors() {
   local output
   output=$(NO_COLOR=1 run_bashunit --no-parallel "$test_file" --simple)
 
-  # ANSI escape codes start with \x1b[ (ESC[) - should not be present
   assert_not_contains $'\e[' "$output"
 }
 
@@ -24,6 +22,5 @@ function test_bashunit_colors_enabled_by_default() {
   local output
   output=$(run_bashunit --no-parallel "$test_file" --simple)
 
-  # ANSI escape codes should be present by default
   assert_contains $'\e[' "$output"
 }

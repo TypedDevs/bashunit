@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Replacing `read` is the usual way to fake user input. bashunit reads with it
-# too, and its loops never ended while a double answered them.
+# Replacing `read` is the usual way to fake user input. bashunit reads with it too, and its
+# loops would never end with an answer of the double.
 
 RUN_LIMIT=300
 

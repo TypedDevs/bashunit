@@ -28,9 +28,7 @@ function test_bashunit_with_env_default_path() {
   assert_successful_code "" "" "$exit_code"
 }
 
-# 2>&1 because the answer is now on stderr, where a wrong invocation belongs
-# (the same stream abort_unknown_option uses). Without it this snapshot records
-# an empty string and pins nothing.
+# With 2>&1, because the message about a wrong path goes to stderr.
 function test_bashunit_argument_overloads_default_path() {
   local path="tests/acceptance/fixtures/wrong_path"
 
@@ -40,11 +38,7 @@ function test_bashunit_argument_overloads_default_path() {
   assert_general_error "" "" "$exit_code"
 }
 
-# The override has to hold when the argument selects NOTHING, which is where it
-# used to give way: zero files read as "no path was given", so the default path
-# ran instead and the run passed. Asking for one directory and being handed
-# another one's results is the worst shape of all -- green, and about tests the
-# caller never named (#1263).
+# An empty folder is not the same as no argument. The default folder must not run instead of it.
 function test_an_argument_selecting_nothing_does_not_fall_back_to_the_default_path() {
   local empty_dir
   empty_dir="$(bashunit::temp_dir)"

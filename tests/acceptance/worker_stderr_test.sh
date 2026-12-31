@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
 
-# Parallel workers used to run with `2>/dev/null`, so anything written to
-# stderr inside the worker but outside a test body vanished, and the same run
-# reported differently depending on --parallel (#864).
-#
-# The fixture's provider is also executed by the test-counting pass in the main
-# shell, so merely *finding* the diagnostic proves nothing — it leaks in from
-# that pass either way. What the bug actually broke is the two modes agreeing,
-# so that is what these compare.
+# What a worker writes to stderr outside of a test must be in the output. The main shell runs
+# the provider too, to count the tests, so the message alone proves nothing: the two modes have
+# to print the same.
 
 FIXTURE="tests/acceptance/fixtures/test_worker_stderr.sh"
 

@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Regression guard for #834/#837. Run-mode flags used to be exported, so nested
-# bashunit runs — bashunit's own acceptance tests under `build.sh --verify`, or
-# a user's scripts under test that call bashunit — inherited them: nested runs
-# aborted before persisting the rerun cache, wrote their own reports over the
-# parent's files, silently switched output/strict/parallel modes, and blew the
-# per-run fork budget. Every flag the parent sets here must be paired with a
-# name in leak_probe.sh's grep list (and vice versa).
+# A bashunit that a test starts must not inherit the flags of the outer run, or it writes
+# over its reports and changes its mode. Each flag here needs a name in the list of
+# leak_probe.sh, and the other way round.
 function test_run_mode_flags_do_not_leak_into_nested_runs() {
   local dir
   dir=$(bashunit::temp_dir)

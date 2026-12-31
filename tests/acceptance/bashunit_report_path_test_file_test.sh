@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# A report flag whose value was left out takes the next argument as its path.
-# When that argument is a test file, the report used to overwrite it.
+# A report flag without its value takes the next argument as the path. It must not overwrite a
+# test file.
 
 function set_up_before_script() {
   REPORT_PATH_BASHUNIT="$PWD/bashunit"

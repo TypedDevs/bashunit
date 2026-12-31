@@ -55,9 +55,7 @@ function test_reports_nothing_when_no_test_file_is_selected() {
 }
 
 function test_a_snapshot_of_a_test_file_outside_the_run_is_not_reported() {
-  # The owner has to be on disk for this to be the case the name describes.
-  # Without it the snapshot is an orphan, not a file "outside the run", and the
-  # two want opposite answers (#1194).
+  # Without this file, nobody owns the snapshot, which is another case.
   echo "" >"$WORKDIR/other_test.sh"
   echo "not mine" >"$WORKDIR/snapshots/other_test_sh.test_something.snapshot"
 
@@ -69,8 +67,7 @@ function test_a_snapshot_of_a_test_file_outside_the_run_is_not_reported() {
   assert_contains "snap_sh.test_snapshot_deleted.snapshot" "$output"
 }
 
-# The kind no run can own: the test file that named it was deleted or renamed,
-# so no run will ever discover it and the owner check skipped it forever (#1194).
+# No run finds the owner of such a snapshot any more.
 function test_reports_a_snapshot_whose_owner_file_is_gone() {
   echo "nobody's" >"$WORKDIR/snapshots/gone_test_sh.test_something.snapshot"
 

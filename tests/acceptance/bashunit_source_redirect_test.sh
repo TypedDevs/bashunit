@@ -1,20 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# `source "$file" 2>"$_BASHUNIT_RUN_OUTPUT_DIR/source_err"` fails when the run's
-# scratch directory is missing -- and it fails on the *redirect*, so bash
-# returns 1 having written nothing to the capture file. The runner read that as
-# the test file failing to source and reported
-#
-#   Failed to source 'x_test.sh' (exit 1, 52 bytes, no stderr)
-#
-# against a file that was complete and valid. That message sent three separate
-# investigations at the fixture (#1137). The directory going missing mid-run is
-# a separate open question; a run should survive it either way.
+# When the scratch folder of the run is missing, `source file 2>error` fails because of the
+# redirect. That is no failure of the file, and it has to run.
 
-# Two files: the first removes the run's scratch directory while it is being
-# sourced, which is exactly the state the flake produces; the second must still
-# be sourced and run.
+# The first file deletes the folder while it loads.
 function test_a_file_still_runs_when_the_run_scratch_dir_disappeared() {
   local dir
   dir="$(bashunit::temp_dir)"
@@ -33,9 +23,6 @@ function test_removes_the_scratch_dir() { assert_same 1 1; }' >"$dir/a_killer_te
   assert_not_contains "Failed to source" "$output"
 }
 
-# Surviving the disappearance silently teaches nobody anything: #1137 is open
-# precisely because a scratch directory goes missing on CI and no one can say
-# what removed it. Say so once, on stderr, naming the directory.
 function test_the_disappearance_is_reported_once() {
   local dir
   dir="$(bashunit::temp_dir)"
@@ -52,8 +39,6 @@ function test_removes_it() { assert_same 1 1; }' >"$dir/a_killer_test.sh"
   assert_contains "bashunit/run/" "$output"
 }
 
-# The genuine case must keep reporting: a file whose top level returns non-zero
-# is still a source failure, and the message still says so.
 function test_a_real_source_failure_is_still_reported() {
   local fixture
   fixture="$(bashunit::temp_file real_source_failure).sh"

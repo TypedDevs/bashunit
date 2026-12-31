@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# `--list` / `--dry-run` answer "which tests would run" without running them.
-# Every selection mechanism (--filter, --tag, --shard, --random-order, ...) is
-# otherwise only observable by executing the suite (#1007).
+# `--list` and `--dry-run` name the tests that would run.
 #
-# The fixtures deliberately do not end in *test.sh — anything that does under
-# tests/ is picked up by the real suite — so every run below passes explicit
-# file paths rather than the fixture directory.
+# The names of the fixtures do not end in *test.sh, so the real suite does not run them.
 
 LIST_BASHUNIT="$PWD/bashunit"
 FIXTURES_PATH="./tests/acceptance/fixtures/list"
@@ -87,8 +83,6 @@ function test_list_respects_exclude_tag_filtering() {
   assert_same "$TAGGED::test_tagged_fast" "$output"
 }
 
-# Sharding is the case the issue called out: checking balance used to need one
-# full run per shard.
 function test_list_shards_cover_every_test_exactly_once() {
   local all shard1 shard2 combined
   all="$(./bashunit --list "$ALPHA" "$BETA" 2>/dev/null | sort)"
@@ -101,8 +95,6 @@ function test_list_shards_cover_every_test_exactly_once() {
   assert_same "$all" "$combined"
 }
 
-# The ordering a seed produces must be the ordering that seed actually runs,
-# or --list cannot reproduce a random-order failure.
 function test_list_matches_the_execution_order_for_a_seed() {
   local dir log listed executed
   dir="$(bashunit::temp_dir)"
@@ -119,8 +111,7 @@ function test_list_matches_the_execution_order_for_a_seed() {
   assert_same "$listed" "$executed"
 }
 
-# Paired with the test above: if the seed did not actually reorder anything,
-# comparing list order to run order would hold trivially.
+# If the seed changed nothing, the test above would always pass.
 function test_a_seed_actually_changes_the_listed_order() {
   local natural seeded
   natural="$(./bashunit --list "$ORDER" 2>/dev/null)"
@@ -153,9 +144,7 @@ function test_list_writes_no_report_file() {
   assert_file_not_exists "$report"
 }
 
-# A listing dispatches no worker, so --parallel must not aggregate the empty
-# per-script dirs it left behind: that printed "No tests found" in the middle of
-# the ids, which a `--list | while read` consumer would take for a test id.
+# A listing has no workers, so --parallel must not print "No tests found" between the names.
 function test_list_prints_the_same_ids_under_parallel() {
   local sequential parallel
   sequential="$(./bashunit --no-parallel --list "$ALPHA" 2>&1)"
@@ -191,9 +180,7 @@ function test_list_format_json_reports_tags() {
   assert_same "slow" "$(printf '%s' "$output" | jq -r '.tests[0].tags[0]')"
 }
 
-# The JSON emitter used to split the tag list on whitespace while every other
-# consumer splits it on commas, so a test with two tags rendered as the single
-# element "slow,fileTag" and the documented jq recipe matched nothing.
+# Tags are separated by commas.
 function test_list_format_json_reports_each_tag_as_its_own_element() {
   if ! command -v jq >/dev/null 2>&1; then
     bashunit::skip "jq is required to validate the JSON shape" && return
@@ -207,8 +194,7 @@ function test_list_format_json_reports_each_tag_as_its_own_element() {
   assert_same "fileTag" "$(printf '%s' "$output" | jq -r '.tests[0].tags[1]')"
 }
 
-# A tag may contain spaces (`# @tag needs a db`), so it must survive as one
-# element rather than being split into three.
+# A tag can have spaces.
 function test_list_format_json_keeps_a_tag_containing_spaces_intact() {
   if ! command -v jq >/dev/null 2>&1; then
     bashunit::skip "jq is required to validate the JSON shape" && return

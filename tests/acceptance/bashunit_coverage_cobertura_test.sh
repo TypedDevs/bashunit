@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# --coverage-report-cobertura writes Cobertura XML, the format GitLab, Azure
-# and Jenkins render coverage from (#1017).
-
 # Builds a project with a source file and a test covering part of it.
 function _cobertura_project() {
   local dir
@@ -76,9 +73,8 @@ function test_cobertura_coexists_with_lcov_in_one_run() {
   assert_contains '<coverage' "$(cat "$dir/cobertura.xml")"
 }
 
-# The blocker is a regular file rather than a chmod'ed directory: CI runs the
-# Bash 3.0 jobs as root inside a container, where every permission bit is
-# writable, but no user can mkdir through a file.
+# A file and no folder without permissions, because root can write everywhere, and the
+# jobs with Bash 3.0 run as root.
 function test_cobertura_uncreatable_path_fails_fast() {
   local dir ec=0 output
   dir="$(_cobertura_project)"
@@ -101,11 +97,8 @@ function test_cobertura_appears_in_the_help() {
   assert_contains "--coverage-report-cobertura" "$(./bashunit test --help)"
 }
 
-# The report is XML, and every attribute it writes carries a path: filename=,
-# class name=, package name= and the <source> body. A path holding `&`, `<` or
-# `>` went in raw, so the document did not parse -- and GitLab, Azure and
-# Jenkins are exactly the consumers that then show nothing. The HTML report was
-# given this treatment in #1254; this writer was missed.
+# A path can have the special characters of XML, and one of them makes the report
+# unreadable.
 function test_cobertura_escapes_xml_metacharacters_in_a_path() {
   local dir
   dir="$(cd "$(bashunit::temp_dir cobertura_amp)" && pwd)"
