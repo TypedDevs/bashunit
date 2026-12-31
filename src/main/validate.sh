@@ -152,8 +152,13 @@ function bashunit::main::report_unreadable_bootstrap() {
     if [ "$raw" != "$boot_file" ] && [ -r "$raw" ]; then
       printf "%s--env splits its value on the first space to pass bootstrap arguments,%s\n" \
         "$_BASHUNIT_COLOR_FAINT" "$_BASHUNIT_COLOR_DEFAULT"
-      printf "%sso a path containing one cannot be used. Set BASHUNIT_BOOTSTRAP='%s' instead.%s\n" \
-        "$_BASHUNIT_COLOR_FAINT" "$raw" "$_BASHUNIT_COLOR_DEFAULT"
+      local advice="Set BASHUNIT_BOOTSTRAP='$raw' instead."
+      # It does not read that setting.
+      if [ "$_SUBCOMMAND" = assert ]; then
+        advice="Use a path without a space, such as a link to '$raw'."
+      fi
+      printf "%sso a path containing one cannot be used. %s%s\n" \
+        "$_BASHUNIT_COLOR_FAINT" "$advice" "$_BASHUNIT_COLOR_DEFAULT"
     fi
     if [ -n "${3:-}" ]; then
       printf "%sThe path comes from %s.%s\n" "$_BASHUNIT_COLOR_FAINT" "$3" "$_BASHUNIT_COLOR_DEFAULT"

@@ -127,6 +127,22 @@ function provide_unusable_env_options() {
   bashunit::data_set "Error: Assert function name or command is required." --env "$TEST_ENV_FILE"
 }
 
+function test_assert_gives_a_hint_that_works_for_a_path_with_a_space() {
+  local dir output
+  dir="$(bashunit::temp_dir)"
+  printf 'function assert_is_loaded() { assert_true true; }\n' >"$dir/a b.sh"
+
+  output=$(./bashunit assert --env "$dir/a b.sh" is_loaded 1 2>&1) || true
+
+  assert_contains "Use a path without a space, such as a link to '$dir/a b.sh'." "$output"
+  assert_not_contains "BASHUNIT_BOOTSTRAP" "$output"
+
+  ln -s "$dir/a b.sh" "$dir/link.sh"
+  local ec=0
+  ./bashunit assert --env "$dir/link.sh" is_loaded 1 >/dev/null 2>&1 || ec=$?
+  assert_same 0 "$ec"
+}
+
 # Behind the name of the function, everything belongs to the assertion.
 function test_assert_compares_a_text_that_looks_like_the_env_option() {
   local ec=0
