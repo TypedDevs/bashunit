@@ -194,6 +194,7 @@ function provide_no_counts() {
   bashunit::data_set 1000000000
   bashunit::data_set 99999999999999999999
   bashunit::data_set 9223372036854775808 9223372036854775807
+  bashunit::data_set 9999999999999999999 9223372036854775807
 }
 
 function test_count_up_to_another_maximum() {

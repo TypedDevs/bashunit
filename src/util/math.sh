@@ -319,9 +319,11 @@ _BASHUNIT_MATH_COUNT_OUT=""
 # Arguments: $1 - text, $2 - maximum (default: _BASHUNIT_MATH_MAX_COUNT)
 function bashunit::math::count_to_slot() {
   case "$1" in '' | *[!0-9]*) return 1 ;; esac
-  local digits=${1#"${1%%[!0]*}"}
-  # `[` fails for a number that does not fit into 64 bits.
-  [ "${digits:-0}" -le "${2:-$_BASHUNIT_MATH_MAX_COUNT}" ] 2>/dev/null || return 1
+  local digits=${1#"${1%%[!0]*}"} max=${2:-$_BASHUNIT_MATH_MAX_COUNT}
+  # As text, because the number may not fit into 64 bits.
+  if [ "${#digits}" -gt "${#max}" ] || { [ "${#digits}" -eq "${#max}" ] && [ "$digits" \> "$max" ]; }; then
+    return 1
+  fi
   _BASHUNIT_MATH_COUNT_OUT=${digits:-0}
 }
 
